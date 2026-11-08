@@ -1,0 +1,498 @@
+"""Variable chunking (SPEC §5, M2a): a parse result's blocks grouped into chunks of about `size` characters.
+
+A deterministic function of a parse result and a size, counted in characters of a chunk's `content`. Chunks fall
+between 0.75 and 1.25 x size, except where a rule can't reach that range (a document, or something kept together,
+smaller or larger than it):
+
+1. A new group starts at each Title and Section Header.
+2. A header stays with the block after it, a figure or table with its caption, consecutive list items with each
+   other.
+3. A group over the maximum is split at the largest vertical gap between its units (a page break or a column
+   change counts as the largest), preferring gaps that leave both sides at least the minimum. A text block still
+   too long is split at sentence ends.
+4. A table too long is split between rows, never inside one (rows joined by a row span stay together); its header
+   rows repeat in every part. Parts of a split block are filled up to `size`, not the maximum, so that what is
+   around them can still merge with them.
+5. A group under the minimum merges with the next while the result fits; the last one merges backward.
+6. Page breaks are not boundaries in themselves.
+
+Header and Footer blocks stay in a chunk's block list but are left out of its content and embed text. Every table
+with recognized structure also gets one entry per data row, for exact lookups.
+"""
+
+import html
+import math
+import re
+from dataclasses import dataclass
+
+from docintel.markdown import block_markdown
+from docintel.schema import Block, CellRef, ChunkOut, Cite, ParseResponse
+
+FURNITURE = ("Header", "Footer")
+HEADERS = ("Title", "Section Header")
+SEP = "\n\n"
+PATH_SEP = " › "
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+_TABLE_CAPTION = re.compile(r"^(table|tab\.)\s*[0-9A-Z]", re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class Piece:
+    """A block, or a part of one (some sentences of a long text, some rows of a table), as a chunk holds it."""
+
+    block: Block
+    md: str  # its Markdown in the chunk's content ("" for furniture, and for a figure written by its caption)
+    embed: str  # its text in the chunk's embed text
+    rows: tuple[int, int] | None = None  # a table part: its first and last data row
+    furniture: bool = False
+    attach: str | None = None  # a table's caption: "next" when it precedes the table, "prev" when it follows
+
+
+Unit = list[Piece]
+
+
+def entries(response: ParseResponse, size: int = 1000) -> list[ChunkOut]:
+    """The result's chunks, then one entry per table data row, numbered in that order."""
+    blocks = [b for c in response.result.chunks for b in c.blocks]
+    body = [b for b in blocks if b.type not in FURNITURE]
+    if not body:
+        return []
+    lo, hi = 0.75 * size, 1.25 * size
+    paths = _paths(body)
+    captions = _table_captions(body)
+
+    groups: list[list[Unit]] = []
+    for unit in _units(blocks, body, captions):
+        first = next(p for p in unit if not p.furniture)
+        if not groups or first.block.type in HEADERS:
+            groups.append([unit])
+        else:
+            groups[-1].append(unit)
+    parts = [_flat(part) for group in groups for part in _split(group, size)]
+    chunks = [_chunk(pieces, paths, captions) for pieces in _merge(parts, lo, hi)]
+    out = [ChunkOut(kind="chunk", ordinal=i, **c) for i, c in enumerate(chunks)]
+    for row in _table_rows(body, paths, captions):
+        out.append(ChunkOut(kind="table_row", ordinal=len(out), **row))
+    return out
+
+
+# --- units: what stays together (rule 2) ---------------------------------------------------------------------------
+
+
+def _units(blocks: list[Block], body: list[Block], captions: dict[str, tuple[str, str]]) -> list[Unit]:
+    atoms: list[list[Block]] = []
+    captioned: set[str] = set()
+    attach: dict[str, str] = {}
+    taken: set[str] = set()
+    for k, b in enumerate(body):
+        if b.id in taken:
+            continue
+        caption = captions[b.id][0] if b.id in captions else None
+        if caption and k > 0 and body[k - 1].id == caption and len(atoms[-1]) == 1 and atoms[-1][0] is body[k - 1]:
+            atoms[-1].append(b)
+            attach[caption] = "next"
+        elif caption and k + 1 < len(body) and body[k + 1].id == caption:
+            atoms.append([b, body[k + 1]])
+            taken.add(caption)
+            attach[caption] = "prev"
+        elif b.type == "Figure":
+            if k + 1 < len(body) and _is_caption(body[k + 1], b):
+                atoms.append([b, body[k + 1]])
+                taken.add(body[k + 1].id)
+                captioned.add(b.id)
+            elif k > 0 and len(atoms[-1]) == 1 and atoms[-1][0] is body[k - 1] and _is_caption(body[k - 1], b):
+                atoms[-1].append(b)
+                captioned.add(b.id)
+            else:
+                atoms.append([b])
+        elif b.type == "List Item" and k > 0 and body[k - 1].type == "List Item" and atoms[-1][-1] is body[k - 1]:
+            atoms[-1].append(b)
+        else:
+            atoms.append([b])
+
+    units: list[list[Block]] = []
+    pending: list[Block] = []
+    for atom in atoms:
+        if len(atom) == 1 and atom[0].type in HEADERS:
+            pending.append(atom[0])
+        else:
+            units.append(pending + atom)
+            pending = []
+    if pending:
+        units.append(pending)
+
+    # Header and Footer blocks join the unit of the body block before them (the first unit if none).
+    unit_of = {b.id: u for u, unit in enumerate(units) for b in unit}
+    members: list[list[Block]] = [[] for _ in units]
+    current = 0
+    for b in blocks:
+        if b.type in FURNITURE:
+            members[current].append(b)
+        else:
+            current = unit_of[b.id]
+            members[current].append(b)
+    return [[_piece(b, b.id in captioned, attach.get(b.id)) for b in unit] for unit in members]
+
+
+def _is_caption(text: Block, figure: Block) -> bool:
+    """The adapter writes a figure's caption as its content, and the caption region as a Text block too."""
+    caption = figure.content.strip()
+    return bool(caption) and text.type == "Text" and text.bbox.page == figure.bbox.page and text.content.strip() == caption
+
+
+def _piece(b: Block, captioned: bool, attach: str | None) -> Piece:
+    if b.type in FURNITURE:
+        return Piece(b, "", "", furniture=True)
+    if b.type == "Figure" and captioned:
+        return Piece(b, "", "")  # its caption block writes the text once
+    if b.type == "Table":
+        table = _Table.of(b)
+        return Piece(b, b.content, table.text(range(table.header_rows, table.n_rows)) if table else b.content)
+    return Piece(b, block_markdown(b), b.content, attach=attach)
+
+
+# --- splitting (rules 3 and 4) and merging (rule 5) -----------------------------------------------------------------
+
+
+def _size(pieces: list[Piece]) -> int:
+    """Length of the content these pieces make: their Markdown joined by blank lines."""
+    lengths = [len(p.md) for p in pieces if p.md.strip()]
+    return sum(lengths) + len(SEP) * max(len(lengths) - 1, 0)
+
+
+def _flat(units: list[Unit]) -> list[Piece]:
+    return [p for u in units for p in u]
+
+
+def _split(units: list[Unit], size: int) -> list[list[Unit]]:
+    lo, hi = 0.75 * size, 1.25 * size
+    if _size(_flat(units)) <= hi:
+        return [units]
+    if len(units) == 1:
+        return [[u] for u in _split_unit(units[0], size)]
+    # Content length of units[i:j] from prefix sums: lengths plus a separator between non-empty units.
+    lengths, nonempty = [0], [0]
+    for u in units:
+        n = _size(u)
+        lengths.append(lengths[-1] + n)
+        nonempty.append(nonempty[-1] + (n > 0))
+
+    def length(i: int, j: int) -> int:
+        return lengths[j] - lengths[i] + len(SEP) * max(nonempty[j] - nonempty[i] - 1, 0)
+
+    def key(i: int):
+        left, right = length(0, i), length(i, len(units))
+        return (left >= lo and right >= lo, _gap(units[i - 1], units[i]), -abs(left - right), -i)
+
+    i = max(range(1, len(units)), key=key)
+    return _split(units[:i], size) + _split(units[i:], size)
+
+
+def _gap(a: Unit, b: Unit) -> float:
+    """Vertical space between two units; a page break or a column change counts as the largest."""
+    x = next(p.block for p in reversed(a) if not p.furniture).bbox
+    y = next(p.block for p in b if not p.furniture).bbox
+    if x.page != y.page or y.top < x.top or y.left >= x.left + x.width:
+        return math.inf
+    return y.top - (x.top + x.height)
+
+
+def _glue(p: Piece) -> bool:
+    """Pieces that go with what follows them: headers, a figure written by its caption, a caption above its table."""
+    return not p.furniture and (p.block.type in HEADERS or not p.md.strip() or p.attach == "next")
+
+
+def _split_unit(unit: Unit, size: int) -> list[Unit]:
+    """A unit over the maximum: list items apart, and a block too long in parts; headers stay with what follows."""
+    hi = 1.25 * size
+    atoms: list[list[Piece]] = []
+    glue: list[Piece] = []
+    for p in unit:
+        if (p.furniture or p.attach == "prev") and atoms and not glue:
+            atoms[-1].append(p)
+        elif p.furniture or _glue(p):
+            glue.append(p)
+        else:
+            atoms.append(glue + [p])
+            glue = []
+    if glue:
+        if atoms:
+            atoms[-1].extend(glue)
+        else:
+            atoms.append(glue)
+
+    exploded: list[list[Piece]] = []
+    for atom in atoms:
+        main = next((i for i, p in enumerate(atom) if not p.furniture and not _glue(p)), None)
+        if _size(atom) <= hi or main is None:
+            exploded.append(atom)
+            continue
+        before, after = atom[:main], atom[main + 1:]
+        around = sum(_size(x) + len(SEP) for x in (before, after) if _size(x))
+        parts = _explode(atom[main], max(size - around, size / 2))
+        exploded.append(before + parts[:1])
+        exploded.extend([p] for p in parts[1:])
+        exploded[-1].extend(after)
+
+    out: list[Unit] = []
+    for atom in exploded:
+        if out and _size(out[-1] + atom) > hi:
+            out.append(atom)
+        elif out:
+            out[-1] = out[-1] + atom
+        else:
+            out.append(atom)
+    return out
+
+
+def _explode(p: Piece, limit: float) -> list[Piece]:
+    b = p.block
+    if b.type == "Table":
+        table = _Table.of(b)
+        if table is not None and table.n_rows > table.header_rows:
+            return table.parts(b, limit)
+    prefix = len(block_markdown(b, ""))
+    return [Piece(b, block_markdown(b, s), s) for s in _split_text(b.content, limit - prefix)]
+
+
+def _split_text(text: str, limit: float) -> list[str]:
+    """Sentences packed up to the limit; a sentence longer than that is split between words (a word, by length)."""
+    words: list[str] = []
+    for sentence in _SENTENCE_END.split(text.strip()):
+        if len(sentence) <= limit:
+            words.append(sentence)
+            continue
+        for word in sentence.split():
+            words.extend(word[i:i + int(limit)] for i in range(0, len(word), max(int(limit), 1)))
+    parts: list[str] = []
+    for w in words:
+        if parts and len(parts[-1]) + 1 + len(w) <= limit:
+            parts[-1] = f"{parts[-1]} {w}"
+        else:
+            parts.append(w)
+    return parts or [text]
+
+
+def _merge(groups: list[list[Piece]], lo: float, hi: float) -> list[list[Piece]]:
+    out: list[list[Piece]] = []
+    for g in groups:
+        if out and _size(out[-1]) < lo and _size(out[-1] + g) <= hi:
+            out[-1] = out[-1] + g
+        else:
+            out.append(g)
+    if len(out) > 1 and _size(out[-1]) < lo and _size(out[-2] + out[-1]) <= hi:
+        out[-2:] = [out[-2] + out[-1]]
+    return out
+
+
+# --- tables ---------------------------------------------------------------------------------------------------------
+
+
+@dataclass
+class _Table:
+    """A recognized table laid out on its grid: which cell covers each position."""
+
+    block: Block
+    grid: list[list[int]]  # cell index at each (row, col), -1 where none
+    header_rows: int
+    names: list[str]  # column names: the header rows' texts, top to bottom
+
+    @classmethod
+    def of(cls, b: Block) -> "_Table | None":
+        cells = b.cells
+        if not cells:
+            return None
+        n_rows = max(c.row + c.row_span for c in cells)
+        n_cols = max(c.col + c.col_span for c in cells)
+        grid = [[-1] * n_cols for _ in range(n_rows)]
+        for i, c in enumerate(cells):
+            for r in range(c.row, c.row + c.row_span):
+                for k in range(c.col, c.col + c.col_span):
+                    grid[r][k] = i
+        header_rows = 0
+        while header_rows < n_rows and all(
+            cells[i].is_column_header for i in grid[header_rows] if i >= 0 and cells[i].row == header_rows
+        ):
+            header_rows += 1
+        if header_rows == n_rows:  # all headers: read every row as data
+            header_rows = 0
+        table = cls(b, grid, header_rows, [])
+        for k in range(n_cols):
+            seen: list[int] = []
+            for r in range(header_rows):
+                i = grid[r][k]
+                if i >= 0 and i not in seen and table.text_of(i):
+                    seen.append(i)
+            table.names.append(" / ".join(table.text_of(i) for i in seen))
+        return table
+
+    @property
+    def n_rows(self) -> int:
+        return len(self.grid)
+
+    def text_of(self, i: int) -> str:
+        return " ".join(self.block.cells[i].text.split()) if i >= 0 else ""
+
+    def record(self, r: int) -> str:
+        """One row as "Column: value; Column: value" (a merged cell once)."""
+        out = []
+        for k, i in enumerate(self.grid[r]):
+            value = self.text_of(i)
+            if not value or (k > 0 and self.grid[r][k - 1] == i):
+                continue
+            out.append(f"{self.names[k]}: {value}" if self.names[k] else value)
+        return "; ".join(out)
+
+    def text(self, rows: range) -> str:
+        """The rows as embed text: the column names, then one record per row."""
+        names = [n for k, n in enumerate(self.names) if n and (k == 0 or n != self.names[k - 1])]
+        lines = [f"Columns: {' | '.join(names)}"] if names else []
+        lines += [rec for r in rows if (rec := self.record(r))]
+        return "\n".join(lines)
+
+    def row_groups(self) -> list[tuple[int, int]]:
+        """Data rows, joined where a cell spans several of them."""
+        cells = self.block.cells
+        groups, r = [], self.header_rows
+        while r < self.n_rows:
+            end, k = r, r
+            while k <= end:
+                end = max([end] + [cells[i].row + cells[i].row_span - 1 for i in self.grid[k] if i >= 0])
+                k += 1
+            groups.append((r, end))
+            r = end + 1
+        return groups
+
+    def _md_row(self, r: int) -> str:
+        return "| " + " | ".join(self.text_of(i).replace("|", "\\|") for i in self.grid[r]) + " |"
+
+    def _html_row(self, r: int, last: int) -> str:
+        out = []
+        for k, i in enumerate(self.grid[r]):
+            c = self.block.cells[i] if i >= 0 else None
+            if c is None or c.row != r or c.col != k:
+                continue
+            tag = "th" if c.is_column_header or c.is_row_header else "td"
+            spans = (f' rowspan="{span}"' if (span := min(c.row_span, last - r + 1)) > 1 else "") + (
+                f' colspan="{c.col_span}"' if c.col_span > 1 else ""
+            )
+            out.append(f"<{tag}{spans}>{html.escape(self.text_of(i))}</{tag}>")
+        return f"<tr>{''.join(out)}</tr>"
+
+    def parts(self, b: Block, limit: float) -> list[Piece]:
+        """Split between row groups into parts that fit the limit, each repeating the header rows, written in the
+        table's own format."""
+        markdown = b.table_format != "html"
+        sep = "| " + " | ".join("---" for _ in self.grid[0]) + " |"
+
+        def rows(first: int, last: int) -> list[str]:
+            return [self._md_row(r) if markdown else self._html_row(r, last) for r in range(first, last + 1)]
+
+        def render(lines: list[str]) -> str:
+            if markdown:
+                return "\n".join([lines[0], sep, *lines[1:]])
+            return f"<table>{''.join(lines)}</table>"
+
+        head = rows(0, self.header_rows - 1) if self.header_rows else []
+        packs: list[list[tuple[int, int]]] = []
+        for g in self.row_groups():
+            if packs and len(render(head + [ln for a, z in packs[-1] + [g] for ln in rows(a, z)])) <= limit:
+                packs[-1].append(g)
+            else:
+                packs.append([g])
+        out = []
+        for pack in packs:
+            first, last = pack[0][0], pack[-1][1]
+            md = render(head + [ln for a, z in pack for ln in rows(a, z)])
+            out.append(Piece(b, md, self.text(range(first, last + 1)), rows=(first, last)))
+        return out
+
+
+def _table_captions(body: list[Block]) -> dict[str, tuple[str, str]]:
+    """Table block id -> (caption block id, caption): an adjacent Text block on its page reading "Table 3 …"."""
+    out = {}
+    for k, b in enumerate(body):
+        if b.type != "Table":
+            continue
+        for j in (k - 1, k + 1):
+            if 0 <= j < len(body):
+                c = body[j]
+                if c.type == "Text" and c.bbox.page == b.bbox.page and _TABLE_CAPTION.match(c.content.strip()):
+                    out[b.id] = (c.id, " ".join(c.content.split()))
+                    break
+    return out
+
+
+def _table_rows(body: list[Block], paths: dict[str, list[str]], captions: dict[str, tuple[str, str]]) -> list[dict]:
+    out = []
+    for b in body:
+        table = _Table.of(b) if b.type == "Table" else None
+        if table is None:
+            continue
+        path = PATH_SEP.join(paths[b.id])
+        caption = captions[b.id][1] if b.id in captions else ""
+        title = caption or path
+        for r in range(table.header_rows, table.n_rows):
+            record = table.record(r)
+            if not record:
+                continue
+            content = f"{title} — {record}" if title else record
+            cells = [
+                CellRef(row=c.row, col=c.col, bbox=c.bbox)
+                for c in sorted(b.cells, key=lambda c: (c.row, c.col))
+                if c.row <= r < c.row + c.row_span
+            ]
+            out.append({
+                "content": content,
+                "embed": f"{path}\n{content}" if caption and path else content,
+                "block_ids": [b.id],
+                "pages": [b.bbox.page],
+                "cites": [Cite(id=b.id, type=b.type, page=b.bbox.page, bbox=b.bbox, rows=[r, r], cells=cells)],
+            })
+    return out
+
+
+# --- assembling a chunk ---------------------------------------------------------------------------------------------
+
+
+def _paths(body: list[Block]) -> dict[str, list[str]]:
+    """Each block's heading path: the Title and Section Headers it sits under (a header's own path excludes it)."""
+    stack: list[tuple[int, str]] = []
+    out = {}
+    for b in body:
+        if b.type in HEADERS:
+            level = 0 if b.type == "Title" else (b.level or 1)
+            while stack and stack[-1][0] >= level:
+                stack.pop()
+            out[b.id] = [t for _, t in stack]
+            stack.append((level, " ".join(b.content.split())))
+        else:
+            out[b.id] = [t for _, t in stack]
+    return out
+
+
+def _chunk(pieces: list[Piece], paths: dict[str, list[str]], captions: dict[str, tuple[str, str]]) -> dict:
+    body = [p for p in pieces if not p.furniture]
+    ids = list(dict.fromkeys(p.block.id for p in pieces))
+    texts = [PATH_SEP.join(paths[body[0].block.id])] if body else []
+    for p in body:
+        text = p.embed
+        caption = captions.get(p.block.id) if p.block.type == "Table" else None
+        if caption and caption[0] not in ids:  # a later part of a table, away from its caption
+            text = f"{caption[1]}\n{text}"
+        texts.append(text)
+
+    cites: dict[str, Cite] = {}
+    for p in body:
+        b, c = p.block, cites.get(p.block.id)
+        if c is None:
+            cites[b.id] = Cite(id=b.id, type=b.type, page=b.bbox.page, bbox=b.bbox, rows=list(p.rows) if p.rows else None)
+        elif p.rows and c.rows:
+            c.rows = [min(c.rows[0], p.rows[0]), max(c.rows[1], p.rows[1])]
+    return {
+        "content": SEP.join(p.md for p in body if p.md.strip()),
+        "embed": SEP.join(t for t in texts if t.strip()),
+        "block_ids": ids,
+        "pages": sorted({p.block.bbox.page for p in pieces}),
+        "cites": list(cites.values()),
+    }

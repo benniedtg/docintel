@@ -1,0 +1,294 @@
+import json
+import uuid
+from collections.abc import Iterator
+from datetime import datetime
+
+from pgvector.sqlalchemy import HALFVEC
+from sqlalchemy import (
+    DDL, BigInteger, Computed, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint,
+    create_engine, event, func, text,
+)
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship, sessionmaker
+
+from docintel.config import settings
+from docintel.schema import RetrievalConfig
+
+engine = create_engine(settings.database_url, pool_pre_ping=True)
+SessionLocal = sessionmaker(engine, expire_on_commit=False)
+
+
+def new_id(prefix: str) -> str:
+    return f"{prefix}_{uuid.uuid4().hex}"
+
+
+def get_session() -> Iterator[Session]:
+    with SessionLocal() as session:
+        yield session
+
+
+# json.dumps writes ": " (a bare ":1000" would read as a bind parameter in text()).
+_DEFAULT_RETRIEVAL = json.dumps(RetrievalConfig().model_dump())
+
+# Columns added to tables that already existed: (table, column, definition). create_all only creates missing
+# tables; Alembic replaces this before the first customer deploy (SPEC.md).
+_ADDED_COLUMNS = [
+    ("documents", "latest_parse_result_id",
+     "VARCHAR(40) CONSTRAINT fk_documents_latest_parse_result REFERENCES parse_results(id)"),
+    ("jobs", "budget_s", "DOUBLE PRECISION"),
+    ("jobs", "deadline_at", "TIMESTAMP WITH TIME ZONE"),
+    ("jobs", "writer_host", "VARCHAR(255)"),
+    ("jobs", "writer_pid", "INTEGER"),
+    ("jobs", "writer_started", "DOUBLE PRECISION"),
+    ("jobs", "writer_stopped_at", "TIMESTAMP WITH TIME ZONE"),
+    ("documents", "lifecycle", "VARCHAR(20) NOT NULL DEFAULT 'active'"),
+    ("documents", "deletion_requested_at", "TIMESTAMP WITH TIME ZONE"),
+    ("documents", "providers_used", "JSONB NOT NULL DEFAULT '[]'::jsonb"),
+    ("api_keys", "scopes", "JSONB NOT NULL DEFAULT '[]'::jsonb"),
+    ("parse_results", "phase", "VARCHAR(20) NOT NULL DEFAULT 'final'"),
+    ("documents", "retrieval", f"JSONB NOT NULL DEFAULT '{_DEFAULT_RETRIEVAL}'::jsonb"),
+]
+# Constraints dropped since their table was created: (table, name). An attempt now publishes a preliminary and
+# a final result, which share the attempt's job and storage prefix.
+_DROPPED_CONSTRAINTS = [
+    ("parse_results", "parse_results_job_id_key"),
+    ("parse_results", "parse_results_storage_prefix_key"),
+]
+# Indexes added to tables that already existed: (name, definition).
+_ADDED_INDEXES = [
+    ("uq_parse_results_job_phase", "CREATE UNIQUE INDEX uq_parse_results_job_phase ON parse_results (job_id, phase)"),
+]
+
+
+def init_db() -> None:
+    Base.metadata.create_all(engine)
+    # ALTER TABLE takes an exclusive lock even when the column exists, so only alter what is missing:
+    # otherwise any open transaction (a long read) would stall every process starting up.
+    with engine.connect() as conn:
+        present = {(table, column) for table, column in conn.execute(text(
+            "SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = current_schema()"
+        ))}
+        constraints = {(table, name) for table, name in conn.execute(text(
+            "SELECT conrelid::regclass::text, conname FROM pg_constraint "
+            "WHERE connamespace = current_schema()::regnamespace"
+        ))}
+        indexes = {name for (name,) in conn.execute(text(
+            "SELECT indexname FROM pg_indexes WHERE schemaname = current_schema()"
+        ))}
+    changes = [
+        *(f"ALTER TABLE {t} ADD COLUMN IF NOT EXISTS {c} {d}" for t, c, d in _ADDED_COLUMNS if (t, c) not in present),
+        *(f"ALTER TABLE {t} DROP CONSTRAINT {name}" for t, name in _DROPPED_CONSTRAINTS if (t, name) in constraints),
+        *(definition for name, definition in _ADDED_INDEXES if name not in indexes),
+    ]
+    if changes:
+        with engine.begin() as conn:
+            for change in changes:
+                conn.execute(text(change))
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+# pgvector (chunk embeddings). Created with the tables, so the test schema gets it too.
+event.listen(Base.metadata, "before_create", DDL("CREATE EXTENSION IF NOT EXISTS vector"))
+
+
+class Organization(Base):
+    __tablename__ = "organizations"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ApiKey(Base):
+    __tablename__ = "api_keys"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    prefix: Mapped[str] = mapped_column(String(16))
+    hash: Mapped[str] = mapped_column(String(64), unique=True)
+    # Extra permissions beyond reading and processing the org's documents, e.g. "documents:delete".
+    scopes: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Document(Base):
+    __tablename__ = "documents"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    filename: Mapped[str] = mapped_column(String(500))
+    content_type: Mapped[str] = mapped_column(String(100))
+    size_bytes: Mapped[int] = mapped_column(BigInteger)
+    sha256: Mapped[str] = mapped_column(String(64))
+    page_count: Mapped[int | None] = mapped_column(Integer)
+    # The newest published parse result. Results themselves never change; only this pointer moves.
+    latest_parse_result_id: Mapped[str | None] = mapped_column(
+        ForeignKey("parse_results.id", use_alter=True, name="fk_documents_latest_parse_result")
+    )
+    # active | deleting. A deleting document is invisible to every normal route and gets no new work.
+    lifecycle: Mapped[str] = mapped_column(String(20), default="active", server_default="active")
+    deletion_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Hosted model providers that received this document's content; their retention applies on deletion.
+    providers_used: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
+    # Indexing and search settings (schema.RetrievalConfig): which chunk set the index job builds and search uses.
+    retrieval: Mapped[dict] = mapped_column(
+        JSONB, default=lambda: RetrievalConfig().model_dump(),
+        server_default=text(f"'{_DEFAULT_RETRIEVAL}'::jsonb"),
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Job(Base):
+    __tablename__ = "jobs"
+    __table_args__ = (Index("ix_jobs_status_created", "status", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    document_id: Mapped[str] = mapped_column(ForeignKey("documents.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    # queued | running | succeeded | partial | failed | canceled
+    status: Mapped[str] = mapped_column(String(20), default="queued")
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    error_code: Mapped[str | None] = mapped_column(String(40))
+    error_message: Mapped[str | None] = mapped_column(Text)
+    stats: Mapped[dict | None] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # When processing first started; kept across attempts, so queue time is never counted.
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Processing budget, set once the page count is known; recovery attempts get what is left of it.
+    budget_s: Mapped[float | None] = mapped_column(Float)
+    deadline_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The process that writes the current attempt's artifacts, and when it was confirmed stopped. Deletion
+    # purges only after every writer stopped: an expired lease does not prove a process stopped writing.
+    writer_host: Mapped[str | None] = mapped_column(String(255))
+    writer_pid: Mapped[int | None] = mapped_column(Integer)
+    writer_started: Mapped[float | None] = mapped_column(Float)  # process start time (epoch s): pids get reused
+    writer_stopped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ParseResult(Base):
+    """One published parse: an immutable artifact under storage_prefix, written by the attempt that owned
+    the job. Citations name it by id; a re-parse adds a new row and moves Document.latest_parse_result_id.
+
+    An attempt may publish a "preliminary" result (text and layout, before table structure) and then its
+    "final" one. Both share the attempt's prefix (page images, normalized PDF); each has its own JSON file.
+    """
+
+    __tablename__ = "parse_results"
+    __table_args__ = (UniqueConstraint("job_id", "phase", name="uq_parse_results_job_phase"),)
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    document_id: Mapped[str] = mapped_column(ForeignKey("documents.id"), index=True)
+    job_id: Mapped[str] = mapped_column(ForeignKey("jobs.id"))
+    attempt: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(20))  # succeeded | partial
+    phase: Mapped[str] = mapped_column(String(20), default="final", server_default="final")  # preliminary | final
+    storage_prefix: Mapped[str] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    @property
+    def result_key(self) -> str:
+        return f"{self.storage_prefix}/{RESULT_FILES[self.phase]}"
+
+
+RESULT_FILES = {"preliminary": "preliminary.json", "final": "result.json"}
+
+
+EMBEDDING_DIMENSIONS = 1024
+
+
+class ChunkSet(Base):
+    """The index of one final parse result for one chunking setting and embedding model. Immutable, like the
+    result it comes from; a document's other settings or a re-parse get sets of their own."""
+
+    __tablename__ = "chunk_sets"
+    __table_args__ = (
+        UniqueConstraint("parse_result_id", "mode", "chunk_size", "embedding_model", name="uq_chunk_sets_setting"),
+    )
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    document_id: Mapped[str] = mapped_column(ForeignKey("documents.id"), index=True)
+    parse_result_id: Mapped[str] = mapped_column(ForeignKey("parse_results.id"))
+    mode: Mapped[str] = mapped_column(String(20))
+    chunk_size: Mapped[int] = mapped_column(Integer)
+    embedding_model: Mapped[str] = mapped_column(String(200))  # model id, with "@revision" when pinned
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    chunks: Mapped[list["ChunkRow"]] = relationship(lazy="raise")  # for inserting a new set; read with queries
+
+
+class ChunkRow(Base):
+    """One index entry (schema.ChunkOut): a chunk, or one table row. Exact vector distance within one chunk set,
+    so no approximate index until search spans documents."""
+
+    __tablename__ = "chunks"
+    __table_args__ = (Index("ix_chunks_tsv", "tsv", postgresql_using="gin"),)
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"))
+    chunk_set_id: Mapped[str] = mapped_column(ForeignKey("chunk_sets.id"), index=True)
+    ordinal: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(20))  # chunk | table_row (M2b: figure)
+    content: Mapped[str] = mapped_column(Text)
+    embed: Mapped[str] = mapped_column(Text)
+    block_ids: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    pages: Mapped[list[int]] = mapped_column(ARRAY(Integer))
+    cites: Mapped[list[dict]] = mapped_column(JSONB)  # ids and boxes to highlight; never text
+    tsv = mapped_column(TSVECTOR, Computed("to_tsvector('english', embed)", persisted=True))
+    embedding = mapped_column(HALFVEC(EMBEDDING_DIMENSIONS))
+
+
+class ModelServer(Base):
+    """The managed model server (docs/model-server.md), one row: the supervisor writes its state, the API records
+    demand, workers claim index jobs only while it is ready. No document content."""
+
+    __tablename__ = "model_servers"
+
+    id: Mapped[str] = mapped_column(String(20), primary_key=True)
+    # down | starting | ready | stopping | failed
+    state: Mapped[str] = mapped_column(String(20), default="down")
+    # While starting: creating_pod | booting | starting_models | checking
+    phase: Mapped[str | None] = mapped_column(String(30))
+    pod_id: Mapped[str | None] = mapped_column(String(40))
+    ssh_host: Mapped[str | None] = mapped_column(String(100))
+    ssh_port: Mapped[int | None] = mapped_column(Integer)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ready_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_start_s: Mapped[float | None] = mapped_column(Float)  # how long the last start took: the next one's ETA
+    # The last request that wanted the server: a search, retrieval turned on in Studio, a parse with retrieval on.
+    demand_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    error: Mapped[str | None] = mapped_column(Text)
+
+
+class Deletion(Base):
+    """A document deletion. It outlives the document, so it holds no content: ids, states, timestamps and
+    counts. No foreign keys, so removing the document's rows can never remove it."""
+
+    __tablename__ = "deletions"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    org_id: Mapped[str] = mapped_column(String(40), index=True)
+    document_id: Mapped[str] = mapped_column(String(40), unique=True)
+    actor_key_id: Mapped[str | None] = mapped_column(String(40))
+    # pending | running | awaiting_retention | completed | failed
+    status: Mapped[str] = mapped_column(String(30))
+    # access_revoked | stopping_writers | purging_objects | purging_database | waiting_for_retention | finished
+    stage: Mapped[str] = mapped_column(String(30))
+    requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    purged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # retention windows run from here
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    next_check_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    retained_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    error_code: Mapped[str | None] = mapped_column(String(40))
+    providers: Mapped[list[str]] = mapped_column(JSONB, default=list)  # copied from the document before it goes
+    objects_deleted: Mapped[int] = mapped_column(Integer, default=0)
+    content_rows_deleted: Mapped[int] = mapped_column(Integer, default=0)

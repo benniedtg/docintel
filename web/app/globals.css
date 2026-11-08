@@ -1,0 +1,18 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+/* The viewer's split (SplitPane). Not inherited: an inherited custom property changed on every pointer move
+   would restyle each of the thousands of elements in both panes (measured: ~190 ms vs ~25 ms per update). */
+@property --source-ratio {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 50;
+}

@@ -1,0 +1,72 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+/** "⋯" menu for one document. Its only action, for now, is permanent deletion. */
+const MENU_WIDTH = 192;
+
+export function DocumentActions({ label, onDelete }: { label: string; onDelete: () => void }) {
+  // Fixed position from the button's rect, so scrolling containers (the documents table) never clip the menu.
+  const [open, setOpen] = useState<{ top: number; left: number } | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setOpen(null);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    const onClick = (e: MouseEvent) => root.current && !root.current.contains(e.target as Node) && close();
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("mousedown", onClick);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("mousedown", onClick);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [open]);
+
+  return (
+    <div ref={root} className="relative inline-block text-left">
+      <button
+        type="button"
+        onClick={(e) => {
+          e.preventDefault(); // inside a link card: open the menu, don't follow the link
+          const r = e.currentTarget.getBoundingClientRect();
+          setOpen((v) => (v ? null : { top: r.bottom + 4, left: Math.max(8, r.right - MENU_WIDTH) }));
+        }}
+        aria-haspopup="menu"
+        aria-expanded={open !== null}
+        aria-label={`Actions for ${label}`}
+        className="grid size-7 place-items-center rounded text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+      >
+        <svg viewBox="0 0 16 16" className="size-4" fill="currentColor" aria-hidden>
+          <circle cx="3" cy="8" r="1.4" />
+          <circle cx="8" cy="8" r="1.4" />
+          <circle cx="13" cy="8" r="1.4" />
+        </svg>
+      </button>
+      {open && (
+        <div
+          role="menu"
+          style={{ position: "fixed", top: open.top, left: open.left, width: MENU_WIDTH }}
+          className="z-30 rounded-md border border-zinc-200 bg-white py-1 shadow-lg"
+        >
+          <button
+            type="button"
+            role="menuitem"
+            onClick={(e) => {
+              e.preventDefault();
+              setOpen(null);
+              onDelete();
+            }}
+            className="w-full px-3 py-1.5 text-left text-sm text-red-700 hover:bg-red-50"
+          >
+            Delete permanently
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

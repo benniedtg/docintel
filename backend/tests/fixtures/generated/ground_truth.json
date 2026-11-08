@@ -1,0 +1,3535 @@
+{
+ "digital.pdf": {
+  "pages": [
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "Northwind Logistics Annual Operations Report 2026",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.0645,
+       0.8482,
+       0.0855
+      ]
+     },
+     {
+      "text": "1. Executive Summary",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.117,
+       0.3432,
+       0.1322
+      ]
+     },
+     {
+      "text": "Northwind moved 18.4 million parcels this year, up 9 percent on 2025, while cutting the average cost per parcel by 4 percent. Growth came mainly from same-day metro delivery and from two new cross-dock facilities. On-time delivery reached 96.2 percent across all regions.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.147,
+       0.8796,
+       0.1947
+      ]
+     },
+     {
+      "text": "2. Regional Performance",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2084,
+       0.3667,
+       0.2236
+      ]
+     },
+     {
+      "text": "The northern and eastern regions led volume growth. Northern depots absorbed the new grocery contract without adding night shifts, and eastern routes were re-planned around the new ring road, saving roughly 11 minutes per route.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2385,
+       0.4762,
+       0.3391
+      ]
+     },
+     {
+      "text": "Southern and western regions grew more slowly. Driver shortages in the west delayed the launch of weekend collections until the third quarter, and the southern hub spent six weeks on a sorter upgrade that is now complete.",
+      "kind": "block",
+      "bbox": [
+       0.5196,
+       0.2385,
+       0.8819,
+       0.3214
+      ]
+     },
+     {
+      "text": "2.1 Key Initiatives",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.3542,
+       0.2754,
+       0.3677
+      ]
+     },
+     {
+      "text": "\u2022 Opened cross-dock facilities in Melbourne and Perth.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.3804,
+       0.5504,
+       0.3926
+      ]
+     },
+     {
+      "text": "\u2022 Rolled out route optimisation to all 412 metro vans.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4006,
+       0.5342,
+       0.4128
+      ]
+     },
+     {
+      "text": "\u2022 Cut damaged-parcel claims by 22 percent.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4208,
+       0.4703,
+       0.433
+      ]
+     },
+     {
+      "text": "Page 1 of 2",
+      "kind": "line",
+      "bbox": [
+       0.4624,
+       0.9413,
+       0.5376,
+       0.9518
+      ]
+     }
+    ]
+   },
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "3. Outlook",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.069,
+       0.2215,
+       0.0842
+      ]
+     },
+     {
+      "text": "For 2027 we expect volumes to grow between 6 and 8 percent. Capital spending will focus on electric vans for metro routes and on automating returns processing at the two largest hubs.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.0991,
+       0.8271,
+       0.129
+      ]
+     },
+     {
+      "text": "3.1 Risks",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.1441,
+       0.1991,
+       0.1576
+      ]
+     },
+     {
+      "text": "The main risks are fuel and electricity prices, continued driver shortages, and the renewal of the grocery contract, which accounts for 14 percent of revenue and expires in September.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.1728,
+       0.8424,
+       0.2027
+      ]
+     },
+     {
+      "text": "4. Conclusion",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2165,
+       0.2569,
+       0.2317
+      ]
+     },
+     {
+      "text": "The network is larger, faster and cheaper to run than a year ago. The priority for 2027 is to hold service levels while the fleet transition gets under way.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2465,
+       0.8395,
+       0.2765
+      ]
+     },
+     {
+      "text": "Page 2 of 2",
+      "kind": "line",
+      "bbox": [
+       0.4624,
+       0.9413,
+       0.5376,
+       0.9518
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "overprint.pdf": {
+  "pages": [
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "Northwind Logistics Annual Operations Report 2026",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.0645,
+       0.8482,
+       0.0855
+      ]
+     },
+     {
+      "text": "1. Executive Summary",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.117,
+       0.3432,
+       0.1322
+      ]
+     },
+     {
+      "text": "Northwind moved 18.4 million parcels this year, up 9 percent on 2025, while cutting the average cost per parcel by 4 percent. Growth came mainly from same-day metro delivery and from two new cross-dock facilities. On-time delivery reached 96.2 percent across all regions.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.147,
+       0.8796,
+       0.1947
+      ]
+     },
+     {
+      "text": "2. Regional Performance",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2084,
+       0.3667,
+       0.2236
+      ]
+     },
+     {
+      "text": "The northern and eastern regions led volume growth. Northern depots absorbed the new grocery contract without adding night shifts, and eastern routes were re-planned around the new ring road, saving roughly 11 minutes per route.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2385,
+       0.4762,
+       0.3391
+      ]
+     },
+     {
+      "text": "Southern and western regions grew more slowly. Driver shortages in the west delayed the launch of weekend collections until the third quarter, and the southern hub spent six weeks on a sorter upgrade that is now complete.",
+      "kind": "block",
+      "bbox": [
+       0.5196,
+       0.2385,
+       0.8819,
+       0.3214
+      ]
+     },
+     {
+      "text": "2.1 Key Initiatives",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.3542,
+       0.2754,
+       0.3677
+      ]
+     },
+     {
+      "text": "\u2022 Opened cross-dock facilities in Melbourne and Perth.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.3804,
+       0.5504,
+       0.3926
+      ]
+     },
+     {
+      "text": "\u2022 Rolled out route optimisation to all 412 metro vans.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4006,
+       0.5342,
+       0.4128
+      ]
+     },
+     {
+      "text": "\u2022 Cut damaged-parcel claims by 22 percent.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4208,
+       0.4703,
+       0.433
+      ]
+     },
+     {
+      "text": "Page 1 of 2",
+      "kind": "line",
+      "bbox": [
+       0.4624,
+       0.9413,
+       0.5376,
+       0.9518
+      ]
+     }
+    ]
+   },
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "3. Outlook",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.069,
+       0.2215,
+       0.0842
+      ]
+     },
+     {
+      "text": "For 2027 we expect volumes to grow between 6 and 8 percent. Capital spending will focus on electric vans for metro routes and on automating returns processing at the two largest hubs.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.0991,
+       0.8271,
+       0.129
+      ]
+     },
+     {
+      "text": "3.1 Risks",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.1441,
+       0.1991,
+       0.1576
+      ]
+     },
+     {
+      "text": "The main risks are fuel and electricity prices, continued driver shortages, and the renewal of the grocery contract, which accounts for 14 percent of revenue and expires in September.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.1728,
+       0.8424,
+       0.2027
+      ]
+     },
+     {
+      "text": "4. Conclusion",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2165,
+       0.2569,
+       0.2317
+      ]
+     },
+     {
+      "text": "The network is larger, faster and cheaper to run than a year ago. The priority for 2027 is to hold service levels while the fleet transition gets under way.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2465,
+       0.8395,
+       0.2765
+      ]
+     },
+     {
+      "text": "Page 2 of 2",
+      "kind": "line",
+      "bbox": [
+       0.4624,
+       0.9413,
+       0.5376,
+       0.9518
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "scanned.pdf": {
+  "all_text_source": "ocr",
+  "pages": [
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "Northwind Logistics Annual Operations Report 2026",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.0645,
+       0.8482,
+       0.0855
+      ]
+     },
+     {
+      "text": "1. Executive Summary",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.117,
+       0.3432,
+       0.1322
+      ]
+     },
+     {
+      "text": "Northwind moved 18.4 million parcels this year, up 9 percent on 2025, while cutting the average cost per parcel by 4 percent. Growth came mainly from same-day metro delivery and from two new cross-dock facilities. On-time delivery reached 96.2 percent across all regions.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.147,
+       0.8796,
+       0.1947
+      ]
+     },
+     {
+      "text": "2. Regional Performance",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2084,
+       0.3667,
+       0.2236
+      ]
+     },
+     {
+      "text": "The northern and eastern regions led volume growth. Northern depots absorbed the new grocery contract without adding night shifts, and eastern routes were re-planned around the new ring road, saving roughly 11 minutes per route.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2385,
+       0.4762,
+       0.3391
+      ]
+     },
+     {
+      "text": "Southern and western regions grew more slowly. Driver shortages in the west delayed the launch of weekend collections until the third quarter, and the southern hub spent six weeks on a sorter upgrade that is now complete.",
+      "kind": "block",
+      "bbox": [
+       0.5196,
+       0.2385,
+       0.8819,
+       0.3214
+      ]
+     },
+     {
+      "text": "2.1 Key Initiatives",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.3542,
+       0.2754,
+       0.3677
+      ]
+     },
+     {
+      "text": "\u2022 Opened cross-dock facilities in Melbourne and Perth.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.3804,
+       0.5504,
+       0.3926
+      ]
+     },
+     {
+      "text": "\u2022 Rolled out route optimisation to all 412 metro vans.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4006,
+       0.5342,
+       0.4128
+      ]
+     },
+     {
+      "text": "\u2022 Cut damaged-parcel claims by 22 percent.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4208,
+       0.4703,
+       0.433
+      ]
+     },
+     {
+      "text": "Page 1 of 2",
+      "kind": "line",
+      "bbox": [
+       0.4624,
+       0.9413,
+       0.5376,
+       0.9518
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "scanned.png": {
+  "all_text_source": "ocr",
+  "pages": [
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "Northwind Logistics Annual Operations Report 2026",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.0645,
+       0.8482,
+       0.0855
+      ]
+     },
+     {
+      "text": "1. Executive Summary",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.117,
+       0.3432,
+       0.1322
+      ]
+     },
+     {
+      "text": "Northwind moved 18.4 million parcels this year, up 9 percent on 2025, while cutting the average cost per parcel by 4 percent. Growth came mainly from same-day metro delivery and from two new cross-dock facilities. On-time delivery reached 96.2 percent across all regions.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.147,
+       0.8796,
+       0.1947
+      ]
+     },
+     {
+      "text": "2. Regional Performance",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2084,
+       0.3667,
+       0.2236
+      ]
+     },
+     {
+      "text": "The northern and eastern regions led volume growth. Northern depots absorbed the new grocery contract without adding night shifts, and eastern routes were re-planned around the new ring road, saving roughly 11 minutes per route.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2385,
+       0.4762,
+       0.3391
+      ]
+     },
+     {
+      "text": "Southern and western regions grew more slowly. Driver shortages in the west delayed the launch of weekend collections until the third quarter, and the southern hub spent six weeks on a sorter upgrade that is now complete.",
+      "kind": "block",
+      "bbox": [
+       0.5196,
+       0.2385,
+       0.8819,
+       0.3214
+      ]
+     },
+     {
+      "text": "2.1 Key Initiatives",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.3542,
+       0.2754,
+       0.3677
+      ]
+     },
+     {
+      "text": "\u2022 Opened cross-dock facilities in Melbourne and Perth.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.3804,
+       0.5504,
+       0.3926
+      ]
+     },
+     {
+      "text": "\u2022 Rolled out route optimisation to all 412 metro vans.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4006,
+       0.5342,
+       0.4128
+      ]
+     },
+     {
+      "text": "\u2022 Cut damaged-parcel claims by 22 percent.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4208,
+       0.4703,
+       0.433
+      ]
+     },
+     {
+      "text": "Page 1 of 2",
+      "kind": "line",
+      "bbox": [
+       0.4624,
+       0.9413,
+       0.5376,
+       0.9518
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "scanned.jpg": {
+  "all_text_source": "ocr",
+  "pages": [
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "Northwind Logistics Annual Operations Report 2026",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.0645,
+       0.8482,
+       0.0855
+      ]
+     },
+     {
+      "text": "1. Executive Summary",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.117,
+       0.3432,
+       0.1322
+      ]
+     },
+     {
+      "text": "Northwind moved 18.4 million parcels this year, up 9 percent on 2025, while cutting the average cost per parcel by 4 percent. Growth came mainly from same-day metro delivery and from two new cross-dock facilities. On-time delivery reached 96.2 percent across all regions.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.147,
+       0.8796,
+       0.1947
+      ]
+     },
+     {
+      "text": "2. Regional Performance",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2084,
+       0.3667,
+       0.2236
+      ]
+     },
+     {
+      "text": "The northern and eastern regions led volume growth. Northern depots absorbed the new grocery contract without adding night shifts, and eastern routes were re-planned around the new ring road, saving roughly 11 minutes per route.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2385,
+       0.4762,
+       0.3391
+      ]
+     },
+     {
+      "text": "Southern and western regions grew more slowly. Driver shortages in the west delayed the launch of weekend collections until the third quarter, and the southern hub spent six weeks on a sorter upgrade that is now complete.",
+      "kind": "block",
+      "bbox": [
+       0.5196,
+       0.2385,
+       0.8819,
+       0.3214
+      ]
+     },
+     {
+      "text": "2.1 Key Initiatives",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.3542,
+       0.2754,
+       0.3677
+      ]
+     },
+     {
+      "text": "\u2022 Opened cross-dock facilities in Melbourne and Perth.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.3804,
+       0.5504,
+       0.3926
+      ]
+     },
+     {
+      "text": "\u2022 Rolled out route optimisation to all 412 metro vans.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4006,
+       0.5342,
+       0.4128
+      ]
+     },
+     {
+      "text": "\u2022 Cut damaged-parcel claims by 22 percent.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4208,
+       0.4703,
+       0.433
+      ]
+     },
+     {
+      "text": "Page 1 of 2",
+      "kind": "line",
+      "bbox": [
+       0.4624,
+       0.9413,
+       0.5376,
+       0.9518
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "scanned.tiff": {
+  "all_text_source": "ocr",
+  "pages": [
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "Northwind Logistics Annual Operations Report 2026",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.0645,
+       0.8482,
+       0.0855
+      ]
+     },
+     {
+      "text": "1. Executive Summary",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.117,
+       0.3432,
+       0.1322
+      ]
+     },
+     {
+      "text": "Northwind moved 18.4 million parcels this year, up 9 percent on 2025, while cutting the average cost per parcel by 4 percent. Growth came mainly from same-day metro delivery and from two new cross-dock facilities. On-time delivery reached 96.2 percent across all regions.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.147,
+       0.8796,
+       0.1947
+      ]
+     },
+     {
+      "text": "2. Regional Performance",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2084,
+       0.3667,
+       0.2236
+      ]
+     },
+     {
+      "text": "The northern and eastern regions led volume growth. Northern depots absorbed the new grocery contract without adding night shifts, and eastern routes were re-planned around the new ring road, saving roughly 11 minutes per route.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2385,
+       0.4762,
+       0.3391
+      ]
+     },
+     {
+      "text": "Southern and western regions grew more slowly. Driver shortages in the west delayed the launch of weekend collections until the third quarter, and the southern hub spent six weeks on a sorter upgrade that is now complete.",
+      "kind": "block",
+      "bbox": [
+       0.5196,
+       0.2385,
+       0.8819,
+       0.3214
+      ]
+     },
+     {
+      "text": "2.1 Key Initiatives",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.3542,
+       0.2754,
+       0.3677
+      ]
+     },
+     {
+      "text": "\u2022 Opened cross-dock facilities in Melbourne and Perth.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.3804,
+       0.5504,
+       0.3926
+      ]
+     },
+     {
+      "text": "\u2022 Rolled out route optimisation to all 412 metro vans.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4006,
+       0.5342,
+       0.4128
+      ]
+     },
+     {
+      "text": "\u2022 Cut damaged-parcel claims by 22 percent.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4208,
+       0.4703,
+       0.433
+      ]
+     },
+     {
+      "text": "Page 1 of 2",
+      "kind": "line",
+      "bbox": [
+       0.4624,
+       0.9413,
+       0.5376,
+       0.9518
+      ]
+     }
+    ]
+   },
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "3. Outlook",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.069,
+       0.2215,
+       0.0842
+      ]
+     },
+     {
+      "text": "For 2027 we expect volumes to grow between 6 and 8 percent. Capital spending will focus on electric vans for metro routes and on automating returns processing at the two largest hubs.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.0991,
+       0.8271,
+       0.129
+      ]
+     },
+     {
+      "text": "3.1 Risks",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.1441,
+       0.1991,
+       0.1576
+      ]
+     },
+     {
+      "text": "The main risks are fuel and electricity prices, continued driver shortages, and the renewal of the grocery contract, which accounts for 14 percent of revenue and expires in September.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.1728,
+       0.8424,
+       0.2027
+      ]
+     },
+     {
+      "text": "4. Conclusion",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2165,
+       0.2569,
+       0.2317
+      ]
+     },
+     {
+      "text": "The network is larger, faster and cheaper to run than a year ago. The priority for 2027 is to hold service levels while the fleet transition gets under way.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2465,
+       0.8395,
+       0.2765
+      ]
+     },
+     {
+      "text": "Page 2 of 2",
+      "kind": "line",
+      "bbox": [
+       0.4624,
+       0.9413,
+       0.5376,
+       0.9518
+      ]
+     }
+    ]
+   },
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "Northwind Logistics Annual Operations Report 2026",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.0645,
+       0.8482,
+       0.0855
+      ]
+     },
+     {
+      "text": "1. Executive Summary",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.117,
+       0.3432,
+       0.1322
+      ]
+     },
+     {
+      "text": "Northwind moved 18.4 million parcels this year, up 9 percent on 2025, while cutting the average cost per parcel by 4 percent. Growth came mainly from same-day metro delivery and from two new cross-dock facilities. On-time delivery reached 96.2 percent across all regions.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.147,
+       0.8796,
+       0.1947
+      ]
+     },
+     {
+      "text": "2. Regional Performance",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2084,
+       0.3667,
+       0.2236
+      ]
+     },
+     {
+      "text": "The northern and eastern regions led volume growth. Northern depots absorbed the new grocery contract without adding night shifts, and eastern routes were re-planned around the new ring road, saving roughly 11 minutes per route.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2385,
+       0.4762,
+       0.3391
+      ]
+     },
+     {
+      "text": "Southern and western regions grew more slowly. Driver shortages in the west delayed the launch of weekend collections until the third quarter, and the southern hub spent six weeks on a sorter upgrade that is now complete.",
+      "kind": "block",
+      "bbox": [
+       0.5196,
+       0.2385,
+       0.8819,
+       0.3214
+      ]
+     },
+     {
+      "text": "2.1 Key Initiatives",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.3542,
+       0.2754,
+       0.3677
+      ]
+     },
+     {
+      "text": "\u2022 Opened cross-dock facilities in Melbourne and Perth.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.3804,
+       0.5504,
+       0.3926
+      ]
+     },
+     {
+      "text": "\u2022 Rolled out route optimisation to all 412 metro vans.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4006,
+       0.5342,
+       0.4128
+      ]
+     },
+     {
+      "text": "\u2022 Cut damaged-parcel claims by 22 percent.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4208,
+       0.4703,
+       0.433
+      ]
+     },
+     {
+      "text": "Page 1 of 2",
+      "kind": "line",
+      "bbox": [
+       0.4624,
+       0.9413,
+       0.5376,
+       0.9518
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "mixed.pdf": {
+  "pages": [
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "Northwind Logistics Annual Operations Report 2026",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.0645,
+       0.8482,
+       0.0855
+      ]
+     },
+     {
+      "text": "1. Executive Summary",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.117,
+       0.3432,
+       0.1322
+      ]
+     },
+     {
+      "text": "Northwind moved 18.4 million parcels this year, up 9 percent on 2025, while cutting the average cost per parcel by 4 percent. Growth came mainly from same-day metro delivery and from two new cross-dock facilities. On-time delivery reached 96.2 percent across all regions.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.147,
+       0.8796,
+       0.1947
+      ]
+     },
+     {
+      "text": "2. Regional Performance",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2084,
+       0.3667,
+       0.2236
+      ]
+     },
+     {
+      "text": "The northern and eastern regions led volume growth. Northern depots absorbed the new grocery contract without adding night shifts, and eastern routes were re-planned around the new ring road, saving roughly 11 minutes per route.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2385,
+       0.4762,
+       0.3391
+      ]
+     },
+     {
+      "text": "Southern and western regions grew more slowly. Driver shortages in the west delayed the launch of weekend collections until the third quarter, and the southern hub spent six weeks on a sorter upgrade that is now complete.",
+      "kind": "block",
+      "bbox": [
+       0.5196,
+       0.2385,
+       0.8819,
+       0.3214
+      ]
+     },
+     {
+      "text": "2.1 Key Initiatives",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.3542,
+       0.2754,
+       0.3677
+      ]
+     },
+     {
+      "text": "\u2022 Opened cross-dock facilities in Melbourne and Perth.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.3804,
+       0.5504,
+       0.3926
+      ]
+     },
+     {
+      "text": "\u2022 Rolled out route optimisation to all 412 metro vans.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4006,
+       0.5342,
+       0.4128
+      ]
+     },
+     {
+      "text": "\u2022 Cut damaged-parcel claims by 22 percent.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4208,
+       0.4703,
+       0.433
+      ]
+     },
+     {
+      "text": "Page 1 of 2",
+      "kind": "line",
+      "bbox": [
+       0.4624,
+       0.9413,
+       0.5376,
+       0.9518
+      ]
+     }
+    ]
+   },
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "3. Outlook",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.069,
+       0.2215,
+       0.0842
+      ]
+     },
+     {
+      "text": "For 2027 we expect volumes to grow between 6 and 8 percent. Capital spending will focus on electric vans for metro routes and on automating returns processing at the two largest hubs.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.0991,
+       0.8271,
+       0.129
+      ]
+     },
+     {
+      "text": "3.1 Risks",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.1441,
+       0.1991,
+       0.1576
+      ]
+     },
+     {
+      "text": "The main risks are fuel and electricity prices, continued driver shortages, and the renewal of the grocery contract, which accounts for 14 percent of revenue and expires in September.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.1728,
+       0.8424,
+       0.2027
+      ]
+     },
+     {
+      "text": "4. Conclusion",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2165,
+       0.2569,
+       0.2317
+      ]
+     },
+     {
+      "text": "The network is larger, faster and cheaper to run than a year ago. The priority for 2027 is to hold service levels while the fleet transition gets under way.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2465,
+       0.8395,
+       0.2765
+      ]
+     },
+     {
+      "text": "Page 2 of 2",
+      "kind": "line",
+      "bbox": [
+       0.4624,
+       0.9413,
+       0.5376,
+       0.9518
+      ]
+     }
+    ]
+   },
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "5. Approval",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.069,
+       0.2333,
+       0.0842
+      ]
+     },
+     {
+      "text": "The network is larger, faster and cheaper to run than a year ago. The priority for 2027 is to hold service levels while the fleet transition gets under way.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.0991,
+       0.8395,
+       0.129
+      ]
+     },
+     {
+      "text": "APPROVED FOR RELEASE Signed: J. Smith, Operations Director",
+      "kind": "region",
+      "bbox": [
+       0.1176,
+       0.2303,
+       0.6078,
+       0.3439
+      ]
+     }
+    ]
+   }
+  ],
+  "text_source": [
+   "native",
+   "ocr",
+   "mixed"
+  ]
+ },
+ "rotated.pdf": {
+  "pages": [
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "Northwind Logistics Annual Operations Report 2026",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.0645,
+       0.8482,
+       0.0855
+      ]
+     },
+     {
+      "text": "1. Executive Summary",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.117,
+       0.3432,
+       0.1322
+      ]
+     },
+     {
+      "text": "Northwind moved 18.4 million parcels this year, up 9 percent on 2025, while cutting the average cost per parcel by 4 percent. Growth came mainly from same-day metro delivery and from two new cross-dock facilities. On-time delivery reached 96.2 percent across all regions.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.147,
+       0.8796,
+       0.1947
+      ]
+     },
+     {
+      "text": "2. Regional Performance",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2084,
+       0.3667,
+       0.2236
+      ]
+     },
+     {
+      "text": "The northern and eastern regions led volume growth. Northern depots absorbed the new grocery contract without adding night shifts, and eastern routes were re-planned around the new ring road, saving roughly 11 minutes per route.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2385,
+       0.4762,
+       0.3391
+      ]
+     },
+     {
+      "text": "Southern and western regions grew more slowly. Driver shortages in the west delayed the launch of weekend collections until the third quarter, and the southern hub spent six weeks on a sorter upgrade that is now complete.",
+      "kind": "block",
+      "bbox": [
+       0.5196,
+       0.2385,
+       0.8819,
+       0.3214
+      ]
+     },
+     {
+      "text": "2.1 Key Initiatives",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.3542,
+       0.2754,
+       0.3677
+      ]
+     },
+     {
+      "text": "\u2022 Opened cross-dock facilities in Melbourne and Perth.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.3804,
+       0.5504,
+       0.3926
+      ]
+     },
+     {
+      "text": "\u2022 Rolled out route optimisation to all 412 metro vans.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4006,
+       0.5342,
+       0.4128
+      ]
+     },
+     {
+      "text": "\u2022 Cut damaged-parcel claims by 22 percent.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4208,
+       0.4703,
+       0.433
+      ]
+     },
+     {
+      "text": "Page 1 of 2",
+      "kind": "line",
+      "bbox": [
+       0.4624,
+       0.9413,
+       0.5376,
+       0.9518
+      ]
+     }
+    ]
+   },
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "Northwind Logistics Annual Operations Report 2026",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.0645,
+       0.8482,
+       0.0855
+      ]
+     },
+     {
+      "text": "1. Executive Summary",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.117,
+       0.3432,
+       0.1322
+      ]
+     },
+     {
+      "text": "Northwind moved 18.4 million parcels this year, up 9 percent on 2025, while cutting the average cost per parcel by 4 percent. Growth came mainly from same-day metro delivery and from two new cross-dock facilities. On-time delivery reached 96.2 percent across all regions.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.147,
+       0.8796,
+       0.1947
+      ]
+     },
+     {
+      "text": "2. Regional Performance",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2084,
+       0.3667,
+       0.2236
+      ]
+     },
+     {
+      "text": "The northern and eastern regions led volume growth. Northern depots absorbed the new grocery contract without adding night shifts, and eastern routes were re-planned around the new ring road, saving roughly 11 minutes per route.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2385,
+       0.4762,
+       0.3391
+      ]
+     },
+     {
+      "text": "Southern and western regions grew more slowly. Driver shortages in the west delayed the launch of weekend collections until the third quarter, and the southern hub spent six weeks on a sorter upgrade that is now complete.",
+      "kind": "block",
+      "bbox": [
+       0.5196,
+       0.2385,
+       0.8819,
+       0.3214
+      ]
+     },
+     {
+      "text": "2.1 Key Initiatives",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.3542,
+       0.2754,
+       0.3677
+      ]
+     },
+     {
+      "text": "\u2022 Opened cross-dock facilities in Melbourne and Perth.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.3804,
+       0.5504,
+       0.3926
+      ]
+     },
+     {
+      "text": "\u2022 Rolled out route optimisation to all 412 metro vans.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4006,
+       0.5342,
+       0.4128
+      ]
+     },
+     {
+      "text": "\u2022 Cut damaged-parcel claims by 22 percent.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4208,
+       0.4703,
+       0.433
+      ]
+     },
+     {
+      "text": "Page 1 of 2",
+      "kind": "line",
+      "bbox": [
+       0.4624,
+       0.9413,
+       0.5376,
+       0.9518
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "sideways.pdf": {
+  "pages": [
+   {
+    "rotation": 90,
+    "boxes": [
+     {
+      "text": "Northwind Logistics Annual Operations Report 2026",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.0645,
+       0.8482,
+       0.0855
+      ]
+     },
+     {
+      "text": "1. Executive Summary",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.117,
+       0.3432,
+       0.1322
+      ]
+     },
+     {
+      "text": "Northwind moved 18.4 million parcels this year, up 9 percent on 2025, while cutting the average cost per parcel by 4 percent. Growth came mainly from same-day metro delivery and from two new cross-dock facilities. On-time delivery reached 96.2 percent across all regions.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.147,
+       0.8796,
+       0.1947
+      ]
+     },
+     {
+      "text": "2. Regional Performance",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2084,
+       0.3667,
+       0.2236
+      ]
+     },
+     {
+      "text": "The northern and eastern regions led volume growth. Northern depots absorbed the new grocery contract without adding night shifts, and eastern routes were re-planned around the new ring road, saving roughly 11 minutes per route.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2385,
+       0.4762,
+       0.3391
+      ]
+     },
+     {
+      "text": "Southern and western regions grew more slowly. Driver shortages in the west delayed the launch of weekend collections until the third quarter, and the southern hub spent six weeks on a sorter upgrade that is now complete.",
+      "kind": "block",
+      "bbox": [
+       0.5196,
+       0.2385,
+       0.8819,
+       0.3214
+      ]
+     },
+     {
+      "text": "2.1 Key Initiatives",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.3542,
+       0.2754,
+       0.3677
+      ]
+     },
+     {
+      "text": "\u2022 Opened cross-dock facilities in Melbourne and Perth.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.3804,
+       0.5504,
+       0.3926
+      ]
+     },
+     {
+      "text": "\u2022 Rolled out route optimisation to all 412 metro vans.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4006,
+       0.5342,
+       0.4128
+      ]
+     },
+     {
+      "text": "\u2022 Cut damaged-parcel claims by 22 percent.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4208,
+       0.4703,
+       0.433
+      ]
+     },
+     {
+      "text": "Page 1 of 2",
+      "kind": "line",
+      "bbox": [
+       0.4624,
+       0.9413,
+       0.5376,
+       0.9518
+      ]
+     }
+    ]
+   },
+   {
+    "rotation": 270,
+    "boxes": [
+     {
+      "text": "Northwind Logistics Annual Operations Report 2026",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.0645,
+       0.8482,
+       0.0855
+      ]
+     },
+     {
+      "text": "1. Executive Summary",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.117,
+       0.3432,
+       0.1322
+      ]
+     },
+     {
+      "text": "Northwind moved 18.4 million parcels this year, up 9 percent on 2025, while cutting the average cost per parcel by 4 percent. Growth came mainly from same-day metro delivery and from two new cross-dock facilities. On-time delivery reached 96.2 percent across all regions.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.147,
+       0.8796,
+       0.1947
+      ]
+     },
+     {
+      "text": "2. Regional Performance",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2084,
+       0.3667,
+       0.2236
+      ]
+     },
+     {
+      "text": "The northern and eastern regions led volume growth. Northern depots absorbed the new grocery contract without adding night shifts, and eastern routes were re-planned around the new ring road, saving roughly 11 minutes per route.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2385,
+       0.4762,
+       0.3391
+      ]
+     },
+     {
+      "text": "Southern and western regions grew more slowly. Driver shortages in the west delayed the launch of weekend collections until the third quarter, and the southern hub spent six weeks on a sorter upgrade that is now complete.",
+      "kind": "block",
+      "bbox": [
+       0.5196,
+       0.2385,
+       0.8819,
+       0.3214
+      ]
+     },
+     {
+      "text": "2.1 Key Initiatives",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.3542,
+       0.2754,
+       0.3677
+      ]
+     },
+     {
+      "text": "\u2022 Opened cross-dock facilities in Melbourne and Perth.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.3804,
+       0.5504,
+       0.3926
+      ]
+     },
+     {
+      "text": "\u2022 Rolled out route optimisation to all 412 metro vans.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4006,
+       0.5342,
+       0.4128
+      ]
+     },
+     {
+      "text": "\u2022 Cut damaged-parcel claims by 22 percent.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4208,
+       0.4703,
+       0.433
+      ]
+     },
+     {
+      "text": "Page 1 of 2",
+      "kind": "line",
+      "bbox": [
+       0.4624,
+       0.9413,
+       0.5376,
+       0.9518
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "rotated_scans.pdf": {
+  "pages": [
+   {
+    "rotation": 90,
+    "boxes": [
+     {
+      "text": "Northwind Logistics Annual Operations Report 2026",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.0645,
+       0.8482,
+       0.0855
+      ]
+     },
+     {
+      "text": "1. Executive Summary",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.117,
+       0.3432,
+       0.1322
+      ]
+     },
+     {
+      "text": "Northwind moved 18.4 million parcels this year, up 9 percent on 2025, while cutting the average cost per parcel by 4 percent. Growth came mainly from same-day metro delivery and from two new cross-dock facilities. On-time delivery reached 96.2 percent across all regions.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.147,
+       0.8796,
+       0.1947
+      ]
+     },
+     {
+      "text": "2. Regional Performance",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2084,
+       0.3667,
+       0.2236
+      ]
+     },
+     {
+      "text": "The northern and eastern regions led volume growth. Northern depots absorbed the new grocery contract without adding night shifts, and eastern routes were re-planned around the new ring road, saving roughly 11 minutes per route.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2385,
+       0.4762,
+       0.3391
+      ]
+     },
+     {
+      "text": "Southern and western regions grew more slowly. Driver shortages in the west delayed the launch of weekend collections until the third quarter, and the southern hub spent six weeks on a sorter upgrade that is now complete.",
+      "kind": "block",
+      "bbox": [
+       0.5196,
+       0.2385,
+       0.8819,
+       0.3214
+      ]
+     },
+     {
+      "text": "2.1 Key Initiatives",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.3542,
+       0.2754,
+       0.3677
+      ]
+     },
+     {
+      "text": "\u2022 Opened cross-dock facilities in Melbourne and Perth.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.3804,
+       0.5504,
+       0.3926
+      ]
+     },
+     {
+      "text": "\u2022 Rolled out route optimisation to all 412 metro vans.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4006,
+       0.5342,
+       0.4128
+      ]
+     },
+     {
+      "text": "\u2022 Cut damaged-parcel claims by 22 percent.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4208,
+       0.4703,
+       0.433
+      ]
+     },
+     {
+      "text": "Page 1 of 2",
+      "kind": "line",
+      "bbox": [
+       0.4624,
+       0.9413,
+       0.5376,
+       0.9518
+      ]
+     }
+    ]
+   },
+   {
+    "rotation": 180,
+    "boxes": [
+     {
+      "text": "Northwind Logistics Annual Operations Report 2026",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.0645,
+       0.8482,
+       0.0855
+      ]
+     },
+     {
+      "text": "1. Executive Summary",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.117,
+       0.3432,
+       0.1322
+      ]
+     },
+     {
+      "text": "Northwind moved 18.4 million parcels this year, up 9 percent on 2025, while cutting the average cost per parcel by 4 percent. Growth came mainly from same-day metro delivery and from two new cross-dock facilities. On-time delivery reached 96.2 percent across all regions.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.147,
+       0.8796,
+       0.1947
+      ]
+     },
+     {
+      "text": "2. Regional Performance",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2084,
+       0.3667,
+       0.2236
+      ]
+     },
+     {
+      "text": "The northern and eastern regions led volume growth. Northern depots absorbed the new grocery contract without adding night shifts, and eastern routes were re-planned around the new ring road, saving roughly 11 minutes per route.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2385,
+       0.4762,
+       0.3391
+      ]
+     },
+     {
+      "text": "Southern and western regions grew more slowly. Driver shortages in the west delayed the launch of weekend collections until the third quarter, and the southern hub spent six weeks on a sorter upgrade that is now complete.",
+      "kind": "block",
+      "bbox": [
+       0.5196,
+       0.2385,
+       0.8819,
+       0.3214
+      ]
+     },
+     {
+      "text": "2.1 Key Initiatives",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.3542,
+       0.2754,
+       0.3677
+      ]
+     },
+     {
+      "text": "\u2022 Opened cross-dock facilities in Melbourne and Perth.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.3804,
+       0.5504,
+       0.3926
+      ]
+     },
+     {
+      "text": "\u2022 Rolled out route optimisation to all 412 metro vans.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4006,
+       0.5342,
+       0.4128
+      ]
+     },
+     {
+      "text": "\u2022 Cut damaged-parcel claims by 22 percent.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4208,
+       0.4703,
+       0.433
+      ]
+     },
+     {
+      "text": "Page 1 of 2",
+      "kind": "line",
+      "bbox": [
+       0.4624,
+       0.9413,
+       0.5376,
+       0.9518
+      ]
+     }
+    ]
+   },
+   {
+    "rotation": 270,
+    "boxes": [
+     {
+      "text": "Northwind Logistics Annual Operations Report 2026",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.0645,
+       0.8482,
+       0.0855
+      ]
+     },
+     {
+      "text": "1. Executive Summary",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.117,
+       0.3432,
+       0.1322
+      ]
+     },
+     {
+      "text": "Northwind moved 18.4 million parcels this year, up 9 percent on 2025, while cutting the average cost per parcel by 4 percent. Growth came mainly from same-day metro delivery and from two new cross-dock facilities. On-time delivery reached 96.2 percent across all regions.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.147,
+       0.8796,
+       0.1947
+      ]
+     },
+     {
+      "text": "2. Regional Performance",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2084,
+       0.3667,
+       0.2236
+      ]
+     },
+     {
+      "text": "The northern and eastern regions led volume growth. Northern depots absorbed the new grocery contract without adding night shifts, and eastern routes were re-planned around the new ring road, saving roughly 11 minutes per route.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2385,
+       0.4762,
+       0.3391
+      ]
+     },
+     {
+      "text": "Southern and western regions grew more slowly. Driver shortages in the west delayed the launch of weekend collections until the third quarter, and the southern hub spent six weeks on a sorter upgrade that is now complete.",
+      "kind": "block",
+      "bbox": [
+       0.5196,
+       0.2385,
+       0.8819,
+       0.3214
+      ]
+     },
+     {
+      "text": "2.1 Key Initiatives",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.3542,
+       0.2754,
+       0.3677
+      ]
+     },
+     {
+      "text": "\u2022 Opened cross-dock facilities in Melbourne and Perth.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.3804,
+       0.5504,
+       0.3926
+      ]
+     },
+     {
+      "text": "\u2022 Rolled out route optimisation to all 412 metro vans.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4006,
+       0.5342,
+       0.4128
+      ]
+     },
+     {
+      "text": "\u2022 Cut damaged-parcel claims by 22 percent.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4208,
+       0.4703,
+       0.433
+      ]
+     },
+     {
+      "text": "Page 1 of 2",
+      "kind": "line",
+      "bbox": [
+       0.4624,
+       0.9413,
+       0.5376,
+       0.9518
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "skewed.pdf": {
+  "pages": [
+   {
+    "rotation": 0,
+    "boxes": []
+   }
+  ],
+  "contains": [
+   "Executive Summary",
+   "Regional Performance"
+  ]
+ },
+ "tables.pdf": {
+  "pages": [
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "Quarterly Results",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.0663,
+       0.3356,
+       0.085
+      ]
+     },
+     {
+      "text": "Region 2025 2026 Q1 Q2 Q1 Q2 North 1,204 1,310 1,422 1,501 South 982 1,045 1,101 1,187 East 1,560 1,602 1,688 1,742 West 870 901 955 1,010 Total 4,616 4,858 5,166 5,440",
+      "kind": "table",
+      "bbox": [
+       0.1176,
+       0.1162,
+       0.7549,
+       0.2753
+      ],
+      "n_rows": 7,
+      "n_cols": 5,
+      "name": "merged_header",
+      "spans": [
+       {
+        "text": "Region",
+        "row_span": 2,
+        "col_span": 1
+       },
+       {
+        "text": "2025",
+        "row_span": 1,
+        "col_span": 2
+       },
+       {
+        "text": "2026",
+        "row_span": 1,
+        "col_span": 2
+       }
+      ],
+      "header_rows": 2
+     },
+     {
+      "text": "Purchase order 4471",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2947,
+       0.3105,
+       0.3087
+      ]
+     },
+     {
+      "text": "Item Qty Unit price Amount Pallet wrap 40 18.50 740.00 Barcode labels 12 42.00 504.00 Hand scanner 3 389.00 1,167.00 Safety vests 25 14.90 372.50 Tape dispensers 10 22.75 227.50 Cable ties 200 0.35 70.00",
+      "kind": "table",
+      "bbox": [
+       0.1176,
+       0.3232,
+       0.8039,
+       0.4823
+      ],
+      "n_rows": 7,
+      "n_cols": 4,
+      "name": "borderless"
+     }
+    ]
+   },
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "Staffing by department",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.0699,
+       0.3312,
+       0.0839
+      ]
+     },
+     {
+      "text": "Headcount Turnover % Training hrs Warehouse 812 14.2 18 Transport 655 11.8 22 Office 143 6.1 12 Customer service 97 17.5 26 Management 58 4.3 30",
+      "kind": "table",
+      "bbox": [
+       0.1176,
+       0.1035,
+       0.8039,
+       0.2399
+      ],
+      "n_rows": 6,
+      "n_cols": 4,
+      "name": "row_headers"
+     },
+     {
+      "text": "Transactions, September 2026",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2593,
+       0.401,
+       0.2733
+      ]
+     },
+     {
+      "text": "Date Reference Description Amount 2026-09-01 TX-10401 Tolls 2,403.15 2026-09-02 TX-10402 Tolls 1,530.22 2026-09-03 TX-10403 Parts 1,938.29 2026-09-04 TX-10404 Parts 336.87 2026-09-05 TX-10405 Fuel card 3,642.57 2026-09-06 TX-10406 Van lease 1,096.67 2026-09-07 TX-10407 Tolls 831.64 2026-09-08 TX-10408 Van lease 2,200.62 2026-09-09 TX-10409 Parts 1,947.30 2026-09-10 TX-10410 Tolls 989.13 2026-09-11 TX-10411 Tolls 3,482.74 2026-09-12 TX-10412 Parts 1,608.55 2026-09-13 TX-10413 Fuel card 2,711.93 2026-09-14 TX-10414 Fuel card 704.85 2026-09-15 TX-10415 Parts 247.73 2026-09-16 TX-10416 Fuel card 3,308.40",
+      "kind": "table",
+      "bbox": [
+       0.1176,
+       0.2879,
+       0.8203,
+       0.6742
+      ],
+      "n_rows": 17,
+      "n_cols": 4,
+      "name": "continued_part1"
+     }
+    ]
+   },
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "Date Reference Description Amount 2026-09-17 TX-10417 Depot rent 1,933.18 2026-09-18 TX-10418 Van lease 2,879.39 2026-09-19 TX-10419 Van lease 1,628.26 2026-09-20 TX-10420 Parts 1,822.91 2026-09-21 TX-10421 Tolls 3,525.16 2026-09-22 TX-10422 Fuel card 220.68 2026-09-23 TX-10423 Van lease 930.59 2026-09-24 TX-10424 Van lease 3,133.57 2026-09-25 TX-10425 Depot rent 1,730.90 2026-09-26 TX-10426 Van lease 2,330.17 2026-09-27 TX-10427 Parts 2,373.49 2026-09-28 TX-10428 Parts 990.95 2026-09-29 TX-10429 Depot rent 2,753.37 2026-09-30 TX-10430 Fuel card 3,437.09",
+      "kind": "table",
+      "bbox": [
+       0.1176,
+       0.0657,
+       0.8203,
+       0.4066
+      ],
+      "n_rows": 15,
+      "n_cols": 4,
+      "name": "continued_part2"
+     }
+    ]
+   }
+  ]
+ },
+ "broken_text.pdf": {
+  "pages": [
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "Northwind Logistics Annual Operations Report 2026",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.0645,
+       0.8482,
+       0.0855
+      ]
+     },
+     {
+      "text": "1. Executive Summary",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.117,
+       0.3432,
+       0.1322
+      ]
+     },
+     {
+      "text": "Northwind moved 18.4 million parcels this year, up 9 percent on 2025, while cutting the average cost per parcel by 4 percent. Growth came mainly from same-day metro delivery and from two new cross-dock facilities. On-time delivery reached 96.2 percent across all regions.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.147,
+       0.8796,
+       0.1947
+      ]
+     },
+     {
+      "text": "2. Regional Performance",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2084,
+       0.3667,
+       0.2236
+      ]
+     },
+     {
+      "text": "The northern and eastern regions led volume growth. Northern depots absorbed the new grocery contract without adding night shifts, and eastern routes were re-planned around the new ring road, saving roughly 11 minutes per route.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2385,
+       0.4762,
+       0.3391
+      ]
+     },
+     {
+      "text": "Southern and western regions grew more slowly. Driver shortages in the west delayed the launch of weekend collections until the third quarter, and the southern hub spent six weeks on a sorter upgrade that is now complete.",
+      "kind": "block",
+      "bbox": [
+       0.5196,
+       0.2385,
+       0.8819,
+       0.3214
+      ]
+     },
+     {
+      "text": "2.1 Key Initiatives",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.3542,
+       0.2754,
+       0.3677
+      ]
+     },
+     {
+      "text": "\u2022 Opened cross-dock facilities in Melbourne and Perth.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.3804,
+       0.5504,
+       0.3926
+      ]
+     },
+     {
+      "text": "\u2022 Rolled out route optimisation to all 412 metro vans.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4006,
+       0.5342,
+       0.4128
+      ]
+     },
+     {
+      "text": "\u2022 Cut damaged-parcel claims by 22 percent.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4208,
+       0.4703,
+       0.433
+      ]
+     },
+     {
+      "text": "Page 1 of 2",
+      "kind": "line",
+      "bbox": [
+       0.4624,
+       0.9413,
+       0.5376,
+       0.9518
+      ]
+     }
+    ]
+   }
+  ],
+  "text_source": [
+   "ocr"
+  ],
+  "contains": [
+   "Executive Summary",
+   "Northwind moved 18.4 million parcels"
+  ]
+ },
+ "long.pdf": {
+  "pages": [
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "Northwind Logistics Annual Operations Report 2026",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.0645,
+       0.8482,
+       0.0855
+      ]
+     },
+     {
+      "text": "1. Executive Summary",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.117,
+       0.3432,
+       0.1322
+      ]
+     },
+     {
+      "text": "Northwind moved 18.4 million parcels this year, up 9 percent on 2025, while cutting the average cost per parcel by 4 percent. Growth came mainly from same-day metro delivery and from two new cross-dock facilities. On-time delivery reached 96.2 percent across all regions.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.147,
+       0.8796,
+       0.1947
+      ]
+     },
+     {
+      "text": "2. Regional Performance",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2084,
+       0.3667,
+       0.2236
+      ]
+     },
+     {
+      "text": "The northern and eastern regions led volume growth. Northern depots absorbed the new grocery contract without adding night shifts, and eastern routes were re-planned around the new ring road, saving roughly 11 minutes per route.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2385,
+       0.4762,
+       0.3391
+      ]
+     },
+     {
+      "text": "Southern and western regions grew more slowly. Driver shortages in the west delayed the launch of weekend collections until the third quarter, and the southern hub spent six weeks on a sorter upgrade that is now complete.",
+      "kind": "block",
+      "bbox": [
+       0.5196,
+       0.2385,
+       0.8819,
+       0.3214
+      ]
+     },
+     {
+      "text": "2.1 Key Initiatives",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.3542,
+       0.2754,
+       0.3677
+      ]
+     },
+     {
+      "text": "\u2022 Opened cross-dock facilities in Melbourne and Perth.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.3804,
+       0.5504,
+       0.3926
+      ]
+     },
+     {
+      "text": "\u2022 Rolled out route optimisation to all 412 metro vans.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4006,
+       0.5342,
+       0.4128
+      ]
+     },
+     {
+      "text": "\u2022 Cut damaged-parcel claims by 22 percent.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4208,
+       0.4703,
+       0.433
+      ]
+     },
+     {
+      "text": "Page 1 of 2",
+      "kind": "line",
+      "bbox": [
+       0.4624,
+       0.9413,
+       0.5376,
+       0.9518
+      ]
+     }
+    ]
+   },
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "3. Outlook",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.069,
+       0.2215,
+       0.0842
+      ]
+     },
+     {
+      "text": "For 2027 we expect volumes to grow between 6 and 8 percent. Capital spending will focus on electric vans for metro routes and on automating returns processing at the two largest hubs.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.0991,
+       0.8271,
+       0.129
+      ]
+     },
+     {
+      "text": "3.1 Risks",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.1441,
+       0.1991,
+       0.1576
+      ]
+     },
+     {
+      "text": "The main risks are fuel and electricity prices, continued driver shortages, and the renewal of the grocery contract, which accounts for 14 percent of revenue and expires in September.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.1728,
+       0.8424,
+       0.2027
+      ]
+     },
+     {
+      "text": "4. Conclusion",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2165,
+       0.2569,
+       0.2317
+      ]
+     },
+     {
+      "text": "The network is larger, faster and cheaper to run than a year ago. The priority for 2027 is to hold service levels while the fleet transition gets under way.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2465,
+       0.8395,
+       0.2765
+      ]
+     },
+     {
+      "text": "Page 2 of 2",
+      "kind": "line",
+      "bbox": [
+       0.4624,
+       0.9413,
+       0.5376,
+       0.9518
+      ]
+     }
+    ]
+   },
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "Northwind Logistics Annual Operations Report 2026",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.0645,
+       0.8482,
+       0.0855
+      ]
+     },
+     {
+      "text": "1. Executive Summary",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.117,
+       0.3432,
+       0.1322
+      ]
+     },
+     {
+      "text": "Northwind moved 18.4 million parcels this year, up 9 percent on 2025, while cutting the average cost per parcel by 4 percent. Growth came mainly from same-day metro delivery and from two new cross-dock facilities. On-time delivery reached 96.2 percent across all regions.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.147,
+       0.8796,
+       0.1947
+      ]
+     },
+     {
+      "text": "2. Regional Performance",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2084,
+       0.3667,
+       0.2236
+      ]
+     },
+     {
+      "text": "The northern and eastern regions led volume growth. Northern depots absorbed the new grocery contract without adding night shifts, and eastern routes were re-planned around the new ring road, saving roughly 11 minutes per route.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2385,
+       0.4762,
+       0.3391
+      ]
+     },
+     {
+      "text": "Southern and western regions grew more slowly. Driver shortages in the west delayed the launch of weekend collections until the third quarter, and the southern hub spent six weeks on a sorter upgrade that is now complete.",
+      "kind": "block",
+      "bbox": [
+       0.5196,
+       0.2385,
+       0.8819,
+       0.3214
+      ]
+     },
+     {
+      "text": "2.1 Key Initiatives",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.3542,
+       0.2754,
+       0.3677
+      ]
+     },
+     {
+      "text": "\u2022 Opened cross-dock facilities in Melbourne and Perth.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.3804,
+       0.5504,
+       0.3926
+      ]
+     },
+     {
+      "text": "\u2022 Rolled out route optimisation to all 412 metro vans.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4006,
+       0.5342,
+       0.4128
+      ]
+     },
+     {
+      "text": "\u2022 Cut damaged-parcel claims by 22 percent.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4208,
+       0.4703,
+       0.433
+      ]
+     },
+     {
+      "text": "Page 1 of 2",
+      "kind": "line",
+      "bbox": [
+       0.4624,
+       0.9413,
+       0.5376,
+       0.9518
+      ]
+     }
+    ]
+   },
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "3. Outlook",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.069,
+       0.2215,
+       0.0842
+      ]
+     },
+     {
+      "text": "For 2027 we expect volumes to grow between 6 and 8 percent. Capital spending will focus on electric vans for metro routes and on automating returns processing at the two largest hubs.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.0991,
+       0.8271,
+       0.129
+      ]
+     },
+     {
+      "text": "3.1 Risks",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.1441,
+       0.1991,
+       0.1576
+      ]
+     },
+     {
+      "text": "The main risks are fuel and electricity prices, continued driver shortages, and the renewal of the grocery contract, which accounts for 14 percent of revenue and expires in September.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.1728,
+       0.8424,
+       0.2027
+      ]
+     },
+     {
+      "text": "4. Conclusion",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2165,
+       0.2569,
+       0.2317
+      ]
+     },
+     {
+      "text": "The network is larger, faster and cheaper to run than a year ago. The priority for 2027 is to hold service levels while the fleet transition gets under way.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2465,
+       0.8395,
+       0.2765
+      ]
+     },
+     {
+      "text": "Page 2 of 2",
+      "kind": "line",
+      "bbox": [
+       0.4624,
+       0.9413,
+       0.5376,
+       0.9518
+      ]
+     }
+    ]
+   },
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "Northwind Logistics Annual Operations Report 2026",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.0645,
+       0.8482,
+       0.0855
+      ]
+     },
+     {
+      "text": "1. Executive Summary",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.117,
+       0.3432,
+       0.1322
+      ]
+     },
+     {
+      "text": "Northwind moved 18.4 million parcels this year, up 9 percent on 2025, while cutting the average cost per parcel by 4 percent. Growth came mainly from same-day metro delivery and from two new cross-dock facilities. On-time delivery reached 96.2 percent across all regions.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.147,
+       0.8796,
+       0.1947
+      ]
+     },
+     {
+      "text": "2. Regional Performance",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2084,
+       0.3667,
+       0.2236
+      ]
+     },
+     {
+      "text": "The northern and eastern regions led volume growth. Northern depots absorbed the new grocery contract without adding night shifts, and eastern routes were re-planned around the new ring road, saving roughly 11 minutes per route.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2385,
+       0.4762,
+       0.3391
+      ]
+     },
+     {
+      "text": "Southern and western regions grew more slowly. Driver shortages in the west delayed the launch of weekend collections until the third quarter, and the southern hub spent six weeks on a sorter upgrade that is now complete.",
+      "kind": "block",
+      "bbox": [
+       0.5196,
+       0.2385,
+       0.8819,
+       0.3214
+      ]
+     },
+     {
+      "text": "2.1 Key Initiatives",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.3542,
+       0.2754,
+       0.3677
+      ]
+     },
+     {
+      "text": "\u2022 Opened cross-dock facilities in Melbourne and Perth.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.3804,
+       0.5504,
+       0.3926
+      ]
+     },
+     {
+      "text": "\u2022 Rolled out route optimisation to all 412 metro vans.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4006,
+       0.5342,
+       0.4128
+      ]
+     },
+     {
+      "text": "\u2022 Cut damaged-parcel claims by 22 percent.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4208,
+       0.4703,
+       0.433
+      ]
+     },
+     {
+      "text": "Page 1 of 2",
+      "kind": "line",
+      "bbox": [
+       0.4624,
+       0.9413,
+       0.5376,
+       0.9518
+      ]
+     }
+    ]
+   },
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "3. Outlook",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.069,
+       0.2215,
+       0.0842
+      ]
+     },
+     {
+      "text": "For 2027 we expect volumes to grow between 6 and 8 percent. Capital spending will focus on electric vans for metro routes and on automating returns processing at the two largest hubs.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.0991,
+       0.8271,
+       0.129
+      ]
+     },
+     {
+      "text": "3.1 Risks",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.1441,
+       0.1991,
+       0.1576
+      ]
+     },
+     {
+      "text": "The main risks are fuel and electricity prices, continued driver shortages, and the renewal of the grocery contract, which accounts for 14 percent of revenue and expires in September.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.1728,
+       0.8424,
+       0.2027
+      ]
+     },
+     {
+      "text": "4. Conclusion",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2165,
+       0.2569,
+       0.2317
+      ]
+     },
+     {
+      "text": "The network is larger, faster and cheaper to run than a year ago. The priority for 2027 is to hold service levels while the fleet transition gets under way.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2465,
+       0.8395,
+       0.2765
+      ]
+     },
+     {
+      "text": "Page 2 of 2",
+      "kind": "line",
+      "bbox": [
+       0.4624,
+       0.9413,
+       0.5376,
+       0.9518
+      ]
+     }
+    ]
+   },
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "Northwind Logistics Annual Operations Report 2026",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.0645,
+       0.8482,
+       0.0855
+      ]
+     },
+     {
+      "text": "1. Executive Summary",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.117,
+       0.3432,
+       0.1322
+      ]
+     },
+     {
+      "text": "Northwind moved 18.4 million parcels this year, up 9 percent on 2025, while cutting the average cost per parcel by 4 percent. Growth came mainly from same-day metro delivery and from two new cross-dock facilities. On-time delivery reached 96.2 percent across all regions.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.147,
+       0.8796,
+       0.1947
+      ]
+     },
+     {
+      "text": "2. Regional Performance",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2084,
+       0.3667,
+       0.2236
+      ]
+     },
+     {
+      "text": "The northern and eastern regions led volume growth. Northern depots absorbed the new grocery contract without adding night shifts, and eastern routes were re-planned around the new ring road, saving roughly 11 minutes per route.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2385,
+       0.4762,
+       0.3391
+      ]
+     },
+     {
+      "text": "Southern and western regions grew more slowly. Driver shortages in the west delayed the launch of weekend collections until the third quarter, and the southern hub spent six weeks on a sorter upgrade that is now complete.",
+      "kind": "block",
+      "bbox": [
+       0.5196,
+       0.2385,
+       0.8819,
+       0.3214
+      ]
+     },
+     {
+      "text": "2.1 Key Initiatives",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.3542,
+       0.2754,
+       0.3677
+      ]
+     },
+     {
+      "text": "\u2022 Opened cross-dock facilities in Melbourne and Perth.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.3804,
+       0.5504,
+       0.3926
+      ]
+     },
+     {
+      "text": "\u2022 Rolled out route optimisation to all 412 metro vans.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4006,
+       0.5342,
+       0.4128
+      ]
+     },
+     {
+      "text": "\u2022 Cut damaged-parcel claims by 22 percent.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4208,
+       0.4703,
+       0.433
+      ]
+     },
+     {
+      "text": "Page 1 of 2",
+      "kind": "line",
+      "bbox": [
+       0.4624,
+       0.9413,
+       0.5376,
+       0.9518
+      ]
+     }
+    ]
+   },
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "3. Outlook",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.069,
+       0.2215,
+       0.0842
+      ]
+     },
+     {
+      "text": "For 2027 we expect volumes to grow between 6 and 8 percent. Capital spending will focus on electric vans for metro routes and on automating returns processing at the two largest hubs.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.0991,
+       0.8271,
+       0.129
+      ]
+     },
+     {
+      "text": "3.1 Risks",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.1441,
+       0.1991,
+       0.1576
+      ]
+     },
+     {
+      "text": "The main risks are fuel and electricity prices, continued driver shortages, and the renewal of the grocery contract, which accounts for 14 percent of revenue and expires in September.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.1728,
+       0.8424,
+       0.2027
+      ]
+     },
+     {
+      "text": "4. Conclusion",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2165,
+       0.2569,
+       0.2317
+      ]
+     },
+     {
+      "text": "The network is larger, faster and cheaper to run than a year ago. The priority for 2027 is to hold service levels while the fleet transition gets under way.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2465,
+       0.8395,
+       0.2765
+      ]
+     },
+     {
+      "text": "Page 2 of 2",
+      "kind": "line",
+      "bbox": [
+       0.4624,
+       0.9413,
+       0.5376,
+       0.9518
+      ]
+     }
+    ]
+   },
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "Northwind Logistics Annual Operations Report 2026",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.0645,
+       0.8482,
+       0.0855
+      ]
+     },
+     {
+      "text": "1. Executive Summary",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.117,
+       0.3432,
+       0.1322
+      ]
+     },
+     {
+      "text": "Northwind moved 18.4 million parcels this year, up 9 percent on 2025, while cutting the average cost per parcel by 4 percent. Growth came mainly from same-day metro delivery and from two new cross-dock facilities. On-time delivery reached 96.2 percent across all regions.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.147,
+       0.8796,
+       0.1947
+      ]
+     },
+     {
+      "text": "2. Regional Performance",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2084,
+       0.3667,
+       0.2236
+      ]
+     },
+     {
+      "text": "The northern and eastern regions led volume growth. Northern depots absorbed the new grocery contract without adding night shifts, and eastern routes were re-planned around the new ring road, saving roughly 11 minutes per route.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2385,
+       0.4762,
+       0.3391
+      ]
+     },
+     {
+      "text": "Southern and western regions grew more slowly. Driver shortages in the west delayed the launch of weekend collections until the third quarter, and the southern hub spent six weeks on a sorter upgrade that is now complete.",
+      "kind": "block",
+      "bbox": [
+       0.5196,
+       0.2385,
+       0.8819,
+       0.3214
+      ]
+     },
+     {
+      "text": "2.1 Key Initiatives",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.3542,
+       0.2754,
+       0.3677
+      ]
+     },
+     {
+      "text": "\u2022 Opened cross-dock facilities in Melbourne and Perth.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.3804,
+       0.5504,
+       0.3926
+      ]
+     },
+     {
+      "text": "\u2022 Rolled out route optimisation to all 412 metro vans.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4006,
+       0.5342,
+       0.4128
+      ]
+     },
+     {
+      "text": "\u2022 Cut damaged-parcel claims by 22 percent.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4208,
+       0.4703,
+       0.433
+      ]
+     },
+     {
+      "text": "Page 1 of 2",
+      "kind": "line",
+      "bbox": [
+       0.4624,
+       0.9413,
+       0.5376,
+       0.9518
+      ]
+     }
+    ]
+   },
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "3. Outlook",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.069,
+       0.2215,
+       0.0842
+      ]
+     },
+     {
+      "text": "For 2027 we expect volumes to grow between 6 and 8 percent. Capital spending will focus on electric vans for metro routes and on automating returns processing at the two largest hubs.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.0991,
+       0.8271,
+       0.129
+      ]
+     },
+     {
+      "text": "3.1 Risks",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.1441,
+       0.1991,
+       0.1576
+      ]
+     },
+     {
+      "text": "The main risks are fuel and electricity prices, continued driver shortages, and the renewal of the grocery contract, which accounts for 14 percent of revenue and expires in September.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.1728,
+       0.8424,
+       0.2027
+      ]
+     },
+     {
+      "text": "4. Conclusion",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2165,
+       0.2569,
+       0.2317
+      ]
+     },
+     {
+      "text": "The network is larger, faster and cheaper to run than a year ago. The priority for 2027 is to hold service levels while the fleet transition gets under way.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2465,
+       0.8395,
+       0.2765
+      ]
+     },
+     {
+      "text": "Page 2 of 2",
+      "kind": "line",
+      "bbox": [
+       0.4624,
+       0.9413,
+       0.5376,
+       0.9518
+      ]
+     }
+    ]
+   },
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "Northwind Logistics Annual Operations Report 2026",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.0645,
+       0.8482,
+       0.0855
+      ]
+     },
+     {
+      "text": "1. Executive Summary",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.117,
+       0.3432,
+       0.1322
+      ]
+     },
+     {
+      "text": "Northwind moved 18.4 million parcels this year, up 9 percent on 2025, while cutting the average cost per parcel by 4 percent. Growth came mainly from same-day metro delivery and from two new cross-dock facilities. On-time delivery reached 96.2 percent across all regions.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.147,
+       0.8796,
+       0.1947
+      ]
+     },
+     {
+      "text": "2. Regional Performance",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2084,
+       0.3667,
+       0.2236
+      ]
+     },
+     {
+      "text": "The northern and eastern regions led volume growth. Northern depots absorbed the new grocery contract without adding night shifts, and eastern routes were re-planned around the new ring road, saving roughly 11 minutes per route.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2385,
+       0.4762,
+       0.3391
+      ]
+     },
+     {
+      "text": "Southern and western regions grew more slowly. Driver shortages in the west delayed the launch of weekend collections until the third quarter, and the southern hub spent six weeks on a sorter upgrade that is now complete.",
+      "kind": "block",
+      "bbox": [
+       0.5196,
+       0.2385,
+       0.8819,
+       0.3214
+      ]
+     },
+     {
+      "text": "2.1 Key Initiatives",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.3542,
+       0.2754,
+       0.3677
+      ]
+     },
+     {
+      "text": "\u2022 Opened cross-dock facilities in Melbourne and Perth.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.3804,
+       0.5504,
+       0.3926
+      ]
+     },
+     {
+      "text": "\u2022 Rolled out route optimisation to all 412 metro vans.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4006,
+       0.5342,
+       0.4128
+      ]
+     },
+     {
+      "text": "\u2022 Cut damaged-parcel claims by 22 percent.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4208,
+       0.4703,
+       0.433
+      ]
+     },
+     {
+      "text": "Page 1 of 2",
+      "kind": "line",
+      "bbox": [
+       0.4624,
+       0.9413,
+       0.5376,
+       0.9518
+      ]
+     }
+    ]
+   },
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "3. Outlook",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.069,
+       0.2215,
+       0.0842
+      ]
+     },
+     {
+      "text": "For 2027 we expect volumes to grow between 6 and 8 percent. Capital spending will focus on electric vans for metro routes and on automating returns processing at the two largest hubs.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.0991,
+       0.8271,
+       0.129
+      ]
+     },
+     {
+      "text": "3.1 Risks",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.1441,
+       0.1991,
+       0.1576
+      ]
+     },
+     {
+      "text": "The main risks are fuel and electricity prices, continued driver shortages, and the renewal of the grocery contract, which accounts for 14 percent of revenue and expires in September.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.1728,
+       0.8424,
+       0.2027
+      ]
+     },
+     {
+      "text": "4. Conclusion",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2165,
+       0.2569,
+       0.2317
+      ]
+     },
+     {
+      "text": "The network is larger, faster and cheaper to run than a year ago. The priority for 2027 is to hold service levels while the fleet transition gets under way.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2465,
+       0.8395,
+       0.2765
+      ]
+     },
+     {
+      "text": "Page 2 of 2",
+      "kind": "line",
+      "bbox": [
+       0.4624,
+       0.9413,
+       0.5376,
+       0.9518
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,97 @@
+"""Worker: publishing (timestamps and the lease check use the time of the write) and the job deadline across attempts."""
+
+import time
+from datetime import timedelta
+
+from sqlalchemy import func, select, update
+
+from docintel import conversion, jobs, worker
+from docintel.db import Document, Job, ParseResult
+from docintel.parse.budget import timeout_for
+from docintel.schema import Chunk, FullResult, ParseResponse, Processing, Usage
+from tests.conftest import add_document, auth, inline_converter, upload, work_one
+
+PARSE_S = 1.5
+
+
+def _response(document_id: str, job_id: str) -> ParseResponse:
+    return ParseResponse(
+        job_id=job_id,
+        duration=PARSE_S,
+        result=FullResult(chunks=[Chunk(content="", embed="", blocks=[])]),
+        usage=Usage(num_pages=1),
+        document_id=document_id,
+        status="succeeded",
+        pages=[],
+        processing=Processing(budget_s=125, page_count=1, elapsed_s=PARSE_S, preparation_s=0, passes=[], timeout_stage=None),
+    )
+
+
+def _claim(session, org_id: str, monkeypatch, parse):
+    doc = add_document(session, org_id)
+    jobs.enqueue(session, org_id, doc.id)
+    session.commit()
+    monkeypatch.setattr(conversion.storage, "read_bytes", lambda key: b"")
+    monkeypatch.setattr(conversion, "parse_document", parse)
+    return jobs.claim(session, 60, 3)
+
+
+def test_finished_job_records_when_it_finished(session, org, monkeypatch):
+    def parse(data, content_type, workdir, *, document_id, job_id, **_):
+        time.sleep(PARSE_S)
+        return _response(document_id, job_id)
+
+    job = _claim(session, org[0], monkeypatch, parse)
+    worker.process(job, inline_converter())
+
+    row = session.get(Job, job.id, populate_existing=True)
+    assert row.status == "succeeded"
+    assert (row.finished_at - row.started_at).total_seconds() >= PARSE_S
+
+
+def test_lease_that_expired_during_the_parse_blocks_publishing(session, org, monkeypatch):
+    def parse(data, content_type, workdir, *, document_id, job_id, **_):
+        time.sleep(PARSE_S)  # the worker stalled past its lease; nobody re-claimed the job yet
+        session.execute(update(Job).values(locked_until=func.now() - func.make_interval(0, 0, 0, 0, 0, 0, 0.1)))
+        session.commit()
+        return _response(document_id, job_id)
+
+    job = _claim(session, org[0], monkeypatch, parse)
+    worker.process(job, inline_converter())
+
+    assert session.get(Job, job.id, populate_existing=True).status == "running"  # still re-claimable
+    doc = session.get(Document, job.document_id, populate_existing=True)
+    assert (doc.page_count, doc.latest_parse_result_id) == (None, None)
+    assert session.scalar(select(func.count()).select_from(ParseResult)) == 0
+
+
+def test_recovery_attempt_with_no_budget_left_fails_with_timeout(client, orgs, session):
+    key, _ = orgs
+    doc_id = upload(client, key, "digital.pdf").json()["document"]["id"]
+    first = jobs.claim(session, 60, 3)
+    jobs.set_budget(session, first, 30)
+    session.execute(
+        update(Job).values(started_at=func.now() - timedelta(seconds=31), locked_until=func.now() - timedelta(seconds=1))
+    )
+    session.commit()
+    second = jobs.claim(session, 60, 3)
+
+    worker.process(second, inline_converter())
+
+    job = client.get(f"/v1/documents/{doc_id}", headers=auth(key)).json()["job"]
+    assert (job["status"], job["attempts"], job["error"]["code"]) == ("failed", 2, "timeout")
+    assert "30 s budget" in job["error"]["message"] and "while starting" in job["error"]["message"]
+
+
+def test_explicit_reparse_is_a_new_job_with_a_new_budget(client, orgs, session):
+    key, _ = orgs
+    doc_id = upload(client, key, "digital.pdf").json()["document"]["id"]
+    first = work_one()
+    client.post(f"/v1/documents/{doc_id}/parse", headers=auth(key))
+    second = work_one()
+
+    a, b = (session.get(Job, j.id, populate_existing=True) for j in (first, second))
+    assert a.id != b.id and b.attempts == 1
+    assert b.started_at > a.finished_at
+    assert a.budget_s == b.budget_s == timeout_for(2)
+    assert b.deadline_at == b.started_at + timedelta(seconds=b.budget_s)

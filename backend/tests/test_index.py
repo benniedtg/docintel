@@ -1,0 +1,234 @@
+from datetime import timedelta
+
+from sqlalchemy import func, select, update
+
+from docintel import jobs, models
+from docintel.config import settings
+from docintel.db import ChunkRow, ChunkSet, Document, Job, ParseResult, SessionLocal, new_id
+from docintel.parse import engine as parse_engine
+from docintel.retrieval import chunking, indexing
+from docintel.schema import ParseResponse
+from tests.conftest import add_document, auth, upload, work_one
+from tests.fixtures.make_fixtures import OUT
+
+ON = {"enabled": True}
+
+
+def _jobs(session, doc_id):
+    session.expire_all()
+    return [(j.kind, j.status) for j in session.scalars(select(Job).where(Job.document_id == doc_id).order_by(Job.created_at))]
+
+
+def _sets(session, doc_id):
+    session.expire_all()
+    return session.scalars(select(ChunkSet).where(ChunkSet.document_id == doc_id)).all()
+
+
+def _ready_now(session):
+    """Skip the retry delay."""
+    session.execute(update(Job).where(Job.status == "queued").values(locked_until=func.now() - timedelta(seconds=1)))
+    session.commit()
+
+
+def test_without_a_model_server_nothing_is_indexed(client, orgs, session):
+    key, _ = orgs
+    doc_id = upload(client, key, "digital.pdf", ON).json()["document"]["id"]
+    work_one()
+    assert _jobs(session, doc_id) == [("parse", "succeeded")]
+
+
+def test_retrieval_off_indexes_nothing(client, orgs, session, model_server):
+    key, _ = orgs
+    off = upload(client, key, "digital.pdf").json()["document"]  # off unless turned on
+    assert off["retrieval"]["enabled"] is False
+    work_one()
+    assert _jobs(session, off["id"]) == [("parse", "succeeded")]
+    assert indexing.reindex(session) == []
+
+    # An index job queued while retrieval was on, run after it was turned off, does nothing.
+    doc = session.get(Document, off["id"])
+    jobs.enqueue(session, doc.org_id, doc.id, kind="index")
+    session.commit()
+    job = work_one()
+    assert session.get(Job, job.id).stats == {"skipped": True} and _sets(session, doc.id) == []
+
+
+def test_only_a_final_publish_queues_indexing(client, orgs, session, model_server, monkeypatch):
+    monkeypatch.setattr(parse_engine, "TEXT_FIRST_MIN_PAGES", 1)  # tables.pdf then publishes a preliminary result
+    key, _ = orgs
+    doc_id = upload(client, key, "tables.pdf", ON).json()["document"]["id"]
+    seen = []
+    publish = jobs.publish_preliminary
+
+    def publish_and_look(*args, **kwargs):
+        published = publish(*args, **kwargs)
+        seen.append(_jobs(session, doc_id))
+        return published
+
+    monkeypatch.setattr(jobs, "publish_preliminary", publish_and_look)
+    work_one()
+
+    assert seen == [[("parse", "running")]]
+    assert _jobs(session, doc_id) == [("parse", "succeeded"), ("index", "queued")]
+
+
+def test_a_stale_attempt_queues_no_indexing(session, org, model_server):
+    doc = add_document(session, org[0])
+    doc.retrieval = ON
+    job = jobs.enqueue(session, org[0], doc.id)
+    session.commit()
+    stale = jobs.claim(session, settings.lease_s, settings.max_attempts)
+    session.execute(update(Job).values(locked_until=func.now() - timedelta(seconds=1)))
+    session.commit()
+    jobs.claim(session, settings.lease_s, settings.max_attempts)
+
+    result = ParseResult(id=new_id("pr"), org_id=org[0], document_id=doc.id, job_id=job.id, attempt=1,
+                         status="succeeded", storage_prefix="x")
+    assert jobs.publish(session, stale, result, page_count=1, stats={}) is False
+    assert _jobs(session, doc.id) == [("parse", "running")]
+
+
+def test_index_job_builds_the_set_for_the_documents_settings(client, orgs, session, model_server):
+    key, _ = orgs
+    doc_id = upload(client, key, "handbook.pdf", {"enabled": True, "chunking": {"mode": "variable", "size": 600}}).json()["document"]["id"]
+    work_one()
+    index_job = work_one()
+
+    assert _jobs(session, doc_id) == [("parse", "succeeded"), ("index", "succeeded")]
+    parsed = client.get(f"/v1/documents/{doc_id}/parse", headers=auth(key)).json()
+    (chunk_set,) = _sets(session, doc_id)
+    assert (chunk_set.parse_result_id, chunk_set.mode, chunk_set.chunk_size) == (parsed["parse_result_id"], "variable", 600)
+    assert chunk_set.embedding_model == f"{settings.embedding_model}@{settings.embedding_revision}"
+    rows = session.scalars(select(ChunkRow).where(ChunkRow.chunk_set_id == chunk_set.id).order_by(ChunkRow.ordinal)).all()
+    expected = chunking.entries(ParseResponse.model_validate(parsed), 600)
+    assert [(r.ordinal, r.kind, r.content, r.block_ids) for r in rows] == [
+        (e.ordinal, e.kind, e.content, e.block_ids) for e in expected
+    ]
+    assert {r.kind for r in rows} == {"chunk", "table_row"}
+    assert all(r.org_id == chunk_set.org_id and len(r.embedding) == 1024 for r in rows)
+    blocks = {b["id"] for b in parsed["result"]["chunks"][0]["blocks"]}
+    assert all(c["id"] in blocks for r in rows for c in r.cites)
+    stats = session.get(Job, index_job.id).stats
+    assert stats["chunk_set_id"] == chunk_set.id and stats["chunks"] + stats["table_rows"] == len(rows)
+    assert stats["tokens"] > 0 and stats["embedding_model"] == chunk_set.embedding_model
+    # Studio and the re-parse conflict check still see the parse job.
+    doc = client.get(f"/v1/documents/{doc_id}", headers=auth(key)).json()
+    assert (doc["job"]["kind"], doc["job"]["id"]) == ("parse", parsed["job_id"])
+
+
+def test_a_duplicate_index_job_is_a_no_op(client, orgs, session, model_server):
+    key, _ = orgs
+    doc_id = upload(client, key, "digital.pdf", ON).json()["document"]["id"]
+    work_one()
+    work_one()
+    requests = len(model_server.requests)
+    doc = session.get(Document, doc_id)
+    jobs.enqueue(session, doc.org_id, doc_id, kind="index")
+    session.commit()
+
+    job = work_one()
+
+    assert session.get(Job, job.id).stats == {"skipped": True}
+    assert len(_sets(session, doc_id)) == 1 and len(model_server.requests) == requests
+
+
+def test_model_server_down_retries_then_fails_and_parsing_is_unaffected(client, orgs, session, model_server):
+    key, _ = orgs
+    doc_id = upload(client, key, "digital.pdf", ON).json()["document"]["id"]
+    work_one()
+    model_server.down = True
+
+    job = work_one()
+    row = session.get(Job, job.id)
+    assert (row.status, row.error_code) == ("queued", "model_server_unavailable")
+    wait = session.scalar(select(Job.locked_until - func.now()).where(Job.id == job.id))
+    assert timedelta(seconds=25) < wait <= timedelta(seconds=30)
+    with SessionLocal() as s:
+        assert jobs.claim(s, settings.lease_s, settings.max_attempts) is None  # waiting to retry
+    _ready_now(session)
+    work_one()
+    wait = session.scalar(select(Job.locked_until - func.now()).where(Job.id == job.id))
+    assert timedelta(seconds=115) < wait <= timedelta(seconds=120)
+    _ready_now(session)
+    work_one()
+
+    session.expire_all()
+    row = session.get(Job, job.id)
+    assert (row.status, row.attempts, row.error_code) == ("failed", 3, "model_server_unavailable")
+    assert _sets(session, doc_id) == []
+    doc = client.get(f"/v1/documents/{doc_id}", headers=auth(key)).json()
+    assert doc["job"]["status"] == "succeeded"
+    assert client.get(f"/v1/documents/{doc_id}/parse", headers=auth(key)).status_code == 200
+
+
+def test_the_server_coming_back_lets_a_retry_succeed(client, orgs, session, model_server):
+    key, _ = orgs
+    doc_id = upload(client, key, "digital.pdf", ON).json()["document"]["id"]
+    work_one()
+    model_server.down = True
+    job = work_one()
+    model_server.down = False
+    _ready_now(session)
+    work_one()
+
+    session.expire_all()
+    row = session.get(Job, job.id)
+    assert (row.status, row.attempts, row.error_code) == ("succeeded", 2, None)
+    assert len(_sets(session, doc_id)) == 1
+
+
+def test_a_canceled_index_job_writes_nothing(client, orgs, session, model_server, monkeypatch):
+    key, _ = orgs
+    doc_id = upload(client, key, "digital.pdf", ON).json()["document"]["id"]
+    work_one()
+    embed = models.embed
+
+    def cancel_then_embed(texts, **kwargs):
+        with SessionLocal() as s:  # as a deletion does, while the vectors are on their way
+            s.execute(update(Job).where(Job.kind == "index").values(status="canceled", locked_until=None))
+            s.commit()
+        return embed(texts, **kwargs)
+
+    monkeypatch.setattr(models, "embed", cancel_then_embed)
+    work_one()
+
+    assert _jobs(session, doc_id) == [("parse", "succeeded"), ("index", "canceled")]
+    assert _sets(session, doc_id) == [] and session.scalar(select(func.count()).select_from(ChunkRow)) == 0
+
+
+def test_an_unexpected_error_fails_the_job_not_the_worker(client, orgs, session, model_server, monkeypatch):
+    key, _ = orgs
+    doc_id = upload(client, key, "digital.pdf", ON).json()["document"]["id"]
+    work_one()
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(indexing, "entries", broken)
+    job = work_one()
+
+    row = session.get(Job, job.id)
+    assert (row.status, row.error_code) == ("failed", "internal")
+    assert _sets(session, doc_id) == []
+
+
+def test_reindex_queues_only_what_is_missing(client, orgs, session, model_server, monkeypatch):
+    key, _ = orgs
+    first, second = (upload(client, key, "digital.pdf", ON).json()["document"]["id"] for _ in range(2))
+    data = {"file": ("d.pdf", (OUT / "digital.pdf").read_bytes())}
+    client.post("/v1/documents?parse=false", headers=auth(key), files=data)  # no result: never indexed
+    for _ in range(4):
+        work_one()  # two parses, two index jobs
+    assert indexing.reindex(session) == []
+
+    session.get(Document, first).retrieval = {"enabled": True, "chunking": {"mode": "variable", "size": 500}}
+    session.commit()
+    assert indexing.reindex(session) == [first]
+    assert indexing.reindex(session) == []  # its job is queued
+    work_one()
+    assert sorted(s.chunk_size for s in _sets(session, first)) == [500, 1000]
+    assert indexing.reindex(session) == []
+
+    monkeypatch.setattr(settings, "embedding_revision", "abc123")  # a new model revision: every set is stale
+    assert indexing.reindex(session, document_id=second) == [second]
+    assert indexing.reindex(session) == [first]

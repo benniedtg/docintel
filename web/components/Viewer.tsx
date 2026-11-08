@@ -1,0 +1,557 @@
+"use client";
+
+import Link from "next/link";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+
+import { ConfigSummary } from "@/components/ConfigPanel";
+import { DeleteDialog } from "@/components/DeleteDialog";
+import { DocumentActions } from "@/components/DocumentActions";
+import { type Box, PageView } from "@/components/PageView";
+import { SearchPanel, SearchPill } from "@/components/SearchPanel";
+import { SplitPane, type SplitPaneHandle } from "@/components/SplitPane";
+import { StatusBadge } from "@/components/StatusBadge";
+import { TableGrid } from "@/components/TableGrid";
+import { ApiError, api, etaLabel, fileUrl, isActive, resultPdfUrl, startParse } from "@/lib/api";
+import { badgeStyle } from "@/lib/blockStyles";
+import type { Block, BlockType, DocumentInfo, ParseResponse, SearchHit } from "@/lib/types";
+import { restoreAll } from "@/lib/scrollAnchor";
+import { useCanDelete } from "@/lib/useCanDelete";
+import { useModelServer } from "@/lib/useModelServer";
+
+// Explicit zoom levels, percent of actual size; "fit" fits pages to the source pane's width.
+const ZOOMS = [50, 75, 100, 125, 150, 200];
+
+type Tab = "blocks" | "search" | "markdown" | "json";
+const TABS: Tab[] = ["blocks", "search", "markdown", "json"];
+const FURNITURE = new Set<BlockType>(["Header", "Footer"]);
+
+/** The smallest box around all of them, or null if there are none. */
+function union(boxes: Box[]): Box | null {
+  if (!boxes.length) return null;
+  const left = Math.min(...boxes.map((b) => b.left));
+  const top = Math.min(...boxes.map((b) => b.top));
+  const right = Math.max(...boxes.map((b) => b.left + b.width));
+  const bottom = Math.max(...boxes.map((b) => b.top + b.height));
+  return { left, top, width: right - left, height: bottom - top };
+}
+
+/**
+ * A document's source pages beside its parse result. `process`: the /process layout, two panels from the start of
+ * the parse, with the document's configuration above the result and, once the result is final and retrieval is on,
+ * search in the result's bottom-right corner instead of the Search tab.
+ */
+export function Viewer({ id, process = false }: { id: string; process?: boolean }) {
+  const [doc, setDoc] = useState<DocumentInfo | null>(null);
+  const [parse, setParse] = useState<ParseResponse | null>(null);
+  const parseRef = useRef<ParseResponse | null>(null); // what is shown, for the fetch below
+  useEffect(() => {
+    parseRef.current = parse;
+  }, [parse]);
+  // Page images come from the first result of the current job: a preliminary result and the final one that
+  // replaces it share the same images, so switching to the final one reloads none.
+  const [imageResultId, setImageResultId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [hiddenTypes, setHiddenTypes] = useState<Set<BlockType>>(new Set());
+  const [lowOnly, setLowOnly] = useState(false);
+  const [tab, setTab] = useState<Tab>("blocks");
+  const [hit, setHit] = useState<SearchHit | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const canDelete = useCanDelete();
+  const [zoom, setZoom] = useState<number | null>(null); // null: fit to width
+  const split = useRef<SplitPaneHandle>(null);
+
+  const [version, setVersion] = useState(0); // bump to refetch
+
+  useEffect(() => {
+    let ignore = false;
+    api<DocumentInfo>(`/documents/${id}`)
+      .then(async (d) => {
+        const done = d.job?.status === "succeeded" || d.job?.status === "partial";
+        const current = parseRef.current;
+        // While a job runs, look for its first (preliminary) result until there is one; once it is done, fetch
+        // its final result unless that is what is shown.
+        const want = done
+          ? !(current?.phase === "final" && current.job_id === d.job?.id)
+          : isActive(d.job?.status) && !current;
+        const p = want
+          ? await api<ParseResponse>(`/documents/${id}/parse`).catch((e) => {
+              if (e instanceof ApiError && e.status === 409 && !done) return null; // nothing published yet
+              throw e;
+            })
+          : null;
+        if (ignore) return;
+        setDoc(d);
+        if (p) {
+          setParse(p);
+          setImageResultId((prev) => (current && prev && current.job_id === p.job_id ? prev : p.parse_result_id));
+        }
+      })
+      .catch((e) => !ignore && setError(e instanceof Error ? e.message : String(e)));
+    return () => {
+      ignore = true;
+    };
+  }, [id, version]);
+
+  const status = doc?.job?.status;
+  const server = useModelServer(!!doc?.retrieval.enabled);
+  const start = () =>
+    startParse(id)
+      .then(() => setVersion((v) => v + 1))
+      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
+  useEffect(() => {
+    if (!isActive(status)) return;
+    const timer = setTimeout(() => setVersion((v) => v + 1), 1500);
+    return () => clearTimeout(timer);
+  }, [status, doc]);
+
+  const blocks = useMemo(() => parse?.result.chunks.flatMap((c) => c.blocks) ?? [], [parse]);
+  const visible = useMemo(
+    () => blocks.filter((b) => !hiddenTypes.has(b.type) && (!lowOnly || b.confidence === "low")),
+    [blocks, hiddenTypes, lowOnly],
+  );
+  const typeCounts = useMemo(() => {
+    const counts = new Map<BlockType, number>();
+    for (const b of blocks) counts.set(b.type, (counts.get(b.type) ?? 0) + 1);
+    return [...counts.entries()];
+  }, [blocks]);
+  const lowCount = blocks.filter((b) => b.confidence === "low").length;
+  // The document's body text size (median of Text blocks), the reference for scaling block text.
+  const bodySize = useMemo(() => {
+    const sizes = blocks.filter((b) => b.type === "Text" && b.font_size).map((b) => b.font_size!).sort((a, b) => a - b);
+    return sizes.length ? sizes[Math.floor(sizes.length / 2)] : 10;
+  }, [blocks]);
+
+  // Per page, so that a page re-renders only when its own blocks, selection or hover change.
+  const visibleByPage = useMemo(() => {
+    const byPage = new Map<number, Block[]>();
+    for (const b of visible) byPage.set(b.bbox.page, [...(byPage.get(b.bbox.page) ?? []), b]);
+    return byPage;
+  }, [visible]);
+  const pageOf = useMemo(() => new Map(blocks.map((b) => [b.id, b.bbox.page])), [blocks]);
+
+  // Boxes to highlight for the selected search hit, per page: a table row's cells, a table part's rows, or the
+  // cited blocks. Page headers and footers are cited too, but are not what the hit is about.
+  const highlightsByPage = useMemo(() => {
+    const byPage = new Map<number, Box[]>();
+    if (!hit) return byPage;
+    const byId = new Map(blocks.map((b) => [b.id, b]));
+    for (const cite of hit.blocks) {
+      if (FURNITURE.has(cite.type)) continue;
+      let box: Box | null = null;
+      if (cite.cells) box = union(cite.cells.flatMap((c) => (c.bbox ? [c.bbox] : [])));
+      else if (cite.rows) {
+        const [first, last] = cite.rows;
+        const cells = byId.get(cite.id)?.cells ?? [];
+        box = union(cells.flatMap((c) => (c.bbox && c.row >= first && c.row <= last ? [c.bbox] : [])));
+      }
+      byPage.set(cite.page, [...(byPage.get(cite.page) ?? []), box ?? cite.bbox]);
+    }
+    return byPage;
+  }, [hit, blocks]);
+
+  // Bring the hit's first highlight into view once it is drawn.
+  useEffect(() => {
+    if (!hit) return;
+    const frame = requestAnimationFrame(() =>
+      document.querySelector("[data-highlight]")?.scrollIntoView({ block: "center", behavior: "smooth" }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [hit]);
+  const selectedPage = selectedId ? pageOf.get(selectedId) : undefined;
+  const hoveredPage = hoveredId ? pageOf.get(hoveredId) : undefined;
+
+  const select = useCallback((blockId: string, from: "page" | "list") => {
+    setSelectedId(blockId);
+    setTab("blocks");
+    const target =
+      from === "page" ? document.getElementById(`card-${blockId}`) : document.querySelector(`[data-block="${blockId}"]`);
+    target?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, []);
+  const selectFromPage = useCallback((blockId: string) => select(blockId, "page"), [select]);
+  const selectFromList = useCallback((blockId: string) => select(blockId, "list"), [select]);
+
+  // A zoom change resizes every page: stay on the same place in the document.
+  useLayoutEffect(() => restoreAll(), [zoom]);
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || !visible.length) return;
+      if (e.key === "Escape") setSelectedId(null);
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      e.preventDefault();
+      const i = visible.findIndex((b) => b.id === selectedId);
+      const next = e.key === "ArrowDown" ? Math.min(i + 1, visible.length - 1) : Math.max(i - 1, 0);
+      const blockId = visible[i === -1 ? 0 : next].id;
+      setSelectedId(blockId);
+      document.querySelector(`[data-block="${blockId}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+      document.getElementById(`card-${blockId}`)?.scrollIntoView({ block: "nearest" });
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [visible, selectedId]);
+
+  if (error) return <p className="p-6 text-sm text-red-700">{error}</p>;
+  if (!doc) return <p className="p-6 text-sm text-zinc-500">Loading…</p>;
+
+  const stats = doc.job?.stats;
+  const tabs = process ? TABS.filter((t) => t !== "search") : TABS;
+  const pill = process && parse?.phase === "final" && doc.retrieval.enabled;
+  const clearPill = pill ? "pb-20" : ""; // the end of a list scrolls clear of the search pill
+  // Job status: above both panels in the document viewer, in the right panel in the process layout.
+  const notice = (
+    <>
+      {isActive(status) && parse?.phase === "preliminary" ? (
+        <div className="flex shrink-0 items-center gap-2 border-b border-sky-200 bg-sky-50 px-4 py-2 text-sm text-sky-900">
+          <span className="size-1.5 animate-pulse rounded-full bg-sky-500" />
+          Text is ready. Tables are still being processed and show their text until then; this page updates
+          automatically.
+        </div>
+      ) : (
+        isActive(status) && (
+          <div className="m-6 rounded-lg border border-zinc-200 bg-white p-6 text-sm text-zinc-600">
+            {status === "queued" ? "Waiting for a worker…" : `Parsing (attempt ${doc.job?.attempts})…`} This page
+            updates automatically.
+          </div>
+        )
+      )}
+      {server?.state === "starting" && (
+        <div className="flex shrink-0 items-center gap-2 border-b border-sky-200 bg-sky-50 px-4 py-2 text-sm text-sky-900">
+          <span className="size-1.5 animate-pulse rounded-full bg-sky-500" />
+          Starting the search server ({etaLabel(server.eta_s)}). Indexing and search begin once it is ready.
+        </div>
+      )}
+      {server?.state === "failed" && (
+        <div className="shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900">
+          The search server could not start: {server.error} It is tried again while indexing or search needs it.
+        </div>
+      )}
+      {!doc.job && (
+        <div className="m-6 flex items-center justify-between gap-4 rounded-lg border border-zinc-200 bg-white p-6 text-sm text-zinc-600">
+          <span>Uploaded, not processed yet.</span>
+          <button type="button" onClick={start} className="rounded-md bg-indigo-600 px-3 py-1.5 font-medium text-white hover:bg-indigo-500">
+            Start parse
+          </button>
+        </div>
+      )}
+      {status === "failed" && doc.job?.error && (
+        <div className="m-6 flex items-start justify-between gap-4 rounded-lg border border-red-200 bg-red-50 p-6 text-sm text-red-800">
+          <div>
+            <p className="font-medium">Parsing failed</p>
+            <p className="mt-1">
+              <span className="font-mono">{doc.job.error.code}</span>: {doc.job.error.message}
+            </p>
+          </div>
+          <button type="button" onClick={start} className="shrink-0 rounded-md border border-red-300 bg-white px-3 py-1.5 font-medium hover:bg-red-100">
+            Retry
+          </button>
+        </div>
+      )}
+    </>
+  );
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-zinc-200 bg-white px-4 py-2.5">
+        <Link href="/" className="text-sm text-zinc-500 hover:text-zinc-900">
+          ← Documents
+        </Link>
+        <h1 className="font-semibold">{doc.filename}</h1>
+        <StatusBadge status={doc.job?.status ?? "uploaded"} />
+        {stats && (
+          <span className="text-xs text-zinc-500">
+            {stats.pages} pages · {stats.duration_s.toFixed(1)} s · {stats.blocks} blocks
+            {stats.low_confidence_blocks > 0 && ` · ${stats.low_confidence_blocks} low confidence`}
+          </span>
+        )}
+        <span className="ml-auto flex gap-3 text-xs">
+          <a className="text-indigo-600 hover:underline" href={fileUrl(doc.id, "file")} target="_blank">
+            Original
+          </a>
+          {parse && (
+            <>
+              <a className="text-indigo-600 hover:underline" href={resultPdfUrl(parse.parse_result_id)} target="_blank">
+                Processed PDF
+              </a>
+              <a className="text-indigo-600 hover:underline" href={`/api/v1/documents/${doc.id}/parse`} target="_blank">
+                Raw JSON
+              </a>
+            </>
+          )}
+        </span>
+        {canDelete && <DocumentActions label={doc.filename} onDelete={() => setDeleting(true)} />}
+      </div>
+      {deleting && <DeleteDialog doc={doc} onClose={() => setDeleting(false)} />}
+
+      {!process && notice}
+      {parse?.status === "partial" && <PartialNotice parse={parse} />}
+
+      {(parse || process) && (
+        <SplitPane
+          ref={split}
+          source={
+            !parse ? (
+              <div className="grid min-h-0 flex-1 place-items-center bg-zinc-100 p-6 text-center text-sm text-zinc-500">
+                <div>
+                  <p className="font-medium text-zinc-800">{doc.filename}</p>
+                  <p className="mt-1">Its pages appear here once parsed.</p>
+                </div>
+              </div>
+            ) : (
+            <>
+              <div className="flex shrink-0 items-center gap-3 border-b border-zinc-200 bg-white px-3 py-1.5 text-xs text-zinc-600">
+                <label className="flex items-center gap-1.5">
+                  Zoom
+                  <select
+                    value={zoom ?? "fit"}
+                    onChange={(e) => setZoom(e.target.value === "fit" ? null : Number(e.target.value))}
+                    className="rounded border border-zinc-300 bg-white px-1.5 py-0.5 text-xs"
+                  >
+                    <option value="fit">Fit width</option>
+                    {ZOOMS.map((z) => (
+                      <option key={z} value={z}>
+                        {z}%
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => split.current?.reset()}
+                  className="ml-auto rounded px-1.5 py-0.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+                >
+                  Reset split
+                </button>
+              </div>
+              <div data-scroll-anchor className="relative [overflow-anchor:none] min-h-0 flex-1 overflow-auto bg-zinc-100 px-6 pt-6">
+                {parse.pages.map((p) => (
+                  <PageView
+                    key={p.page}
+                    resultId={imageResultId ?? parse.parse_result_id}
+                    page={p}
+                    blocks={visibleByPage.get(p.page) ?? NO_BLOCKS}
+                    zoom={zoom}
+                    selectedId={selectedPage === p.page ? selectedId : null}
+                    hoveredId={hoveredPage === p.page ? hoveredId : null}
+                    highlights={highlightsByPage.get(p.page) ?? NO_BOXES}
+                    onHover={setHoveredId}
+                    onSelect={selectFromPage}
+                  />
+                ))}
+              </div>
+            </>
+            )
+          }
+          output={
+            <div className="relative flex min-h-0 flex-1 flex-col">
+            {process && <ConfigSummary value={doc.retrieval} />}
+            {process && notice}
+            {parse && (
+            <>
+            <div className="flex shrink-0 gap-1 border-b border-zinc-200 px-3 pt-2">
+              {tabs.map((t) => (
+                <button
+                  key={t}
+                  onClick={() => setTab(t)}
+                  className={`-mb-px border-b-2 px-3 py-1.5 text-sm capitalize ${
+                    tab === t ? "border-indigo-600 font-medium text-zinc-900" : "border-transparent text-zinc-500"
+                  }`}
+                >
+                  {t === "blocks" ? `Blocks (${visible.length})` : t}
+                </button>
+              ))}
+            </div>
+
+            {tab === "blocks" && (
+              <>
+                <div className="flex shrink-0 flex-wrap gap-1.5 border-b border-zinc-100 p-3">
+                  {typeCounts.map(([type, count]) => (
+                    <button
+                      key={type}
+                      onClick={() =>
+                        setHiddenTypes((h) => {
+                          const next = new Set(h);
+                          if (next.has(type)) next.delete(type);
+                          else next.add(type);
+                          return next;
+                        })
+                      }
+                      className={`rounded-full px-2 py-0.5 text-xs ${
+                        hiddenTypes.has(type) ? "bg-zinc-100 text-zinc-400 line-through" : ""
+                      }`}
+                      style={hiddenTypes.has(type) ? undefined : badgeStyle(type)}
+                    >
+                      {type} {count}
+                    </button>
+                  ))}
+                  <button
+                    onClick={() => setLowOnly((v) => !v)}
+                    disabled={lowCount === 0}
+                    className={`rounded-full px-2 py-0.5 text-xs ring-1 disabled:opacity-40 ${
+                      lowOnly ? "bg-red-600 text-white ring-red-600" : "text-red-700 ring-red-200"
+                    }`}
+                  >
+                    Low confidence only ({lowCount})
+                  </button>
+                </div>
+                {/* The browser's own scroll anchoring stays on here: off-screen cards are skipped with an estimated
+                    height (below), and it keeps the view still when their real height comes in. */}
+                <ol data-scroll-anchor className={`relative min-h-0 flex-1 space-y-1.5 overflow-auto p-3 ${clearPill}`}>
+                  {visible.map((b) => (
+                    <BlockCard
+                      key={b.id}
+                      block={b}
+                      bodySize={bodySize}
+                      selected={b.id === selectedId}
+                      hovered={b.id === hoveredId}
+                      onHover={setHoveredId}
+                      onSelect={selectFromList}
+                    />
+                  ))}
+                  {visible.length === 0 && <li className="text-sm text-zinc-500">No blocks match the filters.</li>}
+                </ol>
+              </>
+            )}
+            {/* Kept mounted while hidden, so the query and its hits survive a look at the other tabs. */}
+            {!process && (
+              <div className={tab === "search" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+                <SearchPanel doc={doc} selected={hit} onSelect={setHit} />
+              </div>
+            )}
+            {tab === "markdown" && (
+              <pre data-scroll-anchor className={`relative [overflow-anchor:none] min-h-0 flex-1 overflow-auto whitespace-pre-wrap p-4 font-mono text-xs leading-relaxed ${clearPill}`}>
+                {parse.result.chunks.map((c) => c.content).join("\n\n")}
+              </pre>
+            )}
+            {tab === "json" && (
+              <pre data-scroll-anchor className={`relative [overflow-anchor:none] min-h-0 flex-1 overflow-auto p-4 font-mono text-[11px] leading-relaxed ${clearPill}`}>
+                {JSON.stringify(parse, null, 2)}
+              </pre>
+            )}
+            </>
+            )}
+            {pill && <SearchPill doc={doc} selected={hit} onSelect={setHit} />}
+            </div>
+          }
+        />
+      )}
+    </div>
+  );
+}
+
+const BODY_PX = 14;
+
+/** Display size that keeps the source's proportions: body text renders at BODY_PX, headings larger. */
+function textPx(fontSize: number | null, bodySize: number) {
+  if (!fontSize) return BODY_PX;
+  return Math.min(30, Math.max(10, Math.round((BODY_PX * fontSize) / bodySize)));
+}
+
+const NO_BLOCKS: Block[] = [];
+const NO_BOXES: Box[] = [];
+
+const BlockCard = memo(function BlockCard({
+  block,
+  bodySize,
+  selected,
+  hovered,
+  onHover,
+  onSelect,
+}: {
+  block: Block;
+  bodySize: number;
+  selected: boolean;
+  hovered: boolean;
+  onHover: (id: string | null) => void;
+  onSelect: (id: string) => void;
+}) {
+  const score = block.granular_confidence.parse_confidence;
+  const heading = block.type === "Title" || block.type === "Section Header";
+  const furniture = block.type === "Header" || block.type === "Footer";
+  return (
+    <li
+      id={`card-${block.id}`}
+      onMouseEnter={() => onHover(block.id)}
+      onMouseLeave={() => onHover(null)}
+      onClick={() => onSelect(block.id)}
+      // Off-screen cards skip layout (a long document has thousands): resizing the pane stays cheap.
+      className={`cursor-pointer rounded-md border p-2.5 text-sm transition [contain-intrinsic-size:auto_120px] [content-visibility:auto] ${
+        selected ? "border-indigo-500 ring-2 ring-indigo-200" : hovered ? "border-zinc-300 bg-zinc-50" : "border-zinc-200"
+      }`}
+    >
+      <div className="mb-1.5 flex items-center gap-2 text-xs">
+        <span className="rounded px-1.5 py-0.5 font-medium" style={badgeStyle(block.type)}>
+          {block.type}
+          {block.level ? ` · H${block.level}` : ""}
+        </span>
+        <span className="font-mono text-zinc-400">{block.id}</span>
+        {block.table_format && (
+          <span
+            className="rounded bg-zinc-100 px-1.5 py-0.5 text-zinc-600"
+            title={
+              block.table_format === "markdown"
+                ? "Content is a Markdown table: 30 cells or fewer and 4 merged cells or fewer"
+                : "Content is an HTML table: more than 30 cells or more than 4 merged cells (spans kept)"
+            }
+          >
+            {block.table_format === "markdown" ? "Markdown" : "HTML"}
+          </span>
+        )}
+        <span
+          className={`ml-auto rounded px-1.5 py-0.5 tabular-nums ${
+            block.confidence === "low" ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"
+          }`}
+          title="parse_confidence"
+        >
+          {block.confidence} {score !== null ? score.toFixed(2) : ""}
+        </span>
+      </div>
+      {block.type === "Table" && !block.cells && (
+        <p className="mb-1 text-xs italic text-sky-700">Table structure still processing; its text so far:</p>
+      )}
+      {block.cells ? (
+        <TableGrid cells={block.cells} />
+      ) : (
+        <p
+          className={`leading-snug ${heading ? "font-semibold text-zinc-900" : furniture ? "text-zinc-500" : "text-zinc-700"} ${
+            selected ? "" : "line-clamp-4"
+          }`}
+          style={{ fontSize: textPx(block.font_size, bodySize) }}
+          title={block.font_size ? `~${block.font_size} pt in the source` : undefined}
+        >
+          {block.content || <span className="italic text-zinc-400">(no text)</span>}
+        </p>
+      )}
+    </li>
+  );
+});
+
+/** [1, 2, 3, 7] -> "1–3, 7" */
+function pageRanges(pages: number[]) {
+  const out: [number, number][] = [];
+  for (const p of pages) {
+    const last = out[out.length - 1];
+    if (last && p === last[1] + 1) last[1] = p;
+    else out.push([p, p]);
+  }
+  return out.map(([a, b]) => (a === b ? `${a}` : `${a}–${b}`)).join(", ");
+}
+
+function PartialNotice({ parse }: { parse: ParseResponse }) {
+  const unfinished = parse.pages.filter((p) => p.error).map((p) => p.page);
+  return (
+    <div className="mx-6 mt-4 shrink-0 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+      <p className="font-medium">
+        {unfinished.length} of {parse.pages.length} pages did not finish: {pageRanges(unfinished)}. Content from the
+        other pages is shown.
+      </p>
+      {parse.errors.map((e, i) => (
+        <p key={i} className="mt-1">
+          <span className="font-mono">{e.code}</span> in the {e.stage === "primary" ? "primary" : "OCR fallback"} pass
+          over pages {e.pages[0]}–{e.pages[1]}: {e.message}
+        </p>
+      ))}
+    </div>
+  );
+}

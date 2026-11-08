@@ -1,0 +1,334 @@
+"""Variable chunking (SPEC.md §5, M2a DoD "Chunks follow the rules"): each rule on synthetic blocks, then the rules
+as properties over the parsed generated fixtures."""
+
+import pytest
+
+from docintel.retrieval.chunking import FURNITURE, HEADERS, entries
+from docintel.schema import (
+    BBox, Block, Chunk, ChunkOut, FullResult, GranularConfidence, ParseResponse, TableCell, Usage,
+)
+
+SIZE = 200  # chunks of 150-250 characters
+LO, HI = 0.75 * SIZE, 1.25 * SIZE
+
+
+def block(id: str, type: str = "Text", content: str = "", *, page: int = 1, top: float = 0.1, height: float = 0.02,
+          left: float = 0.1, width: float = 0.8, level: int | None = None, cells: list[TableCell] | None = None,
+          table_format: str | None = None) -> Block:
+    return Block(
+        id=id, type=type, content=content, confidence="high", granular_confidence=GranularConfidence(parse_confidence=0.9),
+        bbox=BBox(left=left, top=top, width=width, height=height, page=page, original_page=page),
+        level=level, cells=cells, table_format=table_format,
+    )
+
+
+def response(blocks: list[Block]) -> ParseResponse:
+    pages = max(b.bbox.page for b in blocks)
+    return ParseResponse(
+        job_id="job_x", duration=0, document_id="doc_x", status="succeeded", pages=[], usage=Usage(num_pages=pages),
+        result=FullResult(chunks=[Chunk(content="", embed="", blocks=blocks)]),
+    )
+
+
+def text(n: int, tag: str = "x") -> str:
+    """Exactly n characters of sentences."""
+    out, i = "", 0
+    while len(out) < n:
+        out += f"Sentence {i} about {tag} has a few words. "
+        i += 1
+    out = out[: n - 1]
+    return (out[:-1] + "s" if out.endswith(" ") else out) + "."
+
+
+def chunks(blocks: list[Block], size: int = SIZE) -> list[ChunkOut]:
+    return [e for e in entries(response(blocks), size) if e.kind == "chunk"]
+
+
+def ids(cs: list[ChunkOut]) -> list[list[str]]:
+    return [c.block_ids for c in cs]
+
+
+def stack(specs: list[tuple], gap: float = 0.01, page: int = 1, top: float = 0.05) -> list[Block]:
+    """Blocks laid out top to bottom: (id, type, content[, extra kwargs])."""
+    out = []
+    for spec in specs:
+        id, type, content, *extra = spec
+        kw = extra[0] if extra else {}
+        out.append(block(id, type, content, page=kw.pop("page", page), top=kw.pop("top", top), **kw))
+        top += 0.02 + gap
+    return out
+
+
+# --- rules on synthetic blocks ----------------------------------------------------------------------------------
+
+
+def test_groups_start_at_each_header():
+    blocks = stack([
+        ("t", "Title", "Handbook"),
+        ("a", "Text", text(170, "intro")),
+        ("h1", "Section Header", "Returns", {"level": 1}),
+        ("b", "Text", text(170, "returns")),
+        ("h2", "Section Header", "Fuel", {"level": 1}),
+        ("c", "Text", text(170, "fuel")),
+    ])
+    assert ids(chunks(blocks)) == [["t", "a"], ["h1", "b"], ["h2", "c"]]
+
+
+def test_small_groups_merge_forward_and_the_last_backward():
+    blocks = stack([
+        ("h1", "Section Header", "One", {"level": 1}), ("a", "Text", text(50)),
+        ("h2", "Section Header", "Two", {"level": 1}), ("b", "Text", text(50)),
+        ("h3", "Section Header", "Three", {"level": 1}), ("c", "Text", text(170)),
+        ("h4", "Section Header", "Four", {"level": 1}), ("d", "Text", text(30)),
+    ])
+    cs = chunks(blocks)
+    assert ids(cs) == [["h1", "a", "h2", "b"], ["h3", "c", "h4", "d"]]
+    assert all(len(c.content) <= HI for c in cs)
+
+
+def test_a_header_stays_with_the_block_after_it():
+    blocks = stack([("h0", "Section Header", "Before", {"level": 1}), ("a", "Text", text(180))]) + [
+        block("h1", "Section Header", "Across the page break", level=1, top=0.95),
+        block("b", "Text", text(180), page=2, top=0.05),
+    ]
+    assert ids(chunks(blocks)) == [["h0", "a"], ["h1", "b"]]
+
+
+def test_a_figure_keeps_its_caption_written_once():
+    caption = "Figure 3: Sorter layout at the Perth hub"
+    blocks = stack([
+        ("a", "Text", text(140)),
+        ("fig", "Figure", caption, {"height": 0.3}),
+        ("cap", "Text", caption),
+        ("b", "Text", text(140)),
+    ])
+    cs = chunks(blocks)
+    holder = next(c for c in cs if "fig" in c.block_ids)
+    assert "cap" in holder.block_ids
+    assert holder.content.count(caption) == 1
+    assert sum(c.content.count(caption) for c in cs) == 1
+
+
+def test_a_list_run_stays_whole():
+    items = [(f"li{i}", "List Item", f"Item {i}: check tyres, lights and mirrors.") for i in range(4)]
+    blocks = stack([("a", "Text", text(120)), *items, ("b", "Text", text(120))])
+    holder = [c for c in chunks(blocks) if "li0" in c.block_ids]
+    assert len(holder) == 1 and all(f"li{i}" in holder[0].block_ids for i in range(4))
+
+
+def six(gaps: list[float], **where) -> list[Block]:
+    """Six 80-character blocks (490 with separators) with these gaps after the first five; `where` places some."""
+    blocks, top = [], 0.05
+    for k, id in enumerate("abcdef"):
+        blocks.append(block(id, "Text", text(80, id), **{"top": top, **where.get(id, {})}))
+        top += 0.02 + (gaps[k] if k < 5 else 0)
+    return blocks
+
+
+def test_an_oversized_group_splits_at_the_largest_gap():
+    # Evenness alone would split after "c"; the larger gap after "b" wins.
+    assert ids(chunks(six([0.01, 0.06, 0.01, 0.01, 0.01]))) == [["a", "b"], ["c", "d"], ["e", "f"]]
+
+
+def test_gaps_that_leave_both_sides_big_enough_are_preferred():
+    # The large gap after "a" would leave 80 characters on its left, under the minimum: the most even split wins.
+    assert ids(chunks(six([0.08, 0.01, 0.01, 0.01, 0.01]))) == [["a", "b", "c"], ["d", "e", "f"]]
+
+
+def test_a_page_break_counts_as_the_largest_gap():
+    on_page_2 = {id: {"page": 2, "top": 0.05 + 0.03 * k} for k, id in enumerate("cdef")}
+    assert ids(chunks(six([0.01] * 5, **on_page_2))) == [["a", "b"], ["c", "d"], ["e", "f"]]
+
+
+def test_a_column_change_counts_as_the_largest_gap():
+    left = {id: {"width": 0.4} for id in "ab"}
+    right = {id: {"top": 0.05 + 0.03 * k, "left": 0.55, "width": 0.4} for k, id in enumerate("cdef")}
+    assert ids(chunks(six([0.01] * 5, **left, **right))) == [["a", "b"], ["c", "d"], ["e", "f"]]
+
+
+def test_a_long_text_block_splits_at_sentence_ends():
+    long = text(900, "policy")
+    cs = chunks([block("h", "Section Header", "Leave policy", level=1), block("a", "Text", long, top=0.2)])
+    assert len(cs) > 1
+    assert all(len(c.content) <= HI for c in cs)
+    assert cs[0].block_ids == ["h", "a"] and all(c.block_ids == ["a"] for c in cs[1:])
+    body = [c.content.removeprefix("## Leave policy\n\n") for c in cs]
+    assert all(part.endswith(".") for part in body)
+    assert " ".join(body).split() == long.split()
+
+
+def table(rows: list[list[str]], header_rows: int = 1, row_spans: dict[tuple[int, int], int] | None = None,
+          table_format: str = "markdown", id: str = "tbl", top: float = 0.2) -> Block:
+    row_spans = row_spans or {}
+    covered = {(r + k, c) for (r, c), n in row_spans.items() for k in range(1, n)}
+    cells = [
+        TableCell(row=r, col=c, row_span=row_spans.get((r, c), 1), col_span=1, text=t, is_column_header=r < header_rows,
+                  is_row_header=False, bbox=BBox(left=0.1 + 0.2 * c, top=top + 0.02 * r, width=0.2, height=0.02, page=1,
+                                                 original_page=1))
+        for r, row in enumerate(rows) for c, t in enumerate(row) if (r, c) not in covered
+    ]
+    if table_format == "html":
+        content = "<table>" + "".join("<tr>" + "".join(f"<td>{t}</td>" for t in row) + "</tr>" for row in rows) + "</table>"
+    else:
+        content = "\n".join("| " + " | ".join(row) + " |" for row in rows)
+    return block(id, "Table", content, top=top, height=0.02 * len(rows), cells=cells, table_format=table_format)
+
+
+def test_an_oversized_table_splits_between_rows_and_repeats_its_header():
+    rows = [["Depot", "Code", "Vans"]] + [[f"Depot {i}", f"DEP-{i:03d}", str(10 + i)] for i in range(20)]
+    # Rows 5 and 6 share one merged "Depot" cell: they must stay in one part.
+    tbl = table(rows, row_spans={(5, 0): 2})
+    cs = chunks([tbl])
+    assert len(cs) > 1
+    header = "| Depot | Code | Vans |"
+    assert all(c.content.startswith(header + "\n| --- | --- | --- |\n") for c in cs)
+    parts = [c.cites[0].rows for c in cs]
+    assert parts[0][0] == 1 and parts[-1][1] == 20
+    assert all(b[0] == a[1] + 1 for a, b in zip(parts, parts[1:]))  # contiguous, no overlap
+    assert all(last != 5 for _, last in parts)  # never a boundary between rows 5 and 6
+    assert all(len(c.content) <= HI for c in cs)
+
+
+def test_html_table_parts_keep_their_spans():
+    rows = [["Depot", "Code", "Vans"]] + [[f"Depot {i}", f"DEP-{i:03d}", str(10 + i)] for i in range(12)]
+    cs = chunks([table(rows, row_spans={(3, 0): 2}, table_format="html")], size=400)
+    assert len(cs) > 1
+    assert all(c.content.startswith("<table><tr><th>Depot</th><th>Code</th><th>Vans</th></tr>") for c in cs)
+    assert sum('rowspan="2"' in c.content for c in cs) == 1
+
+
+def test_header_and_footer_are_listed_but_not_written():
+    blocks = [
+        block("hd", "Header", "NORTHWIND CONFIDENTIAL", top=0.01),
+        block("a", "Text", text(180), top=0.1),
+        block("ft", "Footer", "Page 1", top=0.97),
+        block("b", "Text", text(180), page=2, top=0.1),
+    ]
+    cs = chunks(blocks)
+    assert [i for c in cs for i in c.block_ids] == ["hd", "a", "ft", "b"]
+    assert not any("CONFIDENTIAL" in c.content + c.embed or "Page 1" in c.content + c.embed for c in cs)
+    assert all(cite.type not in FURNITURE for c in cs for cite in c.cites)
+
+
+def test_embed_writes_tables_as_records():
+    tbl = table([["Depot", "Vans"], ["Perth", "42"], ["Melbourne", "57"]], top=0.3)
+    blocks = stack([("h", "Section Header", "Fleet", {"level": 1}), ("cap", "Text", "Table 2: Vans by depot")]) + [tbl]
+    c = chunks(blocks)[0]
+    assert c.embed == "Fleet\n\nTable 2: Vans by depot\n\nColumns: Depot | Vans\nDepot: Perth; Vans: 42\nDepot: Melbourne; Vans: 57"
+    assert c.content.endswith(tbl.content)  # an unsplit table keeps its own content
+
+
+def test_heading_path_prefixes_embed():
+    blocks = stack([
+        ("t", "Title", "Operations Handbook"),
+        ("a", "Text", text(170, "intro")),
+        ("h", "Section Header", "Fleet", {"level": 1}),
+        ("s", "Section Header", "Maintenance", {"level": 2}),
+        ("b", "Text", text(170, "service")),
+        ("c", "Text", text(170, "tyres")),
+    ])
+    cs = chunks(blocks)
+    assert cs[1].embed.startswith("Operations Handbook\n\nFleet\n\nMaintenance\n\n")
+    assert cs[2].embed.startswith("Operations Handbook › Fleet › Maintenance\n\n")
+
+
+def test_table_rows_are_entries_citing_their_cells():
+    blocks = stack([("h", "Section Header", "Fleet", {"level": 1}), ("cap", "Text", "Table 2: Vans by depot")]) + [
+        table([["Depot", "Vans"], ["Perth", "42"], ["Melbourne", "57"]], top=0.3)
+    ]
+    rows = [e for e in entries(response(blocks), SIZE) if e.kind == "table_row"]
+    assert [r.content for r in rows] == ["Table 2: Vans by depot — Depot: Perth; Vans: 42",
+                                         "Table 2: Vans by depot — Depot: Melbourne; Vans: 57"]
+    assert rows[0].embed == "Fleet\nTable 2: Vans by depot — Depot: Perth; Vans: 42"
+    cite = rows[1].cites[0]
+    assert cite.id == "tbl" and cite.rows == [2, 2] and [(c.row, c.col) for c in cite.cells] == [(2, 0), (2, 1)]
+    assert [r.ordinal for r in rows] == [1, 2]  # after the chunks
+
+
+def test_same_input_same_chunks():
+    blocks = stack([("t", "Title", "Handbook"), ("a", "Text", text(900)), ("h", "Section Header", "B", {"level": 1}),
+                    ("b", "Text", text(400))])
+    r = response(blocks)
+    assert entries(r) == entries(r) == entries(ParseResponse.model_validate_json(r.model_dump_json()))
+
+
+# --- the rules as properties over the generated fixtures ---------------------------------------------------------
+
+FIXTURES = ["digital.pdf", "tables.pdf", "mixed.pdf", "long.pdf", "handbook.pdf"]
+
+
+def check_rules(r: ParseResponse, size: int) -> None:
+    lo, hi = 0.75 * size, 1.25 * size
+    blocks = [b for c in r.result.chunks for b in c.blocks]
+    by_id = {b.id: b for b in blocks}
+    body = [b for b in blocks if b.type not in FURNITURE]
+    es = entries(r, size)
+    cs = [e for e in es if e.kind == "chunk"]
+    n = [len(c.content) for c in cs]
+
+    for i, c in enumerate(cs):
+        # Sizes in range, except where a rule can't reach it.
+        if n[i] > hi:
+            kept = [x for x in c.cites if x.type not in HEADERS]
+            assert len(kept) == 1 and kept[0].type == "Table", f"chunk {i} is {n[i]} characters"
+        if n[i] < lo and len(cs) > 1:
+            neighbour = n[i + 1] if i + 1 < len(cs) else n[i - 1]
+            assert n[i] + 2 + neighbour > hi, f"chunk {i} ({n[i]}) could have merged"
+        # No chunk ends with a header (unless the document does).
+        if c is not cs[-1]:
+            assert c.cites[-1].type not in HEADERS
+        assert all(i in by_id for i in c.block_ids) and all(x.id in by_id for x in c.cites)
+
+    # Every non-furniture block is in a chunk; only split blocks are in several.
+    holders: dict[str, list[ChunkOut]] = {}
+    for c in cs:
+        for x in c.cites:
+            holders.setdefault(x.id, []).append(c)
+    for b in body:
+        assert b.id in holders, f"{b.id} is in no chunk"
+        if len(holders[b.id]) > 1:
+            cites = [x for c in holders[b.id] for x in c.cites if x.id == b.id]
+            assert all(x.rows for x in cites) if b.type == "Table" else len(b.content) > hi / 2
+
+    # Table parts cover every data row once, in order.
+    for b in body:
+        parts = [x.rows for c in holders.get(b.id, []) for x in c.cites if x.id == b.id and x.rows]
+        if parts:
+            assert all(q[0] == p[1] + 1 for p, q in zip(parts, parts[1:]))
+
+    # Figures with their captions; short list runs whole.
+    for k, b in enumerate(body):
+        if b.type == "Figure" and b.content.strip() and k + 1 < len(body) and body[k + 1].content.strip() == b.content.strip():
+            assert holders[b.id] == holders[body[k + 1].id]
+    run: list[Block] = []
+    for b in body + [block("end", "Text", "")]:
+        if b.type == "List Item":
+            run.append(b)
+            continue
+        if len(run) > 1 and sum(len(x.content) + 4 for x in run) <= hi / 2:
+            assert all(holders[x.id] == holders[run[0].id] for x in run)
+        run = []
+
+    assert es == entries(ParseResponse.model_validate_json(r.model_dump_json()), size)
+
+
+@pytest.mark.parametrize("size", [500, 1000, 2000])
+@pytest.mark.parametrize("name", FIXTURES)
+def test_fixture_chunks_follow_the_rules(parsed, name, size):
+    response_, _ = parsed(name)
+    check_rules(response_, size)
+
+
+def test_golden_search_texts_are_in_the_handbook(parsed):
+    """Each expected text of tests/fixtures/search_golden.json is in a block and in an index entry."""
+    import json
+
+    from tests.fixtures.make_fixtures import OUT
+
+    golden = json.loads((OUT.parent / "search_golden.json").read_text())
+    r, _ = parsed(golden["fixture"])
+    blocks = [" ".join(b.content.split()) for c in r.result.chunks for b in c.blocks]
+    index = [" ".join(e.content.split()) for e in entries(r)]
+    for q in golden["queries"]:
+        for text_ in q["expect"]:
+            assert any(text_ in b for b in blocks) and any(text_ in e for e in index), (q["query"], text_)

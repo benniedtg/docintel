@@ -1,0 +1,273 @@
+"""Public response contracts."""
+
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+BlockType = Literal[
+    "Title", "Section Header", "Header", "Footer", "Text", "Table", "Figure", "Key Value", "List Item", "Checkbox"
+]
+TextSource = Literal["native", "ocr", "mixed", "none"]
+TableFormat = Literal["markdown", "html"]
+
+
+class BBox(BaseModel):
+    """Normalized to [0, 1], top-left origin, in the page's display frame (after rotation)."""
+
+    left: float
+    top: float
+    width: float
+    height: float
+    page: int  # 1-indexed page in the processed output
+    original_page: int  # 1-indexed page in the source document
+
+
+class GranularConfidence(BaseModel):
+    parse_confidence: float | None
+    extract_confidence: float | None = None  # set by Extract (M3+)
+
+
+class TableCell(BaseModel):
+    row: int
+    col: int
+    row_span: int
+    col_span: int
+    text: str
+    is_column_header: bool
+    is_row_header: bool
+    bbox: BBox | None
+
+
+class Block(BaseModel):
+    type: BlockType
+    # Tables: Markdown when simple (30 cells or fewer and 4 merged cells or fewer; merged cells flattened), otherwise
+    # HTML (spans kept); table_format says which. A table without recognized structure (preliminary): its plain text.
+    content: str
+    bbox: BBox
+    confidence: Literal["high", "low"]
+    granular_confidence: GranularConfidence
+    image_url: str | None = None
+    # docintel extensions
+    id: str  # stable within a document, e.g. "p1-b3"; Extract cites it as evidence
+    level: int | None = None  # Section Header depth, 1 = top
+    cells: list[TableCell] | None = None  # Table only; None until its structure is recognized
+    table_format: TableFormat | None = None  # Table only: how `content` is written; None until structure is recognized
+    font_size: float | None = None  # estimated from text-line heights, points; text blocks only
+
+
+class Chunk(BaseModel):
+    content: str  # Markdown (each table as its block content: Markdown or HTML)
+    embed: str
+    blocks: list[Block]
+    enriched: str | None = None
+    enrichment_success: bool = False
+
+
+class CellRef(BaseModel):
+    row: int
+    col: int
+    bbox: BBox | None
+
+
+class Cite(BaseModel):
+    """A block that a chunk or search hit cites, and where to highlight it. Ids and boxes only, never text."""
+
+    id: str
+    type: BlockType
+    page: int
+    bbox: BBox
+    rows: list[int] | None = None  # a split table's part: [first, last] row of that part
+    cells: list[CellRef] | None = None  # a table row entry: that row's cells
+
+
+class ChunkOut(BaseModel):
+    """One index entry: a chunk of the document, or one table row (for exact lookups)."""
+
+    kind: Literal["chunk", "table_row"]
+    ordinal: int
+    content: str  # Markdown; Header and Footer blocks are left out
+    embed: str  # what is embedded and keyword-searched: heading path, text, tables as row records
+    block_ids: list[str]  # every block in the chunk, in reading order, Header and Footer included
+    pages: list[int]
+    cites: list[Cite]
+
+
+class ChunkList(BaseModel):
+    parse_result_id: str
+    mode: str
+    size: int
+    chunks: list[ChunkOut]
+
+
+ChunkingMode = Literal["variable"]  # page, section and block: not yet
+
+
+class ChunkingConfig(BaseModel):
+    mode: ChunkingMode = "variable"
+    size: int = Field(1000, ge=200, le=8000)  # characters; chunks fall within ±25% where the rules allow
+
+
+class RetrievalConfig(BaseModel):
+    """Per-document settings for indexing and search."""
+
+    enabled: bool = False  # RAG on: each final result is chunked, embedded and searchable. Off: nothing is indexed.
+    chunking: ChunkingConfig = ChunkingConfig()
+
+
+class ParseIn(BaseModel):
+    retrieval: RetrievalConfig | None = None  # None keeps the document's saved settings
+
+
+class SearchIn(BaseModel):
+    query: str = Field(min_length=1, max_length=1000)
+    limit: int = Field(10, ge=1, le=50)
+
+
+class ModelServerOut(BaseModel):
+    """The model server behind indexing and search. "unmanaged" when it is run by hand (no RunPod key)."""
+
+    state: Literal["unmanaged", "down", "starting", "ready", "stopping", "failed"]
+    phase: str | None = None  # while starting: creating_pod | booting | starting_models | checking
+    eta_s: int = 0  # estimated seconds until ready
+    error: str | None = None
+
+
+class SearchHit(BaseModel):
+    chunk_id: str
+    kind: Literal["chunk", "table_row"]
+    score: float  # reranker relevance, 0-1
+    content: str
+    pages: list[int]
+    blocks: list[Cite]
+
+
+class SearchOut(BaseModel):
+    parse_result_id: str
+    chunk_set_id: str
+    hits: list[SearchHit]
+
+
+class FullResult(BaseModel):
+    type: Literal["full"] = "full"
+    chunks: list[Chunk]
+
+
+class Usage(BaseModel):
+    num_pages: int
+    credits: float | None = None  # no billing in v1
+
+
+class PageError(BaseModel):
+    code: str
+    message: str
+
+
+class PageScores(BaseModel):
+    native_text: float | None  # Docling parse_score: quality of the PDF text layer
+    layout: float | None
+    ocr: float | None
+
+
+class PageInfo(BaseModel):
+    """docintel extension: per-page facts the block list does not carry."""
+
+    page: int
+    width: float  # points, display frame
+    height: float
+    rotation: int  # final /Rotate, including auto-orientation
+    text_source: TextSource
+    error: PageError | None = None
+    scores: PageScores
+
+
+class RunError(BaseModel):
+    """An error reported for a whole conversion pass, not for any one page."""
+
+    code: str
+    message: str
+    stage: Literal["primary", "tables", "ocr_fallback"]
+    pages: list[int]  # [first, last] page of that pass
+
+
+class PassInfo(BaseModel):
+    stage: Literal["primary", "tables", "ocr_fallback"]
+    pages: list[int]  # [first, last]
+    full_page_ocr: bool
+    tables: bool = True  # whether this pass recognized table structure
+    timeout_s: float
+    elapsed_s: float
+    completed_pages: int
+    timed_out: bool
+
+
+class Processing(BaseModel):
+    """How the time budget was spent."""
+
+    budget_s: float
+    page_count: int
+    elapsed_s: float
+    preparation_s: float  # ingest, orient, deskew (page images are rendered alongside the passes)
+    preliminary_s: float | None = None  # when the preliminary result was ready, if there was one
+    tables_turned: int = 0  # tables printed sideways on their page, recognized again with the page turned
+    table_text_rebuilt: int = 0  # tables whose text was stored out of reading order, cell text read again by position
+    passes: list[PassInfo]
+    timeout_stage: str | None  # the first pass that ran out of time, e.g. "primary pages 1-206"
+
+
+class ParseResponse(BaseModel):
+    parse_result_id: str = ""  # set when published: names this immutable result (for citations)
+    job_id: str
+    duration: float
+    result: FullResult
+    usage: Usage
+    pdf_url: str = ""  # filled in by the API at read time
+    studio_link: str = ""
+    # docintel extensions
+    document_id: str
+    status: Literal["succeeded", "partial"]
+    # "preliminary": text and layout of every page, published while table structure is still being recognized;
+    # its tables have plain-text content and no cells. A "final" result for the same job replaces it.
+    phase: Literal["preliminary", "final"] = "final"
+    pages: list[PageInfo]
+    errors: list[RunError] = []
+    processing: Processing | None = None
+
+
+class ErrorOut(BaseModel):
+    code: str
+    message: str
+
+
+class JobOut(BaseModel):
+    id: str
+    document_id: str
+    kind: str
+    status: str
+    attempts: int
+    error: ErrorOut | None
+    stats: dict | None
+    created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+
+
+class DocumentOut(BaseModel):
+    id: str
+    filename: str
+    content_type: str
+    size_bytes: int
+    page_count: int | None
+    created_at: datetime
+    job: JobOut | None  # the latest parse job
+    retrieval: RetrievalConfig
+
+
+class UploadOut(BaseModel):
+    document: DocumentOut
+    job: JobOut | None  # None when uploaded with parse=false
+
+
+class DocumentList(BaseModel):
+    documents: list[DocumentOut]
+    next_cursor: str | None

@@ -1,0 +1,102 @@
+// Browser-side calls go through the /api proxy, which adds the API key on the server.
+
+import type { DocumentInfo, Job, ModelServer, RetrievalConfig, SearchOut } from "./types";
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+    /** The job to wait for, on errors that name one (409 not_indexed). */
+    public jobId: string | null = null,
+    /** Seconds until the search server is ready, on 503 model_server_starting. */
+    public etaS: number | null = null,
+  ) {
+    super(message);
+  }
+}
+
+export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`/api/v1${path}`, { cache: "no-store", ...init });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new ApiError(
+      res.status,
+      body?.error?.code ?? "http_error",
+      body?.error?.message ?? res.statusText,
+      body?.error?.job_id ?? null,
+      body?.error?.eta_s ?? null,
+    );
+  }
+  return body as T;
+}
+
+export const fileUrl = (docId: string, name: "file" | "pdf") => `/api/v1/documents/${docId}/${name}`;
+export const pageImageUrl = (docId: string, page: number) => `/api/v1/documents/${docId}/pages/${page}/image`;
+/** Files of one published parse result: they never change, whatever later parses do. */
+export const resultPageImageUrl = (resultId: string, page: number) => `/api/v1/parse_results/${resultId}/pages/${page}/image`;
+export const resultPdfUrl = (resultId: string) => `/api/v1/parse_results/${resultId}/pdf`;
+
+export const isActive = (status?: string) => status === "queued" || status === "running";
+
+export interface UploadOut {
+  document: DocumentInfo;
+  job: Job | null;
+}
+
+/** Upload without parsing (the user starts the process afterwards). XHR, because fetch has no upload progress. */
+export function uploadFile(file: File, onProgress: (percent: number) => void): Promise<UploadOut> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/v1/documents?parse=false");
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
+    xhr.onload = () => {
+      const body = (() => {
+        try {
+          return JSON.parse(xhr.responseText);
+        } catch {
+          return null;
+        }
+      })();
+      if (xhr.status >= 200 && xhr.status < 300) resolve(body as UploadOut);
+      else reject(new ApiError(xhr.status, body?.error?.code ?? "http_error", body?.error?.message ?? xhr.statusText));
+    };
+    xhr.onerror = () => reject(new ApiError(0, "network_error", "The upload was interrupted."));
+    const form = new FormData();
+    form.append("file", file);
+    xhr.send(form);
+  });
+}
+
+const postJson = (body: unknown): RequestInit => ({
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+/** Start (or re-run) a parse. With `retrieval`, the document's settings are replaced; without, they are kept. */
+export const startParse = (docId: string, retrieval?: RetrievalConfig) =>
+  api<Job>(`/documents/${docId}/parse`, retrieval ? postJson({ retrieval }) : { method: "POST" });
+
+export const searchDocument = (docId: string, query: string, limit = 10) =>
+  api<SearchOut>(`/documents/${docId}/search`, postJson({ query, limit }));
+
+/** The model server behind indexing and search. A warm-up starts it (when it is managed) before anything waits. */
+export const getModelServer = () => api<ModelServer>("/model-server");
+export const warmModelServer = () => api<ModelServer>("/model-server/warm", { method: "POST" });
+/** 420 -> "about 7 min" */
+export const etaLabel = (seconds: number) => `about ${Math.max(1, Math.round(seconds / 60))} min`;
+
+export const DEFAULT_RETRIEVAL: RetrievalConfig = { enabled: false, chunking: { mode: "variable", size: 1000 } };
+export const CHUNK_SIZE = { min: 200, max: 8000, step: 50 };
+
+export const SCOPE_DELETE = "documents:delete";
+export const getMe = () => api<{ org_id: string; scopes: string[] }>("/me");
+
+/** Permanently delete a document. Access is revoked when this returns; cleanup continues server-side. */
+export async function deleteDocument(docId: string): Promise<void> {
+  const res = await fetch(`/api/v1/documents/${docId}`, { method: "DELETE", cache: "no-store" });
+  if (res.ok) return;
+  const body = await res.json().catch(() => null);
+  throw new ApiError(res.status, body?.error?.code ?? "http_error", body?.error?.message ?? res.statusText);
+}
