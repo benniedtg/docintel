@@ -11,10 +11,10 @@
 /.pgdata/
 /storage/
 /ledger/
+/writer-locks/
 /logs/
 /reports/
 *.log
-/docs/
 
 # python
 .venv/

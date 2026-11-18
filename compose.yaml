@@ -1,0 +1,69 @@
+# docintel on one host (SPEC §6): Postgres, API, worker, janitor and Studio. Steps: docs/deploy.md.
+# Ports bind to 127.0.0.1 only. Studio has no login yet (SPEC §11.2), so reach it over an SSH tunnel; a public
+# reverse proxy (Caddy) comes with a domain and Studio login.
+name: docintel
+
+x-backend: &backend
+  build: ./backend
+  image: docintel-backend
+  init: true # reaps the worker's converter subprocesses
+  restart: unless-stopped
+  environment:
+    DOCINTEL_DATABASE_URL: postgresql+psycopg://docintel:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/docintel
+    DOCINTEL_WORKER_THREADS: ${DOCINTEL_WORKER_THREADS:-4}
+    DOCINTEL_PER_PAGE_BUDGET_S: ${DOCINTEL_PER_PAGE_BUDGET_S:-5}
+    DOCINTEL_BACKUP_RETENTION: ${DOCINTEL_BACKUP_RETENTION:-unknown}
+    DOCINTEL_PUBLIC_API_URL: ${DOCINTEL_PUBLIC_API_URL:-http://localhost:8000}
+    DOCINTEL_STUDIO_URL: ${DOCINTEL_STUDIO_URL:-http://localhost:3000}
+  volumes:
+    - storage:/data/storage
+    - ledger:/data/ledger # apart from storage and the database, as config.py's deletion_ledger requires
+    - writer-locks:/data/writer-locks # shared by worker and janitor: deletion proves a killed worker's writer gone
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  db:
+    image: pgvector/pgvector:pg18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: docintel
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: docintel
+    volumes:
+      - pgdata:/var/lib/postgresql # Postgres 18 images keep their data under this directory
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "docintel", "-d", "docintel"]
+      interval: 5s
+      retries: 12
+
+  api:
+    <<: *backend
+    command: ["docintel", "api", "--host", "0.0.0.0", "--port", "8000"]
+    ports: ["127.0.0.1:8000:8000"]
+
+  worker:
+    <<: *backend
+    command: ["docintel", "worker"]
+    stop_grace_period: 1h # docs/worker.md: a stopping worker finishes its current job
+
+  janitor:
+    <<: *backend
+    command: ["docintel", "janitor"]
+
+  web:
+    build: ./web
+    image: docintel-web
+    restart: unless-stopped
+    environment:
+      DOCINTEL_API_URL: http://api:8000
+      DOCINTEL_API_KEY: ${DOCINTEL_API_KEY:-}
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: [api]
+
+volumes:
+  pgdata:
+  storage:
+  ledger:
+  writer-locks:
