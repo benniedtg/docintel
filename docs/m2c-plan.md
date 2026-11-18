@@ -611,8 +611,9 @@ does worse with them on. The default stays off unless Phase 9 shows a gain (D7).
 **What to do:**
 - **Types and API:** `types.ts` gains `AskCitation`, `AskOut` and `RetrievalConfig.table_summaries`. `api.ts` gains
   `askDocument(docId, question)`, like `searchDocument` (`:99-100`).
-- **An Ask tab:** a new `components/AskPanel.tsx`, and a Viewer tab "ask" after "search" (`Viewer.tsx:24-25`), hidden
-  while processing as search is (`:200`).
+- **Ask, in the search tab** (changed 2026-11-18 at the user's request: one tab, "Explore", instead of an Ask
+  tab): a toggle above the box picks "Find passages" or "Ask a question". The two share the box, and each keeps its
+  own results. Built in `SearchPanel.tsx`; hidden while processing as search is (`Viewer.tsx:200`).
   - A question box, and the answer with numbered citation markers.
   - A status line: "Verified", "Not verified: check the quotes", or "Not found in this document". A "Low confidence"
     badge.

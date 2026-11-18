@@ -140,6 +140,26 @@ def test_a_table_row_passage_cites_the_rows_cells(client, orgs, indexed, model_s
     assert any(cells[(row, c["col"])]["text"] == "DEP-GEE-01" for c in cite["cells"])
 
 
+def test_a_quote_from_a_table_in_a_chunk_cites_its_row(client, orgs, indexed, model_server, monkeypatch):
+    key, _ = orgs
+    doc_id = indexed(key, "handbook.pdf", size=600)
+    monkeypatch.setattr(answer, "WHOLE_DOC_CHARS", 10**6)  # the whole document: chunks only, no row entries
+    model_server.reply = quoting("DEP-GEE-01", where=lambda t: "DEP-GEE-01" in t)
+
+    body = _ask(client, key, doc_id, "depot code DEP-GEE-01 Geelong").json()
+
+    assert body["context"] == "document"
+    (citation,) = body["citations"]
+    assert body["passages"][citation["passage"] - 1]["kind"] == "chunk"
+    (cite,) = citation["blocks"]
+    block = _blocks(client, key, doc_id)[cite["id"]]
+    assert block["type"] == "Table" and cite["cells"]
+    (row,) = {c["row"] for c in cite["cells"]}
+    assert cite["rows"] == [row, row]
+    cells = {(c["row"], c["col"]): c for c in block["cells"]}
+    assert any(cells[(row, c["col"])]["text"] == "DEP-GEE-01" for c in cite["cells"])
+
+
 def test_a_fuzzy_quote_cites_the_best_matching_block(client, orgs, indexed, model_server):
     key, _ = orgs
     doc_id = indexed(key, "digital.pdf")

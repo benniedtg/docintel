@@ -150,3 +150,24 @@ export interface SearchOut {
   chunk_set_id: string;
   hits: SearchHit[];
 }
+
+/** A quote the answer rests on. `match` null: not found in its passage, so it has no blocks to highlight. */
+export interface AskCitation {
+  passage: number; // 1 is the first of AskOut.passages
+  quote: string;
+  match: "exact" | "fuzzy" | null;
+  blocks: Cite[];
+}
+
+/** An answer from the document's own text. "unverified": some quote was not found in its passage. */
+export interface AskOut {
+  parse_result_id: string;
+  chunk_set_id: string;
+  status: "verified" | "unverified" | "not_found";
+  answer: string | null; // null when not_found
+  confidence: "high" | "low";
+  citations: AskCitation[];
+  passages: SearchHit[]; // what the model read, in prompt order
+  context: "document" | "search";
+  model: string;
+}

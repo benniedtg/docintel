@@ -22,7 +22,7 @@ from docintel import models
 from docintel.db import ChunkRow, ChunkSet
 from docintel.markdown import block_markdown
 from docintel.retrieval import search
-from docintel.schema import AskCitation, Block, Cite, ParseResponse, SearchHit
+from docintel.schema import AskCitation, Block, CellRef, Cite, ParseResponse, SearchHit
 
 WHOLE_DOC_CHARS = 16_000  # the whole document is the context when its chunks' content totals this or less
 CONTEXT_CHARS = 8_000  # otherwise the reranked hits, in score order, up to this many characters
@@ -228,7 +228,7 @@ def _check(
 
 def _locate(hit: SearchHit, quote: str, kind: str, blocks: dict[str, Block]) -> list[Cite]:
     """A table row: its cite, with the row's cells. A chunk: its blocks whose text holds the quote (for a fuzzy match,
-    the best-scoring one), or all of them when none does."""
+    the best-scoring one), or all of them when none does; a table among them is narrowed to the quote's rows."""
     if hit.kind == "table_row":
         return hit.blocks
     texts = {c.id: normalize(block_markdown(blocks[c.id])) for c in hit.blocks if c.id in blocks}
@@ -237,4 +237,26 @@ def _locate(hit: SearchHit, quote: str, kind: str, blocks: dict[str, Block]) -> 
     else:
         scored = [(fuzz.partial_ratio(quote, texts[c.id]), c) for c in hit.blocks if texts.get(c.id)]
         holding = [max(scored, key=lambda s: s[0])[1]] if scored else []
+    if kind == "exact":
+        return [_rows(c, quote, blocks[c.id]) if c.id in blocks else c for c in holding] or hit.blocks
     return holding or hit.blocks
+
+
+def _rows(cite: Cite, quote: str, block: Block) -> Cite:
+    """A table's cite narrowed to the rows an exact quote comes from, with their cells: the one row holding it, or
+    the consecutive rows it spans. Unchanged for other blocks, and when no row or several rows hold it."""
+    if not block.cells:
+        return cite
+    first, last = cite.rows or (0, max(c.row + c.row_span for c in block.cells) - 1)
+    cells = sorted(block.cells, key=lambda c: (c.row, c.col))
+    in_row = {r: [c for c in cells if c.row <= r < c.row + c.row_span] for r in range(first, last + 1)}
+    text = {r: normalize(" ".join(c.text for c in row)) for r, row in in_row.items()}
+    rows = [r for r, t in text.items() if t and quote in t]
+    if not rows:
+        rows = [r for r, t in text.items() if t and t in quote]
+        if not rows or rows != list(range(rows[0], rows[-1] + 1)):
+            return cite
+    elif len(rows) > 1:
+        return cite
+    refs = {(c.row, c.col): CellRef(row=c.row, col=c.col, bbox=c.bbox) for r in rows for c in in_row[r]}
+    return cite.model_copy(update={"rows": [rows[0], rows[-1]], "cells": list(refs.values())})

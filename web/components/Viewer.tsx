@@ -360,7 +360,7 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
                     tab === t ? "border-indigo-600 font-medium text-zinc-900" : "border-transparent text-zinc-500"
                   }`}
                 >
-                  {t === "blocks" ? `Blocks (${visible.length})` : t}
+                  {t === "blocks" ? `Blocks (${visible.length})` : t === "search" ? "Explore" : t}
                 </button>
               ))}
             </div>
