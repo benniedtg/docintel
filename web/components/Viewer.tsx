@@ -6,12 +6,12 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { ConfigSummary } from "@/components/ConfigPanel";
 import { DeleteDialog } from "@/components/DeleteDialog";
 import { DocumentActions } from "@/components/DocumentActions";
-import { type Box, PageView } from "@/components/PageView";
+import { type Box, PageView, sourceLabel } from "@/components/PageView";
 import { SearchPanel, SearchPill } from "@/components/SearchPanel";
 import { SplitPane, type SplitPaneHandle } from "@/components/SplitPane";
 import { StatusBadge } from "@/components/StatusBadge";
 import { TableGrid } from "@/components/TableGrid";
-import { ApiError, api, etaLabel, fileUrl, isActive, resultPdfUrl, startParse } from "@/lib/api";
+import { ApiError, api, etaLabel, fileUrl, isActive, jobProgress, resultPdfUrl, startParse } from "@/lib/api";
 import { badgeStyle } from "@/lib/blockStyles";
 import type { Block, BlockType, DocumentInfo, ParseResponse, SearchHit } from "@/lib/types";
 import { restoreAll } from "@/lib/scrollAnchor";
@@ -207,12 +207,13 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
         <div className="flex shrink-0 items-center gap-2 border-b border-sky-200 bg-sky-50 px-4 py-2 text-sm text-sky-900">
           <span className="size-1.5 animate-pulse rounded-full bg-sky-500" />
           Text is ready. Tables are still being processed and show their text until then; this page updates
-          automatically.
+          automatically.{doc.job?.eta_s != null && ` Final result in ${etaLabel(doc.job.eta_s)}.`}
         </div>
       ) : (
         isActive(status) && (
           <div className="m-6 rounded-lg border border-zinc-200 bg-white p-6 text-sm text-zinc-600">
-            {status === "queued" ? "Waiting for a worker…" : `Parsing (attempt ${doc.job?.attempts})…`} This page
+            {jobProgress(doc.job)}
+            {status === "running" && (doc.job?.attempts ?? 1) > 1 ? ` (attempt ${doc.job?.attempts})` : ""}. This page
             updates automatically.
           </div>
         )
@@ -325,11 +326,12 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
                 </button>
               </div>
               <div data-scroll-anchor className="relative [overflow-anchor:none] min-h-0 flex-1 overflow-auto bg-zinc-100 px-6 pt-6">
-                {parse.pages.map((p) => (
+                {parse.pages.map((p, i, all) => (
                   <PageView
                     key={p.page}
                     resultId={imageResultId ?? parse.parse_result_id}
                     page={p}
+                    source={sourceLabel(p, all[i - 1], all[i + 1])}
                     blocks={visibleByPage.get(p.page) ?? NO_BLOCKS}
                     zoom={zoom}
                     selectedId={selectedPage === p.page ? selectedId : null}

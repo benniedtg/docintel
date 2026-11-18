@@ -278,10 +278,13 @@ def _advance(session: Session, rec: Deletion) -> None:
 
 
 def _writers_stopped(session: Session, document_id: str) -> bool:
-    """Every process that wrote this document's artifacts confirmed it stopped, or is verifiably gone.
-    An expired lease is not enough: a stalled process may still write."""
+    """Every process that wrote this document's artifacts confirmed it stopped, or is verifiably gone (its writer
+    lock is free, or its pid is gone on this host). An expired lease is not enough: a stalled process may still
+    write."""
     for job in session.scalars(select(Job).where(Job.document_id == document_id, Job.writer_pid.is_not(None))):
-        if job.writer_stopped_at is None and writer_alive(job.writer_host, job.writer_pid, job.writer_started):
+        if job.writer_stopped_at is None and writer_alive(
+            job.writer_host, job.writer_pid, job.writer_started, job.writer_lock
+        ):
             return False
     return True
 

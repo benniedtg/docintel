@@ -3,7 +3,7 @@
 import time
 
 import pytest
-from docling.models.stages.ocr.tesseract_ocr_cli_model import TesseractOcrCliModel
+from docling.models.stages.ocr.rapid_ocr_model import RapidOcrModel
 
 from docintel.config import settings
 from docintel.parse import ingest
@@ -59,7 +59,7 @@ def test_docling_timeout_keeps_the_pages_that_finished(client, orgs, monkeypatch
     """Real Docling output: per-page timeout errors plus a page-less summary, which must not erase finished pages."""
     monkeypatch.setattr(settings, "startup_budget_s", PASS_TIMEOUT_S)
     monkeypatch.setattr(settings, "per_page_budget_s", 0)
-    original = TesseractOcrCliModel.__call__
+    original = RapidOcrModel.__call__
     calls = 0
 
     def stall_after_first_batch(self, conv_res, page_batch):
@@ -69,7 +69,7 @@ def test_docling_timeout_keeps_the_pages_that_finished(client, orgs, monkeypatch
             time.sleep(PASS_TIMEOUT_S + 2)
         yield from original(self, conv_res, page_batch)
 
-    monkeypatch.setattr(TesseractOcrCliModel, "__call__", stall_after_first_batch)
+    monkeypatch.setattr(RapidOcrModel, "__call__", stall_after_first_batch)
     key, _ = orgs
     doc_id = upload(client, key, "long.pdf").json()["document"]["id"]  # 12 pages: one primary pass
     work_one()
@@ -92,7 +92,7 @@ def test_docling_timeout_keeps_the_pages_that_finished(client, orgs, monkeypatch
 
 
 def test_one_failing_page_gives_a_partial_result_with_that_page_flagged(client, orgs, monkeypatch):
-    original = TesseractOcrCliModel.__call__
+    original = RapidOcrModel.__call__
 
     def fail_on_page_2(self, conv_res, page_batch):
         pages = list(page_batch)
@@ -100,7 +100,7 @@ def test_one_failing_page_gives_a_partial_result_with_that_page_flagged(client, 
             raise RuntimeError("injected OCR failure")
         yield from original(self, conv_res, pages)
 
-    monkeypatch.setattr(TesseractOcrCliModel, "__call__", fail_on_page_2)
+    monkeypatch.setattr(RapidOcrModel, "__call__", fail_on_page_2)
     key, _ = orgs
     doc_id = upload(client, key, "mixed.pdf").json()["document"]["id"]  # page 2 is the scanned page
     work_one()

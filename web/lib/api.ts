@@ -39,6 +39,24 @@ export const resultPdfUrl = (resultId: string) => `/api/v1/parse_results/${resul
 
 export const isActive = (status?: string) => status === "queued" || status === "running";
 
+const STAGES: Record<NonNullable<Job["stage"]>, string> = {
+  queued: "Waiting for a worker",
+  preparing: "Preparing pages",
+  reading: "Reading pages",
+  tables: "Reading tables",
+  ocr: "Running OCR on hard-to-read pages",
+  finishing: "Finishing",
+};
+
+/** What an active parse is doing and its estimated time left, e.g. "Reading tables · about 3 min left". */
+export function jobProgress(job: Job | null | undefined): string | null {
+  if (!job || job.kind !== "parse" || !isActive(job.status)) return null;
+  const stage = STAGES[job.stage ?? (job.status === "queued" ? "queued" : "preparing")];
+  if (job.eta_s == null) return stage;
+  const left = job.eta_s < 60 ? "less than a minute left" : `${etaLabel(job.eta_s)} left`;
+  return `${stage} · ${left}`;
+}
+
 export interface UploadOut {
   document: DocumentInfo;
   job: Job | null;

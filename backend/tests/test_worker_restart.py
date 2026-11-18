@@ -14,8 +14,8 @@ from tests.conftest import auth, upload
 LEASE_S = 5
 
 
-def _start_worker(log: Path) -> subprocess.Popen:
-    env = {**os.environ, "DOCINTEL_LEASE_S": str(LEASE_S), "DOCINTEL_POLL_INTERVAL_S": "0.2"}
+def _start_worker(log: Path, **extra_env: str) -> subprocess.Popen:
+    env = {**os.environ, "DOCINTEL_LEASE_S": str(LEASE_S), "DOCINTEL_POLL_INTERVAL_S": "0.2", **extra_env}
     return subprocess.Popen(
         [sys.executable, "-m", "docintel.cli", "worker"],
         env=env, stdout=log.open("w"), stderr=subprocess.STDOUT, start_new_session=True,
@@ -35,6 +35,38 @@ def _wait(job_id: str, done, timeout: float) -> Job:
             return job
         time.sleep(0.2)
     raise AssertionError(f"timed out; job is {job.status} after {job.attempts} attempts")
+
+
+def _group_alive(pgid: int) -> bool:
+    try:
+        os.killpg(pgid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+def test_worker_exits_when_its_startup_fails(tmp_path):
+    """A startup failure after the converter started ends the worker and its converter, so the process manager
+    restarts it. Here `ps` is missing, as it was in the slim container image: the worker used to hang instead,
+    waiting at exit for its converter, which waited for requests."""
+    no_tools = tmp_path / "bin"
+    no_tools.mkdir()
+    log = tmp_path / "worker.log"
+    worker = _start_worker(log, PATH=str(no_tools))
+    try:
+        worker.wait(timeout=120)
+    except subprocess.TimeoutExpired:
+        raise AssertionError("the worker hung after its startup failed:\n" + log.read_text()[-2000:]) from None
+    finally:
+        if _group_alive(worker.pid):
+            os.killpg(worker.pid, signal.SIGKILL)
+
+    assert worker.returncode != 0
+    assert "FileNotFoundError" in log.read_text()
+    deadline = time.monotonic() + 5
+    while _group_alive(worker.pid) and time.monotonic() < deadline:
+        time.sleep(0.2)
+    assert not _group_alive(worker.pid), "the converter process outlived the worker"
 
 
 def test_job_survives_worker_killed_mid_parse(client, orgs, tmp_path):

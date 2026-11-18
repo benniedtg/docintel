@@ -1,6 +1,9 @@
+import io
+
 import numpy as np
 import pypdfium2 as pdfium
 import pytest
+from reportlab.pdfgen.canvas import Canvas
 
 from docintel.errors import ErrorCode, ProcessingError
 from docintel.parse import ingest
@@ -103,3 +106,75 @@ def test_deskew_leaves_digital_and_straight_pages_alone():
         objects = [len(list(p.get_objects())) for p in pdf]
         ingest.deskew_pages(pdf)
         assert [len(list(p.get_objects())) for p in pdf] == objects
+
+
+# Two-page spreads (spread.pdf: two sheets of facing pages, then two landscape pages in two columns)
+
+
+def test_spreads_are_cut_into_their_pages():
+    pdf, sources = ingest.split_spreads(pdfium.PdfDocument(_read("spread.pdf")))
+
+    assert sources == [1, 1, 2, 2, 3, 4]
+    assert [tuple(round(v) for v in pdf[i].get_cropbox()) for i in range(4)] == [
+        (0, 0, 612, 792), (612, 0, 1224, 792)
+    ] * 2
+    assert [tuple(round(v) for v in pdf[i].get_mediabox()) for i in range(2)] == [(0, 0, 612, 792), (612, 0, 1224, 792)]
+    assert [tuple(round(v) for v in pdf[i].get_size()) for i in range(6)] == [(612, 792)] * 4 + [(792, 612)] * 2
+    digital = pdfium.PdfDocument(_read("digital.pdf"))
+    assert [ingest._char_angles(pdf[i]).total() for i in range(2)] == [ingest._char_angles(p).total() for p in digital]
+
+
+def test_the_cut_document_shares_fonts_and_images():
+    """One import of every page: the cut document is no bigger than the sheets themselves, not twice."""
+    original = _read("spread.pdf")
+    pdf, _ = ingest.split_spreads(pdfium.PdfDocument(original))
+    buf = io.BytesIO()
+    pdf.save(buf)
+
+    assert len(buf.getvalue()) < 1.2 * len(original)
+
+
+def _landscape(draw) -> pdfium.PdfDocument:
+    buf = io.BytesIO()
+    c = Canvas(buf, pagesize=(1224, 792))
+    draw(c)
+    c.save()
+    return pdfium.PdfDocument(buf.getvalue())
+
+
+def test_pages_that_are_not_spreads_are_left_whole():
+    def one_half(c):
+        c.drawString(72, 700, "Text on the left half of a landscape page only, and nothing on the right.")
+
+    def across(c):
+        c.drawString(72, 700, "Left half text that is long enough to count as native text.")
+        c.drawString(684, 700, "Right half text that is long enough to count as native text.")
+        c.drawCentredString(612, 740, "A heading across the centre")
+
+    sheet = pdfium.PdfDocument(_read("spread.pdf"))
+    turned = pdfium.PdfDocument(_read("spread.pdf"))
+    turned[0].set_rotation(90)
+    scan = pdfium.PdfDocument(ingest.to_pdf(_png(sheet[0].render(scale=1).to_pil()), "image/png"))
+
+    for pdf, pages in [
+        (_landscape(one_half), [1]),
+        (_landscape(across), [1]),
+        (pdfium.PdfDocument(_read("digital.pdf")), [1, 2]),  # portrait
+        (scan, [1]),  # image-only (scanned spreads are not cut yet)
+        (turned, [1, 2, 2, 3, 4]),  # /Rotate 90: only the second sheet is cut
+    ]:
+        assert ingest.split_spreads(pdf)[1] == pages
+
+
+def _png(image) -> bytes:
+    buf = io.BytesIO()
+    image.save(buf, "PNG")
+    return buf.getvalue()
+
+
+def test_text_outside_the_crop_box_is_not_the_pages():
+    pdf = pdfium.PdfDocument(_read("digital.pdf"))
+    whole = ingest._char_angles(pdf[0]).total()
+    pdf[0].set_cropbox(0, 0, 306, 792)  # the left half of the page
+
+    assert 0 < ingest._char_angles(pdf[0]).total() < whole

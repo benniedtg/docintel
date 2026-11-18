@@ -21,8 +21,8 @@ from docintel.db import RESULT_FILES, SessionLocal, new_id
 from docintel.errors import ErrorCode, ProcessingError
 from docintel.parse.budget import Deadline, timeout_for
 from docintel.parse.pipeline import parse_document
+from docintel.procs import hold_writer_lock, process_started_at
 from docintel.schema import ParseResponse
-from docintel.procs import process_started_at
 from docintel.storage import doc_key, storage
 
 log = logging.getLogger(__name__)
@@ -66,7 +66,8 @@ def _write(prefix: str, result: ParseResponse) -> None:
 def convert(req: dict, notify: Callable[[dict], None] | None = None) -> dict:
     """Run one attempt and write its artifacts under req["prefix"]; returns what the parent publishes.
     A preliminary result (text before tables) is written first and announced through notify() as
-    {"preliminary": {"parse_result_id", "status", "pages"}}.
+    {"preliminary": {"parse_result_id", "status", "pages"}}; each stage is announced as {"progress": {"stage",
+    "work"}} as it starts (eta.py).
     Failures come back as {"ok": False, "code", "message"}, never with document content."""
     job = jobs.ClaimedJob(**req["job"])
     prefix = req["prefix"]
@@ -84,6 +85,7 @@ def convert(req: dict, notify: Callable[[dict], None] | None = None) -> dict:
         result = parse_document(
             data, req["content_type"], workdir, document_id=job.document_id, job_id=job.id,
             deadline_for=_deadline_for(job, req["claimed"]), on_preliminary=preliminary,
+            on_progress=(lambda stage, work: notify({"progress": {"stage": stage, "work": work}})) if notify else None,
         )
         _write(prefix, result)
     except ProcessingError as e:
@@ -122,6 +124,7 @@ def _exit_with_parent(parent_pid: int) -> None:
 def _serve(conn: Connection, parent_pid: int) -> None:
     signal.signal(signal.SIGINT, signal.SIG_IGN)  # Ctrl-C reaches the whole group; the worker decides when to stop
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    writer_lock = hold_writer_lock()  # before it is named as a writer: the worker records it from the reply below
     threading.Thread(target=_exit_with_parent, args=(parent_pid,), daemon=True).start()
     from docintel.parse import engine
 
@@ -129,7 +132,7 @@ def _serve(conn: Connection, parent_pid: int) -> None:
     for full_page in (False, True):
         engine.converter(full_page).initialize_pipeline(engine.PDF)
     _devices = engine.devices()
-    conn.send({"devices": _devices})
+    conn.send({"devices": _devices, "writer_lock": writer_lock})
     while True:
         try:
             req = conn.recv()
@@ -156,12 +159,17 @@ class Converter:
         self._proc = self._ctx.Process(target=_serve, args=(child, os.getpid()), name="docintel-converter")
         self._proc.start()
         child.close()
-        self.devices = self._conn.recv()["devices"]
+        ready = self._conn.recv()
+        self.devices, self.writer_lock = ready["devices"], ready["writer_lock"]
         self.pid = self._proc.pid
         self.started = process_started_at(self.pid)
 
-    def run(self, req: dict, cancel: threading.Event, on_preliminary: Callable[[dict], None]) -> dict | None:
-        """Run one attempt; on_preliminary gets the preliminary result's details when it is written. Returns
+    def run(
+        self, req: dict, cancel: threading.Event, on_preliminary: Callable[[dict], None],
+        on_progress: Callable[[dict], None],
+    ) -> dict | None:
+        """Run one attempt; on_preliminary gets the preliminary result's details when it is written, on_progress
+        each stage as it starts. Returns
         None if `cancel` was set: the process was then killed and reaped, so it writes nothing more (the next
         ensure() starts a new one)."""
         self._conn.send(req)
@@ -174,9 +182,12 @@ class Converter:
                     self._proc = None
                     return {"ok": False, "code": ErrorCode.INTERNAL, "message": "The converter process exited unexpectedly."}
             reply = self._conn.recv()
-            if "preliminary" not in reply:
+            if "progress" in reply:
+                on_progress(reply["progress"])
+            elif "preliminary" in reply:
+                on_preliminary(reply["preliminary"])
+            else:
                 return reply
-            on_preliminary(reply["preliminary"])
 
     def stop(self) -> None:
         """Terminate the process and wait until it is gone."""
@@ -199,12 +210,22 @@ class InlineConverter:
     def __init__(self):
         self.pid = os.getpid()
         self.started = process_started_at(self.pid)
+        self.writer_lock = hold_writer_lock()
 
     def ensure(self) -> None:
         pass
 
-    def run(self, req: dict, cancel: threading.Event, on_preliminary: Callable[[dict], None]) -> dict | None:
-        return convert(req, notify=lambda message: on_preliminary(message["preliminary"]))
+    def run(
+        self, req: dict, cancel: threading.Event, on_preliminary: Callable[[dict], None],
+        on_progress: Callable[[dict], None],
+    ) -> dict | None:
+        def notify(message: dict) -> None:
+            if "progress" in message:
+                on_progress(message["progress"])
+            else:
+                on_preliminary(message["preliminary"])
+
+        return convert(req, notify=notify)
 
     def stop(self) -> None:
         pass

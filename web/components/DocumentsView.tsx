@@ -9,7 +9,7 @@ import { CreateProcessMenu } from "@/components/CreateProcessMenu";
 import { DeleteDialog } from "@/components/DeleteDialog";
 import { DocumentActions } from "@/components/DocumentActions";
 import { StatusBadge } from "@/components/StatusBadge";
-import { api, isActive, pageImageUrl } from "@/lib/api";
+import { api, isActive, jobProgress, pageImageUrl } from "@/lib/api";
 import type { DocumentInfo } from "@/lib/types";
 import { useCanDelete } from "@/lib/useCanDelete";
 
@@ -157,6 +157,7 @@ function Status({ doc }: { doc: DocumentInfo }) {
   return (
     <>
       <StatusBadge status={doc.job?.status ?? "uploaded"} />
+      {jobProgress(doc.job) && <div className="mt-1 text-xs text-zinc-500">{jobProgress(doc.job)}</div>}
       {doc.job?.error && (
         <div className="mt-1 max-w-xs text-xs text-red-700">
           <span className="font-mono">{doc.job.error.code}</span>: {doc.job.error.message}

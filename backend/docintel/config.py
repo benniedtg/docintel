@@ -37,6 +37,10 @@ class Settings(BaseSettings):
     # a backup of those cannot bring a deleted document back (deletion.apply_ledger runs at startup).
     deletion_ledger: Path = REPO_ROOT / "ledger" / "deletions.jsonl"
     janitor_poll_s: float = 2.0
+    # Each converter process holds a lock on a file here while it may write (procs.hold_writer_lock), so the
+    # janitor can prove it gone from another container. The worker and janitor must share it on one host's local
+    # disk: on a network filesystem a lock is a lease, which proves nothing. Not backed up or restored.
+    writer_locks: Path = REPO_ROOT / "writer-locks"
 
     # Model server (M2a+): vLLM, OpenAI-compatible, one process (and so one URL) per model (docs/model-server.md).
     # Indexing runs only when embedding_url is set; search needs both URLs. embedding_revision is the Hugging Face
@@ -49,6 +53,12 @@ class Settings(BaseSettings):
     reranker_model: str = "Qwen/Qwen3-Reranker-0.6B"
     search_timeout_s: float = 5.0
     index_timeout_s: float = 60.0
+    # The VLM (answers, M2c), on the same pod: its own process and URL. vlm_revision is the commit model_server.sh
+    # pins.
+    vlm_url: str = ""
+    vlm_model: str = "Qwen/Qwen3.5-4B"
+    vlm_revision: str = "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a"
+    vlm_timeout_s: float = 30.0
 
     # Managed model server (docs/model-server.md): with runpod_api_key set, `docintel models-supervisor` creates a
     # RunPod pod on the model volume when retrieval needs one, and deletes it after pod_idle_s without demand.
@@ -56,10 +66,10 @@ class Settings(BaseSettings):
     runpod_api_key: str = ""
     runpod_network_volume_id: str = ""
     runpod_data_center: str = "EU-RO-1"  # the volume's: a pod can only mount a volume in its own data center
-    # Tried in this order: the cheapest first, the RTX 4090 ($0.89/h) only when nothing else is free.
+    # Tried in this order: the cheapest first, the RTX 4090 ($0.89/h) only when nothing else is free. The VLM shares
+    # the GPU with the other two models, so 24 GB or more: no RTX A4500 (20 GB).
     runpod_gpu_types: list[str] = [
-        "NVIDIA RTX A4500", "NVIDIA RTX A5000", "NVIDIA RTX PRO 4000 Blackwell", "NVIDIA L4", "NVIDIA A40",
-        "NVIDIA GeForce RTX 4090",
+        "NVIDIA RTX A5000", "NVIDIA RTX PRO 4000 Blackwell", "NVIDIA L4", "NVIDIA A40", "NVIDIA GeForce RTX 4090",
     ]
     # Hosts' CUDA versions to accept; empty: any. RunPod's list ends at 13.0, so it cannot name newer drivers, and
     # filtering on it found no host. model_server.sh start refuses a driver older than CUDA 13 instead.
@@ -73,6 +83,9 @@ class Settings(BaseSettings):
     # Inference: "auto" picks MPS/CUDA when present; production VPS workers run "cpu".
     device: str = "auto"
     worker_threads: int = 4
+    # Pages whose table structure is recognized at the same time: TableFormer reads one table at a time and keeps
+    # only part of the CPU busy. 1: one page at a time.
+    table_threads: int = 2
     render_scale: float = 2.0
 
     # Absolute links put into parse results.

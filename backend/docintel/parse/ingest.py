@@ -3,17 +3,21 @@
 import io
 import logging
 import math
+import os
 import re
 import shutil
 import subprocess
 import tempfile
-from collections import Counter
+from collections import Counter, deque
+from collections.abc import Callable, Iterable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import pypdfium2 as pdfium
 import pypdfium2.raw as pdfium_c
 from PIL import Image, ImageOps, ImageSequence
 
+from docintel.config import settings
 from docintel.errors import ErrorCode, ProcessingError
 
 log = logging.getLogger(__name__)
@@ -34,6 +38,14 @@ OSD_MIN_CONFIDENCE = 3.0
 DESKEW_DPI = 300
 MIN_SKEW_DEGREES = 0.5
 MAX_SKEW_DEGREES = 5.0
+# A two-page spread (two pages printed side by side on one sheet) is cut into its pages: the layout model scales
+# every page to the same input size, so a spread's text would reach it at half size, and the time budget counts
+# pages. A spread: landscape, each half portrait-shaped (height / half-width in this range: A4 1.41, Letter 1.29,
+# Legal 1.65), with native text on both halves and none within GUTTER_PT of the centre line. A spread's inner
+# margins leave a wide gutter (55 pt each side at the median, on an annual report of 205 spreads); a two-column
+# page's column gap is usually 36 pt or less, so its text comes closer.
+SPREAD_HALF_ASPECT = (1.25, 1.7)
+GUTTER_PT = 18
 
 
 def sniff(head: bytes) -> str | None:
@@ -59,6 +71,21 @@ def to_pdf(data: bytes, content_type: str) -> bytes:
     return out.getvalue()
 
 
+def page_count(data: bytes, content_type: str) -> int | None:
+    """Pages in an upload, cheaply (nothing is converted or rendered); None if the file can't be read: the worker
+    reports why when it parses it."""
+    try:
+        if content_type == PDF:
+            pdf = pdfium.PdfDocument(data)
+            try:
+                return len(pdf)
+            finally:
+                pdf.close()
+        return getattr(Image.open(io.BytesIO(data)), "n_frames", 1)
+    except Exception:  # pdfium and Pillow raise many types for damaged or locked files
+        return None
+
+
 def open_pdf(data: bytes) -> pdfium.PdfDocument:
     try:
         pdf = pdfium.PdfDocument(data)
@@ -71,40 +98,116 @@ def open_pdf(data: bytes) -> pdfium.PdfDocument:
     return pdf
 
 
-def _char_angles(page: pdfium.PdfPage) -> Counter[int]:
-    """Native (non-space) characters by angle, rounded to 90 degrees, in unrotated page space."""
+def _chars(page: pdfium.PdfPage) -> list[tuple[float, float, float, float, int]]:
+    """Native (non-space) characters on the page: (left, bottom, right, top) in unrotated page space, and angle
+    rounded to 90 degrees. pdfium's text API ignores the crop box, so characters whose centre lies outside it
+    (another page's, on a spread cut in two) are left out here."""
+    x0, y0, x1, y1 = page.get_cropbox()
     textpage = page.get_textpage()
-    angles: Counter[int] = Counter()
+    out = []
     for i in range(textpage.count_chars()):
         if chr(pdfium_c.FPDFText_GetUnicode(textpage, i)).isspace():
             continue
         radians = pdfium_c.FPDFText_GetCharAngle(textpage, i)
-        if radians >= 0:
-            angles[round(math.degrees(radians) / 90) * 90 % 360] += 1
-    return angles
+        if radians < 0:
+            continue
+        left, bottom, right, top = textpage.get_charbox(i)
+        if x0 <= (left + right) / 2 <= x1 and y0 <= (bottom + top) / 2 <= y1:
+            out.append((left, bottom, right, top, round(math.degrees(radians) / 90) * 90 % 360))
+    return out
+
+
+def _char_angles(page: pdfium.PdfPage) -> Counter[int]:
+    """Native (non-space) characters by angle, rounded to 90 degrees, in unrotated page space."""
+    return Counter(angle for *_, angle in _chars(page))
 
 
 def has_native_text(page: pdfium.PdfPage) -> bool:
     return _char_angles(page).total() >= MIN_NATIVE_CHARS
 
 
+def _spread_centre(page: pdfium.PdfPage) -> float | None:
+    """The x of a spread's centre line in page space, or None when the page is not a spread (see GUTTER_PT)."""
+    x0, y0, x1, y1 = page.get_cropbox()
+    width, height = x1 - x0, y1 - y0
+    if page.get_rotation() != 0 or not SPREAD_HALF_ASPECT[0] <= height / (width / 2) <= SPREAD_HALF_ASPECT[1]:
+        return None
+    chars = _chars(page)
+    if not chars or Counter(angle for *_, angle in chars).most_common(1)[0][0] != 0:  # upright text only
+        return None
+    centre = x0 + width / 2
+    left = 0
+    for l, _, r, _, _ in chars:
+        if r > centre - GUTTER_PT and l < centre + GUTTER_PT:
+            return None
+        left += r <= centre
+    return centre if min(left, len(chars) - left) >= MIN_NATIVE_CHARS else None
+
+
+def split_spreads(pdf: pdfium.PdfDocument) -> tuple[pdfium.PdfDocument, list[int]]:
+    """Cut each two-page spread (see SPREAD_HALF_ASPECT) into its left and right page. Returns the document and,
+    per page of it, the source page it came from (1-indexed).
+
+    With spreads, the document is rebuilt and `pdf` closed: one import of every page, each spread twice, shares
+    fonts and images between all pages (copying pages one at a time duplicated them: 51 MB instead of 18 on an
+    annual report). Each copy of a spread gets one half as its MediaBox and CropBox; Docling's PDF parser and
+    renderer then see only that half, pdfium's text API does not (hence _chars). The rebuilt document has no
+    bookmarks, which Docling's heading levels would otherwise use; their pages would not match the cut ones.
+    """
+    spreads = {i: centre for i in range(len(pdf)) if (centre := _spread_centre(pdf[i])) is not None}
+    if not spreads:
+        return pdf, list(range(1, len(pdf) + 1))
+    sources = [i for i in range(len(pdf)) for _ in range(2 if i in spreads else 1)]
+    out = pdfium.PdfDocument.new()
+    out.import_pages(pdf, sources)
+    for k, i in enumerate(sources):
+        if i in spreads:
+            x0, y0, x1, y1 = pdf[i].get_cropbox()
+            left, right = (x0, spreads[i]) if k == 0 or sources[k - 1] != i else (spreads[i], x1)
+            out[k].set_mediabox(left, y0, right, y1)
+            out[k].set_cropbox(left, y0, right, y1)
+    pdf.close()
+    log.info("Cut %d two-page spreads into their pages", len(spreads))
+    return out, [i + 1 for i in sources]
+
+
+def _in_parallel[T, R](fn: Callable[[T], R], inputs: Iterable[T]) -> Iterator[R]:
+    """fn over inputs on settings.worker_threads threads, results in input order. The inputs are produced (pages
+    rendered, on the calling thread: pdfium is not thread-safe) at most two per thread ahead of the results
+    taken, so memory stays bounded however long the document is."""
+    workers = max(1, settings.worker_threads)
+    with ThreadPoolExecutor(workers, thread_name_prefix="prep") as pool:
+        pending = deque()
+        for item in inputs:
+            pending.append(pool.submit(fn, item))
+            if len(pending) >= 2 * workers:
+                yield pending.popleft().result()
+        while pending:
+            yield pending.popleft().result()
+
+
 def orient_pages(pdf: pdfium.PdfDocument) -> list[bool]:
-    """Set each page's /Rotate so its content displays upright, before layout analysis sees it.
+    """Set each page's /Rotate so its content displays upright, before layout analysis sees it. Image-only pages
+    are checked by Tesseract, several at a time.
 
     Returns, per page, whether it has native text (what has_native_text says), read in the same pass.
     """
-    native = []
-    for page in pdf:
+    native, image_only = [], []
+    for i, page in enumerate(pdf):
         angles = _char_angles(page)
         native.append(angles.total() >= MIN_NATIVE_CHARS)
-        if native[-1]:
-            # pdfium measures character angles the other way round from /Rotate (clockwise): text it reports at
-            # 270 runs upward and is upright at /Rotate 90 (judged by rendering, in test_ingest).
-            target = (360 - angles.most_common(1)[0][0]) % 360
-        else:
-            target = _rotation_from_osd(page)
-        if target is not None and target != page.get_rotation():
+        if not native[-1]:
+            image_only.append(i)
+            continue
+        # pdfium measures character angles the other way round from /Rotate (clockwise): text it reports at
+        # 270 runs upward and is upright at /Rotate 90 (judged by rendering, in test_ingest).
+        target = (360 - angles.most_common(1)[0][0]) % 360
+        if target != page.get_rotation():
             page.set_rotation(target)
+    renders = (pdf[i].render(scale=OSD_DPI / 72).to_pil() for i in image_only)
+    for i, turn in zip(image_only, _in_parallel(_osd_turn, renders), strict=True):
+        if turn:  # "Rotate" is the clockwise correction for the image as displayed now
+            pdf[i].set_rotation((pdf[i].get_rotation() + turn) % 360)
     return native
 
 
@@ -114,19 +217,23 @@ def deskew_pages(pdf: pdfium.PdfDocument, native: list[bool] | None = None) -> N
     /Rotate only handles quarter turns, so a skewed scan is replaced by a straightened image page (which
     still has no native text). `native`: what orient_pages returned, to skip reading every page's text again.
     """
-    for i in range(len(pdf)):
-        page = pdf[i]
-        if native[i] if native is not None else has_native_text(page):
-            continue
-        image = page.render(scale=DESKEW_DPI / 72).to_pil().convert("L")  # current /Rotate applied
-        angle = _skew_angle(image)
-        if abs(angle) < MIN_SKEW_DEGREES:
-            continue
-        straight = image.rotate(angle, resample=Image.Resampling.BICUBIC, fillcolor=255)
-        buf = io.BytesIO()
-        straight.save(buf, "PDF", resolution=float(DESKEW_DPI))
-        pdf.import_pages(pdfium.PdfDocument(buf.getvalue()), [0], index=i)
-        pdf.del_page(i + 1)
+    image_only = [i for i in range(len(pdf)) if not (native[i] if native is not None else has_native_text(pdf[i]))]
+    renders = (pdf[i].render(scale=DESKEW_DPI / 72).to_pil().convert("L") for i in image_only)  # /Rotate applied
+    for i, straight in zip(image_only, _in_parallel(_straightened, renders), strict=True):
+        if straight is not None:
+            pdf.import_pages(pdfium.PdfDocument(straight), [0], index=i)
+            pdf.del_page(i + 1)
+
+
+def _straightened(image: Image.Image) -> bytes | None:
+    """The page image straightened, as a one-page PDF; None if it is not skewed enough to need it."""
+    angle = _skew_angle(image)
+    if abs(angle) < MIN_SKEW_DEGREES:
+        return None
+    straight = image.rotate(angle, resample=Image.Resampling.BICUBIC, fillcolor=255)
+    buf = io.BytesIO()
+    straight.save(buf, "PDF", resolution=float(DESKEW_DPI))
+    return buf.getvalue()
 
 
 def _skew_angle(image: Image.Image) -> float:
@@ -143,20 +250,20 @@ def _skew_angle(image: Image.Image) -> float:
     return float(max(np.arange(coarse - 0.5, coarse + 0.51, 0.05), key=score))
 
 
-def _rotation_from_osd(page: pdfium.PdfPage) -> int | None:
-    """Tesseract orientation detection on the rendered page. Returns None when unsure or unavailable."""
+def _osd_turn(image: Image.Image) -> int | None:
+    """Tesseract orientation detection on a page image rendered at OSD_DPI: the clockwise quarter turn that makes
+    it upright, or None when unsure or unavailable. One Tesseract thread: pages are checked several at a time."""
     if shutil.which("tesseract") is None:
         log.warning("tesseract not found; skipping orientation detection for image-only pages")
         return None
-    image = page.render(scale=OSD_DPI / 72).to_pil()
     with tempfile.NamedTemporaryFile(suffix=".png") as f:
         image.save(f.name)
         proc = subprocess.run(
-            ["tesseract", f.name, "-", "--psm", "0", "--dpi", str(OSD_DPI)], capture_output=True, text=True, timeout=60
+            ["tesseract", f.name, "-", "--psm", "0", "--dpi", str(OSD_DPI)], capture_output=True, text=True,
+            timeout=60, check=False, env={**os.environ, "OMP_THREAD_LIMIT": "1"},
         )
     rotate = re.search(r"Rotate: (\d+)", proc.stdout)
     confidence = re.search(r"Orientation confidence: ([\d.]+)", proc.stdout)
     if not rotate or not confidence or float(confidence.group(1)) < OSD_MIN_CONFIDENCE:
         return None
-    # "Rotate" is the clockwise correction for the image as displayed now.
-    return (page.get_rotation() + int(rotate.group(1))) % 360
+    return int(rotate.group(1)) % 360

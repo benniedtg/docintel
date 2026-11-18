@@ -41,22 +41,31 @@ _ADDED_COLUMNS = [
     ("jobs", "writer_pid", "INTEGER"),
     ("jobs", "writer_started", "DOUBLE PRECISION"),
     ("jobs", "writer_stopped_at", "TIMESTAMP WITH TIME ZONE"),
+    ("jobs", "writer_lock", "VARCHAR(64)"),
+    ("jobs", "stage", "VARCHAR(20)"),
+    ("jobs", "eta_at", "TIMESTAMP WITH TIME ZONE"),
     ("documents", "lifecycle", "VARCHAR(20) NOT NULL DEFAULT 'active'"),
     ("documents", "deletion_requested_at", "TIMESTAMP WITH TIME ZONE"),
     ("documents", "providers_used", "JSONB NOT NULL DEFAULT '[]'::jsonb"),
     ("api_keys", "scopes", "JSONB NOT NULL DEFAULT '[]'::jsonb"),
     ("parse_results", "phase", "VARCHAR(20) NOT NULL DEFAULT 'final'"),
     ("documents", "retrieval", f"JSONB NOT NULL DEFAULT '{_DEFAULT_RETRIEVAL}'::jsonb"),
+    ("chunk_sets", "chunker", "INTEGER NOT NULL DEFAULT 1"),
+    ("chunk_sets", "summary_model", "VARCHAR(200)"),
 ]
 # Constraints dropped since their table was created: (table, name). An attempt now publishes a preliminary and
-# a final result, which share the attempt's job and storage prefix.
+# a final result, which share the attempt's job and storage prefix. A chunk set's identity now includes its chunker
+# and summary model (uq_chunk_sets_identity).
 _DROPPED_CONSTRAINTS = [
     ("parse_results", "parse_results_job_id_key"),
     ("parse_results", "parse_results_storage_prefix_key"),
+    ("chunk_sets", "uq_chunk_sets_setting"),
 ]
 # Indexes added to tables that already existed: (name, definition).
 _ADDED_INDEXES = [
     ("uq_parse_results_job_phase", "CREATE UNIQUE INDEX uq_parse_results_job_phase ON parse_results (job_id, phase)"),
+    ("uq_chunk_sets_identity", "CREATE UNIQUE INDEX uq_chunk_sets_identity ON chunk_sets "
+     "(parse_result_id, mode, chunk_size, embedding_model, chunker, summary_model) NULLS NOT DISTINCT"),
 ]
 
 
@@ -170,6 +179,10 @@ class Job(Base):
     writer_pid: Mapped[int | None] = mapped_column(Integer)
     writer_started: Mapped[float | None] = mapped_column(Float)  # process start time (epoch s): pids get reused
     writer_stopped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    writer_lock: Mapped[str | None] = mapped_column(String(64))  # its writer lock (procs.hold_writer_lock)
+    # While it runs: what it is doing (preparing, reading, tables, ocr, finishing) and when it should be done (eta.py).
+    stage: Mapped[str | None] = mapped_column(String(20))
+    eta_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class ParseResult(Base):
@@ -210,7 +223,10 @@ class ChunkSet(Base):
 
     __tablename__ = "chunk_sets"
     __table_args__ = (
-        UniqueConstraint("parse_result_id", "mode", "chunk_size", "embedding_model", name="uq_chunk_sets_setting"),
+        Index(
+            "uq_chunk_sets_identity", "parse_result_id", "mode", "chunk_size", "embedding_model", "chunker",
+            "summary_model", unique=True, postgresql_nulls_not_distinct=True,
+        ),
     )
 
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
@@ -220,6 +236,10 @@ class ChunkSet(Base):
     mode: Mapped[str] = mapped_column(String(20))
     chunk_size: Mapped[int] = mapped_column(Integer)
     embedding_model: Mapped[str] = mapped_column(String(200))  # model id, with "@revision" when pinned
+    # The chunker that wrote its entries (chunking.VERSION; 1 for sets made before M2c) and the model that wrote its
+    # table summaries (M2c Phase 7; None: none). A set made by another version or model counts as missing.
+    chunker: Mapped[int] = mapped_column(Integer, server_default="1")
+    summary_model: Mapped[str | None] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     chunks: Mapped[list["ChunkRow"]] = relationship(lazy="raise")  # for inserting a new set; read with queries
 

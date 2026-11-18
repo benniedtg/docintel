@@ -50,6 +50,29 @@ def test_text_comes_first_then_tables(tmp_path, text_first):
             assert before.content == after.content
 
 
+def _content(response) -> tuple:
+    """What a parse produced, without its timings."""
+    return response.result.model_dump(), [p.model_dump() for p in response.pages]
+
+
+@pytest.mark.parametrize("name", ["tables.pdf", "rotated_tables.pdf", "contents.pdf", "mixed.pdf", "long.pdf"])
+def test_the_tables_pass_reuses_the_layout_of_the_text_pass(tmp_path, text_first, monkeypatch, name):
+    restored = []
+    restore = parse_engine._restore
+    monkeypatch.setattr(
+        parse_engine, "_restore", lambda conv_res, page, kept: (restored.append(page.page_no), restore(conv_res, page, kept))
+    )
+    _, reused = _parse(tmp_path / "reused", name)
+    monkeypatch.setattr(parse_engine, "REUSE_LAYOUT", False)
+    _, read_again = _parse(tmp_path / "read_again", name)
+
+    tables_passes = [p for p in reused.processing.passes if p.stage == "tables"]
+    if tables_passes:
+        assert restored  # the table pages were not read again
+    assert len(restored) == len(set(restored))
+    assert _content(reused) == _content(read_again)
+
+
 def test_short_documents_get_tables_in_one_pass(tmp_path):
     preliminary, final = _parse(tmp_path, "tables.pdf")  # 3 pages, below TEXT_FIRST_MIN_PAGES
 

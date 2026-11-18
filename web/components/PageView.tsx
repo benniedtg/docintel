@@ -16,12 +16,23 @@ const pct = (b: Box) => ({
 
 const fmt = (v: number | null) => (v === null ? "–" : v.toFixed(2));
 
+/** "source page 12, left" for a page cut from a two-page spread, or any page numbered differently from its source. */
+export function sourceLabel(page: PageInfo, prev?: PageInfo, next?: PageInfo): string | null {
+  const source = page.original_page;
+  if (source === null || source === undefined) return null;
+  const half = next?.original_page === source ? "left" : prev?.original_page === source ? "right" : null;
+  if (half === null && source === page.page) return null;
+  return `source page ${source}${half ? `, ${half}` : ""}`;
+}
+
 // CSS pixels per PDF point at 100% (96 dpi screen, 72 points per inch).
 const PX_PER_PT = 96 / 72;
 
 interface Props {
   resultId: string;
   page: PageInfo;
+  /** sourceLabel(page, …), when the page is not its source page as it is. */
+  source: string | null;
   blocks: Block[];
   /** Explicit zoom in percent of actual size; null fits the page to the pane's width. */
   zoom: number | null;
@@ -41,6 +52,7 @@ interface Props {
 export const PageView = memo(function PageView({
   resultId,
   page,
+  source,
   blocks,
   zoom,
   selectedId,
@@ -57,7 +69,10 @@ export const PageView = memo(function PageView({
       style={zoom === null ? undefined : { width: page.width * PX_PER_PT * (zoom / 100) }}
     >
       <div className="mb-1.5 flex items-center justify-between text-xs text-zinc-500">
-        <span className="font-medium text-zinc-700">Page {page.page}</span>
+        <span>
+          <span className="font-medium text-zinc-700">Page {page.page}</span>
+          {source && <span className="ml-2">{source}</span>}
+        </span>
         <span className="flex gap-3">
           <span>text: {page.text_source}</span>
           {page.rotation !== 0 && <span>rotated {page.rotation}°</span>}

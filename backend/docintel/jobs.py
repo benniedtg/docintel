@@ -101,13 +101,13 @@ def _owned(job: ClaimedJob):
     )
 
 
-def record_writer(session: Session, job: ClaimedJob, host: str, pid: int, started: float) -> bool:
-    """Name the process about to write this attempt's artifacts. False (start nothing) if the attempt
-    no longer owns the job."""
+def record_writer(session: Session, job: ClaimedJob, host: str, pid: int, started: float, lock: str) -> bool:
+    """Name the process about to write this attempt's artifacts, and its writer lock. False (start nothing) if
+    the attempt no longer owns the job."""
     row = session.execute(
         update(Job)
         .where(_owned(job))
-        .values(writer_host=host, writer_pid=pid, writer_started=started, writer_stopped_at=None)
+        .values(writer_host=host, writer_pid=pid, writer_started=started, writer_lock=lock, writer_stopped_at=None)
         .returning(Job.id)
     ).first()
     session.commit()
@@ -120,6 +120,14 @@ def writer_stopped(session: Session, job: ClaimedJob) -> None:
     session.execute(
         update(Job).where(Job.id == job.id, Job.attempts == job.attempt).values(writer_stopped_at=func.now())
     )
+    session.commit()
+
+
+def progress(session: Session, job: ClaimedJob, stage: str, seconds_left: float) -> None:
+    """Record what the attempt is doing and when it should be done: never past the job's deadline, where it stops.
+    Only the attempt that owns the job records it."""
+    eta_at = func.least(func.now() + timedelta(seconds=seconds_left), Job.deadline_at)  # least() skips a null
+    session.execute(update(Job).where(_owned(job)).values(stage=stage, eta_at=eta_at))
     session.commit()
 
 

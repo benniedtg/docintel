@@ -10,14 +10,14 @@ import time
 from datetime import timedelta
 
 import pytest
-from docling.models.stages.ocr.tesseract_ocr_cli_model import TesseractOcrCliModel
+from docling.models.stages.ocr.rapid_ocr_model import RapidOcrModel
 from sqlalchemy import func, select, update
 
 from docintel import conversion, deletion, jobs
 from docintel.auth import create_org
 from docintel.config import settings
 from docintel.db import ChunkRow, ChunkSet, Deletion, Document, Job, ParseResult, SessionLocal
-from docintel.procs import process_started_at
+from docintel.procs import process_started_at, writer_alive
 from docintel.storage import attempt_key, doc_key, storage, trash_key
 from tests.conftest import auth, upload, work_one
 from tests.fixtures.make_fixtures import OUT, merge
@@ -57,7 +57,7 @@ def _rows(session, doc_id):
 
 
 def _fail_ocr_on_page_2(monkeypatch):
-    original = TesseractOcrCliModel.__call__
+    original = RapidOcrModel.__call__
 
     def fail(self, conv_res, page_batch):
         pages = list(page_batch)
@@ -65,7 +65,7 @@ def _fail_ocr_on_page_2(monkeypatch):
             raise RuntimeError("injected OCR failure")
         yield from original(self, conv_res, pages)
 
-    monkeypatch.setattr(TesseractOcrCliModel, "__call__", fail)
+    monkeypatch.setattr(RapidOcrModel, "__call__", fail)
 
 
 def test_document_and_everything_derived_from_it_are_removed(client, orgs, session, monkeypatch):
@@ -183,7 +183,8 @@ def test_running_conversion_is_killed_and_publishes_nothing(client, orgs, sessio
             time.sleep(0.2)
         else:
             raise AssertionError((tmp_path / "worker.log").read_text()[-2000:])
-        converter_pid = job().writer_pid
+        converter_pid, lock = job().writer_pid, job().writer_lock
+        assert writer_alive("another-container", converter_pid, None, lock), "the converter holds its writer lock"
 
         assert _delete(client, key, doc_id).status_code == 202
         stopped = time.monotonic() + 15
@@ -191,6 +192,7 @@ def test_running_conversion_is_killed_and_publishes_nothing(client, orgs, sessio
             time.sleep(0.2)
         assert job().writer_stopped_at is not None, "the conversion was not stopped"
         assert process_started_at(converter_pid) is None, "the converter process is still running"
+        assert not writer_alive("another-container", converter_pid, None, lock), "its lock went with it"
         _janitor()
         assert worker.poll() is None, "the worker should keep running"
     finally:
@@ -200,6 +202,61 @@ def test_running_conversion_is_killed_and_publishes_nothing(client, orgs, sessio
     assert _rows(session, doc_id) == (0, 0, 0)
     assert storage.is_fenced(doc_key(org_id, doc_id)) and storage.list_files(doc_key(org_id, doc_id)) == []
     assert session.scalar(select(Deletion.status).where(Deletion.document_id == doc_id)) == "completed"
+
+
+def _recheck_now(session):
+    session.execute(update(Deletion).values(next_check_at=func.now() - timedelta(seconds=1)))
+    session.commit()
+
+
+def test_a_writer_in_a_killed_container_does_not_block_deletion(client, orgs, session):
+    """Under Compose the worker runs in another container (its own hostname and pids), so the janitor cannot
+    check its converter by pid. When that container is killed mid-parse, nothing confirms the writer stopped."""
+    key, _ = orgs
+    doc_id = upload(client, key, "digital.pdf").json()["document"]["id"]
+    job = jobs.claim(session, settings.lease_s, settings.max_attempts)
+    hold = "from docintel.procs import hold_writer_lock; print(hold_writer_lock(), flush=True); import time; time.sleep(600)"
+    converter = subprocess.Popen([sys.executable, "-c", hold], stdout=subprocess.PIPE, text=True)  # as _serve does
+    try:
+        lock = converter.stdout.readline().strip()
+        assert lock
+        started = process_started_at(converter.pid)
+        assert jobs.record_writer(session, job, "a1b2c3d4e5f6", converter.pid, started, lock)
+        deletion_id = _delete(client, key, doc_id).json()["deletion_id"]
+        os.kill(converter.pid, signal.SIGSTOP)  # stalled, not gone: it holds its lock and may still write
+
+        _janitor()
+        assert _receipt(client, key, deletion_id)["stage"] == "stopping_writers"
+    finally:
+        converter.kill()  # the container is killed: the worker never records that its converter stopped
+        converter.wait()
+    _recheck_now(session)
+    _janitor()
+
+    done = _receipt(client, key, deletion_id)
+    assert (done["status"], done["stage"]) == ("completed", "finished")
+    assert _rows(session, doc_id) == (0, 0, 0)
+
+
+def test_a_writer_that_cannot_be_checked_is_never_assumed_stopped(client, orgs, session):
+    """A writer on another host (its lock file is not here), or one recorded before writer locks: the deletion
+    keeps waiting rather than purge under a process that may still write."""
+    key, _ = orgs
+    doc_id = upload(client, key, "digital.pdf").json()["document"]["id"]
+    other = upload(client, key, "digital.pdf").json()["document"]["id"]
+    for lock in ("0" * 32, None):
+        job = jobs.claim(session, settings.lease_s, settings.max_attempts)
+        session.execute(update(Job).where(Job.id == job.id).values(
+            writer_host="elsewhere", writer_pid=os.getpid(), writer_lock=lock))
+        session.commit()
+    ids = [_delete(client, key, d).json()["deletion_id"] for d in (doc_id, other)]
+
+    for _ in range(2):
+        _janitor()
+        _recheck_now(session)
+
+    assert [_receipt(client, key, i)["stage"] for i in ids] == ["stopping_writers"] * 2
+    assert _rows(session, doc_id)[0] == _rows(session, other)[0] == 1
 
 
 def test_a_late_writer_cannot_recreate_anything(client, orgs, session):

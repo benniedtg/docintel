@@ -49,6 +49,8 @@ export interface Block {
 
 export interface PageInfo {
   page: number;
+  /** The source document's page; a two-page spread cut in two gives two pages with the same one. Null in older results. */
+  original_page: number | null;
   width: number;
   height: number;
   rotation: number;
@@ -94,6 +96,9 @@ export interface Job {
   created_at: string;
   started_at: string | null;
   finished_at: string | null;
+  /** While queued or running: what the parse is doing, and the estimated seconds until its final result. */
+  stage?: "queued" | "preparing" | "reading" | "tables" | "ocr" | "finishing" | null;
+  eta_s?: number | null;
 }
 
 /** Per-document settings for indexing and search. Off: the document is parsed only. */

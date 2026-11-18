@@ -6,7 +6,7 @@ import signal
 import threading
 import time
 
-from docintel import deletion, jobs
+from docintel import deletion, eta, jobs
 from docintel.config import settings
 from docintel.conversion import Converter, InlineConverter  # noqa: F401 (InlineConverter: tests, debugging)
 from docintel.conversion import request as conversion_request
@@ -76,9 +76,11 @@ def process(job: jobs.ClaimedJob, converter: Converter | InlineConverter) -> Non
         # and the lease checks and timestamps in jobs must see the time of the write.
         session.commit()
         prefix = attempt_key(job.org_id, job.document_id, job.id, job.attempt)
+        rates = eta.rates(session)
+        session.commit()
 
         converter.ensure()
-        if not jobs.record_writer(session, job, HOST, converter.pid, converter.started):
+        if not jobs.record_writer(session, job, HOST, converter.pid, converter.started, converter.writer_lock):
             log.info("job %s attempt %d: no longer owned; not started", job.id, job.attempt)
             return
         def on_preliminary(preliminary: dict) -> None:
@@ -89,7 +91,11 @@ def process(job: jobs.ClaimedJob, converter: Converter | InlineConverter) -> Non
             if not jobs.publish_preliminary(session, job, published, page_count=preliminary["pages"]):
                 log.info("job %s attempt %d: no longer owned; preliminary result unreferenced", job.id, job.attempt)
 
-        reply = converter.run(conversion_request(job, claimed, content_type, prefix), heartbeat.lost, on_preliminary)
+        def on_progress(progress: dict) -> None:
+            jobs.progress(session, job, progress["stage"], rates.seconds(progress["work"]))
+
+        req = conversion_request(job, claimed, content_type, prefix)
+        reply = converter.run(req, heartbeat.lost, on_preliminary, on_progress)
         jobs.writer_stopped(session, job)  # the converter finished this attempt, or was killed and reaped
         if reply is None:
             log.info("job %s attempt %d: canceled; conversion stopped", job.id, job.attempt)
@@ -122,10 +128,11 @@ def run() -> None:
     deletion.apply_ledger()
     started = time.monotonic()
     converter = Converter()
-    converter.ensure()
-    log.info("worker ready; models loaded in %.1fs; devices: %s", time.monotonic() - started, converter.devices)
-
+    # Inside the try: a failure after the converter process started must stop it, or exit would wait for it
+    # forever and the worker would hang instead of exiting for its process manager to restart.
     try:
+        converter.ensure()
+        log.info("worker ready; models loaded in %.1fs; devices: %s", time.monotonic() - started, converter.devices)
         while not stopping:
             with SessionLocal() as session:
                 job = jobs.claim(session, settings.lease_s, settings.max_attempts)

@@ -9,6 +9,7 @@ import zlib
 os.environ.setdefault("DOCINTEL_DATABASE_URL", "postgresql+psycopg://postgres@localhost:5433/docintel_test")
 os.environ["DOCINTEL_STORAGE_DIR"] = tempfile.mkdtemp(prefix="docintel-test-storage-")
 os.environ["DOCINTEL_DELETION_LEDGER"] = os.path.join(tempfile.mkdtemp(prefix="docintel-test-ledger-"), "deletions.jsonl")
+os.environ["DOCINTEL_WRITER_LOCKS"] = tempfile.mkdtemp(prefix="docintel-test-writer-locks-")
 
 import httpx  # noqa: E402
 import pytest  # noqa: E402
@@ -83,11 +84,13 @@ def bag_vector(text: str) -> list[float]:
 
 
 class FakeModelServer:
-    """Stands in for the vLLM servers: bag-of-words embeddings, word-overlap rerank scores."""
+    """Stands in for the vLLM servers: bag-of-words embeddings, word-overlap rerank scores, and chat replies from
+    `reply` (the request body in, the reply text out). By default it reads models-check's word off any image."""
 
     def __init__(self):
         self.requests: list[httpx.Request] = []
         self.down = False
+        self.reply = None
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
@@ -106,17 +109,31 @@ class FakeModelServer:
                 words = set(re.findall(r"\w+", d.lower()))
                 results.append({"index": i, "relevance_score": len(query & words) / (len(query) or 1)})
             return httpx.Response(200, json={"results": sorted(results, key=lambda r: -r["relevance_score"])})
+        if request.url.path == "/v1/chat/completions":
+            from docintel.models import CHECK_WORD
+
+            text = self.reply(body) if self.reply else CHECK_WORD
+            tokens = text.split()
+            logprobs = [{"token": t, "logprob": -0.5, "bytes": None, "top_logprobs": []} for t in tokens]
+            choice = {
+                "index": 0, "message": {"role": "assistant", "content": text},
+                "finish_reason": "length" if len(tokens) > body["max_tokens"] else "stop",
+                "logprobs": {"content": logprobs},
+            }
+            usage = {"prompt_tokens": len(json.dumps(body["messages"]).split()), "completion_tokens": len(tokens)}
+            return httpx.Response(200, json={"choices": [choice], "usage": usage})
         return httpx.Response(404)
 
 
 @pytest.fixture
 def model_server(monkeypatch):
-    """Indexing and search against FakeModelServer (both URLs set, so publish enqueues index jobs)."""
+    """Indexing, search and chat against FakeModelServer (every URL set, so publish enqueues index jobs)."""
     from docintel import models
 
     server = FakeModelServer()
     monkeypatch.setattr(settings, "embedding_url", "http://embedding.test")
     monkeypatch.setattr(settings, "reranker_url", "http://reranker.test")
+    monkeypatch.setattr(settings, "vlm_url", "http://vlm.test")
     monkeypatch.setattr(models, "transport", httpx.MockTransport(server.handler))
     return server
 
