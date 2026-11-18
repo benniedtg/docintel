@@ -128,12 +128,108 @@ def test_timeouts_differ_for_search_and_indexing(monkeypatch):
     assert seen[0]["connect"] == 3.0
 
 
-def test_models_check_passes_against_a_server_that_ranks_sensibly(model_server):
+def test_models_check_passes_against_a_server_that_ranks_and_reads_sensibly(model_server):
     lines = models.check()
-    assert len(lines) == 2 and "1024 dimensions" in lines[0]
+    assert len(lines) == 3 and "1024 dimensions" in lines[0] and models.CHECK_WORD in lines[2]
+    image = json.loads(model_server.requests[-1].content)["messages"][0]["content"][0]["image_url"]["url"]
+    assert image.startswith("data:image/png;base64,")
+
+
+def test_models_check_without_a_vlm_checks_search_only(model_server, monkeypatch):
+    monkeypatch.setattr(settings, "vlm_url", "")
+    assert len(models.check()) == 2
+    assert not any(r.url.path == "/v1/chat/completions" for r in model_server.requests)
+
+
+def test_models_check_fails_when_the_vlm_misreads(model_server):
+    model_server.reply = lambda body: "HARDWARE"
+    with pytest.raises(AssertionError, match="VLM"):
+        models.check()
 
 
 def test_models_check_fails_when_the_reranker_ranks_backwards(model_server, monkeypatch):
     monkeypatch.setattr(models, "rerank", lambda query, docs: [0.1, 0.9])
     with pytest.raises(AssertionError, match="reranker"):
         models.check()
+
+
+def _chat_body(model_server) -> dict:
+    (request,) = [r for r in model_server.requests if r.url.path == "/v1/chat/completions"]
+    assert request.url.host == "vlm.test"
+    return json.loads(request.content)
+
+
+def test_chat_sends_an_image_and_the_prompt_with_thinking_off(model_server):
+    model_server.reply = lambda body: "Pallet stack"
+    reply = models.chat(b"\x89PNG fake", "What is written here?", max_tokens=16)
+
+    body = _chat_body(model_server)
+    assert body["model"] == settings.vlm_model
+    (message,) = body["messages"]
+    image, text = message["content"]
+    assert image == {"type": "image_url", "image_url": {"url": "data:image/png;base64,iVBORyBmYWtl"}}
+    assert text == {"type": "text", "text": "What is written here?"}
+    assert (body["temperature"], body["logprobs"], body["max_tokens"]) == (0, True, 16)
+    assert body["chat_template_kwargs"] == {"enable_thinking": False}
+    assert "structured_outputs" not in body and not any(k.startswith("guided") for k in body)
+    assert (reply.text, reply.mean_logprob, reply.finish_reason) == ("Pallet stack", -0.5, "stop")
+    assert reply.completion_tokens == 2 and reply.prompt_tokens > 0
+
+
+def test_chat_without_an_image_sends_the_prompt_as_plain_text(model_server):
+    models.chat(None, "Answer from the passages.")
+    assert _chat_body(model_server)["messages"] == [{"role": "user", "content": "Answer from the passages."}]
+
+
+@pytest.mark.parametrize(("kwargs", "expected"), [
+    ({"choice": ["yes", "no"]}, {"choice": ["yes", "no"]}),
+    ({"regex": r"\d{4}-\d{2}-\d{2}"}, {"regex": r"\d{4}-\d{2}-\d{2}"}),
+    ({"json_schema": {"type": "object", "properties": {"found": {"type": "boolean"}}}},
+     {"json": {"type": "object", "properties": {"found": {"type": "boolean"}}}}),
+])
+def test_chat_constrains_the_reply_with_structured_outputs_only(model_server, kwargs, expected):
+    models.chat(None, "q", **kwargs)
+    body = _chat_body(model_server)
+    assert body["structured_outputs"] == expected and not any(k.startswith("guided") for k in body)
+
+
+def test_chat_reports_a_reply_cut_short(model_server):
+    model_server.reply = lambda body: "one two three four"
+    reply = models.chat(None, "q", max_tokens=2)
+    assert reply.finish_reason == "length"
+
+
+def test_chat_uses_the_vlm_timeout(model_server, monkeypatch):
+    seen = []
+    handler = models.transport.handler
+
+    def timed(request):
+        seen.append(request.extensions["timeout"]["read"])
+        return handler(request)
+
+    monkeypatch.setattr(models, "transport", httpx.MockTransport(timed))
+    models.chat(None, "q")
+    assert seen == [settings.vlm_timeout_s]
+
+
+@pytest.mark.parametrize("handler", [
+    _raise(httpx.ConnectError), _raise(httpx.ReadTimeout), lambda request: httpx.Response(503),
+], ids=["connect", "timeout", "503"])
+def test_chat_outages_are_unavailable(monkeypatch, handler):
+    monkeypatch.setattr(settings, "vlm_url", "http://vlm.test")
+    monkeypatch.setattr(models, "transport", httpx.MockTransport(handler))
+    with pytest.raises(ModelServerUnavailable):
+        models.chat(None, "q")
+
+
+def test_chat_without_a_vlm_is_unavailable(monkeypatch):
+    monkeypatch.setattr(settings, "vlm_url", "")
+    with pytest.raises(ModelServerUnavailable):
+        models.chat(None, "q")
+
+
+def test_a_prompt_over_the_context_limit_is_a_bad_request(monkeypatch):
+    monkeypatch.setattr(settings, "vlm_url", "http://vlm.test")
+    monkeypatch.setattr(models, "transport", httpx.MockTransport(lambda request: httpx.Response(400, json={})))
+    with pytest.raises(httpx.HTTPStatusError):
+        models.chat(None, "q " * 9000)

@@ -3,6 +3,7 @@
 
 import array
 import base64
+import io
 import math
 import time
 from dataclasses import dataclass
@@ -14,6 +15,7 @@ from docintel.db import EMBEDDING_DIMENSIONS
 
 BATCH = 64
 INSTRUCTION = "Given a search query, retrieve passages of the document that answer it"
+CHECK_WORD = "HARBOUR"  # models-check draws it on an image and asks the VLM to read it
 
 transport: httpx.BaseTransport | None = None  # tests swap in an httpx.MockTransport
 
@@ -30,6 +32,15 @@ class ModelServerUnavailable(Exception):
 class Embeddings:
     vectors: list[list[float]]
     tokens: int
+
+
+@dataclass
+class Reply:
+    text: str
+    mean_logprob: float | None  # over the reply's tokens; None when the server sent none
+    finish_reason: str  # "length" when max_tokens cut the reply short
+    prompt_tokens: int
+    completion_tokens: int
 
 
 def query_text(query: str) -> str:
@@ -80,9 +91,40 @@ def rerank(query: str, docs: list[str]) -> list[float]:
     return scores
 
 
+def chat(
+    image_png: bytes | None, prompt: str, *, choice: list[str] | None = None, regex: str | None = None,
+    json_schema: dict | None = None, max_tokens: int = 64,
+) -> Reply:
+    """One VLM reply, thinking off, at temperature 0. With an image, the message holds it (a PNG data URL) and then
+    the prompt; without one, the message is the prompt alone. At most one of choice, regex and json_schema constrains
+    the reply (vLLM's structured_outputs). A prompt over the context limit is an HTTP 400 (httpx.HTTPStatusError)."""
+    if image_png is None:
+        content: str | list = prompt
+    else:
+        url = "data:image/png;base64," + base64.b64encode(image_png).decode()
+        content = [{"type": "image_url", "image_url": {"url": url}}, {"type": "text", "text": prompt}]
+    request = {
+        "model": settings.vlm_model, "messages": [{"role": "user", "content": content}], "max_tokens": max_tokens,
+        "temperature": 0, "logprobs": True, "chat_template_kwargs": {"enable_thinking": False},
+    }
+    constraint = {k: v for k, v in (("choice", choice), ("regex", regex), ("json", json_schema)) if v is not None}
+    if constraint:
+        request["structured_outputs"] = constraint
+    body = _post(settings.vlm_url, "/v1/chat/completions", request, settings.vlm_timeout_s)
+    first = body["choices"][0]
+    logprobs = [t["logprob"] for t in (first.get("logprobs") or {}).get("content") or []]
+    usage = body.get("usage") or {}
+    return Reply(
+        text=first["message"]["content"] or "", mean_logprob=sum(logprobs) / len(logprobs) if logprobs else None,
+        finish_reason=first["finish_reason"], prompt_tokens=usage.get("prompt_tokens", 0),
+        completion_tokens=usage.get("completion_tokens", 0),
+    )
+
+
 def check() -> list[str]:
-    """The model servers answer as search needs: 1,024-dimension vectors that put a query nearer its answer, and
-    a reranker that scores the answer above an unrelated text. Raises ModelServerUnavailable or AssertionError."""
+    """The model servers answer as search and answers need: 1,024-dimension vectors that put a query nearer its
+    answer, a reranker that scores the answer above an unrelated text, and (when vlm_url is set) a VLM that reads a
+    word off an image. Raises ModelServerUnavailable or AssertionError."""
     query = "Which depot does the night sorting?"
     answer = "Night sorting for the whole region happens at the Perth hub between 10 pm and 4 am."
     other = "Drivers must wear a high-visibility vest when walking in the yard."
@@ -95,11 +137,31 @@ def check() -> list[str]:
     relevant, unrelated = rerank(query, [answer, other])
     reranked = time.monotonic() - started
     assert relevant > unrelated, f"reranker: answer {relevant:.3f} <= unrelated {unrelated:.3f}"
-    return [
+    lines = [
         f"embedding {settings.embedding_url}: {EMBEDDING_DIMENSIONS} dimensions, "
         f"cosine answer {_cosine(q, a):.3f} > other {_cosine(q, o):.3f} ({embedded * 1000:.0f} ms)",
         f"reranker {settings.reranker_url}: answer {relevant:.3f} > other {unrelated:.3f} ({reranked * 1000:.0f} ms)",
     ]
+    if settings.vlm_url:
+        started = time.monotonic()
+        prompt = "What word is written in this image? Answer with the word only."
+        reply = chat(word_png(CHECK_WORD), prompt, max_tokens=8)
+        read = time.monotonic() - started
+        assert CHECK_WORD in reply.text.upper(), f"VLM: read {reply.text!r} for {CHECK_WORD!r}"
+        lines.append(f"VLM {settings.vlm_url}: read {CHECK_WORD!r} off an image ({reply.prompt_tokens} prompt tokens, "
+                     f"{read * 1000:.0f} ms)")
+    return lines
+
+
+def word_png(word: str) -> bytes:
+    """A small PNG with one word on it, black on white."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    image = Image.new("L", (320, 80), 255)
+    ImageDraw.Draw(image).text((16, 16), word, fill=0, font=ImageFont.load_default(size=40))
+    out = io.BytesIO()
+    image.save(out, "PNG")
+    return out.getvalue()
 
 
 def _cosine(a: list[float], b: list[float]) -> float:

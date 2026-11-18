@@ -3,6 +3,7 @@ as properties over the parsed generated fixtures."""
 
 import pytest
 
+from docintel.retrieval import chunking
 from docintel.retrieval.chunking import FURNITURE, HEADERS, entries
 from docintel.schema import (
     BBox, Block, Chunk, ChunkOut, FullResult, GranularConfidence, ParseResponse, TableCell, Usage,
@@ -158,20 +159,21 @@ def test_a_long_text_block_splits_at_sentence_ends():
 
 
 def table(rows: list[list[str]], header_rows: int = 1, row_spans: dict[tuple[int, int], int] | None = None,
-          table_format: str = "markdown", id: str = "tbl", top: float = 0.2) -> Block:
+          table_format: str = "markdown", id: str = "tbl", top: float = 0.2, page: int = 1, left: float = 0.1) -> Block:
     row_spans = row_spans or {}
     covered = {(r + k, c) for (r, c), n in row_spans.items() for k in range(1, n)}
     cells = [
         TableCell(row=r, col=c, row_span=row_spans.get((r, c), 1), col_span=1, text=t, is_column_header=r < header_rows,
-                  is_row_header=False, bbox=BBox(left=0.1 + 0.2 * c, top=top + 0.02 * r, width=0.2, height=0.02, page=1,
-                                                 original_page=1))
+                  is_row_header=False, bbox=BBox(left=left + 0.2 * c, top=top + 0.02 * r, width=0.2, height=0.02,
+                                                 page=page, original_page=page))
         for r, row in enumerate(rows) for c, t in enumerate(row) if (r, c) not in covered
     ]
     if table_format == "html":
         content = "<table>" + "".join("<tr>" + "".join(f"<td>{t}</td>" for t in row) + "</tr>" for row in rows) + "</table>"
     else:
         content = "\n".join("| " + " | ".join(row) + " |" for row in rows)
-    return block(id, "Table", content, top=top, height=0.02 * len(rows), cells=cells, table_format=table_format)
+    return block(id, "Table", content, top=top, height=0.02 * len(rows), cells=cells, table_format=table_format,
+                 page=page)
 
 
 def test_an_oversized_table_splits_between_rows_and_repeats_its_header():
@@ -252,6 +254,87 @@ def test_same_input_same_chunks():
     assert entries(r) == entries(r) == entries(ParseResponse.model_validate_json(r.model_dump_json()))
 
 
+# --- tables continued on the next page (M2c Phase 4, D4) ------------------------------------------------------------
+
+COLS = ["Date", "Van", "Cost"]
+DATA = [[f"2026-09-{d:02d}", f"NW-{100 + d}", f"{d}.50"] for d in range(1, 9)]
+CAPTION = "Table 1: Van costs"
+
+
+def continued(second: Block, *, after_first: tuple[Block, ...] = (), on_page_2: tuple[Block, ...] = (),
+              after_second: tuple[Block, ...] = ()) -> list[Block]:
+    """Table 1 ends page 1, its caption printed above it but read after it (as the parser reads captions); then
+    page 2 starts with `on_page_2` and the second table."""
+    first = table([COLS, *DATA[:4]], id="t1", top=0.7)
+    caption = block("cap", "Text", CAPTION, top=0.65)
+    return [first, caption, *after_first, *on_page_2, second, *after_second]
+
+
+def links(blocks: list[Block]) -> dict[str, str]:
+    body = [b for b in blocks if b.type not in FURNITURE]
+    return chunking._continuations(body, chunking._table_captions(body))
+
+
+def rows_of(blocks: list[Block], block_id: str) -> list[str]:
+    return [e.content for e in entries(response(blocks), SIZE) if e.kind == "table_row" and e.block_ids == [block_id]]
+
+
+def test_a_headerless_continuation_takes_the_first_parts_names_and_caption():
+    blocks = continued(table(DATA[4:], header_rows=0, id="t2", top=0.05, page=2))
+    assert links(blocks) == {"t2": "t1"}
+    assert rows_of(blocks, "t2")[0] == f"{CAPTION} — Date: 2026-09-05; Van: NW-105; Cost: 5.50"
+    part = next(c for c in chunks(blocks) if c.block_ids == ["t2"])  # in a chunk of its own, away from its caption
+    assert part.embed.startswith(f"{CAPTION}\nColumns: Date | Van | Cost\nDate: 2026-09-05;")
+    assert part.content == blocks[-1].content  # content doesn't change
+
+
+def test_a_continuation_repeating_its_header_keeps_its_records_and_gains_the_caption(monkeypatch):
+    blocks = continued(table([COLS, *DATA[4:]], id="t2", top=0.05, page=2))
+    after = rows_of(blocks, "t2")
+    monkeypatch.setattr(chunking, "_continuations", lambda body, captions: {})
+    before = rows_of(blocks, "t2")
+    assert before[0] == "Date: 2026-09-05; Van: NW-105; Cost: 5.50"
+    assert after == [f"{CAPTION} — {r}" for r in before]
+
+
+def test_a_flagged_header_row_that_doesnt_repeat_the_names_is_data():
+    # A parser may flag a continuation's first data row as a column header (it does on ledger.pdf's page 2).
+    blocks = continued(table(DATA[4:], header_rows=1, id="t2", top=0.05, page=2))
+    assert len(rows_of(blocks, "t2")) == 4
+    assert rows_of(blocks, "t2")[0] == f"{CAPTION} — Date: 2026-09-05; Van: NW-105; Cost: 5.50"
+
+
+def test_a_chain_of_continuations_resolves_to_the_first_part():
+    blocks = continued(table(DATA[4:6], header_rows=0, id="t2", top=0.05, page=2),
+                       after_second=(table(DATA[6:], header_rows=0, id="t3", top=0.05, page=3),))
+    assert links(blocks) == {"t2": "t1", "t3": "t1"}
+    assert rows_of(blocks, "t3")[0].startswith(f"{CAPTION} — Date: 2026-09-07;")
+
+
+@pytest.mark.parametrize("case", ["heading before", "caption before", "own caption", "other column count",
+                                  "columns shifted", "not last on its page"])
+def test_no_link(case):
+    second = table(DATA[4:], header_rows=0, id="t2", top=0.1, page=2)
+    kw = {}
+    if case == "heading before":
+        kw["on_page_2"] = (block("h", "Section Header", "Fuel", page=2, top=0.05, level=1),)
+    elif case == "caption before":
+        kw["on_page_2"] = (block("c2", "Text", "Table 2: Fuel costs", page=2, top=0.05),)
+    elif case == "own caption":  # read after it, like Table 1's: a table of its own
+        kw["after_second"] = (block("c2", "Text", "Table 2: Fuel costs", page=2, top=0.05),)
+    elif case == "other column count":
+        second = table([r[:2] for r in DATA[4:]], header_rows=0, id="t2", top=0.1, page=2)
+    elif case == "columns shifted":
+        second = table(DATA[4:], header_rows=0, id="t2", top=0.1, page=2, left=0.1 + 0.03)
+    elif case == "not last on its page":
+        kw["after_first"] = (block("n", "Text", "Costs exclude GST.", top=0.9),)
+    assert links(continued(second, **kw)) == {}
+
+
+def test_columns_within_the_tolerance_still_link():
+    assert links(continued(table(DATA[4:], header_rows=0, id="t2", top=0.1, page=2, left=0.1 + 0.015))) == {"t2": "t1"}
+
+
 # --- the rules as properties over the generated fixtures ---------------------------------------------------------
 
 FIXTURES = ["digital.pdf", "tables.pdf", "mixed.pdf", "long.pdf", "handbook.pdf"]
@@ -319,16 +402,76 @@ def test_fixture_chunks_follow_the_rules(parsed, name, size):
     check_rules(response_, size)
 
 
-def test_golden_search_texts_are_in_the_handbook(parsed):
-    """Each expected text of tests/fixtures/search_golden.json is in a block and in an index entry."""
+def test_ledger_rows_on_continued_pages_have_the_column_names(parsed):
+    r, _ = parsed("ledger.pdf")
+    rows = [e for e in entries(r, 1000) if e.kind == "table_row"]
+    later = [e.content for e in rows if e.pages[0] in (2, 3)]
+    assert len(rows) == 46 and later  # every data row, the page-2 part's first one too
+    assert all(e.startswith("Table 1: Van maintenance, September 2026 — Date: ") and "; Van: " in e and "; Work: " in e
+               and "; Cost: " in e for e in later)
+
+
+@pytest.mark.parametrize("name", FIXTURES)
+def test_other_fixtures_change_only_by_continuation_captions(parsed, name, monkeypatch):
+    r, _ = parsed(name)
+    after = entries(r, 1000)
+    body = [b for c in r.result.chunks for b in c.blocks if b.type not in FURNITURE]
+    captions = chunking._table_captions(body)
+    linked = {u: captions[t][1] for u, t in chunking._continuations(body, captions).items() if t in captions}
+    monkeypatch.setattr(chunking, "_continuations", lambda body, captions: {})
+    before = entries(r, 1000)
+    assert len(before) == len(after)
+    for b, a in zip(before, after, strict=True):
+        assert (b.kind, b.block_ids, b.pages, b.cites, b.content if b.kind == "chunk" else "") == (
+            a.kind, a.block_ids, a.pages, a.cites, a.content if a.kind == "chunk" else "")
+        caption = next((linked[i] for i in a.block_ids if i in linked), None)
+        if caption is None:
+            assert a == b
+        elif a.kind == "chunk":  # unchanged, or the caption added before the part (when the chunk lacks it)
+            assert a.embed == b.embed or a.embed.replace(f"{caption}\n", "", 1) == b.embed
+        else:  # the same record, titled with the first part's caption
+            assert a.content == f"{caption} — {b.content.split(' — ', 1)[-1]}"
+
+
+@pytest.mark.parametrize("golden_name", ["search_golden.json", "ledger_golden.json"])
+def test_golden_search_texts_are_on_their_pages(parsed, golden_name):
+    """Each expected text of a golden file (tests/fixtures/*_golden.json) is in a block on its labelled page (a
+    needs_all item: each on its own page) and in an index entry; a question naming a page names that one. Answerable
+    items have answers; unanswerable ones have no expected text, page or answer."""
     import json
+    import re
 
     from tests.fixtures.make_fixtures import OUT
 
-    golden = json.loads((OUT.parent / "search_golden.json").read_text())
+    golden = json.loads((OUT.parent / golden_name).read_text())
     r, _ = parsed(golden["fixture"])
-    blocks = [" ".join(b.content.split()) for c in r.result.chunks for b in c.blocks]
+    blocks = [(b.bbox.page, " ".join(b.content.split())) for c in r.result.chunks for b in c.blocks]
     index = [" ".join(e.content.split()) for e in entries(r)]
     for q in golden["queries"]:
-        for text_ in q["expect"]:
-            assert any(text_ in b for b in blocks) and any(text_ in e for e in index), (q["query"], text_)
+        if not q.get("answerable", True):
+            assert not q["expect"] and "answer" not in q and "page" not in q, q["query"]
+            continue
+        pages = q["page"] if q.get("needs_all") else [q["page"]] * len(q["expect"])
+        assert q["expect"] and q["answer"] and len(pages) == len(q["expect"]), q["query"]
+        if named := re.search(r"\bpage (\d+)", q["query"]):
+            assert int(named[1]) == q["page"], q["query"]
+        for text_, page in zip(q["expect"], pages, strict=True):
+            assert any(p == page and text_ in b for p, b in blocks), (q["query"], text_, page)
+            assert any(text_ in e for e in index), (q["query"], text_)
+
+
+def test_haystack_filler_states_no_golden_text(tmp_path):
+    """manual.pdf's filler, read from its generator (its 194 pages aren't parsed), holds no expected text or answer of
+    the handbook's golden queries, and its tables are numbered from 101."""
+    import json
+    import re
+
+    from tests.fixtures.make_fixtures import OUT, filler
+
+    pages = filler(tmp_path / "filler.pdf")
+    text = " ".join(" ".join(b["text"] for p in pages for b in p).split()).casefold()
+    golden = json.loads((OUT.parent / "search_golden.json").read_text())
+    strings = {s for q in golden["queries"] for s in q["expect"] + q.get("answer", [])}
+    assert [s for s in strings if " ".join(s.split()).casefold() in text] == []
+    numbers = [int(n) for n in re.findall(r"\btable (\d+)", text)]
+    assert numbers and min(numbers) >= 101

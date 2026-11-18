@@ -29,52 +29,76 @@ def api(monkeypatch):
     return fake
 
 
-POD = {"id": "pod1", "desiredStatus": "RUNNING", "publicIp": "194.68.245.209", "portMappings": {"22": 22008},
-       "costPerHr": 0.4}
+POD = {"id": "pod1", "name": runpod.POD_NAME, "status": "RUNNING", "cost": 0.4,
+       "ssh": {"proxy": None, "direct": {"host": "194.68.245.209", "port": 22008, "username": "root", "command": ""}}}
+PAGE_END = {"nextCursor": None, "hasNextPage": False}
 
 
 def test_create_asks_for_a_secure_cloud_pod_with_ssh_only_on_the_model_volume(api):
-    api.responses[("POST", "/v1/pods")] = httpx.Response(201, json={**POD, "publicIp": "", "portMappings": None})
+    api.responses[("POST", "/v2/pods")] = httpx.Response(201, json={**POD, "status": "PROVISIONING", "ssh": None})
     pod = runpod.create_pod()
 
     request = api.requests[0]
     body = json.loads(request.content)
     assert request.headers["authorization"] == "Bearer rp-key"
-    assert body["cloudType"] == "SECURE"
+    assert body["cloud"] == "SECURE"
     assert body["ports"] == ["22/tcp"]  # no HTTP port: no Jupyter, nothing behind RunPod's proxy
-    assert body["networkVolumeId"] == "vol123" and body["volumeMountPath"] == "/workspace"
+    assert body["mounts"] == {"network": [{"volumeId": "vol123", "path": "/workspace"}]}
     assert body["dataCenterIds"] == [settings.runpod_data_center]
-    assert body["gpuTypeIds"] == settings.runpod_gpu_types and body["gpuTypePriority"] == "custom"
-    assert body["gpuCount"] == 1
-    assert "allowedCudaVersions" not in body  # any host: model_server.sh checks the driver
-    assert body["imageName"] == "runpod/pytorch:test"
+    assert body["gpu"] == {"id": settings.runpod_gpu_types[0], "count": 1}  # any host: model_server.sh checks the driver
+    assert body["image"] == "runpod/pytorch:test" and body["startSsh"] is True
     assert "env" not in body
-    start = body["dockerStartCmd"]
+    start = body["cmd"]
     assert start[:2] == ["bash", "-c"] and runpod.HOST_KEY in start[2] and start[2].endswith("exec /start.sh")
-    assert pod == runpod.Pod("pod1", "RUNNING", None, None, 0.4)  # not booted yet: no address
+    assert pod == runpod.Pod("pod1", "PROVISIONING", None, None, 0.4)  # not booted yet: no address
+
+
+def test_create_tries_the_gpu_types_in_order(api, monkeypatch):
+    monkeypatch.setattr(settings, "runpod_gpu_types", ["A", "B", "C"])
+    placed = iter([httpx.Response(400), httpx.Response(403), httpx.Response(201, json=POD)])
+    api.handler = lambda request: (api.requests.append(request), next(placed))[1]
+    monkeypatch.setattr(runpod, "transport", httpx.MockTransport(api.handler))
+    assert runpod.create_pod().id == "pod1"
+    assert [json.loads(r.content)["gpu"]["id"] for r in api.requests] == ["A", "B", "C"]
+
+
+def test_create_stops_at_a_refusal_no_gpu_type_can_avoid(api, monkeypatch):
+    monkeypatch.setattr(settings, "runpod_gpu_types", ["A", "B"])
+    api.responses[("POST", "/v2/pods")] = httpx.Response(402, json={"error": "insufficient balance"})
+    with pytest.raises(RunPodError, match="HTTP 402"):
+        runpod.create_pod()
+    assert len(api.requests) == 1
+
+    api.responses[("POST", "/v2/pods")] = httpx.Response(400)  # no type can be placed: the last refusal
+    with pytest.raises(RunPodError, match="HTTP 400"):
+        runpod.create_pod()
 
 
 def test_get_reads_the_ssh_address_and_none_once_gone(api):
-    api.responses[("GET", "/v1/pods/pod1")] = httpx.Response(200, json=POD)
+    api.responses[("GET", "/v2/pods/pod1")] = httpx.Response(200, json=POD)
     assert runpod.get_pod("pod1") == runpod.Pod("pod1", "RUNNING", "194.68.245.209", 22008, 0.4)
     assert runpod.get_pod("gone") is None
 
 
-def test_find_lists_the_managed_pods_by_name(api):
-    api.responses[("GET", "/v1/pods")] = httpx.Response(200, json=[POD])
+def test_find_lists_the_managed_pods_by_name_over_every_page(api, monkeypatch):
+    other = {**POD, "id": "other", "name": "someone-elses"}
+    pages = iter([{"pods": [other], "pagination": {"nextCursor": "c2", "hasNextPage": True}},
+                  {"pods": [POD], "pagination": PAGE_END}])
+    api.handler = lambda request: (api.requests.append(request), httpx.Response(200, json=next(pages)))[1]
+    monkeypatch.setattr(runpod, "transport", httpx.MockTransport(api.handler))
     assert [p.id for p in runpod.find_pods()] == ["pod1"]
-    assert api.requests[0].url.params["name"] == runpod.POD_NAME
+    assert [r.url.params.get("cursor") for r in api.requests] == [None, "c2"]
 
 
 def test_deleting_a_pod_that_is_gone_is_done(api):
-    api.responses[("DELETE", "/v1/pods/pod1")] = httpx.Response(200)
+    api.responses[("DELETE", "/v2/pods/pod1")] = httpx.Response(204)
     runpod.delete_pod("pod1")
     runpod.delete_pod("gone")  # 404
     assert [r.method for r in api.requests] == ["DELETE", "DELETE"]
 
 
 def test_refusals_and_outages_raise(api, monkeypatch):
-    api.responses[("POST", "/v1/pods")] = httpx.Response(500, json={"error": "no instances available"})
+    api.responses[("POST", "/v2/pods")] = httpx.Response(500, json={"error": "no instances available"})
     with pytest.raises(RunPodError, match="HTTP 500"):
         runpod.create_pod()
 

@@ -18,12 +18,15 @@ smaller or larger than it):
 
 Header and Footer blocks stay in a chunk's block list but are left out of its content and embed text. Every table
 with recognized structure also gets one entry per data row, for exact lookups.
+
+A table continued on the next page (`_continuations`) takes the first part's column names and caption in its embed
+text and its row entries. Its blocks, `content` and `cites` don't change: each part stays its page's own block.
 """
 
 import html
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from docintel.markdown import block_markdown
 from docintel.schema import Block, CellRef, ChunkOut, Cite, ParseResponse
@@ -34,6 +37,10 @@ SEP = "\n\n"
 PATH_SEP = " › "
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 _TABLE_CAPTION = re.compile(r"^(table|tab\.)\s*[0-9A-Z]", re.IGNORECASE)
+# What `entries` writes for the same input. A chunk set made by another version counts as missing (reindex rebuilds
+# it). 1: M2a. 2: continued tables take the first part's column names and caption.
+VERSION = 2
+COLUMN_TOLERANCE = 0.02  # of the page width: how far a continued table's column left edges may move
 
 
 @dataclass(frozen=True)
@@ -46,6 +53,7 @@ class Piece:
     rows: tuple[int, int] | None = None  # a table part: its first and last data row
     furniture: bool = False
     attach: str | None = None  # a table's caption: "next" when it precedes the table, "prev" when it follows
+    table: "_Table | None" = field(default=None, compare=False)  # a whole table block: its grid, names and header
 
 
 Unit = list[Piece]
@@ -60,9 +68,15 @@ def entries(response: ParseResponse, size: int = 1000) -> list[ChunkOut]:
     lo, hi = 0.75 * size, 1.25 * size
     paths = _paths(body)
     captions = _table_captions(body)
+    links = _continuations(body, captions)
+    tables: dict[str, _Table | None] = {}
+    for b in body:  # in order, so a first part's table exists before its continuations'
+        if b.type == "Table":
+            tables[b.id] = _Table.of(b, tables[links[b.id]] if b.id in links else None)
+    captions |= {u: captions[t] for u, t in links.items() if t in captions}  # a continuation's is the first part's
 
     groups: list[list[Unit]] = []
-    for unit in _units(blocks, body, captions):
+    for unit in _units(blocks, body, captions, tables):
         first = next(p for p in unit if not p.furniture)
         if not groups or first.block.type in HEADERS:
             groups.append([unit])
@@ -71,7 +85,7 @@ def entries(response: ParseResponse, size: int = 1000) -> list[ChunkOut]:
     parts = [_flat(part) for group in groups for part in _split(group, size)]
     chunks = [_chunk(pieces, paths, captions) for pieces in _merge(parts, lo, hi)]
     out = [ChunkOut(kind="chunk", ordinal=i, **c) for i, c in enumerate(chunks)]
-    for row in _table_rows(body, paths, captions):
+    for row in _table_rows(body, paths, captions, tables):
         out.append(ChunkOut(kind="table_row", ordinal=len(out), **row))
     return out
 
@@ -79,7 +93,9 @@ def entries(response: ParseResponse, size: int = 1000) -> list[ChunkOut]:
 # --- units: what stays together (rule 2) ---------------------------------------------------------------------------
 
 
-def _units(blocks: list[Block], body: list[Block], captions: dict[str, tuple[str, str]]) -> list[Unit]:
+def _units(
+    blocks: list[Block], body: list[Block], captions: dict[str, tuple[str, str]], tables: dict[str, "_Table | None"]
+) -> list[Unit]:
     atoms: list[list[Block]] = []
     captioned: set[str] = set()
     attach: dict[str, str] = {}
@@ -131,7 +147,7 @@ def _units(blocks: list[Block], body: list[Block], captions: dict[str, tuple[str
         else:
             current = unit_of[b.id]
             members[current].append(b)
-    return [[_piece(b, b.id in captioned, attach.get(b.id)) for b in unit] for unit in members]
+    return [[_piece(b, b.id in captioned, attach.get(b.id), tables.get(b.id)) for b in unit] for unit in members]
 
 
 def _is_caption(text: Block, figure: Block) -> bool:
@@ -140,14 +156,14 @@ def _is_caption(text: Block, figure: Block) -> bool:
     return bool(caption) and text.type == "Text" and text.bbox.page == figure.bbox.page and text.content.strip() == caption
 
 
-def _piece(b: Block, captioned: bool, attach: str | None) -> Piece:
+def _piece(b: Block, captioned: bool, attach: str | None, table: "_Table | None") -> Piece:
     if b.type in FURNITURE:
         return Piece(b, "", "", furniture=True)
     if b.type == "Figure" and captioned:
         return Piece(b, "", "")  # its caption block writes the text once
     if b.type == "Table":
-        table = _Table.of(b)
-        return Piece(b, b.content, table.text(range(table.header_rows, table.n_rows)) if table else b.content)
+        embed = table.text(range(table.header_rows, table.n_rows)) if table else b.content
+        return Piece(b, b.content, embed, table=table)
     return Piece(b, block_markdown(b), b.content, attach=attach)
 
 
@@ -248,7 +264,7 @@ def _split_unit(unit: Unit, size: int) -> list[Unit]:
 def _explode(p: Piece, limit: float) -> list[Piece]:
     b = p.block
     if b.type == "Table":
-        table = _Table.of(b)
+        table = p.table
         if table is not None and table.n_rows > table.header_rows:
             return table.parts(b, limit)
     prefix = len(block_markdown(b, ""))
@@ -298,7 +314,9 @@ class _Table:
     names: list[str]  # column names: the header rows' texts, top to bottom
 
     @classmethod
-    def of(cls, b: Block) -> "_Table | None":
+    def of(cls, b: Block, first: "_Table | None" = None) -> "_Table | None":
+        """`first`: the first part of the table `b` continues. `b` takes its column names; header rows that repeat
+        them stay header rows, and any others are read as data (a parser may flag a continuation's first row)."""
         cells = b.cells
         if not cells:
             return None
@@ -324,6 +342,10 @@ class _Table:
                 if i >= 0 and i not in seen and table.text_of(i):
                     seen.append(i)
             table.names.append(" / ".join(table.text_of(i) for i in seen))
+        if first is not None:
+            if table.names != first.names:
+                table.header_rows = 0
+            table.names = list(first.names)
         return table
 
     @property
@@ -423,10 +445,51 @@ def _table_captions(body: list[Block]) -> dict[str, tuple[str, str]]:
     return out
 
 
-def _table_rows(body: list[Block], paths: dict[str, list[str]], captions: dict[str, tuple[str, str]]) -> list[dict]:
+def _continuations(body: list[Block], captions: dict[str, tuple[str, str]]) -> dict[str, str]:
+    """Table block id -> the id of the table's first part, for each part continuing a table from the page before
+    (research §2). Part U continues table T when T is the last body block on its page (its own caption may follow
+    it), U is the first on the next page and has no caption of its own, both have cells, and they have the same
+    number of grid columns with left edges within COLUMN_TOLERANCE. A chain resolves to its first part."""
+    pages: dict[int, list[Block]] = {}
+    for b in body:
+        pages.setdefault(b.bbox.page, []).append(b)
+    out: dict[str, str] = {}
+    for page in sorted(pages):
+        on = pages[page]
+        t = on[-1]
+        if len(on) > 1 and on[-2].type == "Table" and captions.get(on[-2].id, ("",))[0] == t.id:
+            t = on[-2]  # the table's own caption, read after it
+        u = pages.get(page + 1, [None])[0]
+        if t.type == "Table" and u is not None and u.type == "Table" and u.id not in captions and _aligned(t, u):
+            out[u.id] = out.get(t.id, t.id)
+    return out
+
+
+def _aligned(t: Block, u: Block) -> bool:
+    """Both have cells, the same number of grid columns, and each column's left edge (from cells spanning one
+    column) within COLUMN_TOLERANCE."""
+    if not t.cells or not u.cells:
+        return False
+
+    def columns(b: Block) -> tuple[int, dict[int, float]]:
+        lefts: dict[int, float] = {}
+        for c in b.cells:
+            if c.col_span == 1:
+                lefts[c.col] = min(lefts.get(c.col, c.bbox.left), c.bbox.left)
+        return max(c.col + c.col_span for c in b.cells), lefts
+
+    (nt, lt), (nu, lu) = columns(t), columns(u)
+    shared = lt.keys() & lu.keys()
+    return nt == nu and bool(shared) and all(abs(lt[k] - lu[k]) <= COLUMN_TOLERANCE for k in shared)
+
+
+def _table_rows(
+    body: list[Block], paths: dict[str, list[str]], captions: dict[str, tuple[str, str]],
+    tables: dict[str, "_Table | None"],
+) -> list[dict]:
     out = []
     for b in body:
-        table = _Table.of(b) if b.type == "Table" else None
+        table = tables.get(b.id)
         if table is None:
             continue
         path = PATH_SEP.join(paths[b.id])

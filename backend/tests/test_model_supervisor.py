@@ -349,3 +349,21 @@ def test_the_supervisor_refuses_to_run_without_its_settings(session):
     with pytest.raises(SystemExit) as e:
         model_supervisor.run()
     assert "DOCINTEL_RUNPOD_API_KEY" in str(e.value) and "DOCINTEL_RUNPOD_IMAGE" in str(e.value)
+
+
+@pytest.mark.parametrize(("vlm_url", "forwards"), [
+    ("http://127.0.0.1:8003", ["127.0.0.1:8001:127.0.0.1:18001", "127.0.0.1:8002:127.0.0.1:18002",
+                               "127.0.0.1:8003:127.0.0.1:18003"]),
+    ("", ["127.0.0.1:8001:127.0.0.1:18001", "127.0.0.1:8002:127.0.0.1:18002"]),
+])
+def test_the_tunnel_forwards_each_configured_model(monkeypatch, vlm_url, forwards):
+    monkeypatch.setattr(settings, "embedding_url", "http://127.0.0.1:8001")
+    monkeypatch.setattr(settings, "reranker_url", "http://127.0.0.1:8002")
+    monkeypatch.setattr(settings, "vlm_url", vlm_url)
+    started = []
+    monkeypatch.setattr(model_supervisor.subprocess, "Popen", lambda args, **kwargs: started.append(args))
+
+    model_supervisor.Ssh("pod.example", 22).tunnel()
+
+    (args,) = started
+    assert [args[i + 1] for i, a in enumerate(args) if a == "-L"] == forwards

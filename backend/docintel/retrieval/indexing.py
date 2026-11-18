@@ -12,7 +12,7 @@ from docintel import jobs, models
 from docintel.config import settings
 from docintel.db import ChunkRow, ChunkSet, Document, Job, ParseResult, SessionLocal, new_id
 from docintel.errors import ErrorCode
-from docintel.retrieval.chunking import entries
+from docintel.retrieval.chunking import VERSION, entries
 from docintel.schema import ChunkingConfig, ParseResponse, RetrievalConfig
 from docintel.storage import storage
 
@@ -43,6 +43,8 @@ def find_set(session: Session, result_id: str, chunking: ChunkingConfig) -> Chun
             ChunkSet.mode == chunking.mode,
             ChunkSet.chunk_size == chunking.size,
             ChunkSet.embedding_model == embedding_model(),
+            ChunkSet.chunker == VERSION,  # a set from another chunker version has stale entries
+            ChunkSet.summary_model.is_(None),
         )
     )
 
@@ -91,7 +93,8 @@ def _index(session: Session, job: jobs.ClaimedJob, lost: threading.Event, starte
 
     chunk_set = ChunkSet(
         id=new_id("cs"), org_id=job.org_id, document_id=job.document_id, parse_result_id=result.id,
-        mode=chunking.mode, chunk_size=chunking.size, embedding_model=embedding_model(),
+        mode=chunking.mode, chunk_size=chunking.size, embedding_model=embedding_model(), chunker=VERSION,
+        summary_model=None,
         chunks=[
             ChunkRow(
                 id=new_id("ch"), org_id=job.org_id, ordinal=e.ordinal, kind=e.kind, content=e.content,

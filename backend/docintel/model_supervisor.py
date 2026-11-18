@@ -27,7 +27,7 @@ RETRY_S = 60.0  # after a failed start, while demand lasts
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "model_server.sh"
 POD_SCRIPT = "/workspace/docintel-models/model_server.sh"  # replaced on every start, so the pod runs this version
 HEARTBEAT = "/tmp/docintel-models/heartbeat"  # model_server.sh's watchdog removes the pod when it goes stale
-POD_PORTS = (18001, 18002)  # embedding, reranker: where model_server.sh serves them on the pod
+POD_PORTS = (18001, 18002, 18003)  # embedding, reranker, VLM: where model_server.sh serves them on the pod
 HOST_ALIAS = "docintel-model-pod"
 
 
@@ -62,9 +62,11 @@ class Ssh:
         return proc
 
     def tunnel(self) -> subprocess.Popen:
-        """The embedding and reranker URLs' local ports, forwarded to the models on the pod."""
+        """The model URLs' local ports, forwarded to the models on the pod: embedding and reranker, and the VLM when
+        vlm_url is set."""
+        urls = [settings.embedding_url, settings.reranker_url, *([settings.vlm_url] if settings.vlm_url else [])]
         forwards = []
-        for url, pod_port in zip((settings.embedding_url, settings.reranker_url), POD_PORTS, strict=True):
+        for url, pod_port in zip(urls, POD_PORTS[: len(urls)], strict=True):
             forwards += ["-L", f"127.0.0.1:{urlsplit(url).port}:127.0.0.1:{pod_port}"]
         return subprocess.Popen(
             ["ssh", "-N", "-o", "ExitOnForwardFailure=yes", *forwards, *self.target],
@@ -173,7 +175,7 @@ class Supervisor:
 
     def _boot(self, now: float) -> None:
         pod = self.api.get_pod(self.pod_id)
-        if pod is None or pod.status in ("EXITED", "TERMINATED"):
+        if pod is None or pod.status in ("EXITED", "ERROR", "TERMINATED"):
             raise StartFailed("The pod stopped while booting.")
         if pod.ssh_host is None or pod.ssh_port is None:
             if now > self.deadline:

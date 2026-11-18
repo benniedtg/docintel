@@ -1,13 +1,13 @@
 import pytest
-from sqlalchemy import select, update
+from sqlalchemy import func, select, text, update
 
 from docintel import jobs
 from docintel import model_server as managed
 from docintel.config import settings
-from docintel.db import ChunkSet, Document, Job, ModelServer, ParseResult, new_id
+from docintel.db import ChunkRow, ChunkSet, Document, Job, ModelServer, ParseResult, new_id
 from docintel.retrieval import search
 from docintel.storage import attempt_key, storage
-from tests.conftest import add_document, auth, upload, work_one
+from tests.conftest import add_document, auth, bag_vector, upload, work_one
 
 PERTH = "Who manages the Perth Central depot?"
 
@@ -252,3 +252,85 @@ def test_keyword_mode_needs_no_model_server(client, orgs, session, indexed, mode
 
     assert search.run(session, chunk_set, "the", mode="keyword") == []  # stop words only: no keyword match
     assert search.run(session, chunk_set, "summary", mode="keyword")
+
+
+def _set_with(session, doc_id, texts):
+    """The document's chunk set, with entries of these texts added after its own: (the set, their ids)."""
+    chunk_set = session.scalar(select(ChunkSet).where(ChunkSet.document_id == doc_id))
+    last = session.scalar(select(func.max(ChunkRow.ordinal)).where(ChunkRow.chunk_set_id == chunk_set.id))
+    rows = [
+        ChunkRow(id=new_id("ch"), org_id=chunk_set.org_id, chunk_set_id=chunk_set.id, ordinal=last + 1 + i,
+                 kind="chunk", content=t, embed=t, block_ids=[], pages=[1], cites=[])
+        for i, t in enumerate(texts)
+    ]
+    session.add_all(rows)
+    session.commit()
+    return chunk_set, [r.id for r in rows]
+
+
+@pytest.mark.parametrize(("query", "plain"), [
+    (PERTH, True), ("e-mail address", True), ("Oregon depot", True), ('"night shift" roster', False),
+    ("night -weekend", False), ("night or day", False), ("night OR day", False),
+])
+def test_only_queries_without_websearch_syntax_are_plain(query, plain):
+    assert search._plain(query) is plain
+
+
+def test_keyword_a_plain_question_needs_only_some_of_its_words(client, orgs, session, indexed):
+    key, _ = orgs
+    chunk_set, _ = _set_with(session, indexed(key), [])
+
+    hits = search.run(session, chunk_set, PERTH.replace("?", " zorblax?"), mode="keyword")  # no entry holds "zorblax"
+
+    assert any("Perth Central" in h.content for h in hits)
+
+
+def test_keyword_entries_holding_every_word_come_first(client, orgs, session, indexed):
+    key, _ = orgs
+    chunk_set, (some, every) = _set_with(session, indexed(key), [
+        "Zorblax notes. Zorblax zorblax zorblax zorblax zorblax.", "Zorblax quindle.",
+    ])
+    rank = text("SELECT ts_rank_cd(tsv, to_tsquery('english', 'zorblax | quindle')) FROM chunks WHERE id = :id")
+    assert session.scalar(rank, {"id": some}) > session.scalar(rank, {"id": every})  # and it comes first in the set
+
+    hits = search.run(session, chunk_set, "zorblax quindle", mode="keyword")
+
+    assert [h.chunk_id for h in hits] == [every, some]
+
+
+def test_keyword_websearch_syntax_keeps_its_meaning(client, orgs, session, indexed):
+    key, _ = orgs
+    chunk_set, (phrase, alone, reversed_) = _set_with(session, indexed(key), [
+        "Zorblax quindle.", "Zorblax.", "Quindle zorblax.",
+    ])
+
+    def ids(query):
+        return [h.chunk_id for h in search.run(session, chunk_set, query, mode="keyword")]
+
+    assert ids("zorblax -quindle") == [alone]
+    assert ids('"zorblax quindle"') == [phrase]
+    assert set(ids("zorblax or plimsk")) == {phrase, alone, reversed_}
+    assert ids("what is the") == []  # stop words only: an empty query matches nothing, and raises nothing
+
+
+def test_an_entry_first_in_one_list_reaches_the_reranker_past_many_in_both(client, orgs, session, indexed):
+    """The ledger's lost question: the answer was first in the keyword list and missing from the vector list,
+    while dozens of table rows were in both, so fusion ranked it below the top 30 the reranker sees."""
+    key, _ = orgs
+    query = "zorblax quindle wibbet"
+    chunk_set, (answer, *rows) = _set_with(session, indexed(key), [
+        "Zorblax quindle wibbet.", *(f"Zorblax entry {i}." for i in range(55)),
+    ])
+    near = bag_vector(query)
+    session.execute(update(ChunkRow).where(ChunkRow.id.in_(rows)).values(embedding=near))
+    session.execute(update(ChunkRow).where(ChunkRow.id == answer).values(embedding=[-x for x in near]))
+    session.commit()
+
+    def ids(mode, limit):
+        return [h.chunk_id for h in search.run(session, chunk_set, query, mode=mode, limit=limit)]
+
+    keyword, vector = ids("keyword", search.CANDIDATES), ids("vector", search.CANDIDATES)
+    assert keyword[0] == answer and answer not in vector
+    assert len(set(rows) & set(keyword) & set(vector)) > search.RERANK
+    assert answer in ids("fused", search.RERANK)
+    assert ids("full", 1) == [answer]

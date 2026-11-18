@@ -1,10 +1,10 @@
 from datetime import timedelta
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, text, update
 
 from docintel import jobs, models
 from docintel.config import settings
-from docintel.db import ChunkRow, ChunkSet, Document, Job, ParseResult, SessionLocal, new_id
+from docintel.db import ChunkRow, ChunkSet, Document, Job, ParseResult, SessionLocal, engine, init_db, new_id
 from docintel.parse import engine as parse_engine
 from docintel.retrieval import chunking, indexing
 from docintel.schema import ParseResponse
@@ -232,3 +232,37 @@ def test_reindex_queues_only_what_is_missing(client, orgs, session, model_server
     monkeypatch.setattr(settings, "embedding_revision", "abc123")  # a new model revision: every set is stale
     assert indexing.reindex(session, document_id=second) == [second]
     assert indexing.reindex(session) == [first]
+
+
+def test_a_set_from_an_older_chunker_counts_as_missing(client, orgs, session, model_server):
+    key, _ = orgs
+    doc_id = upload(client, key, "digital.pdf", ON).json()["document"]["id"]
+    work_one()
+    work_one()
+    assert indexing.reindex(session) == []
+
+    session.execute(update(ChunkSet).where(ChunkSet.document_id == doc_id).values(chunker=chunking.VERSION - 1))
+    session.commit()
+    assert indexing.reindex(session) == [doc_id]
+    work_one()
+    assert sorted(s.chunker for s in _sets(session, doc_id)) == [chunking.VERSION - 1, chunking.VERSION]
+    assert indexing.reindex(session) == []
+
+
+def test_init_db_moves_chunk_sets_from_the_old_constraint_to_the_identity_index(session):
+    assert engine.url.database.endswith("_test"), engine.url.database
+    with engine.begin() as conn:  # chunk_sets as an older version created it
+        conn.execute(text("DROP INDEX uq_chunk_sets_identity"))
+        conn.execute(text("ALTER TABLE chunk_sets DROP COLUMN chunker, DROP COLUMN summary_model"))
+        conn.execute(text("ALTER TABLE chunk_sets ADD CONSTRAINT uq_chunk_sets_setting "
+                          "UNIQUE (parse_result_id, mode, chunk_size, embedding_model)"))
+
+    init_db()
+
+    with engine.connect() as conn:
+        constraints = set(conn.scalars(text("SELECT conname FROM pg_constraint WHERE conrelid = 'chunk_sets'::regclass")))
+        indexes = dict(conn.execute(text("SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'chunk_sets'")).all())
+    assert "uq_chunk_sets_setting" not in constraints and "uq_chunk_sets_setting" not in indexes
+    assert indexes["uq_chunk_sets_identity"].endswith(
+        "(parse_result_id, mode, chunk_size, embedding_model, chunker, summary_model) NULLS NOT DISTINCT"
+    )

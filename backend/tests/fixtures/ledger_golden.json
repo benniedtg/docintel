@@ -1,0 +1,17 @@
+{
+  "about": "Search golden queries over the generated ledger fixture (fictional rows from make_fixtures.ledger_rows), in search_golden.json's format. Table 1 starts on page 1 under its caption and header row, and continues on pages 2 and 3 without either; most questions are about rows there and need the column names to answer.",
+  "fixture": "ledger.pdf",
+  "queries": [
+    {"type": "table", "query": "What did the brake service on NW-305 cost?", "expect": ["450.58"], "page": 2, "answer": ["450.58"]},
+    {"type": "table", "query": "How much was the clutch repair on NW-214?", "expect": ["1,246.83"], "page": 2, "answer": ["1,246.83"]},
+    {"type": "table", "query": "What work was done on NW-117 on 2026-09-17?", "expect": ["Windscreen repair"], "page": 2, "answer": ["windscreen"]},
+    {"type": "table", "query": "Which van had its battery replaced on 2026-09-25?", "expect": ["293.14"], "page": 2, "answer": ["NW-236"]},
+    {"type": "table", "query": "On what date was the suspension repair on NW-108 finished?", "expect": ["1,172.84"], "page": 2, "answer": ["2026-09-26", "26 September"]},
+    {"type": "table", "query": "What did the clutch repair on NW-108 cost?", "expect": ["1,357.46"], "page": 3, "answer": ["1,357.46"]},
+    {"type": "table", "query": "How much did the mirror replacement on NW-156 cost?", "expect": ["199.34"], "page": 3, "answer": ["199.34"]},
+    {"type": "table", "query": "What did the brake service on NW-117 cost?", "expect": ["296.55"], "page": 1, "answer": ["296.55"]},
+    {"type": "paraphrase", "query": "Who bills the van maintenance work?", "expect": ["billed by the fleet workshop"], "page": 1, "answer": ["fleet workshop"]},
+    {"type": "paraphrase", "query": "Do the costs in the ledger include GST?", "expect": ["costs exclude GST"], "page": 3, "answer": ["exclude"]},
+    {"type": "unanswerable", "query": "What did the windscreen repair on NW-305 cost?", "expect": [], "answerable": false}
+  ]
+}
