@@ -20,7 +20,7 @@ class BBox(BaseModel):
     width: float
     height: float
     page: int  # 1-indexed page in the processed output
-    original_page: int  # 1-indexed page in the source document
+    original_page: int  # 1-indexed page in the source document (two pages share one when a spread was cut in two)
 
 
 class GranularConfidence(BaseModel):
@@ -148,6 +148,31 @@ class SearchOut(BaseModel):
     hits: list[SearchHit]
 
 
+class AskIn(BaseModel):
+    question: str = Field(min_length=1, max_length=1000)
+
+
+class AskCitation(BaseModel):
+    passage: int  # the passage's number as the model saw it: 1 is the first of `passages`
+    quote: str
+    match: Literal["exact", "fuzzy"] | None  # None: not verified against the passage
+    blocks: list[Cite]  # where the quote is; empty when it is not verified
+
+
+class AskOut(BaseModel):
+    """An answer from the document's own text. Nothing about the question is stored."""
+
+    parse_result_id: str
+    chunk_set_id: str
+    status: Literal["verified", "unverified", "not_found"]
+    answer: str | None  # None when not_found
+    confidence: Literal["high", "low"]  # high: verified, and every cited block's confidence is high
+    citations: list[AskCitation]
+    passages: list[SearchHit]  # what the model read, in prompt order
+    context: Literal["document", "search"]  # the whole document, or the reranked hits for the question
+    model: str
+
+
 class FullResult(BaseModel):
     type: Literal["full"] = "full"
     chunks: list[Chunk]
@@ -173,6 +198,9 @@ class PageInfo(BaseModel):
     """docintel extension: per-page facts the block list does not carry."""
 
     page: int
+    # The source document's page (1-indexed): a spread cut in two gives two pages with the same one. None in
+    # results made before spreads were cut (SPEC rev 3.5).
+    original_page: int | None = None
     width: float  # points, display frame
     height: float
     rotation: int  # final /Rotate, including auto-orientation
@@ -211,6 +239,7 @@ class Processing(BaseModel):
     preliminary_s: float | None = None  # when the preliminary result was ready, if there was one
     tables_turned: int = 0  # tables printed sideways on their page, recognized again with the page turned
     table_text_rebuilt: int = 0  # tables whose text was stored out of reading order, cell text read again by position
+    spreads_split: int = 0  # two-page spreads cut into their pages (ingest.split_spreads)
     passes: list[PassInfo]
     timeout_stage: str | None  # the first pass that ran out of time, e.g. "primary pages 1-206"
 
@@ -250,6 +279,11 @@ class JobOut(BaseModel):
     created_at: datetime
     started_at: datetime | None
     finished_at: datetime | None
+    # While a parse job is queued or running: what it is doing (queued, preparing, reading, tables, ocr, finishing)
+    # and the estimated seconds until its final result (null until it can be estimated). Estimates come from this
+    # deployment's recent jobs, and a queued job's include the jobs ahead of it.
+    stage: str | None = None
+    eta_s: int | None = None
 
 
 class DocumentOut(BaseModel):

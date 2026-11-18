@@ -1,0 +1,240 @@
+"""Grounded answers in one document (M2c, SPEC §5): passages from the document's chunk set, one VLM reply in JSON
+that quotes before it answers, and each quote checked against its passage and located in the parse result's blocks.
+Nothing is stored: no question, answer or quote leaves this module except in the return value.
+
+The constants are provisional until measured on the model server (docs/m2c-plan.md, Phase 9).
+"""
+
+import html
+import re
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Literal
+
+import httpx
+from pydantic import BaseModel, ValidationError
+from rapidfuzz import fuzz
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from docintel import models
+from docintel.db import ChunkRow, ChunkSet
+from docintel.markdown import block_markdown
+from docintel.retrieval import search
+from docintel.schema import AskCitation, Block, Cite, ParseResponse, SearchHit
+
+WHOLE_DOC_CHARS = 16_000  # the whole document is the context when its chunks' content totals this or less
+CONTEXT_CHARS = 8_000  # otherwise the reranked hits, in score order, up to this many characters
+MIN_SCORE = 0.0  # a best reranker score below this is not_found without calling the model (0: off)
+QUOTE_MIN = 90  # partial_ratio at or above which a quote not found exactly is a fuzzy match
+MAX_TOKENS = 1024  # a reply cut off here is a failure, not an answer
+MAX_CITATIONS = 3  # only the reply's first citations count
+MAX_QUOTE = 400  # characters: a longer quote is unverified
+
+Context = Literal["auto", "document", "search"]
+
+INSTRUCTION = (
+    "Answer the question using only the numbered passages below. First cite the passages that answer it: for each, "
+    "give its number and quote its words exactly, as they are written. Then answer. If the passages do not answer "
+    "the question, set found to false. Do not use outside knowledge."
+)
+ANSWER_SCHEMA = {  # the field order makes the model quote before it answers
+    "type": "object",
+    "properties": {
+        "found": {"type": "boolean"},
+        "citations": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {"passage": {"type": "integer"}, "quote": {"type": "string"}},
+                "required": ["passage", "quote"],
+            },
+        },
+        "answer": {"type": "string"},
+    },
+    "required": ["found", "citations", "answer"],
+}
+
+
+class AnswerFailed(Exception):
+    """The model's reply was cut off, refused or invalid. The message is shown to API clients: no text in it."""
+
+
+class _Citation(BaseModel):
+    passage: int
+    quote: str
+
+
+class _Reply(BaseModel):
+    found: bool
+    citations: list[_Citation]
+    answer: str
+
+
+@dataclass
+class Answer:
+    status: Literal["verified", "unverified", "not_found"]
+    answer: str | None
+    confidence: Literal["high", "low"]
+    citations: list[AskCitation]
+    passages: list[SearchHit]
+    context: Literal["document", "search"]
+    reply: models.Reply | None  # None when the model was not called
+    search_s: float
+    generate_s: float
+
+
+def run(
+    session: Session, chunk_set: ChunkSet, question: str, parse: Callable[[], ParseResponse], context: Context = "auto"
+) -> Answer:
+    """Answers the question from the chunk set. `parse` reads the set's parse result; it is called at most once, and
+    only when a quote is verified. `context` other than "auto" is for the eval. Raises
+    models.ModelServerUnavailable when the model server cannot answer, AnswerFailed when its reply is unusable."""
+    started = time.perf_counter()
+    used, passages = _passages(session, chunk_set, question, context)
+    search_s = time.perf_counter() - started
+    if not passages or (used == "search" and passages[0].score < MIN_SCORE):
+        return Answer("not_found", None, "low", [], passages, used, None, search_s, 0.0)
+
+    started = time.perf_counter()
+    try:
+        reply = models.chat(None, prompt(passages, question), json_schema=ANSWER_SCHEMA, max_tokens=MAX_TOKENS)
+    except httpx.HTTPStatusError as e:
+        raise AnswerFailed(f"The model server refused the prompt (HTTP {e.response.status_code}).") from None
+    generate_s = time.perf_counter() - started
+    if reply.finish_reason == "length":
+        raise AnswerFailed(f"The model's reply was cut off at {MAX_TOKENS} tokens.")
+    try:
+        parsed = _Reply.model_validate_json(reply.text)
+    except ValidationError:
+        raise AnswerFailed("The model's reply was not valid answer JSON.") from None
+
+    if not parsed.found:
+        return Answer("not_found", None, "low", [], passages, used, reply, search_s, generate_s)
+    citations, confidences = _check(parsed.citations[:MAX_CITATIONS], passages, parse)
+    verified = bool(citations) and all(c.match for c in citations)
+    high = verified and all(c == "high" for c in confidences)
+    return Answer(
+        "verified" if verified else "unverified", parsed.answer, "high" if high else "low", citations, passages, used,
+        reply, search_s, generate_s,
+    )
+
+
+def prompt(passages: list[SearchHit], question: str) -> str:
+    """The instruction, the passages as `[n] (page p)` and their content (never embed text), then the question."""
+    body = "\n\n".join(f"[{n}] ({_pages(p.pages)})\n{p.content}" for n, p in enumerate(passages, 1))
+    return f"{INSTRUCTION}\n\nPassages:\n\n{body}\n\nQuestion: {question}"
+
+
+def _pages(pages: list[int]) -> str:
+    return f"page {pages[0]}" if len(pages) == 1 else f"pages {pages[0]}–{pages[-1]}"
+
+
+# --- context --------------------------------------------------------------------------------------------------------
+
+
+def _passages(
+    session: Session, chunk_set: ChunkSet, question: str, context: Context
+) -> tuple[Literal["document", "search"], list[SearchHit]]:
+    chunks = (ChunkRow.org_id == chunk_set.org_id, ChunkRow.chunk_set_id == chunk_set.id, ChunkRow.kind == "chunk")
+    if context == "document" or (
+        context == "auto" and (session.scalar(select(func.sum(func.length(ChunkRow.content))).where(*chunks)) or 0)
+        <= WHOLE_DOC_CHARS
+    ):
+        rows = session.scalars(select(ChunkRow).where(*chunks).order_by(ChunkRow.ordinal)).all()
+        return "document", [
+            SearchHit(chunk_id=r.id, kind=r.kind, score=0.0, content=r.content, pages=r.pages,
+                      blocks=[Cite.model_validate(c) for c in r.cites])
+            for r in rows
+        ]
+    return "search", _budget(search.run(session, chunk_set, question, limit=search.RERANK))
+
+
+def _budget(hits: list[SearchHit]) -> list[SearchHit]:
+    """In score order up to CONTEXT_CHARS, always the top hit. A table row already held by a chunk taken before it
+    (the chunk cites its block whole, or with rows covering it) is skipped."""
+    taken: list[SearchHit] = []
+    size = 0
+    for hit in hits:
+        if hit.kind == "table_row" and _held(hit.blocks[0], taken):
+            continue
+        if taken and size + len(hit.content) > CONTEXT_CHARS:
+            break
+        taken.append(hit)
+        size += len(hit.content)
+    return taken
+
+
+def _held(row: Cite, taken: list[SearchHit]) -> bool:
+    r = row.rows[0] if row.rows else None
+    return any(
+        c.id == row.id and (c.rows is None or r is None or c.rows[0] <= r <= c.rows[1])
+        for hit in taken if hit.kind == "chunk" for c in hit.blocks
+    )
+
+
+# --- checking and locating quotes ------------------------------------------------------------------------------------
+
+_TAG = re.compile(r"<[^>]+>")
+_RULE = re.compile(r"-{3,}")  # a Markdown table's separator row, once its pipes are gone
+_EMPHASIS = re.compile(r"[*_`]+")
+_QUOTES = str.maketrans(
+    {c: "'" for c in "‘’‚‛′"} | {c: '"' for c in "“”„‟″"}
+    | {c: "-" for c in "‐‑‒–—―−"}
+)
+
+
+def normalize(text: str) -> str:
+    """For comparing a quote with its passage: tags, table pipes and emphasis removed; quote marks and dashes unified;
+    casefolded; whitespace collapsed."""
+    text = html.unescape(_TAG.sub(" ", text)).replace("\\|", " ").replace("|", " ").translate(_QUOTES)
+    text = _EMPHASIS.sub("", _RULE.sub(" ", text))
+    return " ".join(text.casefold().split())
+
+
+def match(quote: str, passage: str) -> Literal["exact", "fuzzy"] | None:
+    """`exact` when the normalized quote is inside the normalized passage; `fuzzy` when it scores partial_ratio of
+    QUOTE_MIN or more against it; otherwise None (also for an empty quote or one over MAX_QUOTE characters)."""
+    q, p = normalize(quote), normalize(passage)
+    if not q or len(quote) > MAX_QUOTE:
+        return None
+    if q in p:
+        return "exact"
+    if len(q) <= len(p) and fuzz.partial_ratio(q, p) >= QUOTE_MIN:  # never a short passage inside a long quote
+        return "fuzzy"
+    return None
+
+
+def _check(
+    cited: list[_Citation], passages: list[SearchHit], parse: Callable[[], ParseResponse]
+) -> tuple[list[AskCitation], list[str]]:
+    """Each citation with its match and cited blocks, and the confidence of every cited block. A passage number out
+    of range is unverified; an unverified citation cites no blocks."""
+    blocks: dict[str, Block] | None = None
+    out, confidences = [], []
+    for c in cited:
+        hit = passages[c.passage - 1] if 1 <= c.passage <= len(passages) else None
+        kind = match(c.quote, hit.content) if hit is not None else None
+        cites: list[Cite] = []
+        if kind is not None:
+            if blocks is None:
+                blocks = {b.id: b for chunk in parse().result.chunks for b in chunk.blocks}
+            cites = _locate(hit, normalize(c.quote), kind, blocks)
+            confidences += [blocks[x.id].confidence if x.id in blocks else "low" for x in cites]
+        out.append(AskCitation(passage=c.passage, quote=c.quote, match=kind, blocks=cites))
+    return out, confidences
+
+
+def _locate(hit: SearchHit, quote: str, kind: str, blocks: dict[str, Block]) -> list[Cite]:
+    """A table row: its cite, with the row's cells. A chunk: its blocks whose text holds the quote (for a fuzzy match,
+    the best-scoring one), or all of them when none does."""
+    if hit.kind == "table_row":
+        return hit.blocks
+    texts = {c.id: normalize(block_markdown(blocks[c.id])) for c in hit.blocks if c.id in blocks}
+    if kind == "exact":
+        holding = [c for c in hit.blocks if quote in texts.get(c.id, "")]
+    else:
+        scored = [(fuzz.partial_ratio(quote, texts[c.id]), c) for c in hit.blocks if texts.get(c.id)]
+        holding = [max(scored, key=lambda s: s[0])[1]] if scored else []
+    return holding or hit.blocks

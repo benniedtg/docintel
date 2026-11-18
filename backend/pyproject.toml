@@ -15,7 +15,24 @@ dependencies = [
     "pillow>=10.4",
     "pgvector>=0.5.1",
     "httpx>=0.28.1",
+    "onnxruntime>=1.31.1",
+    "rapidfuzz>=3.14.6",
+    # Docling's own dependencies, listed here only so tool.uv.sources can pick their Linux build. Same minor
+    # version on macOS and Linux, so dev and the VPS run the same torch.
+    "torch>=2.14,<2.15",
+    "torchvision>=0.29,<0.30",
 ]
+
+# Linux workers are CPU-only (SPEC §6). PyPI's Linux torch wheel bundles CUDA (~3 GB of nvidia packages), so on
+# Linux torch comes from PyTorch's CPU index; macOS keeps PyPI's wheel (MPS).
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+torchvision = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [project.scripts]
 docintel = "docintel.cli:main"
@@ -24,7 +41,6 @@ docintel = "docintel.cli:main"
 dev = [
     "apted>=1.0.3",
     "pytest>=8.3",
-    "rapidfuzz>=3.14.6",
     "reportlab>=4.2",
 ]
 

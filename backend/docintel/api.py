@@ -1,4 +1,6 @@
 import hashlib
+import logging
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import Body, Depends, FastAPI, Form, Query, Request, UploadFile
@@ -8,21 +10,23 @@ from sqlalchemy import select, tuple_
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException
 
-from docintel import deletion, model_server
+from docintel import deletion, eta, model_server
 from docintel.auth import SCOPE_DELETE, Caller, require_caller, require_org, require_scope
 from docintel.config import settings
-from docintel.db import Deletion, Document, Job, ParseResult, get_session, init_db, new_id
+from docintel.db import ChunkSet, Deletion, Document, Job, ParseResult, get_session, init_db, new_id
 from docintel.errors import ErrorCode
 from docintel.jobs import enqueue
 from docintel.models import ModelServerUnavailable
-from docintel.parse.ingest import SUPPORTED_TYPES, sniff
-from docintel.retrieval import indexing, search
+from docintel.parse.ingest import SUPPORTED_TYPES, page_count, sniff
+from docintel.retrieval import answer, indexing, search
 from docintel.retrieval.chunking import entries
 from docintel.schema import (
-    ChunkList, DocumentList, DocumentOut, ErrorOut, JobOut, ModelServerOut, ParseIn, ParseResponse, RetrievalConfig,
-    SearchIn, SearchOut, UploadOut,
+    AskIn, AskOut, ChunkList, DocumentList, DocumentOut, ErrorOut, JobOut, ModelServerOut, ParseIn, ParseResponse,
+    RetrievalConfig, SearchIn, SearchOut, UploadOut,
 )
 from docintel.storage import doc_key, storage
+
+log = logging.getLogger(__name__)
 
 
 class ApiError(Exception):
@@ -61,20 +65,22 @@ async def _http_error(_: Request, exc: HTTPException) -> JSONResponse:
     return JSONResponse({"error": {"code": code, "message": exc.detail}}, status_code=exc.status_code)
 
 
-def _job_out(job: Job | None) -> JobOut | None:
+def _job_out(job: Job | None, estimates: dict[str, tuple[str, int | None]] | None = None) -> JobOut | None:
     if job is None:
         return None
     error = ErrorOut(code=job.error_code, message=job.error_message or "") if job.error_code else None
+    stage, eta_s = (estimates or {}).get(job.id, (None, None))
     return JobOut(
         id=job.id, document_id=job.document_id, kind=job.kind, status=job.status, attempts=job.attempts, error=error,
         stats=job.stats, created_at=job.created_at, started_at=job.started_at, finished_at=job.finished_at,
+        stage=stage, eta_s=eta_s,
     )
 
 
-def _doc_out(doc: Document, job: Job | None) -> DocumentOut:
+def _doc_out(doc: Document, job: Job | None, estimates: dict[str, tuple[str, int | None]] | None = None) -> DocumentOut:
     return DocumentOut(
         id=doc.id, filename=doc.filename, content_type=doc.content_type, size_bytes=doc.size_bytes,
-        page_count=doc.page_count, created_at=doc.created_at, job=_job_out(job),
+        page_count=doc.page_count, created_at=doc.created_at, job=_job_out(job, estimates),
         retrieval=RetrievalConfig.model_validate(doc.retrieval),
     )
 
@@ -120,6 +126,7 @@ async def upload_document(
     doc = Document(
         id=new_id("doc"), org_id=org_id, filename=file.filename or "upload", content_type=content_type,
         size_bytes=len(data), sha256=hashlib.sha256(data).hexdigest(), retrieval=config.model_dump(),
+        page_count=page_count(data, content_type),  # for the estimate until parsed; the worker sets the final count
     )
     # The file is durable before the job exists, so a worker never sees a job without its input.
     storage.write_bytes(doc_key(org_id, doc.id, "original"), data)
@@ -134,9 +141,11 @@ async def upload_document(
     if job is not None and config.enabled and model_server.managed():
         model_server.demand(session)  # start the pod now: it takes minutes, the parse may take less
     session.refresh(doc)
-    if job is not None:
-        session.refresh(job)
-    return UploadOut(document=_doc_out(doc, job), job=_job_out(job))
+    if job is None:
+        return UploadOut(document=_doc_out(doc, None), job=None)
+    session.refresh(job)
+    estimates = eta.estimates(session, [job])
+    return UploadOut(document=_doc_out(doc, job, estimates), job=_job_out(job, estimates))
 
 
 @app.post("/v1/documents/{doc_id}/parse", status_code=202, response_model=JobOut)
@@ -159,7 +168,7 @@ def start_parse(
     if RetrievalConfig.model_validate(doc.retrieval).enabled and model_server.managed():
         model_server.demand(session)  # start the pod now: it takes minutes, the parse may take less
     session.refresh(job)
-    return _job_out(job)
+    return _job_out(job, eta.estimates(session, [job]))
 
 
 @app.get("/v1/model-server", response_model=ModelServerOut)
@@ -191,13 +200,16 @@ def list_documents(
     docs = list(session.scalars(query.order_by(Document.created_at.desc(), Document.id.desc()).limit(limit + 1)))
     page, more = docs[:limit], len(docs) > limit
     jobs = _latest_jobs(session, [d.id for d in page])
-    return DocumentList(documents=[_doc_out(d, jobs.get(d.id)) for d in page], next_cursor=page[-1].id if more else None)
+    estimates = eta.estimates(session, jobs.values())
+    documents = [_doc_out(d, jobs.get(d.id), estimates) for d in page]
+    return DocumentList(documents=documents, next_cursor=page[-1].id if more else None)
 
 
 @app.get("/v1/documents/{doc_id}", response_model=DocumentOut)
 def get_document(doc_id: str, org_id: str = Depends(require_org), session: Session = Depends(get_session)):
     doc = _get_doc(session, org_id, doc_id)
-    return _doc_out(doc, _latest_jobs(session, [doc.id]).get(doc.id))
+    job = _latest_jobs(session, [doc.id]).get(doc.id)
+    return _doc_out(doc, job, eta.estimates(session, [job] if job else []))
 
 
 def _read_result(result: ParseResult) -> ParseResponse:
@@ -279,21 +291,23 @@ def get_chunks(
     return ChunkList(parse_result_id=result.id, mode=chunking.mode, size=size, chunks=chunks)
 
 
-@app.post("/v1/documents/{doc_id}/search", response_model=SearchOut)
-def search_document(
-    doc_id: str, body: SearchIn, org_id: str = Depends(require_org), session: Session = Depends(get_session)
-):
-    """Hybrid search over the document's latest final result, chunked with the document's settings. Each hit cites
-    the blocks (and for a table row, the cells) it came from."""
+def _unavailable(feature: str) -> ApiError:
+    return ApiError(503, ErrorCode.MODEL_SERVER_UNAVAILABLE, f"{feature}: the model server cannot be reached.")
+
+
+def _index_target(
+    session: Session, org_id: str, doc_id: str, feature: str, urls: tuple[str, ...]
+) -> tuple[Document, ParseResult, ChunkSet]:
+    """The checks search and ask share: the org's document, with retrieval on, the model URLs it needs set, and
+    (managed) the model server ready, then the chunk set for its settings. `feature` starts a 503's message."""
     doc = _get_doc(session, org_id, doc_id)
     if not RetrievalConfig.model_validate(doc.retrieval).enabled:
         raise ApiError(
             409, "retrieval_disabled",
             "Retrieval is off for this document. Re-parse it with retrieval.enabled set to search it.",
         )
-    unavailable = ApiError(503, ErrorCode.MODEL_SERVER_UNAVAILABLE, "Search is unavailable: the model server cannot be reached.")
-    if not (settings.embedding_url and settings.reranker_url):
-        raise unavailable
+    if not all(urls):
+        raise _unavailable(feature)
     result, chunking = indexing.target(session, doc)
     chunk_set = indexing.find_set(session, result.id, chunking) if result is not None else None
     # Only a pending job is worth polling: a finished one means indexing failed or never ran.
@@ -305,7 +319,7 @@ def search_document(
         model_server.demand(session)  # starts the pod if it is down, and keeps it for another idle period
         server = model_server.status(session)
         if server["state"] == "failed":
-            raise ApiError(503, ErrorCode.MODEL_SERVER_UNAVAILABLE, f"Search is unavailable: {server['error']}")
+            raise ApiError(503, ErrorCode.MODEL_SERVER_UNAVAILABLE, f"{feature}: {server['error']}")
         if server["state"] != "ready":
             raise ApiError(
                 503, ErrorCode.MODEL_SERVER_STARTING,
@@ -315,14 +329,56 @@ def search_document(
         raise ApiError(
             409, "not_indexed",
             "The document is not indexed for search yet. Poll the job and retry." if job_id else
-            "The document is not indexed and no job is pending: indexing failed or did not run. Re-parse it to index it.",
+            "The document is not indexed and no job is pending: indexing failed or did not run. "
+            "Re-parse it to index it.",
             job_id=job_id,
         )
+    return doc, result, chunk_set
+
+
+@app.post("/v1/documents/{doc_id}/search", response_model=SearchOut)
+def search_document(
+    doc_id: str, body: SearchIn, org_id: str = Depends(require_org), session: Session = Depends(get_session)
+):
+    """Hybrid search over the document's latest final result, chunked with the document's settings. Each hit cites
+    the blocks (and for a table row, the cells) it came from."""
+    feature = "Search is unavailable"
+    _, result, chunk_set = _index_target(
+        session, org_id, doc_id, feature, (settings.embedding_url, settings.reranker_url)
+    )
     try:
         hits = search.run(session, chunk_set, body.query, limit=body.limit)
     except ModelServerUnavailable:
-        raise unavailable from None
+        raise _unavailable(feature) from None
     return SearchOut(parse_result_id=result.id, chunk_set_id=chunk_set.id, hits=hits)
+
+
+@app.post("/v1/documents/{doc_id}/ask", response_model=AskOut)
+def ask_document(doc_id: str, body: AskIn, org_id: str = Depends(require_org), session: Session = Depends(get_session)):
+    """An answer from the document's own text: each quote checked against its passage and located in its blocks,
+    `not_found` when the passages don't answer. Synchronous; stores nothing, and logs no text."""
+    feature = "Answers are unavailable"
+    doc, result, chunk_set = _index_target(
+        session, org_id, doc_id, feature, (settings.embedding_url, settings.reranker_url, settings.vlm_url)
+    )
+    started = time.perf_counter()
+    try:
+        out = answer.run(session, chunk_set, body.question, lambda: _read_result(result))
+    except ModelServerUnavailable:
+        raise _unavailable(feature) from None
+    except answer.AnswerFailed as e:
+        raise ApiError(502, ErrorCode.ANSWER_FAILED, str(e)) from None
+    reply = out.reply
+    log.info(
+        "ask %s: %s, %s context, %d passages, %d prompt and %d completion tokens, %.2f s", doc.id, out.status,
+        out.context, len(out.passages), reply.prompt_tokens if reply else 0, reply.completion_tokens if reply else 0,
+        time.perf_counter() - started,
+    )
+    model = f"{settings.vlm_model}@{settings.vlm_revision}" if settings.vlm_revision else settings.vlm_model
+    return AskOut(
+        parse_result_id=result.id, chunk_set_id=chunk_set.id, status=out.status, answer=out.answer,
+        confidence=out.confidence, citations=out.citations, passages=out.passages, context=out.context, model=model,
+    )
 
 
 @app.get("/v1/documents/{doc_id}/pages/{page}/image")
@@ -395,4 +451,4 @@ def get_job(job_id: str, org_id: str = Depends(require_org), session: Session = 
     )
     if job is None:
         raise ApiError(404, "not_found", f"Job {job_id} not found.")
-    return _job_out(job)
+    return _job_out(job, eta.estimates(session, [job]))

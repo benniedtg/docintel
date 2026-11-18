@@ -15,6 +15,7 @@ class ErrorCode(StrEnum):
     WORKER_LOST = "worker_lost"
     MODEL_SERVER_UNAVAILABLE = "model_server_unavailable"
     MODEL_SERVER_STARTING = "model_server_starting"  # managed: the pod is being created; retry after eta_s
+    ANSWER_FAILED = "answer_failed"  # ask: the model's reply was cut off, refused or invalid
     INTERNAL = "internal"
 
 
