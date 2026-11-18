@@ -3,8 +3,8 @@
 Turns PDFs and scanned images into structured, cited data: layout blocks, text and tables with bounding boxes
 (M1), then chunking and hybrid search inside a document (M2a). The design is in `SPEC.md`.
 
-This page runs it on a laptop (macOS with Apple silicon; Linux works the same with its own package manager).
-For one server with Docker Compose, see `docs/deploy.md`.
+This page runs it on a laptop (macOS with Apple silicon; Linux works the same with its own package manager;
+Windows through WSL2, see [Windows](#windows-wsl2)). For one server with Docker Compose, see `docs/deploy.md`.
 
 ```
 Studio (Next.js, :3000) → API (FastAPI, :8000) → Postgres (:5433) ← worker (parse and index jobs)
@@ -113,6 +113,46 @@ uv run pytest                      # uses the docintel_test database
 uv run python tools/bench.py       # speed and memory per fixture type
 uv run python tools/eval_search.py # search quality; needs the model server (step 5)
 ```
+
+## Windows (WSL2)
+
+docintel does not run on Windows itself: the API, worker and janitor import Unix-only modules (`fcntl` for the
+writer locks deletion relies on, `resource` for memory stats) and call `ps`, and `scripts/dev_db.sh` is a bash
+script. It runs in WSL2, which is Linux.
+
+1. In PowerShell as administrator, install Ubuntu, restart when asked, then open the Ubuntu terminal:
+
+   ```powershell
+   wsl --install -d Ubuntu-24.04
+   ```
+
+2. Clone the repo inside the Linux home folder (`~/docintel`), not under `/mnt/c/...`: file locks are unreliable
+   on the Windows drive, and file access there is slow.
+
+3. Install the tools (Ubuntu 24.04 ships Postgres 16, so Postgres 18 comes from the PostgreSQL apt repository):
+
+   ```bash
+   sudo apt update && sudo apt install -y curl git tesseract-ocr postgresql-common
+   sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh
+   sudo apt install -y postgresql-18 postgresql-18-pgvector
+   sudo locale-gen en_US.UTF-8     # dev_db.sh starts Postgres with this locale
+   echo 'export PATH="/usr/lib/postgresql/18/bin:$PATH"' >> ~/.bashrc
+   curl -LsSf https://astral.sh/uv/install.sh | sh
+   curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
+   source ~/.bashrc
+   nvm install 22 && corepack enable   # Node 22 and pnpm
+   ```
+
+   The Postgres package also starts its own server on port 5432; docintel's runs separately on 5433.
+
+4. Follow steps 2–6 above unchanged, in the Ubuntu terminal. Open Studio at http://localhost:3000 in a Windows
+   browser (WSL2 forwards localhost).
+
+Everything runs on the CPU: on Linux the backend installs CPU-only torch, so parsing is slower than on Apple
+silicon.
+
+**Alternative: Docker Desktop** (with its WSL2 backend) runs the whole stack from `compose.yaml`; follow
+`docs/deploy.md` from step 5, in the repo folder.
 
 ## Troubleshooting
 
