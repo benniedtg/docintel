@@ -2262,6 +2262,154 @@
    }
   ]
  },
+ "ledger.pdf": {
+  "pages": [
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "Northwind Fleet Ledger, September 2026",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.0627,
+       0.7514,
+       0.086
+      ]
+     },
+     {
+      "text": "This ledger records the maintenance work carried out on Northwind's delivery vans in September 2026, as billed by the fleet workshop. Each row gives the date the work was finished, the van's fleet number, the work done and its cost in dollars, including parts and labour.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.1092,
+       0.8714,
+       0.1568
+      ]
+     },
+     {
+      "text": "Routine services follow the van maintenance plan; the other rows are repairs that drivers reported during their daily checks. The ledger is closed on the last business day of the month and sent to finance with the workshop's invoices.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.1728,
+       0.8576,
+       0.2204
+      ]
+     },
+     {
+      "text": "Table 1: Van maintenance, September 2026",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2373,
+       0.4222,
+       0.2484
+      ]
+     },
+     {
+      "text": "Date Van Work Cost 2026-09-03 NW-123 Clutch repair 927.97 2026-09-03 NW-203 Door lock repair 197.04 2026-09-03 NW-117 Brake service 296.55 2026-09-05 NW-236 Door lock repair 237.26 2026-09-05 NW-108 Tyre replacement 588.49 2026-09-06 NW-229 Wheel alignment 106.48 2026-09-08 NW-305 Wiper blades 45.46 2026-09-08 NW-290 Suspension repair 652.02 2026-09-08 NW-142 Clutch repair 1,058.45 2026-09-09 NW-290 Coolant flush 148.73 2026-09-10 NW-156 Oil change 161.63 2026-09-10 NW-123 Air filter 61.78 2026-09-11 NW-267 Tyre replacement 525.87 2026-09-12 NW-251 Coolant flush 153.22 2026-09-14 NW-142 Air filter 57.41 2026-09-14 NW-236 Oil change 172.94 2026-09-14 NW-142 Wiper blades 59.60 2026-09-14 NW-251 Wheel alignment 127.56",
+      "kind": "table",
+      "bbox": [
+       0.1176,
+       0.2636,
+       0.8529,
+       0.8874
+      ],
+      "n_rows": 19,
+      "n_cols": 4,
+      "name": "ledger_part1"
+     },
+     {
+      "text": "Northwind fleet ledger \u00b7 page 1",
+      "kind": "line",
+      "bbox": [
+       0.3999,
+       0.9413,
+       0.6001,
+       0.9518
+      ]
+     }
+    ]
+   },
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "2026-09-14 NW-171 Mirror replacement 207.67 2026-09-16 NW-236 Tyre replacement 597.31 2026-09-16 NW-171 Suspension repair 810.59 2026-09-16 NW-108 Wheel alignment 122.47 2026-09-17 NW-117 Windscreen repair 359.22 2026-09-18 NW-251 Oil change 125.30 2026-09-19 NW-290 Door lock repair 153.13 2026-09-19 NW-267 Wheel alignment 129.03 2026-09-19 NW-214 Mirror replacement 229.10 2026-09-20 NW-267 Mirror replacement 287.99 2026-09-20 NW-267 Door lock repair 170.51 2026-09-20 NW-156 Clutch repair 928.70 2026-09-21 NW-267 Suspension repair 823.54 2026-09-21 NW-236 Brake service 377.29 2026-09-22 NW-214 Clutch repair 1,246.83 2026-09-22 NW-108 Air filter 61.41 2026-09-23 NW-267 Battery replacement 307.46 2026-09-24 NW-305 Brake service 450.58 2026-09-25 NW-236 Battery replacement 293.14 2026-09-26 NW-108 Suspension repair 1,172.84 2026-09-26 NW-156 Door lock repair 235.62 2026-09-26 NW-188 Brake service 369.44 2026-09-26 NW-229 Tyre replacement 636.64 2026-09-28 NW-108 Door lock repair 201.80",
+      "kind": "table",
+      "bbox": [
+       0.1176,
+       0.0808,
+       0.8529,
+       0.8687
+      ],
+      "n_rows": 24,
+      "n_cols": 4,
+      "name": "ledger_part2"
+     },
+     {
+      "text": "Northwind fleet ledger \u00b7 page 2",
+      "kind": "line",
+      "bbox": [
+       0.3999,
+       0.9413,
+       0.6001,
+       0.9518
+      ]
+     }
+    ]
+   },
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "2026-09-28 NW-267 Oil change 162.57 2026-09-30 NW-108 Clutch repair 1,357.46 2026-09-30 NW-156 Mirror replacement 199.34 2026-09-30 NW-229 Oil change 132.83",
+      "kind": "table",
+      "bbox": [
+       0.1176,
+       0.0808,
+       0.8529,
+       0.2121
+      ],
+      "n_rows": 4,
+      "n_cols": 4,
+      "name": "ledger_part3"
+     },
+     {
+      "text": "Notes",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2306,
+       0.1767,
+       0.2458
+      ]
+     },
+     {
+      "text": "September's total stayed within the monthly maintenance budget. Work covered by a manufacturer's warranty is not listed, and costs exclude GST. The October ledger opens on 1 October 2026.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2607,
+       0.8785,
+       0.2906
+      ]
+     },
+     {
+      "text": "Northwind fleet ledger \u00b7 page 3",
+      "kind": "line",
+      "bbox": [
+       0.3999,
+       0.9413,
+       0.6001,
+       0.9518
+      ]
+     }
+    ]
+   }
+  ]
+ },
  "broken_text.pdf": {
   "pages": [
    {
@@ -3530,6 +3678,374 @@
      }
     ]
    }
+  ]
+ },
+ "spread.pdf": {
+  "pages": [
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "Northwind Logistics Annual Operations Report 2026",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.0645,
+       0.8482,
+       0.0855
+      ]
+     },
+     {
+      "text": "1. Executive Summary",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.117,
+       0.3432,
+       0.1322
+      ]
+     },
+     {
+      "text": "Northwind moved 18.4 million parcels this year, up 9 percent on 2025, while cutting the average cost per parcel by 4 percent. Growth came mainly from same-day metro delivery and from two new cross-dock facilities. On-time delivery reached 96.2 percent across all regions.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.147,
+       0.8796,
+       0.1947
+      ]
+     },
+     {
+      "text": "2. Regional Performance",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2084,
+       0.3667,
+       0.2236
+      ]
+     },
+     {
+      "text": "The northern and eastern regions led volume growth. Northern depots absorbed the new grocery contract without adding night shifts, and eastern routes were re-planned around the new ring road, saving roughly 11 minutes per route.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2385,
+       0.4762,
+       0.3391
+      ]
+     },
+     {
+      "text": "Southern and western regions grew more slowly. Driver shortages in the west delayed the launch of weekend collections until the third quarter, and the southern hub spent six weeks on a sorter upgrade that is now complete.",
+      "kind": "block",
+      "bbox": [
+       0.5196,
+       0.2385,
+       0.8819,
+       0.3214
+      ]
+     },
+     {
+      "text": "2.1 Key Initiatives",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.3542,
+       0.2754,
+       0.3677
+      ]
+     },
+     {
+      "text": "\u2022 Opened cross-dock facilities in Melbourne and Perth.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.3804,
+       0.5504,
+       0.3926
+      ]
+     },
+     {
+      "text": "\u2022 Rolled out route optimisation to all 412 metro vans.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4006,
+       0.5342,
+       0.4128
+      ]
+     },
+     {
+      "text": "\u2022 Cut damaged-parcel claims by 22 percent.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4208,
+       0.4703,
+       0.433
+      ]
+     },
+     {
+      "text": "Page 1 of 2",
+      "kind": "line",
+      "bbox": [
+       0.4624,
+       0.9413,
+       0.5376,
+       0.9518
+      ]
+     }
+    ]
+   },
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "3. Outlook",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.069,
+       0.2215,
+       0.0842
+      ]
+     },
+     {
+      "text": "For 2027 we expect volumes to grow between 6 and 8 percent. Capital spending will focus on electric vans for metro routes and on automating returns processing at the two largest hubs.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.0991,
+       0.8271,
+       0.129
+      ]
+     },
+     {
+      "text": "3.1 Risks",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.1441,
+       0.1991,
+       0.1576
+      ]
+     },
+     {
+      "text": "The main risks are fuel and electricity prices, continued driver shortages, and the renewal of the grocery contract, which accounts for 14 percent of revenue and expires in September.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.1728,
+       0.8424,
+       0.2027
+      ]
+     },
+     {
+      "text": "4. Conclusion",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2165,
+       0.2569,
+       0.2317
+      ]
+     },
+     {
+      "text": "The network is larger, faster and cheaper to run than a year ago. The priority for 2027 is to hold service levels while the fleet transition gets under way.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2465,
+       0.8395,
+       0.2765
+      ]
+     },
+     {
+      "text": "Page 2 of 2",
+      "kind": "line",
+      "bbox": [
+       0.4624,
+       0.9413,
+       0.5376,
+       0.9518
+      ]
+     }
+    ]
+   },
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "5. Approval",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.069,
+       0.2333,
+       0.0842
+      ]
+     },
+     {
+      "text": "The network is larger, faster and cheaper to run than a year ago. The priority for 2027 is to hold service levels while the fleet transition gets under way.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.0991,
+       0.8395,
+       0.129
+      ]
+     },
+     {
+      "text": "APPROVED FOR RELEASE Signed: J. Smith, Operations Director",
+      "kind": "region",
+      "bbox": [
+       0.1176,
+       0.2303,
+       0.6078,
+       0.3439
+      ]
+     }
+    ]
+   },
+   {
+    "rotation": 0,
+    "boxes": [
+     {
+      "text": "Northwind Logistics Annual Operations Report 2026",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.0645,
+       0.8482,
+       0.0855
+      ]
+     },
+     {
+      "text": "1. Executive Summary",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.117,
+       0.3432,
+       0.1322
+      ]
+     },
+     {
+      "text": "Northwind moved 18.4 million parcels this year, up 9 percent on 2025, while cutting the average cost per parcel by 4 percent. Growth came mainly from same-day metro delivery and from two new cross-dock facilities. On-time delivery reached 96.2 percent across all regions.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.147,
+       0.8796,
+       0.1947
+      ]
+     },
+     {
+      "text": "2. Regional Performance",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.2084,
+       0.3667,
+       0.2236
+      ]
+     },
+     {
+      "text": "The northern and eastern regions led volume growth. Northern depots absorbed the new grocery contract without adding night shifts, and eastern routes were re-planned around the new ring road, saving roughly 11 minutes per route.",
+      "kind": "block",
+      "bbox": [
+       0.1176,
+       0.2385,
+       0.4762,
+       0.3391
+      ]
+     },
+     {
+      "text": "Southern and western regions grew more slowly. Driver shortages in the west delayed the launch of weekend collections until the third quarter, and the southern hub spent six weeks on a sorter upgrade that is now complete.",
+      "kind": "block",
+      "bbox": [
+       0.5196,
+       0.2385,
+       0.8819,
+       0.3214
+      ]
+     },
+     {
+      "text": "2.1 Key Initiatives",
+      "kind": "line",
+      "bbox": [
+       0.1176,
+       0.3542,
+       0.2754,
+       0.3677
+      ]
+     },
+     {
+      "text": "\u2022 Opened cross-dock facilities in Melbourne and Perth.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.3804,
+       0.5504,
+       0.3926
+      ]
+     },
+     {
+      "text": "\u2022 Rolled out route optimisation to all 412 metro vans.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4006,
+       0.5342,
+       0.4128
+      ]
+     },
+     {
+      "text": "\u2022 Cut damaged-parcel claims by 22 percent.",
+      "kind": "line",
+      "bbox": [
+       0.1373,
+       0.4208,
+       0.4703,
+       0.433
+      ]
+     },
+     {
+      "text": "Page 1 of 2",
+      "kind": "line",
+      "bbox": [
+       0.4624,
+       0.9413,
+       0.5376,
+       0.9518
+      ]
+     }
+    ]
+   },
+   {
+    "rotation": 0,
+    "boxes": []
+   },
+   {
+    "rotation": 0,
+    "boxes": []
+   }
+  ],
+  "text_source": [
+   "native",
+   "native",
+   "mixed",
+   "ocr",
+   "native",
+   "native"
+  ],
+  "original_pages": [
+   1,
+   1,
+   2,
+   2,
+   3,
+   4
   ]
  }
 }

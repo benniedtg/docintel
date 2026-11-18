@@ -13,7 +13,7 @@ from docling_core.types.doc import BoundingBox, CoordOrigin
 from reportlab.lib.pagesizes import letter
 from reportlab.pdfgen.canvas import Canvas
 
-from docintel.parse import sideways
+from docintel.parse import ingest, sideways
 from docintel.parse.pipeline import parse_document
 from docintel.parse.sideways import _page_chars, _rotate, _text
 from tests.fixtures.make_fixtures import OUT, rotated_tables
@@ -138,3 +138,14 @@ def test_turning_a_box_and_back_returns_it(turn):
     turned_w, turned_h = (h, w) if turn in (90, 270) else (w, h)
     back = _rotate(_rotate(box, turn, w, h), (360 - turn) % 360, turned_w, turned_h)
     assert (back.l, back.t, back.r, back.b) == pytest.approx((10, 20, 60, 30))
+
+
+def test_a_page_cut_from_a_spread_has_only_its_own_characters():
+    """pdfium's text API ignores the crop box; the right page of a spread must not see the left page's text."""
+    pdf, _ = ingest.split_spreads(pdfium.PdfDocument(OUT / "spread.pdf"))
+    digital = pdfium.PdfDocument(OUT / "digital.pdf")
+
+    for page in (1, 2):
+        cut, own = _page_chars(pdf, page)[0], _page_chars(digital, page)[0]
+        assert sorted(text for _, text in cut) == sorted(text for _, text in own)
+        assert all(0 <= box.l and box.r <= 612 for box, _ in cut)

@@ -1,6 +1,7 @@
 """Docling ConversionResult(s) -> ParseResponse"""
 
 import math
+import re
 from collections import defaultdict
 from statistics import mean, median
 
@@ -11,8 +12,9 @@ from docling_core.transforms.serializer.html import HTMLDocSerializer
 from docling_core.transforms.serializer.markdown import MarkdownDocSerializer
 from docling_core.types.doc.base import BoundingBox
 from docling_core.types.doc.common.content_layer import ContentLayer
+from docling_core.types.doc.items.group import GroupItem
 from docling_core.types.doc.items.node import DocItem
-from docling_core.types.doc.labels import DocItemLabel
+from docling_core.types.doc.labels import DocItemLabel, GroupLabel
 from docling_core.types.doc.items.picture.picture import PictureItem
 from docling_core.types.doc.items.table.table import TableItem
 
@@ -44,9 +46,10 @@ HIGH_CONFIDENCE = 0.8
 MARKDOWN_MAX_CELLS = 30
 MARKDOWN_MAX_MERGED = 4
 # A text line's box height as a multiple of its font size, measured on the fixtures: PDF text boxes span
-# ascender to descender (0.92 em); Tesseract boxes hug the glyphs more tightly (~0.78 em).
+# ascender to descender (0.92 em); RapidOCR's line boxes are padded well beyond the glyphs (~1.44 em), and its
+# detector does not tell apart sizes within about 1.5 pt of each other.
 NATIVE_LINE_EM = 0.92
-OCR_LINE_EM = 0.78
+OCR_LINE_EM = 1.44
 
 _TYPES: dict[DocItemLabel, BlockType] = {
     DocItemLabel.TITLE: "Title",
@@ -63,6 +66,22 @@ _TYPES: dict[DocItemLabel, BlockType] = {
     DocItemLabel.CHECKBOX_SELECTED: "Checkbox",
     DocItemLabel.CHECKBOX_UNSELECTED: "Checkbox",
 }  # everything else (text, caption, footnote, formula, code, ...) is "Text"
+
+# Docling renames every title a section header. The document's title is the first page's section header that the
+# layout model scored highest as a title, among regions it called one: this overlap with a title region.
+TITLE_OVERLAP = 0.5
+# Checkbox characters in a PDF's own text, and whether each is ticked. A line of text, a list item or a heading (a
+# statement in bold) holding one is a checkbox, whatever the layout model called it.
+BOXES = {"☒": True, "☑": True, "☐": False}
+# In a form region (Docling's form_area), a text line pairing a label with a value is a key-value:
+# "Registry File Number: 000-12345", "For the fiscal year ended March 31, 2026". English labels: at most
+# KEY_WORDS words, not a sentence; then a colon and a value of at most VALUE_WORDS words, or a date.
+KEY_WORDS = 10
+VALUE_WORDS = 12
+_MONTH = r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?"
+_DATE = rf"(?:{_MONTH} \d{{1,2}},? \d{{4}}|\d{{1,2}} {_MONTH},? \d{{4}}|\d{{1,2}}/\d{{1,2}}/\d{{2,4}}|\d{{4}}-\d{{2}}-\d{{2}})"
+_COLON_PAIR = re.compile(r"(?P<key>[^:]+):\s+(?P<value>\S.*)")
+_DATED = re.compile(rf"(?P<key>.+?)\s+(?P<value>{_DATE})\.?")
 
 
 def _score(value: float) -> float | None:
@@ -122,11 +141,39 @@ def _content(
     if len(item.prov) > 1:
         start, end = item.prov[prov_index].charspan
         text = text[start:end]
-    if item.label == DocItemLabel.CHECKBOX_SELECTED:
+    # A checkbox's state: its own characters when the text has them (a line may hold several: "Yes ☐ No ☒"),
+    # otherwise the layout model's label.
+    if item.label == DocItemLabel.CHECKBOX_SELECTED and not _has_box(text):
         return f"[x] {text}".strip()
-    if item.label == DocItemLabel.CHECKBOX_UNSELECTED:
+    if item.label == DocItemLabel.CHECKBOX_UNSELECTED and not _has_box(text):
         return f"[ ] {text}".strip()
     return text
+
+
+def _has_box(text: str) -> bool:
+    return any(c in BOXES for c in text)
+
+
+def _labelled_value(text: str) -> bool:
+    """A label and its value on one line (see KEY_WORDS)."""
+    text = " ".join(text.split())
+    pair = _COLON_PAIR.fullmatch(text)
+    if pair and len(pair["value"].split()) <= VALUE_WORDS:
+        key = pair["key"]
+    elif dated := _DATED.fullmatch(text):
+        key = dated["key"]
+    else:
+        return False
+    return len(key.split()) <= KEY_WORDS and not re.search(r"[.?!;](\s|$)", key)
+
+
+def _block_type(item: DocItem, doc) -> BlockType:
+    text = getattr(item, "text", "") or ""
+    if item.label in (DocItemLabel.TEXT, DocItemLabel.LIST_ITEM, DocItemLabel.SECTION_HEADER) and _has_box(text):
+        return "Checkbox"
+    if item.label == DocItemLabel.TEXT and _in_group(item, doc, GroupLabel.FORM_AREA) and _labelled_value(text):
+        return "Key Value"
+    return _TYPES.get(item.label, "Text")
 
 
 def _cells(item: TableItem, width: float, height: float, page: int) -> list[TableCell]:
@@ -191,20 +238,70 @@ def _font_size(region: Cluster | None) -> float | None:
     return round(median(sizes), 1) if sizes else None
 
 
-def _in_table(item: DocItem, doc) -> bool:
+def _ancestors(item: DocItem, doc):
     parent = item.parent
     while parent is not None:
         node = parent.resolve(doc)
-        if isinstance(node, TableItem):
-            return True
+        yield node
         parent = node.parent
-    return False
+
+
+def _in_table(item: DocItem, doc) -> bool:
+    return any(isinstance(node, TableItem) for node in _ancestors(item, doc))
+
+
+def _in_group(item: DocItem, doc, label: GroupLabel) -> bool:
+    return any(isinstance(node, GroupItem) and node.label == label for node in _ancestors(item, doc))
+
+
+def _key_value_area(
+    group: GroupItem, res: ConversionResult, elements: dict[int, list], pages: set[int]
+) -> tuple[list[tuple[int, Block]], set[str]]:
+    """A key-value region (Docling's key_value_area) as one Key Value block per page, from its text items. Returns
+    the blocks and the items they took in; tables and figures in the region stay blocks of their own."""
+    doc = res.document
+    parts: dict[int, list[tuple[BoundingBox, str]]] = defaultdict(list)
+    taken = set()
+    for item, _ in doc.iterate_items(root=group, included_content_layers={ContentLayer.BODY, ContentLayer.FURNITURE}):
+        if not isinstance(item, DocItem) or isinstance(item, (TableItem, PictureItem)) or _in_table(item, doc):
+            continue
+        taken.add(item.self_ref)
+        for k, prov in enumerate(item.prov):
+            if prov.page_no in pages:
+                box = prov.bbox.to_top_left_origin(doc.pages[prov.page_no].size.height)
+                parts[prov.page_no].append((box, _content(item, res, k, None)))
+    out = []
+    for page, found in parts.items():
+        size = doc.pages[page].size
+        box = BoundingBox.enclosing_bbox([b for b, _ in found])
+        region = _region(elements[page], box)
+        conf = _parse_confidence(res, page, region)
+        out.append((page, Block(
+            id="",
+            type="Key Value",
+            content="\n".join(text for _, text in found if text.strip()),
+            bbox=_bbox(box, size.width, size.height, page),
+            confidence="high" if conf is not None and conf >= HIGH_CONFIDENCE else "low",
+            granular_confidence=GranularConfidence(parse_confidence=conf),
+            font_size=_font_size(region),
+        )))
+    return out, taken
+
+
+def _title_score(titles: list[tuple[BoundingBox, float]], box: BoundingBox) -> float | None:
+    """The layout model's title score for a heading at `box` (see TITLE_OVERLAP)."""
+    return max((score for title, score in titles if _iou(title, box) >= TITLE_OVERLAP), default=None)
 
 
 def _blocks(
-    res: ConversionResult, pages: set[int], tables: bool = True, table_checks: dict[str, float] | None = None
-) -> list[tuple[int, int, Block]]:
-    """Blocks on the given pages, keyed for sorting by (page, layer rank).
+    res: ConversionResult,
+    pages: set[int],
+    tables: bool = True,
+    table_checks: dict[str, float] | None = None,
+    titles: dict[int, list[tuple[BoundingBox, float]]] | None = None,
+) -> list[tuple[int, int, Block, float | None]]:
+    """Blocks on the given pages, keyed for sorting by (page, layer rank), each with its title score: the layout
+    model's, for a section header on page 1 that it also called a title (see TITLE_OVERLAP), else None.
 
     tables: whether the pass recognized table structure. Without it, Docling nests a table's text items in it
     (one cell holding them all); the table block carries that text, so they are not blocks of their own.
@@ -215,9 +312,15 @@ def _blocks(
         {"markdown": MarkdownDocSerializer(doc=doc), "html": HTMLDocSerializer(doc=doc)} if doc.tables and tables else None
     )
     out = []
+    taken: set[str] = set()  # items a key-value block took in
     layers = {ContentLayer.BODY, ContentLayer.FURNITURE}
-    for item, _ in doc.iterate_items(included_content_layers=layers):
-        if not isinstance(item, DocItem) or (not tables and _in_table(item, doc)):
+    for item, _ in doc.iterate_items(included_content_layers=layers, with_groups=True):
+        if isinstance(item, GroupItem) and item.label == GroupLabel.KEY_VALUE_AREA:
+            found, more = _key_value_area(item, res, elements, pages)
+            out += [(page, 1, block, None) for page, block in found]
+            taken |= more
+            continue
+        if not isinstance(item, DocItem) or item.self_ref in taken or (not tables and _in_table(item, doc)):
             continue
         rank = 1
         if item.content_layer == ContentLayer.FURNITURE:
@@ -229,7 +332,12 @@ def _blocks(
             box = prov.bbox.to_top_left_origin(size.height)
             region = _region(elements[prov.page_no], box)
             conf = _parse_confidence(res, prov.page_no, region, (table_checks or {}).get(item.self_ref))
-            block_type = _TYPES.get(item.label, "Text")
+            block_type = _block_type(item, doc)
+            title = (
+                _title_score((titles or {}).get(1, []), box)
+                if block_type == "Section Header" and prov.page_no == 1
+                else None
+            )
             out.append((prov.page_no, rank, Block(
                 id="",
                 type=block_type,
@@ -241,7 +349,7 @@ def _blocks(
                 cells=_cells(item, size.width, size.height, prov.page_no) if isinstance(item, TableItem) and tables else None,
                 table_format=_table_format(item) if isinstance(item, TableItem) and tables else None,
                 font_size=_font_size(region) if block_type not in ("Table", "Figure") else None,
-            )))
+            ), title))
     return out
 
 
@@ -331,8 +439,10 @@ def build_response(
     job_id: str,
     duration: float,
     phase: str = "final",
+    source_pages: list[int] | None = None,
 ) -> ParseResponse:
-    """runs: conversion passes in order; a later pass's completed pages replace earlier ones."""
+    """runs: conversion passes in order; a later pass's completed pages replace earlier ones. source_pages: each
+    page's page in the source document (ingest.split_spreads), when they differ."""
     n_pages = len(page_sizes)
     sources, errors = _outcomes(runs, n_pages)
     run_errors = _run_errors(runs)
@@ -342,13 +452,21 @@ def build_response(
 
     keyed = []
     for run in {id(r): r for r in sources.values()}.values():
-        keyed += _blocks(run.result, {p for p, r in sources.items() if r is run}, run.tables, run.table_checks)
+        pages_of_run = {p for p, r in sources.items() if r is run}
+        keyed += _blocks(run.result, pages_of_run, run.tables, run.table_checks, run.titles)
     keyed.sort(key=lambda k: (k[0], k[1]))  # stable: keeps reading order within a page
-    blocks = [b for _, _, b in keyed]
+    blocks = [b for _, _, b, _ in keyed]
+    scored = [(score, b) for _, _, b, score in keyed if score is not None]
+    if scored:  # the document's one title (TITLE_OVERLAP)
+        title = max(scored, key=lambda s: s[0])[1]
+        title.type, title.level = "Title", None
+    source = source_pages or list(range(1, n_pages + 1))
     counters: dict[int, int] = {}
     for b in blocks:
         counters[b.bbox.page] = counters.get(b.bbox.page, 0) + 1
         b.id = f"p{b.bbox.page}-b{counters[b.bbox.page]}"
+        for box in [b.bbox] + [c.bbox for c in b.cells or [] if c.bbox]:
+            box.original_page = source[box.page - 1]
 
     pages = []
     for p in range(1, n_pages + 1):
@@ -356,6 +474,7 @@ def build_response(
         scores = run.result.confidence.pages.get(p) if run else None
         pages.append(PageInfo(
             page=p,
+            original_page=source[p - 1],
             width=round(page_sizes[p - 1][0], 2),
             height=round(page_sizes[p - 1][1], 2),
             rotation=rotations[p - 1],

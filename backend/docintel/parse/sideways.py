@@ -89,6 +89,8 @@ def _page_chars(pdf: pdfium.PdfDocument, page_no: int) -> dict[int, Chars]:
     out: dict[int, Chars] = defaultdict(list)
     placed: dict[str, list[BoundingBox]] = defaultdict(list)
     for (left, bottom, right, top), text, direction in raw:
+        if not (x0 <= (left + right) / 2 <= x1 and y0 <= (bottom + top) / 2 <= y1):
+            continue  # pdfium's text API ignores the crop box: another page's, on a spread cut in two (ingest)
         box = BoundingBox(l=left - x0, t=y1 - top, r=right - x0, b=y1 - bottom, coord_origin=CoordOrigin.TOPLEFT)
         if any(
             max(abs(box.l - b.l), abs(box.t - b.t), abs(box.r - b.r), abs(box.b - b.b)) <= engine.OVERPRINT_PT

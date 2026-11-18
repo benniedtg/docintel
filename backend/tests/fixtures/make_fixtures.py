@@ -339,6 +339,56 @@ def sideways(source: Path, path: Path) -> None:
     src.close()
 
 
+COLUMN_TEXT = (
+    "Depot teams log every van check before the first route of the day. A missed check is reported to the shift "
+    "lead, who holds the van until it is done. Checks cover tyres, lights, brakes, mirrors and the load restraint "
+    "straps, and take about ten minutes per van. Results are kept for twelve months and reviewed each quarter."
+)
+
+
+def _columns(c: Canvas, gap: float, heading: str | None) -> None:
+    """A landscape page set in two columns `gap` points apart, centred, under an optional heading across both."""
+    width, height = c._pagesize
+    column = (width - 2 * 54 - gap) / 2
+    top = height - 72
+    if heading:
+        c.setFont("Helvetica-Bold", 16)
+        c.drawCentredString(width / 2, top, heading)
+        top -= 36
+    c.setFont(*BODY[:2])
+    for x in (54, 54 + column + gap):
+        for i, line in enumerate(simpleSplit(" ".join([COLUMN_TEXT] * 3), BODY[0], BODY[1], column)):
+            c.drawString(x, top - i * BODY[2], line)
+    c.showPage()
+
+
+def spread(path: Path, sheets: list[tuple[tuple[Path, int], tuple[Path, int]]], scratch: Path) -> None:
+    """Two-page spreads: each pair of (PDF, page index) drawn side by side on one landscape sheet, as a print
+    layout exports facing pages. Then two landscape pages in two columns that are not spreads: one under a heading
+    across the centre, one with a 20 pt column gap and nothing across it."""
+    out = pdfium.PdfDocument.new()
+    for left, right in sheets:
+        docs = [pdfium.PdfDocument(src) for src, _ in (left, right)]
+        w, h = docs[0][left[1]].get_size()
+        page = out.new_page(2 * w, h)
+        for x, doc, (_, index) in ((0, docs[0], left), (w, docs[1], right)):
+            content = doc.page_as_xobject(index, out).as_pageobject()
+            content.transform(pdfium.PdfMatrix(1, 0, 0, 1, x, 0))
+            page.insert_obj(content)
+        page.gen_content()
+        for doc in docs:
+            doc.close()
+    c = Canvas(str(scratch), pagesize=(H, W))
+    _columns(c, gap=36, heading="Daily vehicle checks")
+    _columns(c, gap=20, heading=None)
+    c.save()
+    columns = pdfium.PdfDocument(scratch)
+    out.import_pages(columns, [0, 1])
+    columns.close()
+    out.save(path)
+    out.close()
+
+
 # A workforce table as annual reports print them (Table B1 of one, cut down): group headings over three columns
 # each, two-line column headings, and wide, so often laid sideways on a portrait page. That report's PDF stores each
 # line of text as short glyph runs, last run first ("ngiongO" for "Ongoing"): the glyphs' positions are right, their
@@ -714,7 +764,7 @@ def sorter_diagram() -> Image.Image:
     return img
 
 
-def handbook(path: Path) -> None:
+def handbook(path: Path) -> list[list[dict]]:
     """A fictional operations handbook, about a dozen pages: sections of prose, a bulleted checklist, a captioned
     table, a directory table running over a page break, a figure with its caption, short depot profiles, a two-column
     glossary and page-number footers. Search golden queries (tests/fixtures/search_golden.json) refer to its text."""
@@ -763,7 +813,290 @@ def handbook(path: Path) -> None:
 
     flow.heading("Glossary")
     flow.columns([f"{term}: {meaning}" for term, meaning in HANDBOOK_GLOSSARY])
-    flow.finish()
+    return flow.finish()
+
+
+# --- ledger: a table continued over two more pages with no header row or caption (M2c) ----------------------------
+
+LEDGER_INTRO = (
+    "This ledger records the maintenance work carried out on Northwind's delivery vans in September 2026, as billed "
+    "by the fleet workshop. Each row gives the date the work was finished, the van's fleet number, the work done and "
+    "its cost in dollars, including parts and labour.",
+    "Routine services follow the van maintenance plan; the other rows are repairs that drivers reported during their "
+    "daily checks. The ledger is closed on the last business day of the month and sent to finance with the "
+    "workshop's invoices.",
+)
+LEDGER_CLOSING = (
+    "September's total stayed within the monthly maintenance budget. Work covered by a manufacturer's warranty is not "
+    "listed, and costs exclude GST. The October ledger opens on 1 October 2026."
+)
+LEDGER_VANS = ["NW-108", "NW-117", "NW-123", "NW-142", "NW-156", "NW-171", "NW-188", "NW-203", "NW-214", "NW-229",
+               "NW-236", "NW-251", "NW-267", "NW-275", "NW-290", "NW-305"]
+LEDGER_WORK = {  # work: cost range, dollars
+    "Brake service": (280, 520), "Oil change": (120, 190), "Tyre replacement": (380, 760),
+    "Windscreen repair": (150, 420), "Battery replacement": (210, 340), "Wiper blades": (40, 75),
+    "Clutch repair": (900, 1600), "Headlight bulb": (25, 60), "Wheel alignment": (90, 140), "Air filter": (45, 95),
+    "Door lock repair": (130, 260), "Mirror replacement": (110, 290), "Coolant flush": (95, 170),
+    "Suspension repair": (600, 1300),
+}
+
+
+def ledger_rows(n: int = 46) -> list[list[str]]:
+    """Date, Van, Work, Cost: each van and work pair once, each cost once, dates in order."""
+    rng = random.Random(46)
+    rows, seen = [], set()
+    while len(rows) < n:
+        van, work = rng.choice(LEDGER_VANS), rng.choice(list(LEDGER_WORK))
+        cost = f"{rng.uniform(*LEDGER_WORK[work]):,.2f}"
+        if (van, work) not in seen and cost not in {r[2] for r in rows}:
+            seen.add((van, work))
+            rows.append([van, work, cost])
+    days = sorted(rng.randint(1, 30) for _ in range(n))
+    return [[f"2026-09-{d:02d}", *row] for d, row in zip(days, rows)]
+
+
+def ledger(path: Path) -> list[list[dict]]:
+    """Three pages: an intro, then Table 1 drawn as tables.pdf draws its continued table, but with its header row and
+    caption on the first part only; the other parts fill pages 2 and 3, before a closing note. Search golden queries
+    (tests/fixtures/ledger_golden.json) refer to its rows. Ground truth names the parts ledger_part1 to 3."""
+    flow = _Flow(Recorder(path), "Northwind fleet ledger")
+    flow.r.line("Northwind Fleet Ledger, September 2026", 72, flow.y, "Helvetica-Bold", 20)
+    flow.y -= 30
+    for p in LEDGER_INTRO:
+        flow.para(p)
+    flow.r.line("Table 1: Van maintenance, September 2026", 72, flow.y, BODY[0], 9.5)
+    flow.y -= 14
+    header, rows, widths = ["Date", "Van", "Work", "Cost"], ledger_rows(), [100, 80, 190, 80]
+    grid = [("GRID", (0, 0), (-1, -1), 0.5, colors.black), ("ALIGN", (-1, 0), (-1, -1), "RIGHT"),
+            ("TOPPADDING", (0, 0), (-1, -1), 7), ("BOTTOMPADDING", (0, 0), (-1, -1), 7)]
+    part = 1
+    while rows:
+        head = [header] if part == 1 else []
+        style = TableStyle(grid + ([("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold")] if head else []))
+        fit = len(rows)
+        while fit > 1 and Table(head + rows[:fit], colWidths=widths, style=style).wrap(W, H)[1] > flow.y - flow.BOTTOM:
+            fit -= 1
+        flow.y = flow.r.table(head + rows[:fit], style, 72, flow.y, widths, name=f"ledger_part{part}")
+        rows, part = rows[fit:], part + 1
+        if rows:
+            flow.new_page()
+    flow.heading("Notes")
+    flow.para(LEDGER_CLOSING)
+    return flow.finish()
+
+
+# --- filler: the rest of a 200-page manual around the handbook (M2c haystack) -------------------------------------
+
+# Subjects the handbook doesn't cover. No filler text may answer or contradict a golden question
+# (tests/test_chunking.py checks the golden strings): no places, people, depots, vans, pay, leave, safety, parcels.
+# (title, what it covers, things handled, roles, team, system, committee, register items, register code)
+FILLER_CHAPTERS = [
+    ("Procurement", "buying goods and services",
+     ["purchase orders", "supplier quotes", "tender packs", "supplier onboarding forms", "catalogue requests",
+      "framework agreements"],
+     ["procurement officer", "category manager", "budget holder", "head of procurement"],
+     "procurement team", "purchasing portal", "procurement board",
+     ["Pallet racking", "Label printers", "Stretch film", "Office cleaning", "Packing tape", "Warehouse lighting",
+      "Courier satchels", "Printer toner", "Water coolers", "Pest control", "Waste collection", "Office furniture"],
+     "PRC"),
+    ("IT equipment", "computers, software and other IT equipment",
+     ["laptop requests", "monitor orders", "software licences", "password resets", "printer faults",
+      "equipment loans"],
+     ["service desk analyst", "IT asset manager", "line manager", "head of IT"],
+     "IT service desk", "IT request portal", "technology committee",
+     ["Laptop, 14 inch", "Docking station", "Monitor, 27 inch", "Headset", "Keyboard and mouse", "Spreadsheet licence",
+      "Design software licence", "VPN token", "Network switch", "Wireless access point", "Backup drive", "Webcam"],
+     "ITE"),
+    ("Finance and expenses", "budgets, spending and expenses",
+     ["expense reports", "corporate card statements", "petty cash requests", "budget transfers",
+      "cost centre changes", "month-end accruals"],
+     ["finance officer", "management accountant", "cost centre owner", "chief financial officer"],
+     "finance team", "expenses system", "finance committee",
+     ["Client lunch", "Conference fee", "Taxi fare", "Stationery", "Courier account", "Course fee", "Bank fees",
+      "Software subscription", "Postage", "Catering", "Printing", "Membership fee"],
+     "FIN"),
+    ("Facilities", "offices, meeting rooms and building services",
+     ["maintenance requests", "room bookings", "cleaning schedules", "office moves", "lighting repairs",
+      "air-conditioning faults"],
+     ["facilities coordinator", "building manager", "office manager", "head of property"],
+     "facilities team", "facilities helpdesk", "property committee",
+     ["Meeting room 2", "Kitchen dishwasher", "Lift service", "Air-conditioning unit", "Roof gutters", "Hand dryers",
+      "Office blinds", "Boardroom screen", "Carpet cleaning", "Window cleaning", "Water heater", "Desk booking"],
+     "FAC"),
+    ("Sustainability reporting", "how energy, waste and emissions are measured and reported",
+     ["emissions figures", "energy meter readings", "waste reports", "recycling records", "solar output figures",
+      "water usage figures"],
+     ["sustainability analyst", "site energy champion", "reporting lead", "head of sustainability"],
+     "sustainability team", "carbon reporting tool", "sustainability committee",
+     ["Head office electricity", "Cardboard recycling", "Plastic film recycling", "Rooftop solar output",
+      "Office gas use", "General waste", "Water meter", "Paper use", "Business travel emissions", "LED retrofit",
+      "Compost collection", "Green power contract"],
+     "SUS"),
+    ("Marketing", "campaigns, the brand and communication with the public",
+     ["campaign briefs", "brand requests", "social media posts", "press releases", "event bookings",
+      "customer surveys"],
+     ["marketing coordinator", "brand manager", "communications lead", "head of marketing"],
+     "marketing team", "campaign planner", "brand council",
+     ["Spring campaign", "Trade show stand", "Website banner", "Customer newsletter", "Brand guidelines",
+      "Product brochure", "Sponsorship request", "Video shoot", "Case study", "Award entry", "Survey invitation",
+      "Logo refresh"],
+     "MKT"),
+    ("Contracts", "agreements with suppliers and partners",
+     ["supplier contracts", "contract variations", "non-disclosure agreements", "renewal reviews",
+      "service level reports", "contract summaries"],
+     ["contracts manager", "legal counsel", "contract owner", "general counsel"],
+     "legal team", "contract register", "risk committee",
+     ["Cleaning services agreement", "Software licence agreement", "Office suite lease", "Equipment hire agreement",
+      "Consulting agreement", "Data processing agreement", "Insurance broker agreement", "Printing agreement",
+      "Waste services agreement", "Maintenance agreement", "Catering agreement", "Recruitment agency agreement"],
+     "CON"),
+    ("Records", "business records, archives and their retention",
+     ["archive boxes", "retention schedules", "file plans", "scanning batches", "destruction certificates",
+      "records requests"],
+     ["records officer", "information manager", "business unit lead", "head of information"],
+     "records team", "records system", "information governance group",
+     ["Board minutes", "Payroll files", "Supplier invoices", "Signed contracts", "Project files", "Policy documents",
+      "Audit working papers", "Insurance certificates", "Tax records", "Lease documents", "Asset registers",
+      "Meeting notes"],
+     "REC"),
+    ("Business travel", "travel for meetings, conferences and site visits",
+     ["travel bookings", "flight requests", "hotel bookings", "car hire bookings", "travel advances",
+      "itinerary changes"],
+     ["travel coordinator", "line manager", "travel booker", "chief operating officer"],
+     "travel desk", "travel booking tool", "executive team",
+     ["Flight to head office", "Hotel, two nights", "Car hire, compact", "Rail fare", "Conference travel",
+      "Airport transfer", "Visa application", "Travel insurance", "Client visit", "Regional office visit",
+      "Team offsite", "Supplier audit trip"],
+     "TRV"),
+    ("Internal audit", "independent checks of how the business is run",
+     ["audit plans", "audit findings", "management actions", "control tests", "audit reports", "follow-up reviews"],
+     ["internal auditor", "audit manager", "action owner", "chief audit executive"],
+     "internal audit team", "audit tracker", "audit and risk committee",
+     ["Accounts payable controls", "Payroll changes", "IT access reviews", "Stock counts", "Supplier master data",
+      "Credit card use", "Contract approvals", "Asset disposals", "Bank reconciliations", "Pricing changes",
+      "Journal entries", "System backups"],
+     "AUD"),
+    ("Data privacy", "personal information about customers, staff and suppliers",
+     ["data access requests", "consent records", "privacy impact assessments", "data sharing agreements",
+      "retention reviews", "privacy training records"],
+     ["privacy officer", "data protection lead", "system owner", "chief privacy officer"],
+     "privacy team", "privacy register", "data governance board",
+     ["Customer address data", "Marketing consent list", "Employee files", "Website analytics", "Supplier contacts",
+      "Survey responses", "Account passwords", "Payment details", "Archived emails", "Recruitment files",
+      "Newsletter list", "Customer portal logins"],
+     "PRV"),
+    ("Customer billing", "invoices, payments and customer accounts",
+     ["invoices", "credit notes", "account statements", "payment plans", "direct debit forms", "credit limit reviews"],
+     ["billing officer", "credit controller", "account manager", "head of billing"],
+     "billing team", "billing system", "credit committee",
+     ["Monthly invoice run", "Overdue accounts", "Credit note batch", "New account setup", "Price list update",
+      "Statement run", "Direct debit file", "Disputed invoice", "Account closure", "Credit check",
+      "Bank transfer match", "Payment reminder"],
+     "BIL"),
+]
+FILLER_SENTENCES = (
+    "Every request for {thing} starts in the {system}, where the {role} records the business reason and the budget "
+    "code.",
+    "The {role} checks each request for {thing} against this chapter and sends incomplete ones back with a note.",
+    "Requests above {amount} dollars also need sign-off from the {role2}.",
+    "The {team} aims to process {thing} within {n} business days of receiving them.",
+    "The {team} reviews open {thing} every {period} and follows up on any that are overdue.",
+    "Records of {thing} are kept in the {system} for {years} years and then archived.",
+    "In the {fy} financial year the {team} handled about {count:,} {thing}, {pct} percent more than the year before.",
+    "Changes to {thing} are agreed in writing with the {role} and logged with the date and the reason.",
+    "The {committee} sets the targets for {thing} at the start of each financial year and reviews them in {month}.",
+    "Staff who are unsure how to handle {thing} should ask the {role} before going ahead.",
+    "A summary of {thing} goes to the {committee} each quarter, with any exceptions explained.",
+    "Where {thing} involve another business unit, both budget holders approve them in the {system}.",
+    "The {system} sends a reminder {n} business days before {thing} fall due.",
+    "Templates for {thing} are on the intranet, and the {team} updates them every {period}.",
+    "Late {thing} are flagged in red on the {system} dashboard until the {role} closes them.",
+    "From {month} {year}, {thing} must quote the cost centre as well as the project code.",
+    "The {team} runs a short course on {thing} for new office staff every {period}.",
+    "Exceptions to this process need a written reason and approval from the {role2}.",
+    "Duplicates are the most common error in {thing}, and the {system} warns when it finds one.",
+    "The {role} keeps a register of {thing} that are waiting for information from another team.",
+    "Each region nominates one contact for {thing}, listed on the {team} intranet page.",
+    "Spot checks of {thing} are done by the {role2}, who samples {k} records each {period}.",
+    "Questions about {thing} go to the {team} mailbox, which is answered on business days.",
+    "Paper copies of {thing} are scanned into the {system} and destroyed after {weeks} weeks.",
+)
+FILLER_BULLETS = (
+    "Check that {thing} carry a valid cost centre.",
+    "Attach the supporting documents before submitting.",
+    "Record the {role}'s approval in the {system}.",
+    "Keep the reference number for later questions.",
+    "Close {thing} in the {system} once complete.",
+    "Tell the {team} about any change of supplier details.",
+    "Use the current template from the intranet.",
+    "Copy the {role2} on anything above {amount} dollars.",
+)
+FILLER_ASPECTS = ("who does what", "approvals", "timelines", "record keeping", "reporting", "exceptions",
+                  "regular reviews", "common errors", "checklist", "systems and templates")
+FILLER_STATUS = ("Open", "Closed", "In review", "On hold", "Waiting on supplier")
+
+
+def filler(path: Path, first_page: int = 7, pages: int = 194) -> list[list[dict]]:
+    """About `pages` pages from a seeded generator, numbered on from `first_page` and laid out as the handbook is: a
+    chapter per FILLER_CHAPTERS subject, each with sections of templated paragraphs, bullet lists and captioned tables
+    (numbered from Table 101), some running over a page break."""
+    rng = random.Random(194)
+    flow = _Flow(Recorder(path), "Northwind Operations Handbook")
+    flow.page = first_page
+    number, captions = 101, set()
+    for k, (title, subject, things, roles, team, system, committee, items, code) in enumerate(FILLER_CHAPTERS):
+        names = {"team": team, "system": system, "committee": committee}
+
+        def fill(template: str, thing: str, roles=roles, names=names) -> str:
+            role, role2 = rng.sample(roles, 2)
+            return template.format(
+                thing=thing, role=role, role2=role2, **names,
+                amount=rng.choice(["750", "1,500", "3,000", "7,500", "15,000", "40,000"]), n=rng.choice([2, 3, 5, 7]),
+                period=rng.choice(["month", "quarter", "six months", "year"]), years=rng.choice([3, 5, 6, 7]),
+                fy=rng.choice(["2024-25", "2025-26"]), count=rng.randint(200, 3999), pct=rng.randint(3, 19),
+                month=rng.choice(["February", "March", "May", "August", "October", "November"]),
+                year=rng.choice([2026, 2027]), k=rng.choice([20, 40, 50, 80]), weeks=rng.choice([2, 4, 6, 8]),
+            )
+
+        flow.heading(title, 15)
+        flow.para(f"This chapter sets out how Northwind manages {subject}. It applies to office staff and to the "
+                  f"managers who approve {things[0]} and {things[1]}.")
+        sections = [(t, a) for t in things for a in FILLER_ASPECTS]
+        rng.shuffle(sections)
+        end = first_page - 1 + (k + 1) * pages // len(FILLER_CHAPTERS)
+        while flow.page < end and sections:
+            thing, aspect = sections.pop()
+            flow.heading(f"{thing[0].upper()}{thing[1:]}: {aspect}", 12)
+            for _ in range(rng.randint(2, 4)):
+                flow.para(" ".join(fill(s, thing) for s in rng.sample(FILLER_SENTENCES, rng.randint(3, 5))))
+            if rng.random() < 0.35:
+                flow.bullets([fill(b, thing) for b in rng.sample(FILLER_BULLETS, rng.randint(3, 5))])
+            kind = rng.choice(["register", "limits", "schedule"])
+            caption = {"register": f"{title} register, {thing}", "limits": f"Approval limits for {thing}",
+                       "schedule": f"Review schedule for {thing}"}[kind]
+            if rng.random() < 0.3 and caption not in captions:  # each table once: no two disagree
+                captions.add(caption)
+                if kind == "register":
+                    widths = [90, 170, 130, 78]
+                    data = [["Reference", "Item", "Owner", "Status"]] + [
+                        [f"{code}-{rng.randint(1000, 3999)}", rng.choice(items), rng.choice(roles).capitalize(),
+                         rng.choice(FILLER_STATUS)] for _ in range(rng.randint(6, 30))]
+                elif kind == "limits":
+                    widths = [60, 260, 148]
+                    limits = sorted(rng.sample([750, 1500, 3000, 7500, 15000, 40000], len(roles)))
+                    data = [["Level", "Role", "Limit (dollars)"]] + [
+                        [str(i + 1), r.capitalize(), f"{x:,}"] for i, (r, x) in enumerate(zip(roles, limits))]
+                else:
+                    widths = [250, 100, 118]
+                    data = [["Activity", "Frequency", "Owner"]] + [
+                        [f"Review of {t}", rng.choice(["Monthly", "Quarterly", "Twice a year", "Yearly"]),
+                         rng.choice(roles).capitalize()] for t in things]
+                flow.need(150)
+                flow.r.line(f"Table {number}: {caption}", 72, flow.y, BODY[0], 9.5)
+                flow.y -= 14
+                flow.table(data, widths)
+                number += 1
+    return flow.finish()
 
 
 # A contents page as some annual reports print it: the dot leaders between each entry and its page number are
@@ -806,6 +1139,115 @@ def contents(path: Path) -> None:
     # The only TrueType font is the leaders'; without its ToUnicode map, its glyphs have no text.
     data = path.read_bytes()
     path.write_bytes(re.sub(rb"/ToUnicode \d+ 0 R", lambda m: b" " * len(m[0]), data))  # same length: xref stays valid
+
+
+# Fonts with the ballot-box characters ☒ and ☐, as a filing's cover page uses them; the first one found draws them.
+BOX_FONTS = [
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/usr/share/fonts/dejavu/DejaVuSans.ttf",
+    "/System/Library/Fonts/Apple Symbols.ttf",
+]
+COVER_TITLE = "FORM 7-Q"
+COVER_KEY_VALUES = ["For the fiscal year ended March 31, 2026", "Registry File Number: 000-12345"]
+COVER_CHECKBOXES = [
+    "☒ ANNUAL STATEMENT UNDER SECTION 9 OF THE COMPANIES STATUTE",
+    "☐ TRANSITION STATEMENT UNDER SECTION 9 OF THE COMPANIES STATUTE",
+    "Yes ☒ No ☐",
+    "Yes ☐ No ☒",
+]
+
+
+def cover_form(path: Path) -> None:
+    """One page: a fictional registry filing's cover. An agency heading over the form's name (the title), then a
+    form: statements ticked or not, label-value lines, blanks drawn as rules, and Yes/No questions."""
+    font = next((f for f in BOX_FONTS if Path(f).exists()), None)
+    if font is None:
+        raise SystemExit(f"cover_form.pdf needs a font with ☒ and ☐; none of these exist: {BOX_FONTS}")
+    pdfmetrics.registerFont(TTFont("Boxes", font))
+    c = Canvas(str(path), pagesize=letter)
+    y = H - 60
+
+    def line(text: str, size: float = 9, font: str = "Helvetica", x: float | None = None, gap: float = 14) -> None:
+        nonlocal y
+        c.setFont(font, size)
+        c.drawString((W - stringWidth(text, font, size)) / 2 if x is None else x, y, text)
+        y -= gap
+
+    def statement(text: str) -> None:  # "☒ ANNUAL STATEMENT ...": the box in its own font, the words in bold
+        nonlocal y
+        box, words = text.split(" ", 1)
+        c.setFont("Boxes", 11)
+        c.drawString(72, y, box)
+        c.setFont("Helvetica-Bold", 9)
+        c.drawString(88, y, words)
+        y -= 14
+
+    def answer(text: str) -> None:  # "Yes ☒ No ☐"
+        nonlocal y
+        x = 260
+        for word in text.split():
+            c.setFont("Boxes", 11) if word in "☒☐" else c.setFont("Helvetica", 9)
+            c.drawString(x, y, word)
+            x += stringWidth(word, "Helvetica", 9) + 8
+        y -= 24
+
+    line("NORTHWIND REGISTRY OFFICE", 13, "Helvetica-Bold", gap=16)
+    line("Riverton, Ostland 10442", gap=30)
+    line(COVER_TITLE, 18, "Helvetica-Bold", gap=26)
+    line("(Mark One)", x=54)
+    statement(COVER_CHECKBOXES[0])
+    line(COVER_KEY_VALUES[0])
+    line("or")
+    statement(COVER_CHECKBOXES[1])
+    blank = "For the transition period from"
+    left = (W - stringWidth(blank + " " * 30 + "to" + " " * 30, "Helvetica", 9)) / 2
+    c.setFont("Helvetica", 9)
+    c.drawString(left, y, blank)
+    x = left + stringWidth(blank, "Helvetica", 9) + 4
+    c.line(x, y - 2, x + 60, y - 2)
+    c.drawString(x + 66, y, "to")
+    c.line(x + 80, y - 2, x + 140, y - 2)
+    y -= 14
+    line(COVER_KEY_VALUES[1], gap=34)
+    line("Northwind Logistics Ltd.", 20, "Helvetica-Bold")
+    line("(Exact name of registrant as given in its charter)", 8, gap=26)
+    for x, text, size in [(140, "Ostland", 9), (400, "12-3456789", 9)]:
+        c.setFont("Helvetica", size)
+        c.drawString(x, y, text)
+    y -= 12
+    for x, text in [(90, "(State of incorporation)"), (360, "(Registry identification no.)")]:
+        c.setFont("Helvetica", 8)
+        c.drawString(x, y, text)
+    y -= 26
+    line("14 Harbour Road, Riverton, Ostland 10442", gap=12)
+    line("(Address of principal office)", 8, gap=26)
+    line("Indicate by check mark whether the registrant is a large filer under Rule 12 of the Statute.", x=54)
+    answer(COVER_CHECKBOXES[2])
+    line("Indicate by check mark whether the registrant filed every statement due in the past year.", x=54)
+    answer(COVER_CHECKBOXES[3])
+    c.save()
+
+
+def spread_truth(out: Path, gt: dict) -> dict:
+    """Builds spread.pdf from the fixtures already built, and returns its ground truth: each half of a spread is
+    one of those pages, so their truth holds on it (boxes are normalized to the page)."""
+    spread(
+        out / "spread.pdf",
+        [((out / "digital.pdf", 0), (out / "digital.pdf", 1)), ((out / "mixed.pdf", 2), (out / "broken_text.pdf", 0))],
+        out / "_columns.pdf",
+    )
+    (out / "_columns.pdf").unlink()
+    return {
+        "pages": [
+            *gt["digital.pdf"]["pages"],
+            gt["mixed.pdf"]["pages"][2],
+            gt["broken_text.pdf"]["pages"][0],
+            {"rotation": 0, "boxes": []},
+            {"rotation": 0, "boxes": []},
+        ],
+        "text_source": ["native", "native", "mixed", "ocr", "native", "native"],
+        "original_pages": [1, 1, 2, 2, 3, 4],
+    }
 
 
 def build(out: Path = OUT) -> dict:
@@ -855,8 +1297,13 @@ def build(out: Path = OUT) -> dict:
     t = tables(out / "tables.pdf")
     gt["tables.pdf"] = {"pages": [page(t[0]), page(t[1]), page(t[2])]}
 
-    handbook(out / "handbook.pdf")  # chunking and search (M2a); its text is checked through search_golden.json
+    hb = handbook(out / "handbook.pdf")  # chunking and search (M2a); its text is checked through search_golden.json
+    gt["ledger.pdf"] = {"pages": [page(p) for p in ledger(out / "ledger.pdf")]}  # and ledger_golden.json
+    # The search eval's haystack (M2c): the handbook, then the filler, so search_golden.json's pages hold for it.
+    f = filler(out / "_filler.pdf", first_page=len(hb) + 1)
+    merge([(out / "handbook.pdf", list(range(len(hb)))), (out / "_filler.pdf", list(range(len(f))))], out / "manual.pdf")
     contents(out / "contents.pdf")  # checked by test_contents_page (its own truth: CONTENTS)
+    cover_form(out / "cover_form.pdf")  # checked by test_cover_form (its own truth: COVER_*)
 
     broken_text(out / "broken_text.pdf", out / "digital.pdf", d[0])
     gt["broken_text.pdf"] = {
@@ -864,6 +1311,8 @@ def build(out: Path = OUT) -> dict:
         "text_source": ["ocr"],
         "contains": ["Executive Summary", "Northwind moved 18.4 million parcels"],
     }
+
+    gt["spread.pdf"] = spread_truth(out, gt)
 
     merge([(out / "digital.pdf", [0, 1] * 6)], out / "long.pdf")
     gt["long.pdf"] = {"pages": [page(d[i % 2]) for i in range(12)]}
@@ -884,7 +1333,8 @@ def build(out: Path = OUT) -> dict:
 def ground_truth() -> dict:
     """Ground truth for the generated set, generating the fixtures first if needed."""
     path = OUT / "ground_truth.json"
-    if not path.exists() or not (OUT / "contents.pdf").exists():
+    needed = ("contents.pdf", "cover_form.pdf", "spread.pdf", "ledger.pdf", "manual.pdf")
+    if not path.exists() or not all((OUT / name).exists() for name in needed):
         build()
     return json.loads(path.read_text())
 

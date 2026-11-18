@@ -19,7 +19,14 @@ from docintel.parse import engine
 from docintel.parse.adapter import HIGH_CONFIDENCE, _content, _table_format
 from docintel.parse.budget import Deadline, timeout_for
 from docintel.parse.ingest import has_native_text
-from tests.fixtures.make_fixtures import CONTENTS, OUT, ground_truth
+from tests.fixtures.make_fixtures import (
+    CONTENTS,
+    COVER_CHECKBOXES,
+    COVER_KEY_VALUES,
+    COVER_TITLE,
+    OUT,
+    ground_truth,
+)
 
 GT = ground_truth()
 NAMES = sorted(n for n in GT if n != "long.pdf")  # long.pdf repeats digital.pdf; used for restart tests
@@ -204,7 +211,12 @@ def test_font_size_estimates_track_the_source(parsed, name):
             if b.content.startswith(prefix):
                 sizes[prefix] = b.font_size
                 assert abs(b.font_size - true_size) / true_size <= 0.15, (prefix, b.font_size, true_size)
-    assert list(sizes) and sizes["Northwind Logistics"] > sizes["1. Executive"] > sizes["2.1 Key"] > sizes["Northwind moved"]
+    assert list(sizes) and sizes["Northwind Logistics"] > sizes["1. Executive"] > sizes["Northwind moved"]
+    # OCR line boxes do not resolve the 1.5 pt between the two heading levels (adapter.OCR_LINE_EM)
+    if name == "digital.pdf":
+        assert sizes["1. Executive"] > sizes["2.1 Key"] > sizes["Northwind moved"]
+    else:
+        assert sizes["1. Executive"] >= sizes["2.1 Key"] > sizes["Northwind moved"]
 
 
 def test_blocks_carry_ids_and_confidence(parsed):
@@ -300,3 +312,33 @@ def test_contents_page_with_unmapped_leaders_keeps_every_entry(parsed):
     text = {(c.row, c.col): c.text for c in table.cells}
     assert [(text[r, 0], text[r, 1]) for r in rows] == CONTENTS
     assert not any("\ufffd" in b.content for b in blocks)
+
+
+def test_cover_form_has_its_title_key_values_and_checkboxes(parsed):
+    """cover_form.pdf: Docling calls every title a section header and nests the form's lines in a group; the title,
+    the label-value lines and the ticked or unticked statements must still come out as such."""
+    response, _ = parsed("cover_form.pdf")
+    blocks = response.result.chunks[0].blocks
+
+    assert [b.content for b in blocks if b.type == "Title"] == [COVER_TITLE]
+    assert [b.content for b in blocks if b.type == "Key Value"] == COVER_KEY_VALUES
+    assert [b.content for b in blocks if b.type == "Checkbox"] == COVER_CHECKBOXES
+
+
+def test_spreads_are_parsed_as_their_pages(parsed):
+    """spread.pdf: two sheets of facing pages, cut into four pages, then two landscape pages left whole. Each cut page
+    reads as its source page does on its own (the generic tests above check its blocks against that page's truth);
+    pages and boxes name the sheet they came from."""
+    response, _ = parsed("spread.pdf")
+    digital, _ = parsed("digital.pdf")
+
+    assert [p.original_page for p in response.pages] == GT["spread.pdf"]["original_pages"]
+    assert [(p.width, p.height) for p in response.pages] == [(612, 792)] * 4 + [(792, 612)] * 2
+    assert response.processing.spreads_split == 2
+    assert (response.processing.page_count, response.processing.budget_s) == (6, timeout_for(6))
+    blocks = response.result.chunks[0].blocks
+    assert {b.bbox.original_page for b in blocks if b.bbox.page == 2} == {1}
+    for page in (1, 2):
+        assert [(b.type, b.content) for b in _blocks(response, page)] == [
+            (b.type, b.content) for b in _blocks(digital, page)
+        ]
