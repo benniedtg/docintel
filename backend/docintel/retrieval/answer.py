@@ -2,7 +2,7 @@
 that quotes before it answers, and each quote checked against its passage and located in the parse result's blocks.
 Nothing is stored: no question, answer or quote leaves this module except in the return value.
 
-The constants are provisional until measured on the model server (docs/m2c-plan.md, Phase 9).
+The constants were measured on the model server in Phase 9 (docs/m2c-eval.md, 2026-11-19).
 """
 
 import html
@@ -24,9 +24,10 @@ from docintel.markdown import block_markdown
 from docintel.retrieval import search
 from docintel.schema import AskCitation, Block, CellRef, Cite, ParseResponse, SearchHit
 
-WHOLE_DOC_CHARS = 16_000  # the whole document is the context when its chunks' content totals this or less
+WHOLE_DOC_CHARS = 0  # the whole document is the context when its chunks' content totals this or less (0: off;
+# reranked hits answered more questions right than the whole document on both fixtures, Phase 9)
 CONTEXT_CHARS = 8_000  # otherwise the reranked hits, in score order, up to this many characters
-MIN_SCORE = 0.0  # a best reranker score below this is not_found without calling the model (0: off)
+MIN_SCORE = 0.02  # a best reranker score below this is not_found without calling the model
 QUOTE_MIN = 90  # partial_ratio at or above which a quote not found exactly is a fuzzy match
 MAX_TOKENS = 1024  # a reply cut off here is a failure, not an answer
 MAX_CITATIONS = 3  # only the reply's first citations count
@@ -36,18 +37,20 @@ Context = Literal["auto", "document", "search"]
 
 INSTRUCTION = (
     "Answer the question using only the numbered passages below. First cite the passages that answer it: for each, "
-    "give its number and quote its words exactly, as they are written. Then answer. If the passages do not answer "
-    "the question, set found to false. Do not use outside knowledge."
+    "give its number and quote, exactly as they are written, only the words that answer it: one sentence, or one "
+    "table row, never a whole table. Then answer. If the passages do not answer the question, set found to false. "
+    "Do not use outside knowledge."
 )
-ANSWER_SCHEMA = {  # the field order makes the model quote before it answers
+ANSWER_SCHEMA = {  # the field order makes the model quote before it answers; the limits keep a reply short
     "type": "object",
     "properties": {
         "found": {"type": "boolean"},
         "citations": {
             "type": "array",
+            "maxItems": MAX_CITATIONS,
             "items": {
                 "type": "object",
-                "properties": {"passage": {"type": "integer"}, "quote": {"type": "string"}},
+                "properties": {"passage": {"type": "integer"}, "quote": {"type": "string", "maxLength": MAX_QUOTE}},
                 "required": ["passage", "quote"],
             },
         },
@@ -179,6 +182,7 @@ def _held(row: Cite, taken: list[SearchHit]) -> bool:
 _TAG = re.compile(r"<[^>]+>")
 _RULE = re.compile(r"-{3,}")  # a Markdown table's separator row, once its pipes are gone
 _EMPHASIS = re.compile(r"[*_`]+")
+_ELLIPSIS = re.compile(r"\s*(?:\.{3,}|…)\s*")  # where a model shortened a quote
 _QUOTES = str.maketrans(
     {c: "'" for c in "‘’‚‛′"} | {c: '"' for c in "“”„‟″"}
     | {c: "-" for c in "‐‑‒–—―−"}
@@ -194,36 +198,69 @@ def normalize(text: str) -> str:
 
 
 def match(quote: str, passage: str) -> Literal["exact", "fuzzy"] | None:
-    """`exact` when the normalized quote is inside the normalized passage; `fuzzy` when it scores partial_ratio of
-    QUOTE_MIN or more against it; otherwise None (also for an empty quote or one over MAX_QUOTE characters)."""
+    """`exact` when the normalized quote is inside the normalized passage, or its pieces around an ellipsis are, in
+    order; `fuzzy` when it scores partial_ratio of QUOTE_MIN or more against it; otherwise None (also for an empty
+    quote or one over MAX_QUOTE characters)."""
     q, p = normalize(quote), normalize(passage)
     if not q or len(quote) > MAX_QUOTE:
         return None
-    if q in p:
+    if q in p or _in_order(pieces(q), p):
         return "exact"
     if len(q) <= len(p) and fuzz.partial_ratio(q, p) >= QUOTE_MIN:  # never a short passage inside a long quote
         return "fuzzy"
     return None
 
 
+def pieces(quote: str) -> list[str]:
+    """A normalized quote's pieces around its ellipses: the quote itself when it has none, or when a piece is a single
+    word (too little to place)."""
+    parts = [x for x in _ELLIPSIS.split(quote) if x]
+    return parts if len(parts) > 1 and all(" " in x for x in parts) else [quote]
+
+
+def _in_order(parts: list[str], passage: str) -> bool:
+    if len(parts) < 2:
+        return False
+    at = 0
+    for x in parts:
+        at = passage.find(x, at)
+        if at < 0:
+            return False
+        at += len(x)
+    return True
+
+
 def _check(
     cited: list[_Citation], passages: list[SearchHit], parse: Callable[[], ParseResponse]
 ) -> tuple[list[AskCitation], list[str]]:
-    """Each citation with its match and cited blocks, and the confidence of every cited block. A passage number out
-    of range is unverified; an unverified citation cites no blocks."""
+    """Each citation with its match and cited blocks, and the confidence of every cited block. An unverified
+    citation cites no blocks."""
     blocks: dict[str, Block] | None = None
     out, confidences = [], []
     for c in cited:
-        hit = passages[c.passage - 1] if 1 <= c.passage <= len(passages) else None
-        kind = match(c.quote, hit.content) if hit is not None else None
+        n, kind = _find(c, passages)
         cites: list[Cite] = []
         if kind is not None:
             if blocks is None:
                 blocks = {b.id: b for chunk in parse().result.chunks for b in chunk.blocks}
-            cites = _locate(hit, normalize(c.quote), kind, blocks)
+            cites = _locate(passages[n - 1], normalize(c.quote), kind, blocks)
             confidences += [blocks[x.id].confidence if x.id in blocks else "low" for x in cites]
-        out.append(AskCitation(passage=c.passage, quote=c.quote, match=kind, blocks=cites))
+        out.append(AskCitation(passage=n, quote=c.quote, match=kind, blocks=cites))
     return out, confidences
+
+
+def _find(c: _Citation, passages: list[SearchHit]) -> tuple[int, Literal["exact", "fuzzy"] | None]:
+    """The passage a quote comes from, and its match: the cited one when the quote matches it. Otherwise (the model
+    sometimes cites the wrong number, or one out of range) the first other passage it matches exactly, then the first
+    it matches fuzzily; failing those, the cited number, unverified."""
+    if 1 <= c.passage <= len(passages) and (kind := match(c.quote, passages[c.passage - 1].content)):
+        return c.passage, kind
+    found = {n: match(c.quote, p.content) for n, p in enumerate(passages, 1) if n != c.passage}
+    for want in ("exact", "fuzzy"):
+        n = next((n for n, k in found.items() if k == want), None)
+        if n is not None:
+            return n, want
+    return c.passage, None
 
 
 def _locate(hit: SearchHit, quote: str, kind: str, blocks: dict[str, Block]) -> list[Cite]:
@@ -233,7 +270,7 @@ def _locate(hit: SearchHit, quote: str, kind: str, blocks: dict[str, Block]) -> 
         return hit.blocks
     texts = {c.id: normalize(block_markdown(blocks[c.id])) for c in hit.blocks if c.id in blocks}
     if kind == "exact":
-        holding = [c for c in hit.blocks if quote in texts.get(c.id, "")]
+        holding = [c for c in hit.blocks if any(x in texts.get(c.id, "") for x in pieces(quote))]
     else:
         scored = [(fuzz.partial_ratio(quote, texts[c.id]), c) for c in hit.blocks if texts.get(c.id)]
         holding = [max(scored, key=lambda s: s[0])[1]] if scored else []

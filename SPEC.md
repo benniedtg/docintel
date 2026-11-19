@@ -498,7 +498,7 @@ M2b resumes:
 - It first changes search in two places: keyword candidates (M2a search, step 2) and continued tables (M2a chunking,
   rule 6).
 
-Numbers marked provisional are fixed by measurement on the model server (`docs/m2c-plan.md`, Phase 9).
+The numbers below were fixed by measurement on the model server in Phase 9 (`docs/m2c-eval.md`, 2026-11-19).
 
 **Ask** (`POST /v1/documents/{id}/ask`, `{question}` of 1–1,000 characters) runs over the chunk set search uses, with
 the same checks and errors:
@@ -510,16 +510,17 @@ the same checks and errors:
 It's synchronous, doesn't stream, and stores nothing.
 
 1. **Context.**
-   - **Whole document:** every `chunk` entry, in order, when their `content` totals 16,000 characters or less
-     (provisional).
-   - **Otherwise, search:** the reranked hits for the question, in score order, up to 8,000 characters (provisional),
-     always including the top hit. A table-row hit whose row is in a chunk already taken is skipped.
+   - **Search:** the reranked hits for the question, in score order, up to 8,000 characters, always including the
+     top hit. A table-row hit whose row is in a chunk already taken is skipped.
+   - **Whole document:** off. Every `chunk` entry in order was the context for documents of up to 16,000 characters,
+     until Phase 9 found that search hits answered more questions right on both small fixtures. The eval still
+     offers it (`eval_ask.py --context document`).
    - Passages are chunk `content`, never `embed` text. The response's `context` says which (`document` or `search`).
 2. **Abstain early.** When the best reranker score is below a threshold, the status is `not_found` and the model isn't
-   called. The threshold is 0 (off) until measured.
+   called. The threshold is 0.02.
 3. **Prompt.** In order:
-   - a fixed instruction: answer only from the passages, quote exactly, use no outside knowledge, and say so when the
-     passages don't answer;
+   - a fixed instruction: answer only from the passages; quote exactly only the words that answer (one sentence or
+     one table row, never a whole table); use no outside knowledge; and say so when the passages don't answer;
    - the passages, each as `[n] (page p)` followed by its content;
    - the question.
 4. **Reply.** Qwen3.5-4B (the M2b model; thinking off, temperature 0), constrained to JSON with three fields in this
@@ -528,18 +529,22 @@ It's synchronous, doesn't stream, and stores nothing.
    - `citations`: a passage number and an exact quote each;
    - `answer`.
 
-   So the model quotes before it answers. The reply has at most 1,024 tokens, and only its first 3 citations count.
+   So the model quotes before it answers. The schema allows at most 3 citations and quotes of at most 400
+   characters (vLLM enforces both), and the reply has at most 1,024 tokens.
    It gives `502 answer_failed` when it's cut off (`finish_reason: length`), when the server refuses the prompt
    (HTTP 400), or when it's invalid.
 5. **Check.** Quote and passage are normalized first: tags, table pipes and emphasis removed; quote marks and dashes
    unified; casefolded; whitespace collapsed.
-   - **`exact`:** the quote is inside its passage.
-   - **`fuzzy`:** it scores `partial_ratio` (rapidfuzz) of at least 90 (provisional) against it.
-   - **Unverified:** neither of these, a passage number out of range, or a quote over 400 characters.
+   - **`exact`:** the quote is inside its passage, or its pieces around an ellipsis ("..." or "…"), each of two
+     words or more, are, in order.
+   - **`fuzzy`:** it scores `partial_ratio` (rapidfuzz) of at least 90 against it.
+   - **Another passage:** a quote that matches neither way (or cites a passage out of range) is checked against the
+     other passages, exact first, then fuzzy; the citation takes the number of the passage it matches.
+   - **Unverified:** no passage matches, or the quote is over 400 characters.
 6. **Locate.** A verified quote cites blocks:
    - a table-row passage cites the row's cells;
-   - a chunk passage cites its blocks whose text holds the quote (for a fuzzy match, the best-scoring one), or all its
-     blocks when none does.
+   - a chunk passage cites its blocks whose text holds the quote or one of its pieces (for a fuzzy match, the
+     best-scoring block), or all its blocks when none does.
 
    To find them, the route reads the latest final `result.json` once per question, as `GET /parse` does, for each
    block's text and `confidence`. It keeps and caches nothing, and search still reads no `result.json`.
@@ -593,7 +598,8 @@ judge.
 - Real documents are measured locally; their questions and content are never committed, and tools print numbers only.
 
 **Studio:**
-- **Ask tab,** next to Search:
+- **Explore tab** (search and ask in one tab, changed 2026-11-18): a toggle picks "Find passages" or "Ask a
+  question", sharing one box. Asking shows:
   - a question box, and the answer with numbered citations;
   - a status line ("Verified", "Not verified: check the quotes", "Not found in this document") and a "Low confidence"
     badge;
@@ -612,13 +618,13 @@ judge.
 | Search doesn't get worse | Full mode on the handbook, the ledger and the 200-page manual: recall@10 and MRR not lower than the baseline measured before M2c's changes |
 | Misses are attributed | The eval names a stage for every miss, on the handbook, the ledger and the manual, recorded in `docs/m2c-eval.md` |
 | Continued tables are searchable | Ledger: every continued row record has its column names, and the questions about pages 2–3 are found |
-| Answers are right | `eval_ask.py`: answer accuracy on the handbook, the ledger and the manual, against a target fixed by measurement |
+| Answers are right | `eval_ask.py`: answer accuracy of at least 0.85 on the handbook, the ledger and the manual |
 | Answers are grounded | Automated: no citation is `verified` unless its quote passes the check, and every verified citation's blocks exist in the parse result. Visual check: Studio highlights them |
-| Abstains | Unanswerable questions get `not_found`, and answerable ones rarely do; the rates are fixed by measurement |
+| Abstains | At least 0.85 of unanswerable questions get `not_found`, and at most 0.10 of answerable ones do, on each document |
 | Organization isolation | Automated: org B gets `404` asking about org A's document |
 | Failures are reported | Automated: VLM down or not configured → `503`; a cut-off reply → `502 answer_failed`; the index job retries table summaries, then fails with `model_server_unavailable`; search is unaffected |
 | Nothing kept | Automated: an ask adds no rows or files, and the logs hold no question text. The model server logs no requests (M2b's configuration check) |
-| Speed measured | Ask p50 and p95 for a 200-page document on the A5000; the §9 target is fixed |
+| Speed measured | Ask p50 and p95 for a 200-page document on the model server's GPU; the §9 target is fixed |
 | Table summaries keep search quality | With summaries on, recall@10 and MRR are not lower than without (moved from M2b) |
 
 ### M2b — Handwriting and VLM reading
@@ -922,8 +928,8 @@ it later means migrating every table and query.
   reads p95 < 200 ms. Peak worker memory must fit the VPS plan with Postgres and
   the API on the same host. M2a: search p95 under 1 s for a 200-page document,
   measured against the target model server. M2c: ask p95 under 10 s for a
-  200-page document on the A5000, provisional until measured
-  (`docs/m2c-plan.md`, Phase 9).
+  200-page document (7.4 s measured in Phase 9, on an RTX PRO 4000 Blackwell
+  through the SSH tunnel; `docs/m2c-eval.md`).
 - **Reliability:** jobs survive worker crashes (lease + retry), with a time budget
   that scales with page count; failures carry a readable error.
 - **Security:** TLS everywhere; encryption at rest (S3 SSE-KMS, encrypted RDS);
@@ -992,12 +998,12 @@ Resolved in rev 3.7 (2026-11-17): M2c approved in detail (§5), built before M2b
 - **Chunk sets:** the chunker version and the summary model join the identity, so a chunker change makes sets stale.
 - **Fusion:** RRF k is 10, not 60, so an entry first in one list reaches the reranker (measured after continued
   tables).
-- **Ask:** synchronous, stores nothing; whole-document or search context; quotes checked `exact` or `fuzzy`; blocks
+- **Ask:** synchronous, stores nothing; search context; quotes checked `exact` or `fuzzy`; blocks
   found from `result.json`, read once per question.
 - **Confidence and abstention:** `high` only when every citation is verified and every cited block is `high`; an
-  abstain threshold on the reranker score, off until measured.
+  abstain threshold of 0.02 on the best reranker score.
 - **Table summaries:** a retrieval setting, off by default until measured to help.
-- **Speed:** ask p95 under 10 s for 200 pages, provisional.
+- **Speed:** ask p95 under 10 s for 200 pages (7.4 s measured).
 
 1. **Product name**: `docintel` is the working name for the folder and package.
 2. **Tenancy and auth in M1**: org + API keys now (recommended). Studio user

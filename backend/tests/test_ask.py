@@ -61,11 +61,22 @@ def _chunk_ids(session, doc_id, kind="chunk"):
     ).all()
 
 
-def test_a_small_document_is_the_context_and_an_exact_quote_cites_its_block(
-    client, orgs, session, indexed, model_server
+def test_by_default_even_a_small_document_is_answered_from_reranked_hits(client, orgs, indexed, model_server):
+    key, _ = orgs
+    doc_id = indexed(key, "digital.pdf")
+    model_server.reply = quoting(VANS)
+
+    body = _ask(client, key, doc_id).json()
+
+    assert (body["context"], body["status"]) == ("search", "verified")
+
+
+def test_the_whole_document_as_context_and_an_exact_quote_cites_its_block(
+    client, orgs, session, indexed, model_server, monkeypatch
 ):
     key, _ = orgs
     doc_id = indexed(key, "digital.pdf")
+    monkeypatch.setattr(answer, "WHOLE_DOC_CHARS", 10**6)  # off by default since Phase 9; the eval still uses it
     model_server.reply = quoting(VANS, answer="All 412 metro vans.")
 
     r = _ask(client, key, doc_id)
@@ -173,15 +184,34 @@ def test_a_fuzzy_quote_cites_the_best_matching_block(client, orgs, indexed, mode
     assert [b["id"] for b in citation["blocks"]] == ["p1-b9"]
 
 
-def test_quotes_not_in_their_passage_or_out_of_range_are_unverified(client, orgs, indexed, model_server):
+def test_a_quote_in_no_passage_is_unverified(client, orgs, indexed, model_server):
     key, _ = orgs
     doc_id = indexed(key, "digital.pdf")
-    model_server.reply = lambda body: _reply(citations=[(1, "Every depot runs on solar power."), (99, VANS)])
+    model_server.reply = lambda body: _reply(citations=[(1, "Every depot runs on solar power."), (99, "Nor wind.")])
 
     body = _ask(client, key, doc_id).json()
 
     assert (body["status"], body["confidence"], body["answer"]) == ("unverified", "low", "Every one of them.")
     assert [(c["passage"], c["match"], c["blocks"]) for c in body["citations"]] == [(1, None, []), (99, None, [])]
+
+
+def test_a_quote_cited_with_the_wrong_passage_number_moves_to_its_passage(client, orgs, indexed, model_server):
+    key, _ = orgs
+    doc_id = indexed(key, "digital.pdf")
+
+    def reply(body):
+        passages = _passages(body)
+        other = next(n for n, t in passages.items() if VANS not in t)
+        return _reply(citations=[(other, VANS), (99, VANS)])
+
+    model_server.reply = reply
+
+    body = _ask(client, key, doc_id).json()
+
+    vans = next(n for n, p in enumerate(body["passages"], 1) if VANS in p["content"])
+    assert body["status"] == "verified"
+    assert [(c["passage"], c["match"]) for c in body["citations"]] == [(vans, "exact"), (vans, "exact")]
+    assert [[b["id"] for b in c["blocks"]] for c in body["citations"]] == [["p1-b9"], ["p1-b9"]]
 
 
 def test_an_answer_with_no_citation_is_unverified(client, orgs, indexed, model_server):
@@ -263,6 +293,8 @@ def test_the_request_is_constrained_json_from_passage_content(client, orgs, sess
     (request,) = _chats(model_server)
     assert request["structured_outputs"] == {"json": answer.ANSWER_SCHEMA}
     assert list(answer.ANSWER_SCHEMA["properties"]) == ["found", "citations", "answer"]
+    citations = answer.ANSWER_SCHEMA["properties"]["citations"]
+    assert (citations["maxItems"], citations["items"]["properties"]["quote"]["maxLength"]) == (3, 400)
     assert not any(k.startswith("guided_") for k in request)
     assert request["chat_template_kwargs"] == {"enable_thinking": False}
     assert (request["temperature"], request["max_tokens"]) == (0, answer.MAX_TOKENS)
@@ -334,6 +366,25 @@ def test_the_vlm_down_or_not_configured_is_503(client, orgs, indexed, model_serv
         assert error["message"].startswith("Answers are unavailable")
 
 
+def test_search_still_works_with_the_vlm_down_or_not_configured(client, orgs, indexed, model_server, monkeypatch):
+    key, _ = orgs
+    doc_id = indexed(key, "digital.pdf")
+
+    def vlm_down(request):
+        if request.url.host == "vlm.test":
+            raise httpx.ConnectError("down", request=request)
+        return model_server.handler(request)
+
+    monkeypatch.setattr(models, "transport", httpx.MockTransport(vlm_down))
+    down = (_ask(client, key, doc_id), test_search._search(client, key, doc_id, QUESTION))
+    monkeypatch.setattr(settings, "vlm_url", "")
+    missing = (_ask(client, key, doc_id), test_search._search(client, key, doc_id, QUESTION))
+
+    for asked, searched in (down, missing):
+        assert asked.status_code == 503
+        assert searched.status_code == 200 and searched.json()["hits"]
+
+
 def test_retrieval_off_and_not_indexed_are_409(client, orgs, session, model_server):
     key, _ = orgs
     off = upload(client, key, "digital.pdf").json()["document"]["id"]
@@ -375,6 +426,9 @@ def test_question_bounds(client, orgs, indexed):
         assert _ask(client, key, doc_id, question).status_code == 422
 
 
+CARGO = "Melbourne West opened in 2012. It runs the only cargo-bike fleet in the city."
+
+
 @pytest.mark.parametrize(
     ("quote", "passage", "expected"),
     [
@@ -382,6 +436,9 @@ def test_question_bounds(client, orgs, indexed):
         ("| DEP-GEE-01 | Geelong |", "| Code | Depot |\n| --- | --- |\n| DEP-GEE-01 | Geelong |", "exact"),
         ("**bold** words", "some bold words here", "exact"),
         ("route optimization", "rolled out route optimisation to vans", "fuzzy"),
+        ("Melbourne West ... runs the only cargo-bike fleet", CARGO, "exact"),
+        ("the only cargo-bike fleet … Melbourne West", CARGO, None),  # pieces out of order
+        ("Melbourne ... fleet", CARGO, None),  # a piece of one word
         ("a quote about something else entirely", "rolled out route optimisation to vans", None),
         ("", "anything", None),
         ("a much longer quote than its passage", "short", None),

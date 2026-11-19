@@ -323,3 +323,148 @@ Notes: in full mode one question is better and none worse. Fused mode alone has 
 3 fusion misses are only in the vector list, at ranks 40-42, with reranker scores of 0.004-0.019. RERANK 50 would
 reach them at 0.1-0.2 s more per search; that was left out. The haystack's 3 misses are in neither top 50
 (candidates), so no fusion change reaches them; Phase 9 counts those.
+
+## Phase 9: answers (2026-11-19)
+
+`tools/eval_ask.py` runs every golden question, answerable or not, through `answer.run` (the ask route's code) on a
+chunk set built as `eval_search.py` builds it. A right answer holds an acceptable `answer` string (each of them for
+`needs_all`), normalized as quotes are, with a status other than `not_found`; a failed reply (`502 answer_failed`)
+counts as wrong. All nine runs ran in one pod session: Qwen3.5-4B at its pinned revision (temperature 0, thinking
+off) on an RTX PRO 4000 Blackwell (Secure Cloud, $0.57/h, 48 min with the start), called from the Mac through the SSH
+tunnel; stored parse results; search timeout 30 s for the eval, as before.
+
+### Runs
+
+| Document | Context | Budget | Right | Accuracy | Grounded | Relevant quotes | Abstains | Wrong not_found | Failed | retrieval / context / generation / grounding | ask p50 | ask p95 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Handbook | document | — | 48 of 55 | 0.873 | 0.959 | 0.946 | 1.000 | 0.109 | 0 | 0 / 0 / 7 / 2 | 1.94 s | 3.64 s |
+| Handbook | search | 4,000 | 50 of 55 | 0.909 | 0.902 | 1.000 | 1.000 | 0.018 | 3 | 0 / 0 / 2 / 5 | 4.90 s | 7.03 s |
+| Handbook | search | 8,000 | 50 of 55 | 0.909 | 0.902 | 0.952 | 1.000 | 0.036 | 2 | 1 / 0 / 2 / 5 | 4.85 s | 7.48 s |
+| Handbook | search | 12,000 | 50 of 55 | 0.909 | 0.922 | 0.953 | 1.000 | 0.036 | 2 | 1 / 0 / 2 / 4 | 4.94 s | 6.92 s |
+| Ledger | document | — | 8 of 10 | 0.800 | 1.000 | 1.000 | 0.000 | 0.200 | 0 | 0 / 0 / 2 / 0 | 2.11 s | 3.02 s |
+| Ledger | search | 8,000 | 9 of 10 | 0.900 | 1.000 | 1.000 | 1.000 | 0.000 | 0 | 0 / 0 / 1 / 0 | 5.60 s | 6.85 s |
+| Haystack | search | 4,000 | 48 of 55 | 0.873 | 0.898 | 1.000 | 1.000 | 0.073 | 2 | 1 / 0 / 4 / 5 | 4.81 s | 6.83 s |
+| Haystack | search | 8,000 | 49 of 55 | 0.891 | 0.940 | 0.953 | 1.000 | 0.055 | 2 | 1 / 0 / 3 / 3 | 5.09 s | 7.39 s |
+| Haystack | search | 12,000 | 48 of 55 | 0.873 | 0.898 | 0.952 | 1.000 | 0.073 | 2 | 1 / 0 / 4 / 5 | 5.17 s | 8.42 s |
+
+"Grounded": answers whose citations all verify. "Relevant quotes": verified citations whose passage holds an `expect`
+string. "Abstains": `not_found` on the unanswerable questions (7, 1 and 7). The last four counts attribute each
+answerable question not answered right with verified citations; failed replies are counted apart. Ask times leave out
+failed replies, and model calls include the tunnel's round trips.
+
+### Calibration
+
+Tuned on the handbook, reported on the ledger and the haystack (the haystack shares the handbook's questions, so it
+shows how answers hold up in 200 pages; it isn't a holdout).
+
+| Constant | Was | Now | Why |
+|---|---|---|---|
+| `WHOLE_DOC_CHARS` | 16,000 | 0 (off) | Search context answered better on both small fixtures, question by question: handbook 48 → 50 right (2 gained, none lost), wrong `not_found` 6 → 2; ledger 8 → 9 (1 gained, none lost), and its unanswerable question abstains instead of getting a verified wrong answer. The user chose always search (2026-11-19). The plan's token rule would have given 13,000: prompt tokens = 0.254 × characters + 362 (443 replies), table text up to 0.47 tokens per character, so 16,000 characters of table text (about 7,900 tokens) could pass the 7,000-token budget |
+| `CONTEXT_CHARS` | 8,000 | 8,000 | Handbook: 4,000, 8,000 and 12,000 tie at 50 of 55, with no question gained or lost against 8,000; ask p95 7.0, 7.5 and 6.9 s. Haystack: 8,000 is best (49 against 48 and 48, one question lost at each other budget) |
+| `MIN_SCORE` | 0 | 0.02 | Handbook best reranker scores: unanswerable 0.0001–0.0071 and one 0.0288; answerable lowest 0.0012 (a retrieval miss, `not_found` anyway), then 0.0235–0.0251 across runs (the same question). The highest value keeping wrong `not_found` at 5% or less is 0.0235; 0.02 leaves room for that run-to-run spread. At 0.02: handbook 6 of 7 unanswerable skip the model, no answerable lost; haystack 6 of 7, one answerable lost that was already a retrieval miss (wrong `not_found` stays 0.055); ledger unchanged (every best score at least 0.90). In search context the model itself abstained on every unanswerable question, so the threshold saves the generation call (about 2.7 s), not an answer |
+| `QUOTE_MIN` | 90 | 90 | No quote in any run scored between 84 and 99, so no fuzzy match happened. The quotes that weren't exact were checked by hand: whole tables, exact but over 400 characters (score 100); a table's header row joined to one of its rows (73–83); a sentence from another passage than the one cited (37–55). None should pass for being close |
+| `vlm_timeout_s` | 30 s | 30 s | Decode 58.6 tokens/s (generation seconds = 0.0171 × reply tokens + 0.90, 443 replies): a 1,024-token reply takes about 18.4 s, 19.4 s with the largest fixed part seen (1.94 s) |
+
+With always search, the final numbers are the 8,000 search rows above (the threshold changes no right answer):
+
+| Document | Accuracy | Abstains | Wrong not_found | Grounded |
+|---|---|---|---|---|
+| Handbook (tuned) | 0.909 | 1.000 | 0.036 | 0.902 |
+| Ledger | 0.900 | 1.000 | 0.000 | 1.000 |
+| Haystack | 0.891 | 1.000 | 0.055 | 0.940 |
+
+Targets fixed from these (SPEC M2c Definition of Done): accuracy at least 0.85 on each document; at least 0.85 of
+unanswerable questions `not_found`, at most 0.10 of answerable ones. All three documents meet them.
+
+### Speed (D11)
+
+Haystack, 200 pages, 1,500 entries, 60 answered questions:
+
+| | p50 | p95 |
+|---|---|---|
+| search | 2.35 s | 3.04 s |
+| generation | 2.70 s | 5.23 s |
+| ask | 5.09 s | 7.39 s |
+
+The target is fixed at ask p95 under 10 s for a 200-page document; measured 7.39 s. The GPU is not SPEC §6's A5000,
+and search here is mostly tunnel round trips (its database share was 0.04 s in Phase 2). The two cut-off replies
+(below) took about 18 s each before failing. Prompts reached 3,141 tokens on the haystack and 3,593 on the ledger's
+table rows, well under the 7,000-token budget.
+
+### Retrieval misses on the haystack
+
+At every budget, one answerable question is lost to retrieval, at the `candidates` stage (vocabulary: "Which
+location handles confidential correspondence for the state?"); none at `rerank`, and none cut by the budget. Wrong
+answers come from generation (3: two vocabulary questions answered `not_found`, one multi-part answer missing a part),
+grounding (3) and cut-off replies (2). Query rewriting is not the next step.
+
+### Found, for later
+
+- **Cut-off replies:** two vocabulary questions ("Which depot handles sofas and fridges?", "Which branch stockpiles
+  supplies for tropical storms?") ran to 1,024 tokens in every search run and failed with `502 answer_failed`.
+  Candidate: `maxItems: 3` on `citations` and `maxLength: 400` on `quote` in the answer schema, after a smoke test
+  proves the server honours them (§0.7).
+- **Table quotes:** 3 to 5 per run, on exact, scoped and table questions: the model quotes a whole table (over 400
+  characters) or rebuilds a header row with one data row, and the citation fails. Candidate: ask for one sentence or
+  one table row, and accept a quote whose cells all lie in one row.
+- **Wrong passage number:** one handbook question per run quotes a sentence that is in another passage than the one
+  it cites. Candidate: look for an unverified quote in the other passages.
+- **Verified is not right:** in whole-document context the ledger's unanswerable question got an answer that quotes
+  a real, unrelated row; it verified. Search context abstains on it.
+
+## Answer fixes (2026-11-19)
+
+Three of Phase 9's findings, fixed in `retrieval/answer.py`:
+- **Instruction:** quote, exactly as written, only the words that answer: one sentence or one table row, never a
+  whole table.
+- **Schema limits:** `citations` takes at most 3 items (`maxItems`), and each `quote` at most 400 characters
+  (`maxLength`): the numbers the check already used. A smoke test on the pod first showed that vLLM 0.32 enforces
+  both, nested too: asked for eight items under `maxItems: 2`, the model gave 2; a forty-word sentence under
+  `maxLength: 20` stopped at 20 characters; ten paragraph-long quotes under 3 and 30 gave 3 of at most 30.
+- **Passage fallback:** a quote that doesn't match its cited passage (or cites one out of range) is looked for in the
+  other passages, exact first, then fuzzy; the citation takes the number of the passage it matches.
+- **Ellipsis:** the new instruction made the model shorten some quotes with "...". Such a quote is `exact` when its
+  pieces, each of two words or more, are in the passage in order; its blocks are those holding a piece.
+
+The raw replies of the old code (fixture text, kept outside the repo) showed the cause of the cut-off replies: on a
+question it would answer `found: false`, the model still filled `citations` with whole tables, passage labels
+included, until 1,024 tokens.
+
+All runs in one pod session (another GPU type than Phase 9's, $0.89/h, 40 min with the start), search context,
+8,000 budget, so each fix compares with Phase 9's code question by question. "Instruction only" has the new
+instruction, the passage fallback and the ellipsis rule, without the schema limits. The handbook "instruction +
+limits" run started before the ellipsis rule was added; its two shortened quotes are the same as in the
+instruction-only run and verify with the rule, which makes it 50 right and verified, grounded 1.000.
+
+| Document | Code | Right | Right and verified | Accuracy | Grounded | Abstains | Wrong not_found | Failed | generation p50 / p95 | reply tokens p50 / max |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Handbook | Phase 9 | 50 of 55 | 45 | 0.909 | 0.902 | 1.000 | 0.055 | 1 | 2.33 / 3.92 s | 100 / 251 |
+| Handbook | instruction only | 50 of 55 | 50 | 0.909 | 1.000 | 1.000 | 0.055 | 0 | 2.16 / 2.80 s | 84 / 158 |
+| Handbook | instruction + limits | 50 of 55 | 48 | 0.909 | 0.962 | 1.000 | 0.055 | 0 | 2.13 / 2.56 s | 84 / 158 |
+| Haystack | Phase 9 | 48 of 55 | 43 | 0.873 | 0.898 | 1.000 | 0.109 | 0 | 2.30 / 4.23 s | 101 / 442 |
+| Haystack | instruction only | 47 of 55 | 47 | 0.855 | 1.000 | 1.000 | 0.109 | 0 | 2.14 / 2.64 s | 83 / 158 |
+| Haystack | instruction + limits | 46 of 55 | 46 | 0.836 | 1.000 | 1.000 | 0.127 | 0 | 2.09 / 2.68 s | 83 / 158 |
+| Ledger | Phase 9 | 9 of 10 | 9 | 0.900 | 1.000 | 1.000 | 0.000 | 0 | 3.33 / 3.79 s | 175 / 193 |
+| Ledger | instruction only | 10 of 10 | 10 | 1.000 | 1.000 | 1.000 | 0.000 | 0 | 2.10 / 2.48 s | 80 / 104 |
+| Ledger | instruction + limits | 9 of 10 | 9 | 0.900 | 1.000 | 1.000 | 0.000 | 0 | 2.15 / 2.49 s | 80 / 104 |
+
+Question by question, Phase 9's code → instruction + limits, right and verified: handbook 6 gained, 1 lost (with the
+ellipsis rule; 3 lost without it); haystack 6 gained, 3 lost; ledger unchanged. What changed:
+- **Cut-off replies:** none (Phase 9's code: 1 on the handbook in this session, 2 in every search run before).
+  Replies are at most 158 tokens, against 251–442.
+- **Grounding misses:** 5 → 0 on the handbook and the haystack. Table rows are now quoted as rows; a few come back
+  with their cells joined by semicolons and verify as fuzzy (scores 91–95), the first fuzzy matches seen.
+- **Lost:** "How quickly must we respond to an unhappy customer?" and "How are hazardous parcels marked?" on the
+  haystack: under the new instruction the model answers `found: false` although the passage holds the answer (the
+  instruction-only run loses them too, so the instruction is the cause, not the limits). "diagram of the sorter at
+  the Perth hub", on both: the answer names the figure by its title, not "Figure 1", so the check counts it wrong.
+- **Between instruction only and instruction + limits** one answer differs for a real reason ("Which site sends
+  vessels out to the coral cays?", haystack: `not_found` with the limits). The ledger's other difference is the
+  check again ("do not include GST" against the expected "exclude"), and the handbook's is the ellipsis rule.
+- Haystack ask p50 / p95, same session: 4.68 / 6.81 s → 4.59 / 5.73 s.
+
+Shipped (user's choice, 2026-11-19): instruction + limits, since the limits make a runaway reply impossible. Against
+the Definition of Done targets: accuracy is 0.909 on the handbook, 0.900 on the ledger and 0.836 on the haystack, one
+question under 0.85 (Phase 9's code scored 0.873 there in this session, 0.891 in Phase 9's); abstention 1.000 on
+all three; wrong `not_found` at most 0.127 on the haystack, over the 0.10 target. Still open: the two answers the
+new instruction turns into `not_found`.

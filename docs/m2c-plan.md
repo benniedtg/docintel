@@ -639,6 +639,10 @@ does worse with them on. The default stays off unless Phase 9 shows a gain (D7).
 
 ## Phase 9: measurement and calibration on the model server
 
+**Done 2026-11-19, without step 3** (table summaries wait for Phase 7, which the user paused). Results and the
+calibrated values are in `docs/m2c-eval.md`. The user chose search context for every document
+(`WHOLE_DOC_CHARS = 0`): it answered more questions right than the whole document on both small fixtures.
+
 **When:** after Phases 3, 4, 6 and 7.
 
 **What to do:**
