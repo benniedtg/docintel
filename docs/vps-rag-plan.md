@@ -1,7 +1,8 @@
 # VPS plan: the RAG pipeline on the host
 
 Status: approved 2026-11-19 (V1–V7 as recommended). Phase 0's code is done the same day; committing and merging
-it is the user's step. Phase 1 is next.
+it is the user's step. Phase 1 passed on the Mac the same day, with one fix to Phase 0 (below), and the host was prepared (Phase 2).
+Phase 3 is next.
 
 The VPS (`docs/deploy.md`: Contabo Cloud VPS 6, 6 vCPU, 12 GB) runs the M1 stack: Postgres, API, worker, janitor and
 Studio in Docker Compose, measured on 2026-11-11. This plan puts M2a and M2c on it: indexing, hybrid search, the
@@ -92,6 +93,26 @@ local `.env` and `./secrets/`, and the pod name `docintel-models-docker` (no oth
 **Verification:** both fixtures indexed, a verified answer with its block highlighted, `GET /v1/model-server` went
 `starting` → `ready` → `down`, and no pod is left. Screenshots of fixtures only.
 
+**Result (2026-11-19, Docker Desktop 29.9.1, linux/aarch64, 8 GB for the VM):** passed.
+- Built: backend 2.5 GB (the aarch64 torch wheel installed; the build's bench parse passed), web 285 MB. The
+  `models` container (uid 10001) reads the bind-mounted key: Docker Desktop maps the owner.
+- **Found, fixed:** the supervisor copies `scripts/model_server.sh` to the pod on every start
+  (`model_supervisor.py:27`, resolved to `/scripts/model_server.sh` in the image), and the image has no `scripts/`.
+  Every tick failed at `booting` with `FileNotFoundError`. `compose.yaml` now mounts the script read-only into
+  `models`; `scripts/push_host.sh` already copies `scripts/` to the host.
+- Model server: `starting` (`creating_pod`, `booting`, `starting_models`, `checking`) → `ready` in 7 min 40 s →
+  `down` 1 s after `docker compose stop models` (the stop took 6 s); `find_pods()` 0 for all three names.
+- Explore: handbook search "return a parcel" ranked the return-policy chunk first (0.93), and the question gave a
+  verified answer with an exact quote and its page 1 block highlighted. Ledger search "NW-214 clutch" ranked the
+  page 2 table row first (0.99), and the question gave a verified answer with only that row highlighted.
+- The first attempt failed on the Mac's disk, not the stack: free space dropped from 12 GB to 0 in two minutes
+  during the first parse (macOS background downloads and 6 GB of swap besides Docker's disk), Docker's disk went
+  read-only, and the database container died. Its jobs came back as a `timeout` parse and an index job that failed
+  on a result written while the disk was full; re-parsing both fixed them. Keep 20 GB free for a rehearsal.
+- The ledger's index job logged "lost its lease" 2 s after it started, yet it succeeded and its rows were
+  searchable. Likely the heartbeat's renewal ran after `indexing.process` had finished the job and before
+  `Heartbeat.__exit__` stopped it (`worker.py:38-56`). Not investigated further.
+
 ## Phase 2: prepare the host
 
 **What to do (the user runs the console steps; the rest over `ssh docintel-vps`):**
@@ -109,6 +130,21 @@ local `.env` and `./secrets/`, and the pod name `docintel-models-docker` (no oth
    `chmod 600 .env`.
 6. **Check the state:** `docker compose ps`, and counts only (no names): documents, those with retrieval on, and
    jobs queued or running. Deploy when no job is running, or accept that the worker finishes its job first.
+
+**Result (2026-11-19):** done.
+- Snapshot `Docintel-v1` (Contabo, 11:54; auto-deleted 2026-12-19). Dump `/root/backup-2026-11-19.sql.gz` (mode
+  600, 9 tables); `docintel-backend:m1` and `docintel-web:m1` tagged.
+- `secrets/runpod_ed25519` made on the host (comment `docintel-vps-pods`, its `.pub` added to RunPod) and the
+  known-hosts line copied, both uid 10001, mode 600.
+- `.env` was mode 644, now 600, backed up to `/root/env-before-phase2`; it gained the model API key, the volume, the
+  image, `DOCINTEL_RUNPOD_POD_NAME=docintel-models-vps`, and the host's own RunPod key (the user typed it on the
+  host; scope: REST API read/write). The key lists pods (HTTP 200).
+- State: five M1 services up; 23 GB of 193 GB disk used (171 GB free); 5 of 11 GB RAM used. 5 documents, none
+  with retrieval on, no job queued or running. The database already has the chunk tables, so the reindex finds
+  nothing to do.
+- The account also holds two pods from M2a, `EXITED`, named `docintel-models-m2a` and
+  `docintel-models-m2a-migration` (2026-11-03/04). No supervisor touches other names; they are the user's to keep or
+  delete.
 
 ## Phase 3: deploy
 

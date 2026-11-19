@@ -80,6 +80,8 @@ services:
     volumes:
       - ./secrets/runpod_ed25519:/run/docintel/runpod_ed25519:ro
       - ./secrets/pod_known_hosts:/run/docintel/pod_known_hosts:ro
+      # The supervisor copies this script to the pod on every start (model_supervisor.py SCRIPT); the image has no scripts/.
+      - ./scripts/model_server.sh:/scripts/model_server.sh:ro
     stop_grace_period: 2m # a stop deletes the pod first
 
   web:
