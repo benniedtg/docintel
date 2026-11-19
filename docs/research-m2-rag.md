@@ -475,7 +475,7 @@ it is still isolated characters.
 
 ## Sources
 
-1. Chunking methods (reference vendor docs): https://docs.reducto.ai/configs/parse/chunking-methods
+1. Chunking methods (reference vendor docs; the link is kept outside the repo)
 2. Anthropic, Introducing Contextual Retrieval: https://www.anthropic.com/news/contextual-retrieval
 3. ColQwen2 model cards: https://huggingface.co/vidore/colqwen2-v1.0-merged ·
    https://huggingface.co/yydxlv/colqwen2-7b-v1.0 · overview https://dev.co/ai/rag/colpali

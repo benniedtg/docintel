@@ -309,7 +309,7 @@ Each decision has a recommendation. The user approves, amends or rejects each. N
 - The user's approval is recorded in the rev line.
 
 **Anti-pattern guards:**
-- Don't add Reducto references.
+- Don't name the reference vendor.
 - Don't promise numbers before they're measured: thresholds are "fixed after the first measurement".
 
 ## Phase 2: golden-set sources and kit (can run while Phases 3–8 are built)
@@ -737,7 +737,7 @@ Pod time, at $0.27/h, roughly $2 in all:
 
 - No git: no commits or git commands.
 - Docker deploy is paused.
-- No "Reducto" anywhere.
+- The reference vendor is never named, anywhere.
 - Open-weight models only. No hosted model sees document content.
 - Pods are Secure Cloud only. They're created, fetched and deleted by script, never left waiting on a question.
 - Real documents and handwriting stay outside the repo. Tools print numbers only.
