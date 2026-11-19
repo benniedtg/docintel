@@ -1,20 +1,29 @@
-# docintel on one host (SPEC §6): Postgres, API, worker, janitor and Studio. Steps: docs/deploy.md.
-# Ports bind to 127.0.0.1 only. Studio has no login yet (SPEC §11.2), so reach it over an SSH tunnel; a public
-# reverse proxy (Caddy) comes with a domain and Studio login.
+# docintel on one host (SPEC §6): Postgres, API, worker, janitor, the model supervisor and Studio. Steps:
+# docs/deploy.md. Ports bind to 127.0.0.1 only. Studio has no login yet (SPEC §11.2), so reach it over an SSH tunnel;
+# a public reverse proxy (Caddy) comes with a domain and Studio login.
 name: docintel
+
+x-backend-env: &backend-env
+  DOCINTEL_DATABASE_URL: postgresql+psycopg://docintel:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/docintel
+  DOCINTEL_WORKER_THREADS: ${DOCINTEL_WORKER_THREADS:-4}
+  DOCINTEL_PER_PAGE_BUDGET_S: ${DOCINTEL_PER_PAGE_BUDGET_S:-5}
+  DOCINTEL_BACKUP_RETENTION: ${DOCINTEL_BACKUP_RETENTION:-unknown}
+  DOCINTEL_PUBLIC_API_URL: ${DOCINTEL_PUBLIC_API_URL:-http://localhost:8000}
+  DOCINTEL_STUDIO_URL: ${DOCINTEL_STUDIO_URL:-http://localhost:3000}
+  # Retrieval and answers (docs/model-server.md §5): the model server through the models service's tunnel, on the
+  # compose network only. Managed mode without the RunPod key: only the models service holds that.
+  DOCINTEL_EMBEDDING_URL: http://models:8001
+  DOCINTEL_RERANKER_URL: http://models:8002
+  DOCINTEL_VLM_URL: http://models:8003
+  DOCINTEL_MODEL_API_KEY: ${DOCINTEL_MODEL_API_KEY:?set DOCINTEL_MODEL_API_KEY in .env}
+  DOCINTEL_MODELS_MANAGED: "true"
 
 x-backend: &backend
   build: ./backend
   image: docintel-backend
   init: true # reaps the worker's converter subprocesses
   restart: unless-stopped
-  environment:
-    DOCINTEL_DATABASE_URL: postgresql+psycopg://docintel:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/docintel
-    DOCINTEL_WORKER_THREADS: ${DOCINTEL_WORKER_THREADS:-4}
-    DOCINTEL_PER_PAGE_BUDGET_S: ${DOCINTEL_PER_PAGE_BUDGET_S:-5}
-    DOCINTEL_BACKUP_RETENTION: ${DOCINTEL_BACKUP_RETENTION:-unknown}
-    DOCINTEL_PUBLIC_API_URL: ${DOCINTEL_PUBLIC_API_URL:-http://localhost:8000}
-    DOCINTEL_STUDIO_URL: ${DOCINTEL_STUDIO_URL:-http://localhost:3000}
+  environment: *backend-env
   volumes:
     - storage:/data/storage
     - ledger:/data/ledger # apart from storage and the database, as config.py's deletion_ledger requires
@@ -51,6 +60,27 @@ services:
   janitor:
     <<: *backend
     command: ["docintel", "janitor"]
+
+  # Creates the model pod on RunPod when indexing, search or ask needs it, holds the tunnel to it, and deletes it
+  # after 5 idle minutes or when stopped (docs/model-server.md §5). The SSH key and the pinned host key line are
+  # in ./secrets/, owned by uid 10001 (the image's user) with mode 600.
+  models:
+    <<: *backend
+    command: ["docintel", "models-supervisor"]
+    environment:
+      <<: *backend-env
+      DOCINTEL_RUNPOD_API_KEY: ${DOCINTEL_RUNPOD_API_KEY:?set DOCINTEL_RUNPOD_API_KEY in .env}
+      DOCINTEL_RUNPOD_NETWORK_VOLUME_ID: ${DOCINTEL_RUNPOD_NETWORK_VOLUME_ID:?set DOCINTEL_RUNPOD_NETWORK_VOLUME_ID in .env}
+      DOCINTEL_RUNPOD_IMAGE: ${DOCINTEL_RUNPOD_IMAGE:?set DOCINTEL_RUNPOD_IMAGE in .env}
+      # Each machine on the RunPod account needs its own: a supervisor deletes every pod of its name when it starts.
+      DOCINTEL_RUNPOD_POD_NAME: ${DOCINTEL_RUNPOD_POD_NAME:-docintel-models-vps}
+      DOCINTEL_TUNNEL_BIND: 0.0.0.0 # the API and worker reach the tunnel over the compose network; no port published
+      DOCINTEL_POD_SSH_KEY: /run/docintel/runpod_ed25519
+      DOCINTEL_POD_KNOWN_HOSTS: /run/docintel/pod_known_hosts
+    volumes:
+      - ./secrets/runpod_ed25519:/run/docintel/runpod_ed25519:ro
+      - ./secrets/pod_known_hosts:/run/docintel/pod_known_hosts:ro
+    stop_grace_period: 2m # a stop deletes the pod first
 
   web:
     build: ./web

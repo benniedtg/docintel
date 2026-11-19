@@ -79,6 +79,15 @@ class Settings(BaseSettings):
     pod_known_hosts: Path = Path.home() / ".config" / "docintel" / "pod_known_hosts"
     pod_idle_s: float = 300
     pod_heartbeat_s: float = 60
+    # The managed pod's name: a supervisor finds, deletes and counts only pods of its own name, so give each machine
+    # that runs one on the same RunPod account its own (the VPS: docintel-models-vps).
+    runpod_pod_name: str = "docintel-models"
+    # Where the supervisor's tunnel listens: 127.0.0.1 when the API and worker run on the same machine; 0.0.0.0 when
+    # the supervisor has a container of its own and they reach it over the compose network (never published).
+    tunnel_bind: str = "127.0.0.1"
+    # Managed mode without the RunPod key: the API and worker only need to know that a supervisor starts the server,
+    # so on the VPS only the supervisor's container holds the key that can create pods.
+    models_managed: bool = False
 
     # Inference: "auto" picks MPS/CUDA when present; production VPS workers run "cpu".
     device: str = "auto"

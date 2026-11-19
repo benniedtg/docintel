@@ -170,8 +170,9 @@ the network volume bills between uses. Steps 1 to 4 are then needed once, to pre
      (`["NVIDIA RTX A5000", …]`, as JSON). All have 24 GB or more; the RTX A4500 (20 GB) left the list with the VLM;
    - `DOCINTEL_POD_SSH_KEY`: `~/.ssh/runpod_ed25519`;
    - `DOCINTEL_POD_IDLE_S`: `300`.
-4. **Delete the step 1 pod** in the console. Managed pods are named `docintel-models`; the supervisor deletes any
-   left under that name when it starts, and never touches other pods.
+4. **Delete the step 1 pod** in the console. Managed pods are named `docintel-models` (`DOCINTEL_RUNPOD_POD_NAME`;
+   the VPS uses `docintel-models-vps`); the supervisor deletes any left under its name when it starts, and never
+   touches other pods. Each machine that runs a supervisor on the same account needs its own name.
 
 ### Each session
 

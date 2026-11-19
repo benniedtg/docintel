@@ -19,6 +19,19 @@ def _claim(session):
     return jobs.claim(session, settings.lease_s, settings.max_attempts)
 
 
+def test_the_managed_flag_alone_makes_index_jobs_wait_for_the_server(session, org, monkeypatch):
+    monkeypatch.setattr(settings, "models_managed", True)  # no RunPod key: only the supervisor's container has it
+    assert model_server.managed()
+    doc = add_document(session, org[0])
+    jobs.enqueue(session, org[0], doc.id, kind="index")
+    session.commit()
+
+    _set_state(session, "down")
+    assert _claim(session) is None
+    _set_state(session, "ready")
+    assert _claim(session).kind == "index"
+
+
 def test_managed_index_jobs_wait_unspent_until_the_server_is_ready(session, org, monkeypatch):
     monkeypatch.setattr(settings, "runpod_api_key", "rp-key")
     doc = add_document(session, org[0])

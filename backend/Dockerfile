@@ -16,8 +16,9 @@ ENV PYTHONUNBUFFERED=1 \
 
 # Tesseract only detects page orientation (OSD); OCR itself is RapidOCR, whose models ship in its wheel (SPEC §4).
 # procps provides `ps`, which docintel.procs uses to identify converter processes by pid and start time.
+# openssh-client: the models-supervisor reaches the model pod and runs its tunnel over ssh (docs/model-server.md §5).
 RUN apt-get update \
- && apt-get install -y --no-install-recommends tesseract-ocr procps \
+ && apt-get install -y --no-install-recommends tesseract-ocr procps openssh-client \
  && rm -rf /var/lib/apt/lists/* \
  && useradd --system --uid 10001 --create-home app \
  && mkdir -p /opt/hf /data/storage /data/ledger /data/writer-locks \

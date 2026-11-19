@@ -8,7 +8,6 @@ import httpx
 from docintel.config import settings
 
 API = "https://api.runpod.io/v2"  # v1 (rest.runpod.io) was retired on 2026-11-15
-POD_NAME = "docintel-models"
 HOST_KEY = "/workspace/docintel-models/ssh/ssh_host_ed25519_key"  # scripts/model_server.sh hostkey writes it
 
 transport: httpx.BaseTransport | None = None  # tests swap in an httpx.MockTransport
@@ -42,7 +41,7 @@ def create_body(gpu: str) -> dict:
     )
     cuda = {"allowedCudaVersions": settings.runpod_cuda_versions} if settings.runpod_cuda_versions else {}
     return {
-        "name": POD_NAME,
+        "name": settings.runpod_pod_name,
         "cloud": "SECURE",
         "gpu": {"id": gpu, "count": 1, **cuda},
         "dataCenterIds": [settings.runpod_data_center],
@@ -82,7 +81,7 @@ def find_pods() -> list[Pod]:
     pods, params = [], {}
     while True:
         body = _request("GET", "/pods", params=params).json()
-        pods += [_pod(p) for p in body["pods"] if p.get("name") == POD_NAME]
+        pods += [_pod(p) for p in body["pods"] if p.get("name") == settings.runpod_pod_name]
         if not body["pagination"]["nextCursor"]:
             return pods
         params = {"cursor": body["pagination"]["nextCursor"]}

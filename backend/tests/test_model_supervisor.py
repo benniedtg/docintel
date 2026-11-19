@@ -367,3 +367,18 @@ def test_the_tunnel_forwards_each_configured_model(monkeypatch, vlm_url, forward
 
     (args,) = started
     assert [args[i + 1] for i, a in enumerate(args) if a == "-L"] == forwards
+
+
+def test_in_its_own_container_the_tunnel_listens_on_the_compose_network(monkeypatch):
+    monkeypatch.setattr(settings, "tunnel_bind", "0.0.0.0")
+    for name, port in (("embedding_url", 8001), ("reranker_url", 8002), ("vlm_url", 8003)):
+        monkeypatch.setattr(settings, name, f"http://models:{port}")
+    started = []
+    monkeypatch.setattr(model_supervisor.subprocess, "Popen", lambda args, **kwargs: started.append(args))
+
+    model_supervisor.Ssh("pod.example", 22).tunnel()
+
+    (args,) = started
+    assert [args[i + 1] for i, a in enumerate(args) if a == "-L"] == [
+        "0.0.0.0:8001:127.0.0.1:18001", "0.0.0.0:8002:127.0.0.1:18002", "0.0.0.0:8003:127.0.0.1:18003",
+    ]

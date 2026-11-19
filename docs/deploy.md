@@ -1,6 +1,7 @@
 # Deploying on one VPS (Docker Compose)
 
-The stack in `compose.yaml`: Postgres (pgvector), API, worker, janitor and Studio, each in its own container.
+The stack in `compose.yaml`: Postgres (pgvector), API, worker, janitor, the model supervisor (`models`) and Studio,
+each in its own container.
 Every port binds to 127.0.0.1: Studio has no login yet (SPEC §11.2), so it is reached over an SSH tunnel.
 A public reverse proxy (Caddy, TLS) is added once there is a domain and Studio login.
 
@@ -53,7 +54,8 @@ scripts/push_host.sh docintel-vps
 ## 5. Configure and start (on the host, in ~/docintel)
 
 ```bash
-cp .env.example .env    # set POSTGRES_PASSWORD (openssl rand -hex 24), DOCINTEL_WORKER_THREADS=6, DOCINTEL_PER_PAGE_BUDGET_S=12
+cp .env.example .env    # set POSTGRES_PASSWORD (openssl rand -hex 24), DOCINTEL_WORKER_THREADS=6, DOCINTEL_PER_PAGE_BUDGET_S=12,
+                        # and the model settings (section 8 first)
 docker compose build    # first build ~10-15 min: torch, Docling, model download, a test parse
 docker compose up -d db api
 docker compose run --rm api docintel create-org Studio   # prints the key once
@@ -83,6 +85,35 @@ ssh -N -L 3000:127.0.0.1:3000 docintel-vps
 ```
 
 Then open http://localhost:3000.
+
+## 8. Retrieval and answers
+
+Indexing, search and ask need the model server, which the `models` service starts on RunPod when there is demand
+and deletes after 5 idle minutes (`docs/model-server.md` §5; the volume and the pinned host key are prepared there
+once). On this host it needs, besides `.env`'s model settings:
+
+1. **Its own pod SSH key.** On the host:
+
+   ```bash
+   mkdir -p ~/docintel/secrets && ssh-keygen -t ed25519 -N '' -C docintel-vps -f ~/docintel/secrets/runpod_ed25519
+   ```
+
+   Add the `.pub` line to the RunPod account (Settings → SSH Public Keys): new pods accept it from then on.
+2. **The pinned host key line**, from this Mac's `~/.config/docintel/pod_known_hosts`, in
+   `~/docintel/secrets/pod_known_hosts`.
+3. **Ownership:** the image's user is uid 10001, and ssh refuses a key others can read:
+
+   ```bash
+   chown 10001:10001 ~/docintel/secrets/* && chmod 600 ~/docintel/secrets/*
+   ```
+4. **`.env`:** `DOCINTEL_MODEL_API_KEY` (the same as this Mac's), a RunPod key made for this host,
+   `DOCINTEL_RUNPOD_NETWORK_VOLUME_ID`, `DOCINTEL_RUNPOD_IMAGE`, and `DOCINTEL_RUNPOD_POD_NAME=docintel-models-vps`.
+   Each machine on the account needs its own pod name: a supervisor deletes every pod of its name when it starts.
+
+Then `docker compose up -d`, and `docker compose logs models` shows the supervisor waiting in `down`. Documents
+parsed before retrieval came get their index with `docker compose run --rm api docintel reindex` (those with
+retrieval on); the first job starts the pod. Only the `models` service holds the RunPod key; the model ports are on
+the compose network only, never published. `docker compose stop models` deletes a running pod.
 
 ## Updating
 

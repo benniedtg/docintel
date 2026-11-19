@@ -62,12 +62,12 @@ class Ssh:
         return proc
 
     def tunnel(self) -> subprocess.Popen:
-        """The model URLs' local ports, forwarded to the models on the pod: embedding and reranker, and the VLM when
-        vlm_url is set."""
+        """The model URLs' ports, listening on tunnel_bind and forwarded to the models on the pod: embedding and
+        reranker, and the VLM when vlm_url is set."""
         urls = [settings.embedding_url, settings.reranker_url, *([settings.vlm_url] if settings.vlm_url else [])]
         forwards = []
         for url, pod_port in zip(urls, POD_PORTS[: len(urls)], strict=True):
-            forwards += ["-L", f"127.0.0.1:{urlsplit(url).port}:127.0.0.1:{pod_port}"]
+            forwards += ["-L", f"{settings.tunnel_bind}:{urlsplit(url).port}:127.0.0.1:{pod_port}"]
         return subprocess.Popen(
             ["ssh", "-N", "-o", "ExitOnForwardFailure=yes", *forwards, *self.target],
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,

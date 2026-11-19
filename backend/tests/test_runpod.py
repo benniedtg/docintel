@@ -29,7 +29,7 @@ def api(monkeypatch):
     return fake
 
 
-POD = {"id": "pod1", "name": runpod.POD_NAME, "status": "RUNNING", "cost": 0.4,
+POD = {"id": "pod1", "name": "docintel-models", "status": "RUNNING", "cost": 0.4,
        "ssh": {"proxy": None, "direct": {"host": "194.68.245.209", "port": 22008, "username": "root", "command": ""}}}
 PAGE_END = {"nextCursor": None, "hasNextPage": False}
 
@@ -88,6 +88,17 @@ def test_find_lists_the_managed_pods_by_name_over_every_page(api, monkeypatch):
     monkeypatch.setattr(runpod, "transport", httpx.MockTransport(api.handler))
     assert [p.id for p in runpod.find_pods()] == ["pod1"]
     assert [r.url.params.get("cursor") for r in api.requests] == [None, "c2"]
+
+
+def test_each_machine_creates_and_finds_only_pods_of_its_own_name(api, monkeypatch):
+    monkeypatch.setattr(settings, "runpod_pod_name", "docintel-models-vps")
+    api.responses[("POST", "/v2/pods")] = httpx.Response(201, json={**POD, "name": "docintel-models-vps"})
+    runpod.create_pod()
+    assert json.loads(api.requests[0].content)["name"] == "docintel-models-vps"
+
+    mine = {**POD, "id": "vps", "name": "docintel-models-vps"}
+    api.responses[("GET", "/v2/pods")] = httpx.Response(200, json={"pods": [POD, mine], "pagination": PAGE_END})
+    assert [p.id for p in runpod.find_pods()] == ["vps"]  # the Mac's docintel-models pod is not this one's
 
 
 def test_deleting_a_pod_that_is_gone_is_done(api):

@@ -14,7 +14,7 @@ FIRST_START_S = 1080.0  # ETA before any start was measured: 18 minutes on a net
 
 
 def managed() -> bool:
-    return bool(settings.runpod_api_key)
+    return bool(settings.runpod_api_key) or settings.models_managed
 
 
 def get(session: Session) -> ModelServer:
