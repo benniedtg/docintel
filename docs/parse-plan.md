@@ -11,6 +11,8 @@ Draft, 2026-11-20; order agreed 2026-11-21. It builds on the measurements in doc
   RunPod.
 - **Warm capacity:** scale to zero. A container stays up 10 minutes after its last job (`scaledown_window`), then
   stops; at most 4 run at once.
+- **GPU types** (2026-11-22): an A10, or an L40S when no A10 is free, in Modal's order of preference. No L4: a call
+  got no L4 within 10 minutes, and a later test waited longer still. Both have 24 GB or more for four processes.
 - **OCR:** on the GPU in the GPU container: the same PP-OCRv6 small models on RapidOCR's PyTorch engine, the best
   character picked on the GPU (5.6, `docintel/parse/ocr_gpu.py`). ONNX Runtime on the CPU stays for the VPS and
   any machine without a GPU. Changed 2026-11-21, after scans took 336 s with OCR on the CPU.
@@ -225,6 +227,40 @@ Mac, `DOCINTEL_PARSE_SERVICE=docintel-parse`; seconds from claim to the job's en
   mid-message to the parser left its container's connection unusable, so the next document hung until Modal's
   30-minute timeout. Canceling now ends the container too, and a container whose call is interrupted exits.
 
+**GPU types (2026-11-22).** `gpu=["L4", "A10", "L40S"]`, then six cold starts in a row, each after stopping the
+container, from 19:44 to 19:49 Sydney time:
+
+| | GPU | Waiting | Start-up | Call |
+|---|---|---|---|---|
+| 6 cold starts | A10 every time | 2.6–4.2 s | 29.7–31.6 s | 38–44 s |
+| before, L4 only | L4 | 39–196 s, once over 600 s | 38.6–52.4 s | 52–254 s |
+
+- Modal gave an A10 at once every time, so L4s were short then; the wait for a GPU went from minutes to seconds.
+  Start-up is shorter on the A10 too.
+- Warm on the A10: the digital 10-K parsed in 32.6 s (35.9 s on an L4), 40.6 s per call; the image-only one in
+  105.5 s (preparation 48.3 s), 123 s per call.
+- **The GPU type changes results slightly:** the image-only 10-K gave 80 tables and 2,637 cells on the A10
+  against 79 and 2,605 on the L4; the digital one 2,696 cells against 2,697. Parity (step 5) has to cover each
+  type in the list. Each job's stats record which GPU it got (`parse_service.gpu`).
+- Cost: an A10 container (GPU, 8 cores, 32 GiB) is about $1.74/h against $1.44/h for an L4; a 10-K is under a
+  minute of that, plus the 10 idle minutes after a job.
+
+**A10 against L40S, each pinned** (`modal_bench.py --gpu`, 2026-11-22). An L4 was asked for too; none came in the
+time the other two took, and the run was stopped.
+
+| Document | A10 call (parsing) | L40S call (parsing) | Word F1, A10 vs L40S | Identical tables |
+|---|---|---|---|---|
+| cold start, `tables.pdf` | 43.3 (wait 3.8, start-up 31.6) | 38.7 (wait 3.4, start-up 28.1) | 1.0 | 5/5 |
+| public 10-K, digital | 44.7 (32.1) | 34.2 (24.4) | 0.9999 | 75/78 |
+| the same as page images | 124.9 (103.3) | 89.3 (70.9) | 0.9995 | 77/80 |
+| `manual.pdf`, 200 pages | 43.1 (30.0) | 34.4 (22.9) | 1.0 | 93/93 |
+| `handbook`, `scanned`, `rotated_tables`, `mixed` | 7.7–10.4 | 7.6–9.4 | 1.0 | all |
+
+- The L40S parses about 30% faster, for about 1.5x the container's price per hour ($2.60 against $1.74). Default
+  stays the A10 (decided 2026-11-22); the L40S is the fallback.
+- The generated documents come out identical on both. The 10-K differs in a few tables (3 of 78 digital; 80
+  tables against 79 on page images, one table more on the A10) and, on page images, in some heading levels.
+
 - **Chunking changes heading levels.** Docling ranks headings per conversion, by their numbering and font styles,
   and a 16-page chunk sees only its own: the 10-K's headings come out {1: 461, 2: 5} in chunks against
   {1: 431, 2: 2, 3: 33} in one conversion. **Fixed (2026-11-22):** the adapter ranks the levels again over the
@@ -233,29 +269,46 @@ Mac, `DOCINTEL_PARSE_SERVICE=docintel-parse`; seconds from claim to the job's en
   the 10-K in chunks now comes out {1: 431, 2: 2, 3: 33}, as in one conversion. Docling's
   third signal, font style, never runs in either: the pipeline drops the parsed pages it reads before ranking.
 
-## Phase 3: routing and start-up
+## Phase 3: start-up and GPU waits
 
-1. **Route by predicted time:**
-   - the CPU path's time from eta.py;
-   - the GPU path's time: recent waits for a GPU, start-up, transfer, then the GPU's rates (from jobs' stats);
-   - the faster one wins; small documents stay local while no GPU is running.
-2. **Start-up** (5.6), all measured with one process per container:
+**No routing** (2026-11-22). Every document goes to the GPU, whatever its size (agreed 2026-11-21); the CPU's
+predicted time is not weighed against it. The CPU parses only when no GPU comes within `DOCINTEL_REMOTE_WAIT_S`
+or the service fails.
 
-   | | Ready after the call, best case |
-   |---|---|
-   | No snapshot | 31 s |
-   | CPU snapshot | 19 s |
-   | GPU snapshot | 12 s |
+1. **Waiting for a GPU: fixed** (2026-11-22). With the GPU list (an A10, then an L40S) a GPU came in 2.6–5.2 s on
+   all but one of the cold starts since (32.7 s once), against 39–196 s for an L4, and twice none within 600 s.
+2. **Start-up, two changes** (cold calls on `tables.pdf`, each after stopping the container):
+   - **Processes first.** The four converter processes start before the server imports the parser, so the two
+     imports (about 10 s each) overlap. Start-up 30–50 s → 22–25 s (twice 33–39 s, on slower hosts); the call
+     38–62 s → 31–35 s. Inside a process: imports 10 s, models onto the GPU 9 s, warm-up 2.5 s.
+   - **GPU memory snapshot** (Modal's, in alpha; `modal_app.py`). A container's first start runs the start-up,
+     then saves a snapshot of the container: the server, its four processes, their models on the GPU. Later
+     starts restore one. Several processes each holding CUDA restore fine, with OCR, layout and tables still on
+     `cuda:0` (the earlier note here that GPU snapshots don't support several processes was wrong for this case).
 
-   GPU snapshots don't support several processes. Measure, then pick one:
-   - four converters in one process, on threads;
-   - one process per container, with a snapshot each;
-   - a CPU snapshot, with four processes started after the restore.
-3. **Waiting for a GPU:** 7 of 15 cold calls waited 2.5–12 minutes for an L4 (5.6). Snapshots don't help with
-   that. What helps:
-   - `DOCINTEL_REMOTE_WAIT_S` sends the job back to the CPU;
-   - the warm capacity of D2;
-   - or a GPU type with spare capacity in the chosen region.
+   | Cold start | Call | Parsing can start, after the call |
+   |---|---|---|
+   | no snapshot | 30.5–34.9 | 24.7–28.0 |
+   | saving a snapshot | 38.5–80.9 | 33.8–74.4 (the slowest waited 32.7 s for its GPU) |
+   | restored | **11.9–17.4** | **5.5–12.2** |
+
+   - Nine cold starts after the first per GPU type (a copy of the service on A10s, then the service itself on
+     A10 and L40S): six restored, three saved another snapshot. Modal keeps several per GPU type; a start on a
+     host without one saves its own. One A10 start came on an "A10G" (another model of A10), which got its own
+     snapshot too. A restore puts parsing about 18 s sooner; saving one adds 7–9 s to a start. At six restores
+     in nine, parsing starts on average about 17 s after the call against 26 s with no snapshot (23 s taking the
+     three saving starts as measured, two of them on slow hosts). More restore as snapshots build up; every
+     deploy starts over.
+   - A restored container's output equals a fresh one's: the digital and the image-only 10-K and `tables.pdf`
+     on a restored A10 against a fresh one gave word F1 1.0, every table identical (78/78, 80/80, 5/5) and the
+     same heading levels.
+   - The job's stats say when a container was restored (`parse_service.restored`); its restore counts as wait.
+   - In alpha: if restores fail or misbehave, take out `enable_memory_snapshot`, `enable_gpu_snapshot` and
+     `snap=True` in `modal_app.py` and redeploy; starts take 22–25 s again.
+   - The A10G's results against the A10's are not checked; the parity step (Phase 2, step 5) covers each GPU
+     model the service gets.
+3. **Warm capacity:** unchanged, scale to zero (D2). An A10 container kept up all the time would cost about
+   $1,270 a month.
 
 ## Phase 4: one document over several GPUs (only with warm capacity)
 

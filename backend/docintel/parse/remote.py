@@ -55,14 +55,17 @@ def call(
     elapsed_s: float,
     on_progress: Callable[[dict], None] | None = None,
     chunk_pages: int | None = None,
+    gpu: str | None = None,
 ) -> tuple[dict, bytes]:
     """One document through the service: its reply ({"ok", "status", "pages", "summary", "container"} or {"ok":
     False, "code", "message"}) with the timings seen from here under "client", and the archive (empty unless ok).
-    on_progress gets {"stage", "work"} as each stage starts there."""
+    on_progress gets {"stage", "work"} as each stage starts there. chunk_pages and gpu (one GPU type instead of the
+    service's list) are for measuring only."""
     stop_here = threading.current_thread() is threading.main_thread()
     previous = signal.signal(signal.SIGTERM, _stop) if stop_here else None
     try:
-        parser = modal.Cls.from_name(settings.parse_service, "Parser")()
+        parser_cls = modal.Cls.from_name(settings.parse_service, "Parser")
+        parser = (parser_cls.with_options(gpu=gpu) if gpu else parser_cls)()
         started = time.monotonic()
         with modal.Volume.ephemeral(version=2) as volume, modal.Queue.ephemeral() as queue:
             with volume.batch_upload() as batch:
@@ -90,12 +93,18 @@ def call(
         if stop_here:
             signal.signal(signal.SIGTERM, previous)
     c = reply.get("container", {})
-    cold = c.get("boot", 0) > spawned_at  # the container's process started after this call
+    # The container started after this call: from nothing, or restored from a memory snapshot saved on an earlier
+    # start (modal_app.py), its process and models from before the call.
+    cold = c.get("restored", 0) > spawned_at
+    restored = cold and c["ready"] < spawned_at
     reply["client"] = {
+        "gpu": c.get("gpu"),
         "cold": cold,
+        "restored": restored,
         "upload_s": round(uploaded - started, 2),
-        "wait_s": round(c["boot"] - spawned_at, 2) if cold else 0.0,  # the queue, a GPU, the container starting
-        "startup_s": round(c["ready"] - c["boot"], 2) if cold else 0.0,  # its processes and models
+        # the queue, a GPU, the container starting (or being restored)
+        "wait_s": round((c["restored"] if restored else c["boot"]) - spawned_at, 2) if cold else 0.0,
+        "startup_s": round(c["ready"] - c["boot"], 2) if cold and not restored else 0.0,  # its processes and models
         "download_s": round(done - replied, 2),
         "total_s": round(done - started, 2),
     }

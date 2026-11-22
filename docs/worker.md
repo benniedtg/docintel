@@ -61,7 +61,9 @@ models once (about 10 s), then claims parse jobs from Postgres one at a time.
   - A canceled job's converter is stopped as before; stopping it cancels the call and deletes
     the Volume. If it is killed outright, Modal deletes the Volume once its heartbeat stops.
   - The job's stats record the path (`parse_service.path`: `service` or `here`, with the
-    reason), the wait for a GPU, start-up, transfer and parsing seconds, and the GPU's devices.
+    reason), the GPU it got (an A10, or an L40S when no A10 is free), the wait for it, start-up
+    (`restored` when the container came from a memory snapshot; its restore counts as wait),
+    transfer and parsing seconds, and the devices each model ran on.
 - **Stopping.** SIGTERM or SIGINT finishes the current job, then exits. A job can take
   up to the 3600 s cap, so give the supervisor a long stop timeout. Otherwise a forced
   kill just means the job is re-claimed after its lease.

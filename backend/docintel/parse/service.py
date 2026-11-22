@@ -9,22 +9,27 @@ stays behind after a request; logs carry ids only.
     python -m docintel.parse.service SOCKET PROCESSES WARM_UP_PDF   (key in DOCINTEL_SERVICE_KEY)
 """
 
-import io
-import logging
-import os
-import sys
-import tarfile
-import tempfile
 import time
-from collections.abc import Callable
-from multiprocessing.connection import Listener
-from pathlib import Path
 
-from docintel.config import settings
-from docintel.errors import ErrorCode, ProcessingError
-from docintel.parse.budget import Deadline
-from docintel.parse.pipeline import parse_document
-from docintel.parse.pool import ChunkPool
+STARTED = time.time()  # this server process, before its imports
+
+import io  # noqa: E402
+import logging  # noqa: E402
+import os  # noqa: E402
+import sys  # noqa: E402
+import tarfile  # noqa: E402
+import tempfile  # noqa: E402
+from collections.abc import Callable  # noqa: E402
+from multiprocessing.connection import Listener  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from docintel.config import settings  # noqa: E402
+from docintel.errors import ErrorCode, ProcessingError  # noqa: E402
+from docintel.parse.budget import Deadline  # noqa: E402
+from docintel.parse.pool import ChunkPool  # noqa: E402
+
+# The parser (Docling, PyTorch) is imported in start(), while the converter processes load: importing it first held
+# them back 10 s on every cold start (docs/parse-plan.md, Phase 3).
 
 log = logging.getLogger(__name__)
 RESULT = "result.json"
@@ -32,8 +37,12 @@ RESULT = "result.json"
 
 def start(processes: int, warm_up: Path) -> tuple[ChunkPool, dict]:
     """The converter processes, models loaded and warmed up; fails unless layout, table structure and OCR run on a
-    GPU."""
+    GPU. This process imports the parser while they load."""
     pool = ChunkPool(processes, warm_up)
+    pool.spawn()
+    import docintel.parse.pipeline  # noqa: F401
+
+    pool.imported = time.time()
     devices = pool.start()
     on_cpu = [(mode, stage) for mode, stages in devices.items() for stage in ("layout", "table_structure", "ocr")
               if not stages[stage].startswith("cuda")]
@@ -64,6 +73,8 @@ def parse(
     """Parse one document. budget_s and elapsed_s: the job's cap and the time earlier attempts spent (budget.py).
     Returns {"ok": True, "archive", "status", "pages", "summary"} or {"ok": False, "code", "message"}; the summary
     holds numbers only."""
+    from docintel.parse.pipeline import parse_document  # imported by start() already
+
     started = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="docintel-parse-") as tmp:
         workdir = Path(tmp) / "attempt"
@@ -108,12 +119,14 @@ def serve(address: str, processes: int, warm_up: Path) -> None:
     them."""
     authkey = os.environ["DOCINTEL_SERVICE_KEY"].encode()
     with Listener(address, family="AF_UNIX", authkey=authkey) as listener, listener.accept() as conn:
+        accepted = time.time()
         try:
             pool, devices = start(processes, warm_up)
         except Exception as e:
             conn.send({"error": f"{type(e).__name__}: {e}"[:500]})  # no document has been seen yet
             raise
-        conn.send({"ready": devices})
+        conn.send({"ready": devices, "timings": {"started": STARTED, "accepted": accepted, "imported": pool.imported,
+                                                 "processes": pool.timings, "ready": time.time()}})
         while True:
             try:
                 req = conn.recv()

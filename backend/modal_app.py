@@ -1,9 +1,11 @@
-"""The GPU parse service on Modal (docs/parse-plan.md): one L4 per container, four converter processes sharing each
-document's chunks, OCR on the GPU too (docintel/parse/ocr_gpu.py). A container starts when a document comes, stays up
-10 idle minutes after its last one, then stops; at most four run at once. The worker calls it through
-docintel/parse/remote.py. From backend/:
+"""The GPU parse service on Modal (docs/parse-plan.md): one GPU per container (an A10, or an L40S when no A10 is
+free), four converter processes sharing each document's chunks, OCR on the GPU too (docintel/parse/ocr_gpu.py).
+A container starts when a document comes, stays up 10 idle minutes after its last one, then stops; at most four run
+at once. The worker calls it through docintel/parse/remote.py. A container's first start, per GPU type and deploy,
+saves a memory snapshot with the models on the GPU (Modal's GPU snapshots, in alpha); later starts restore it, about
+20 s sooner (docs/parse-plan.md). From backend/:
 
-    uvx --from modal==1.6.4 modal deploy modal_app.py
+    .venv/bin/modal deploy modal_app.py
 
 The image is built from this backend's lockfile with PyTorch's CUDA build in place of the CPU one, and the layout,
 table and OCR models baked in: nothing is downloaded at run time. The parser runs in that environment, as its own server
@@ -30,6 +32,10 @@ BACKEND = Path(__file__).parent
 PY = "/app/.venv/bin/python"
 PROCESSES = 4  # per L4: the 10-K in 23 s, against 59 s in one process (docs/research-parse-speed.md, 5.3)
 CPUS = 8
+# GPU types in order of preference: Modal tries the first, then falls back. A10 by default; an L40S parses about 30%
+# faster for about 1.5x the container's price per hour (docs/parse-plan.md). No L4: often none came for 10 minutes or
+# more. Each needs 24 GB or more for four processes on page images (about 15 GB), so not a T4.
+GPUS = ["A10", "L40S"]
 WARM_UP = "/app/warm_up.pdf"
 SOCKET = "/tmp/docintel-parse.sock"
 ORIGINAL, RESULT = "original", "result.tar"  # in the caller's volume, as docintel/parse/remote.py names them
@@ -83,14 +89,20 @@ image = (
 app = modal.App(APP)
 
 
-@app.cls(image=image, gpu="L4", cpu=float(CPUS), memory=32768, timeout=1800, scaledown_window=600, max_containers=4)
+@app.cls(image=image, gpu=GPUS, cpu=float(CPUS), memory=32768, timeout=1800, scaledown_window=600, max_containers=4,
+         enable_memory_snapshot=True, experimental_options={"enable_gpu_snapshot": True})
 class Parser:
-    @modal.enter()
+    @modal.enter(snap=True)
     def start(self):
         """Start the parse server and wait until its converter processes have their models on the GPU; a container
-        whose models are not on the GPU fails here, before it takes a document."""
+        whose models are not on the GPU fails here, before it takes a document. Runs before the snapshot, so a
+        restored container skips it: its server, processes and models come back as they were."""
         self.entered = time.time()
+        self.gpu = subprocess.run(  # which of GPUS this container got
+            ["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"], capture_output=True, text=True, check=False
+        ).stdout.strip()
         key = secrets.token_hex(16)
+        spawned = time.time()
         self.server = subprocess.Popen([PY, "-m", "docintel.parse.service", SOCKET, str(PROCESSES), WARM_UP],
                                        cwd="/app", env={**os.environ, "DOCINTEL_SERVICE_KEY": key})
         self.conn = None
@@ -104,8 +116,12 @@ class Parser:
         ready = self.conn.recv()
         if "error" in ready:
             raise RuntimeError(f"parse server failed to start: {ready['error']}")
-        self.devices = ready["ready"]
+        self.devices, self.timings = ready["ready"], {"spawned": spawned, **ready["timings"]}
         self.ready = time.time()
+
+    @modal.enter(snap=False)
+    def restored(self):
+        self.restored_at = time.time()  # after a restore; on a start that saved a snapshot, right after start()
 
     @modal.method()
     def parse(self, volume: modal.Volume, queue: modal.Queue, content_type: str, document_id: str, job_id: str,
@@ -143,7 +159,8 @@ class Parser:
             self.server.kill()
             os._exit(1)
         reply["container"] = {"boot": BOOT, "entered": self.entered, "ready": self.ready, "received": received,
-                              "read": read, "parsed": parsed, "replied": time.time(), "devices": self.devices}
+                              "read": read, "parsed": parsed, "replied": time.time(), "devices": self.devices,
+                              "restored": self.restored_at, "gpu": self.gpu, "startup": self.timings}
         return reply
 
     @modal.exit()

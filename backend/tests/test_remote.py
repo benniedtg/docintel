@@ -92,14 +92,17 @@ class _Modal:
         return self.call
 
 
-def _container(reply: dict, archive: bytes = b"archive"):
+def _container(reply: dict, archive: bytes = b"archive", restored: bool = False):
+    """A container up before the call; or, `restored`, one restored for it from a snapshot saved an hour ago."""
     def run(volume, queue):
         assert volume.files[remote.ORIGINAL] == b"%PDF-document"
         queue.put({"started": time.time()})
         queue.put({"progress": {"stage": "reading", "work": [("page", 3)]}})
         volume.files[remote.RESULT] = archive
         now = time.time()
-        return {**reply, "container": {"boot": now - 10, "ready": now - 5, "devices": {}}}
+        timings = ({"boot": now - 3600, "ready": now - 3590, "restored": now} if restored
+                   else {"boot": now - 10, "ready": now - 5, "restored": now - 5})
+        return {**reply, "container": {**timings, "devices": {}}}
 
     return run
 
@@ -122,6 +125,17 @@ def test_the_document_goes_through_the_volume_and_the_call_carries_ids_and_numbe
     assert not any(isinstance(v, bytes) for v in [*args, *kwargs.values()])
     assert fake.deleted == ["queue", "volume"]
     assert reply["client"]["cold"] is False
+
+
+def test_a_container_restored_for_the_call_counts_as_cold(monkeypatch):
+    fake = _Modal(_container({"ok": True, "status": "succeeded", "pages": 3, "summary": {}}, restored=True))
+    monkeypatch.setattr(remote, "modal", fake)
+
+    reply, _ = _call()
+
+    client = reply["client"]
+    assert (client["cold"], client["restored"], client["startup_s"]) == (True, True, 0.0)
+    assert 0 <= client["wait_s"] < 60  # the restore, not the hour since the snapshot
 
 
 def test_with_no_gpu_in_time_the_call_is_canceled(monkeypatch):

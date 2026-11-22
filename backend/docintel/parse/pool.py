@@ -8,22 +8,31 @@ import os
 import time
 from concurrent.futures import Future, ProcessPoolExecutor
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from docling.datamodel.document import ConversionResult
+if TYPE_CHECKING:  # Docling is imported where the models load: a new process starts on this module alone
+    from docling.datamodel.document import ConversionResult
+
+_timings: dict[str, float] = {}  # this process's start-up, wall clock
 
 
 def _load(warm_up: Path) -> None:
+    _timings["started"] = time.time()
     from docintel.parse import engine
 
+    _timings["imported"] = time.time()
     for full_page_ocr in (False, True):
         engine.converter(full_page_ocr).initialize_pipeline(engine.PDF)
+    _timings["loaded"] = time.time()
+    for full_page_ocr in (False, True):
         engine.convert_pages(warm_up, None, None, full_page_ocr, timeout_s=None)
+    _timings["warmed"] = time.time()
 
 
-def _ready() -> tuple[int, dict]:
+def _ready() -> tuple[int, dict, dict]:
     from docintel.parse import engine
 
-    return os.getpid(), engine.devices()
+    return os.getpid(), engine.devices(), _timings
 
 
 def _convert(pdf_path: Path, first: int | None, last: int | None, full_page_ocr: bool, timeout_s: float):
@@ -46,15 +55,24 @@ class ChunkPool:
             processes, mp_context=mp.get_context("spawn"), initializer=_load, initargs=(warm_up,)
         )
 
+    def spawn(self) -> None:
+        """Start the processes loading, without waiting for them (start() waits)."""
+        self._starting = [self._pool.submit(_ready) for _ in range(self.processes)]
+
     def start(self) -> dict:
         """Start every process and wait until each has loaded the models and converted the warm-up document;
-        returns the devices the models run on."""
-        pids: set[int] = set()
+        returns the devices the models run on. self.timings: each process's start-up (started, imported, loaded,
+        warmed; wall clock)."""
+        timings: dict[int, dict] = {}
         devices: dict = {}
-        while len(pids) < self.processes:  # a process can take two of these while another still loads
-            for future in [self._pool.submit(_ready) for _ in range(self.processes)]:
-                pid, devices = future.result()
-                pids.add(pid)
+        futures = getattr(self, "_starting", None) or [self._pool.submit(_ready) for _ in range(self.processes)]
+        while True:
+            for future in futures:
+                pid, devices, timings[pid] = future.result()
+            if len(timings) == self.processes:
+                break
+            futures = [self._pool.submit(_ready) for _ in range(self.processes)]  # one took two while another loaded
+        self.timings = list(timings.values())
         return devices
 
     def submit(
