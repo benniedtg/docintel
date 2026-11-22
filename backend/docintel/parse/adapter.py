@@ -7,11 +7,14 @@ from statistics import mean, median
 
 from docling.datamodel.base_models import Cluster, FailureCategory
 from docling.datamodel.document import ConversionResult
+from docling.models.stages.heading_hierarchy.heading_hierarchy_model import HeadingHierarchyModel
+from docling.utils.pdf_outline import _PdfOutlineItem
 from docling_core.transforms.serializer.base import BaseDocSerializer
 from docling_core.transforms.serializer.html import HTMLDocSerializer
 from docling_core.transforms.serializer.markdown import MarkdownDocSerializer
 from docling_core.types.doc.base import BoundingBox
 from docling_core.types.doc.common.content_layer import ContentLayer
+from docling_core.types.doc.document import DoclingDocument, SectionHeaderItem
 from docling_core.types.doc.items.group import GroupItem
 from docling_core.types.doc.items.node import DocItem
 from docling_core.types.doc.labels import DocItemLabel, GroupLabel
@@ -20,7 +23,7 @@ from docling_core.types.doc.items.table.table import TableItem
 
 from docintel.errors import ErrorCode, ProcessingError
 from docintel.markdown import markdown
-from docintel.parse.engine import Run
+from docintel.parse.engine import HEADINGS, Run
 from docintel.schema import (
     BBox,
     Block,
@@ -121,13 +124,9 @@ def _content(
     res: ConversionResult,
     prov_index: int,
     serializers: dict[TableFormat, BaseDocSerializer] | None,
-    region: Cluster | None = None,
-    tables: bool = True,
 ) -> str:
-    """tables: whether the pass recognized table structure. Without it, a table's content is its region's text."""
+    """A block's text: a table serialized (markdown or HTML), a figure's caption, otherwise the item's own text."""
     doc = res.document
-    if isinstance(item, TableItem) and not tables:
-        return " ".join(c.text for c in region.cells if c.text.strip()) if region else ""
     if isinstance(item, TableItem):
         # What item.export_to_markdown / export_to_html(doc=doc) return, without building (and so revalidating
         # the whole document) a new serializer for every table.
@@ -293,23 +292,42 @@ def _title_score(titles: list[tuple[BoundingBox, float]], box: BoundingBox) -> f
     return max((score for title, score in titles if _iou(title, box) >= TITLE_OVERLAP), default=None)
 
 
+def _heading_levels(sources: dict[int, Run], outline: list[_PdfOutlineItem] | None) -> dict[int, int]:
+    """Section header levels ranked once over the whole document, as one conversion ranks them: id(item) -> level.
+    Docling ranks them per conversion, from the PDF's bookmarks and the headings' numbering ("PART I" > "1." >
+    "1.1"), compressed to the levels present. A chunk sees only its own headings, so in a chunk without "PART I",
+    "1." would come out at level 1. (Docling's third signal, the headings' font styles, reads parsed pages that
+    the pipeline has already dropped by then, in one conversion as in chunks.)"""
+    found = []
+    for run in {id(r): r for r in sources.values()}.values():
+        doc = run.result.document
+        for i, item in enumerate(doc.texts):
+            if isinstance(item, SectionHeaderItem) and item.prov and sources.get(item.prov[0].page_no) is run:
+                found.append((item.prov[0].page_no, i, item, doc))
+    found.sort(key=lambda f: (f[0], f[1]))  # pages come from one run each: document order
+    whole = DoclingDocument(name="headings")
+    ranked = []
+    for page, _, item, doc in found:
+        if page not in whole.pages:
+            whole.add_page(page_no=page, size=doc.pages[page].size)
+        ranked.append((item, whole.add_heading(text=item.text, prov=item.prov[0])))
+    HeadingHierarchyModel(HEADINGS).assign_heading_levels(whole, outline=outline)
+    return {id(item): heading.level for item, heading in ranked}
+
+
 def _blocks(
     res: ConversionResult,
     pages: set[int],
-    tables: bool = True,
     table_checks: dict[str, float] | None = None,
     titles: dict[int, list[tuple[BoundingBox, float]]] | None = None,
+    levels: dict[int, int] | None = None,
 ) -> list[tuple[int, int, Block, float | None]]:
     """Blocks on the given pages, keyed for sorting by (page, layer rank), each with its title score: the layout
-    model's, for a section header on page 1 that it also called a title (see TITLE_OVERLAP), else None.
-
-    tables: whether the pass recognized table structure. Without it, Docling nests a table's text items in it
-    (one cell holding them all); the table block carries that text, so they are not blocks of their own.
-    """
+    model's, for a section header on page 1 that it also called a title (see TITLE_OVERLAP), else None."""
     doc = res.document
     elements = _elements_by_page(res)
     serializers: dict[TableFormat, BaseDocSerializer] | None = (
-        {"markdown": MarkdownDocSerializer(doc=doc), "html": HTMLDocSerializer(doc=doc)} if doc.tables and tables else None
+        {"markdown": MarkdownDocSerializer(doc=doc), "html": HTMLDocSerializer(doc=doc)} if doc.tables else None
     )
     out = []
     taken: set[str] = set()  # items a key-value block took in
@@ -320,7 +338,7 @@ def _blocks(
             out += [(page, 1, block, None) for page, block in found]
             taken |= more
             continue
-        if not isinstance(item, DocItem) or item.self_ref in taken or (not tables and _in_table(item, doc)):
+        if not isinstance(item, DocItem) or item.self_ref in taken:
             continue
         rank = 1
         if item.content_layer == ContentLayer.FURNITURE:
@@ -341,13 +359,13 @@ def _blocks(
             out.append((prov.page_no, rank, Block(
                 id="",
                 type=block_type,
-                content=_content(item, res, k, serializers, region, tables),
+                content=_content(item, res, k, serializers),
                 bbox=_bbox(box, size.width, size.height, prov.page_no),
                 confidence="high" if conf is not None and conf >= HIGH_CONFIDENCE else "low",
                 granular_confidence=GranularConfidence(parse_confidence=conf),
-                level=getattr(item, "level", None) if block_type == "Section Header" else None,
-                cells=_cells(item, size.width, size.height, prov.page_no) if isinstance(item, TableItem) and tables else None,
-                table_format=_table_format(item) if isinstance(item, TableItem) and tables else None,
+                level=(levels or {}).get(id(item), getattr(item, "level", None)) if block_type == "Section Header" else None,
+                cells=_cells(item, size.width, size.height, prov.page_no) if isinstance(item, TableItem) else None,
+                table_format=_table_format(item) if isinstance(item, TableItem) else None,
                 font_size=_font_size(region) if block_type not in ("Table", "Figure") else None,
             ), title))
     return out
@@ -440,9 +458,11 @@ def build_response(
     duration: float,
     phase: str = "final",
     source_pages: list[int] | None = None,
+    outline: list[_PdfOutlineItem] | None = None,
 ) -> ParseResponse:
     """runs: conversion passes in order; a later pass's completed pages replace earlier ones. source_pages: each
-    page's page in the source document (ingest.split_spreads), when they differ."""
+    page's page in the source document (ingest.split_spreads), when they differ. outline: the PDF's bookmarks, for
+    heading levels."""
     n_pages = len(page_sizes)
     sources, errors = _outcomes(runs, n_pages)
     run_errors = _run_errors(runs)
@@ -450,10 +470,11 @@ def build_response(
         first = run_errors[0] if run_errors else errors[1]
         raise ProcessingError(ErrorCode(first.code), f"No page could be processed: {first.message}")
 
+    levels = _heading_levels(sources, outline)
     keyed = []
     for run in {id(r): r for r in sources.values()}.values():
         pages_of_run = {p for p, r in sources.items() if r is run}
-        keyed += _blocks(run.result, pages_of_run, run.tables, run.table_checks, run.titles)
+        keyed += _blocks(run.result, pages_of_run, run.table_checks, run.titles, levels)
     keyed.sort(key=lambda k: (k[0], k[1]))  # stable: keeps reading order within a page
     blocks = [b for _, _, b, _ in keyed]
     scored = [(score, b) for _, _, b, score in keyed if score is not None]

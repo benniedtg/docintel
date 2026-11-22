@@ -5,7 +5,7 @@ from sqlalchemy import func, update
 
 from docintel import jobs
 from docintel.config import settings
-from docintel.db import Document, Job, ParseResult, new_id
+from docintel.db import Document, Job
 from docintel.parse.budget import Deadline
 from docintel.worker import Heartbeat
 from tests.conftest import add_document
@@ -94,24 +94,6 @@ def test_stale_attempt_publishes_nothing(session, org):
     assert jobs.finish(session, stale, "succeeded", stats={"pages": 99}) is False
     assert session.get(Document, job.document_id, populate_existing=True).page_count is None
     assert session.get(Job, job.id, populate_existing=True).stats is None
-
-
-def test_stale_attempt_publishes_no_preliminary_result(session, org):
-    job = _enqueue(session, org[0])
-    stale = jobs.claim(session, LEASE, MAX)
-    _expire_leases(session)
-    current = jobs.claim(session, LEASE, MAX)
-
-    def result(attempt):
-        return ParseResult(id=new_id("pr"), org_id=org[0], document_id=job.document_id, job_id=job.id,
-                           attempt=attempt, status="succeeded", phase="preliminary", storage_prefix=f"a{attempt}")
-
-    assert jobs.publish_preliminary(session, stale, result(1), page_count=3) is False
-    assert session.get(Document, job.document_id, populate_existing=True).latest_parse_result_id is None
-    assert jobs.publish_preliminary(session, current, result(2), page_count=3) is True
-    doc = session.get(Document, job.document_id, populate_existing=True)
-    assert (session.get(ParseResult, doc.latest_parse_result_id).attempt, doc.page_count) == (2, 3)
-    assert session.get(Job, job.id, populate_existing=True).status == "running"  # the attempt goes on
 
 
 def test_heartbeat_renews_the_lease_until_another_attempt_takes_over(session, org, monkeypatch):

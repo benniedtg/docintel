@@ -54,7 +54,7 @@ scripts/push_host.sh docintel-vps
 ## 5. Configure and start (on the host, in ~/docintel)
 
 ```bash
-cp .env.example .env    # set POSTGRES_PASSWORD (openssl rand -hex 24), DOCINTEL_WORKER_THREADS=6, DOCINTEL_PER_PAGE_BUDGET_S=12,
+cp .env.example .env    # set POSTGRES_PASSWORD (openssl rand -hex 24), DOCINTEL_WORKER_THREADS=6,
                         # and the model settings (section 8 first)
 docker compose build    # first build ~10-15 min: torch, Docling, model download, a test parse
 docker compose up -d db api

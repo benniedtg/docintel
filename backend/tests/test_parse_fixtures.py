@@ -17,7 +17,8 @@ from PIL import Image
 
 from docintel.parse import engine
 from docintel.parse.adapter import HIGH_CONFIDENCE, _content, _table_format
-from docintel.parse.budget import Deadline, timeout_for
+from docintel.config import settings
+from docintel.parse.budget import Deadline
 from docintel.parse.ingest import has_native_text
 from tests.fixtures.make_fixtures import (
     CONTENTS,
@@ -195,8 +196,9 @@ def test_quality_gate_reruns_only_unusable_pages(parsed):
         ("primary", [1, 2], False),
         ("ocr_fallback", [2, 2], True),
     ]
-    assert (processing.page_count, processing.budget_s) == (2, timeout_for(2))
-    assert all(p.timeout_s <= timeout_for(p.pages[1] - p.pages[0] + 1) for p in processing.passes)
+    assert (processing.page_count, processing.budget_s) == (2, settings.max_timeout_s)
+    primary, fallback = processing.passes
+    assert primary.timeout_s == fallback.timeout_s == settings.guard_min_s  # short chunks: the guard's minimum
     assert processing.timeout_stage is None and response.errors == []
 
 
@@ -335,7 +337,7 @@ def test_spreads_are_parsed_as_their_pages(parsed):
     assert [p.original_page for p in response.pages] == GT["spread.pdf"]["original_pages"]
     assert [(p.width, p.height) for p in response.pages] == [(612, 792)] * 4 + [(792, 612)] * 2
     assert response.processing.spreads_split == 2
-    assert (response.processing.page_count, response.processing.budget_s) == (6, timeout_for(6))
+    assert (response.processing.page_count, response.processing.budget_s) == (6, settings.max_timeout_s)
     blocks = response.result.chunks[0].blocks
     assert {b.bbox.original_page for b in blocks if b.bbox.page == 2} == {1}
     for page in (1, 2):

@@ -6,8 +6,8 @@ from datetime import timedelta
 from sqlalchemy import func, select, update
 
 from docintel import conversion, jobs, worker
+from docintel.config import settings
 from docintel.db import Document, Job, ParseResult
-from docintel.parse.budget import timeout_for
 from docintel.schema import Chunk, FullResult, ParseResponse, Processing, Usage
 from tests.conftest import add_document, auth, inline_converter, upload, work_one
 
@@ -80,7 +80,7 @@ def test_recovery_attempt_with_no_budget_left_fails_with_timeout(client, orgs, s
 
     job = client.get(f"/v1/documents/{doc_id}", headers=auth(key)).json()["job"]
     assert (job["status"], job["attempts"], job["error"]["code"]) == ("failed", 2, "timeout")
-    assert "30 s budget" in job["error"]["message"] and "while starting" in job["error"]["message"]
+    assert "30 s limit" in job["error"]["message"] and "while starting" in job["error"]["message"]
 
 
 def test_explicit_reparse_is_a_new_job_with_a_new_budget(client, orgs, session):
@@ -93,5 +93,5 @@ def test_explicit_reparse_is_a_new_job_with_a_new_budget(client, orgs, session):
     a, b = (session.get(Job, j.id, populate_existing=True) for j in (first, second))
     assert a.id != b.id and b.attempts == 1
     assert b.started_at > a.finished_at
-    assert a.budget_s == b.budget_s == timeout_for(2)
+    assert a.budget_s == b.budget_s == settings.max_timeout_s
     assert b.deadline_at == b.started_at + timedelta(seconds=b.budget_s)

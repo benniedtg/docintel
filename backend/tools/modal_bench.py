@@ -1,0 +1,74 @@
+"""Times the deployed GPU parse service (modal_app.py) on documents given by path, called as the worker calls it
+(docintel/parse/remote.py): the call to its result, the wait for a container, start-up, parsing, packing and
+transfer, and what came back. Prints and writes numbers only.
+
+The first call after a deploy, or after 10 idle minutes, starts a container (cold); calls after it find it running
+(warm). --compare LABEL parses that document once more as one chunk, to see what chunking changes. From backend/:
+
+  .venv/bin/python tools/modal_bench.py OUT.json LABEL=PATH [LABEL=PATH ...] [--compare LABEL]
+"""
+
+import argparse
+import json
+import mimetypes
+import time
+from collections import Counter
+from pathlib import Path
+
+from docintel.config import settings
+from docintel.parse import remote
+
+APP = "docintel-parse"
+ONE_CHUNK = 100_000
+
+
+def call(label: str, path: Path, chunk_pages: int | None = None) -> dict:
+    data = path.read_bytes()
+    content_type = mimetypes.guess_type(path.name)[0] or "application/pdf"
+    called = time.time()
+    try:
+        reply, archive = remote.call(data, content_type, document_id=f"doc_bench_{label}",
+                                     job_id=f"job_bench_{label}_{int(called)}", budget_s=None, elapsed_s=0.0,
+                                     chunk_pages=chunk_pages)
+    except remote.Unavailable as e:  # keep the other documents' numbers
+        row = {"label": label, "ok": False, "error": str(e), "total_s": round(time.time() - called, 1)}
+        print(json.dumps(row), flush=True)
+        return row
+    c, t = reply.pop("container"), reply.pop("client")
+    summary = reply.pop("summary", {})
+    row = {
+        "label": label, "one_chunk": chunk_pages == ONE_CHUNK, "mb_in": round(len(data) / 1e6, 1),
+        "ok": reply["ok"], "status": reply.get("status", reply.get("code")), "pages": reply.get("pages"),
+        "cold": t["cold"],
+        "total_s": t["total_s"],
+        "wait_s": t["wait_s"],  # queue, GPU and container until its process starts
+        "startup_s": t["startup_s"],  # server, processes, models, warm-up
+        "in_container_s": round(c["replied"] - c["received"], 1),
+        "upload_s": t["upload_s"],  # into the call's volume
+        "read_s": round(c["read"] - c["received"], 1),  # the container reading it from there
+        "write_s": round(c["replied"] - c["parsed"], 1),  # the container writing the archive there
+        "download_s": t["download_s"],  # the archive read back
+        "archive_mb": round(len(archive) / 1e6, 1),
+        **{k: v for k, v in summary.items() if k != "headings"},
+        "heading_levels": dict(sorted(Counter(summary.get("headings", [])).items())),
+    }
+    print(json.dumps(row), flush=True)
+    return row
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("out")
+    ap.add_argument("docs", nargs="+", help="LABEL=PATH, in the order they are sent")
+    ap.add_argument("--compare", action="append", default=[], help="LABEL to parse again as one chunk")
+    args = ap.parse_args()
+    docs = [(label, Path(path)) for label, path in (d.split("=", 1) for d in args.docs)]
+    settings.parse_service = APP
+    rows = [call(label, path) for label, path in docs]
+    rows += [call(label, path, ONE_CHUNK) for label, path in docs if label in args.compare]
+    Path(args.out).write_text(json.dumps(rows, indent=1))
+    print("written", args.out)
+
+
+if __name__ == "__main__":
+    main()

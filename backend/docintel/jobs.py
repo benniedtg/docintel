@@ -211,27 +211,6 @@ def retry_later(
     return True
 
 
-def publish_preliminary(session: Session, job: ClaimedJob, result: ParseResult, *, page_count: int) -> bool:
-    """Publish an attempt's preliminary artifact (text before tables) while the attempt keeps running, fenced
-    on ownership like publish(). It becomes the document's latest result only if the document has none yet:
-    during a re-parse the previous complete result stays the latest until the final one replaces it.
-
-    Returns False, and writes nothing, if this attempt no longer owns the job.
-    """
-    if session.execute(select(Job.id).where(_owned(job)).with_for_update()).first() is None:
-        session.rollback()
-        return False
-    session.add(result)
-    session.flush()
-    session.execute(
-        update(Document)
-        .where(Document.id == job.document_id, Document.latest_parse_result_id.is_(None))
-        .values(latest_parse_result_id=result.id, page_count=page_count)
-    )
-    session.commit()
-    return True
-
-
 def publish(session: Session, job: ClaimedJob, result: ParseResult, *, page_count: int, stats: dict) -> bool:
     """Publish an attempt's already-written artifact: finish the job, record the immutable result and move
     the document's latest-result pointer, in one transaction fenced on ownership. When the document has retrieval

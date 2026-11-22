@@ -22,6 +22,7 @@ import unicodedata
 from collections import Counter, defaultdict
 from pathlib import Path
 from statistics import median
+from typing import TYPE_CHECKING
 
 import pypdfium2 as pdfium
 import pypdfium2.raw as pdfium_c
@@ -31,7 +32,10 @@ from docling_core.types.doc.items.table.table import TableItem
 
 from docintel.parse import engine
 from docintel.parse.adapter import _elements_by_page, _iou, _region
-from docintel.parse.budget import Deadline
+from docintel.parse.budget import Deadline, chunk_timeout
+
+if TYPE_CHECKING:
+    from docintel.parse.pool import ChunkPool
 
 log = logging.getLogger(__name__)
 
@@ -183,9 +187,11 @@ def _rebuilt(table: TableItem, chars: Chars, page_height: float, place=None) -> 
     return TableData(num_rows=table.data.num_rows, num_cols=table.data.num_cols, table_cells=cells)
 
 
-def _turned(pdf: pdfium.PdfDocument, page_no: int, turn: int, full_page_ocr: bool, deadline: Deadline):
-    """Recognize the page turned clockwise by `turn`; the conversion, or None if out of time."""
-    timeout = deadline.pass_timeout(1)
+def _turned(pdf: pdfium.PdfDocument, page_no: int, turn: int, full_page_ocr: bool, deadline: Deadline,
+            pool: "ChunkPool | None"):
+    """Recognize the page turned clockwise by `turn` (in the pool's processes, if any); the conversion, or None if
+    out of time."""
+    timeout = chunk_timeout(1, deadline)
     if timeout <= 0:
         return None
     with tempfile.TemporaryDirectory(prefix="docintel-turned-") as tmp:
@@ -196,21 +202,22 @@ def _turned(pdf: pdfium.PdfDocument, page_no: int, turn: int, full_page_ocr: boo
             out[0].set_rotation((pdf[page_no - 1].get_rotation() + turn) % 360)
             out.save(path)
             out.close()
-        engine._Pipeline.timeout_s, engine._Pipeline.tables = timeout, True
-        return engine.converter(full_page_ocr).convert(path, raises_on_error=False)
+        if pool is not None:
+            return pool.submit(path, None, None, full_page_ocr, timeout).result()[0]
+        return engine.convert_pages(path, None, None, full_page_ocr, timeout)[0]
 
 
-def upright_tables(runs: list[engine.Run], pdf_path: Path, deadline: Deadline) -> tuple[int, int]:
-    """Fix, in place, the tables of passes that recognized table structure from native text, and score each one
-    checked (run.table_checks). Returns (tables recognized again turned, tables whose cell text was rebuilt from
-    character positions)."""
+def upright_tables(runs: list[engine.Run], pdf_path: Path, deadline: Deadline,
+                   pool: "ChunkPool | None" = None) -> tuple[int, int]:
+    """Fix, in place, the tables of passes that read native text, and score each one checked (run.table_checks).
+    Returns (tables recognized again turned, tables whose cell text was rebuilt from character positions)."""
     turned_count = rebuilt_count = 0
     with pypdfium2_lock:
         pdf = pdfium.PdfDocument(pdf_path)
     chars_by_page: dict[int, dict[int, Chars]] = {}
     try:
         for run in runs:
-            if not run.tables or run.full_page_ocr:  # OCR'd text: the PDF's characters are not what was read
+            if run.full_page_ocr:  # OCR'd text: the PDF's characters are not what was read
                 continue
             completed = {p.page_no for p in run.result.pages}
             elements = _elements_by_page(run.result)
@@ -233,7 +240,8 @@ def upright_tables(runs: list[engine.Run], pdf_path: Path, deadline: Deadline) -
                 directions = Counter(_direction(c, size.height) for c in region.cells)
                 direction, count = directions.most_common(1)[0]
                 sideways = direction != 0 and count >= MAJORITY * len(region.cells)
-                if sideways and _turn(table, run, pdf, page_no, direction, size, box, chars.get(direction, []), deadline):
+                if sideways and _turn(table, run, pdf, page_no, direction, size, box, chars.get(direction, []), deadline,
+                                      pool):
                     turned_count += 1
                     run.table_checks[table.self_ref] = round(count / len(region.cells), 3)
                     continue
@@ -252,12 +260,12 @@ def upright_tables(runs: list[engine.Run], pdf_path: Path, deadline: Deadline) -
 
 
 def _turn(table: TableItem, run: engine.Run, pdf: pdfium.PdfDocument, page_no: int, direction: int, size, box,
-          chars: Chars, deadline: Deadline) -> bool:
+          chars: Chars, deadline: Deadline, pool: "ChunkPool | None") -> bool:
     """Recognize a sideways table again on its page turned so that its text reads left to right, and replace its
     data with the cells found there, text read by position and boxes mapped back; False if out of time or the
     table is not found again."""
     turn = (360 - direction) % 360  # clockwise
-    result = _turned(pdf, page_no, turn, run.full_page_ocr, deadline)
+    result = _turned(pdf, page_no, turn, run.full_page_ocr, deadline, pool)
     if result is None or not result.document.tables:
         return False
     turned_size = result.document.pages[1].size

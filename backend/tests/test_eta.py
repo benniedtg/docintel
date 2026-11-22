@@ -6,13 +6,12 @@ from sqlalchemy import select
 from docintel import eta, jobs
 from docintel.config import settings
 from docintel.db import Job, new_id
-from docintel.parse import engine as parse_engine
 from docintel.parse.pipeline import parse_document
 from tests.conftest import add_document, auth, upload, work_one
 from tests.fixtures.make_fixtures import OUT
 
 
-def _pass(stage: str, pages: int, elapsed_s: float, *, full_page_ocr: bool = False, tables: bool = False) -> dict:
+def _pass(stage: str, pages: int, elapsed_s: float, *, full_page_ocr: bool = False, tables: bool = True) -> dict:
     return {
         "stage": stage, "pages": [1, pages], "full_page_ocr": full_page_ocr, "tables": tables, "elapsed_s": elapsed_s,
         "completed_pages": pages,
@@ -27,13 +26,14 @@ def _finished(session, org_id: str, status: str, stats: dict) -> None:
 
 
 def test_rates_default_until_there_is_history(session):
-    assert eta.rates(session) == eta.Rates(eta.DEFAULT_S_PER_PAGE, eta.DEFAULT_TABLE_SHARE)
+    assert eta.rates(session) == eta.Rates(eta.DEFAULT_S_PER_PAGE)
 
 
 def test_rates_come_from_this_deployments_finished_jobs(session, org):
-    # 20 pages read text first in 40 s, 5 of them again for tables in 60 s; 20 s preparing, 10 s finishing.
-    passes = [_pass("primary", 20, 40.0), _pass("tables", 5, 60.0, tables=True)]
-    stats = {"duration_s": 130.0, "processing": {"page_count": 20, "preparation_s": 20.0, "passes": passes}}
+    # 20 pages read in two chunks, in 40 s and 60 s; 6 read again with full-page OCR in 30 s; 20 s preparing, 10 s
+    # finishing.
+    passes = [_pass("primary", 10, 40.0), _pass("primary", 10, 60.0), _pass("ocr_fallback", 6, 30.0, full_page_ocr=True)]
+    stats = {"duration_s": 160.0, "processing": {"page_count": 20, "preparation_s": 20.0, "passes": passes}}
     _finished(session, org[0], "succeeded", stats)
     # A failed job's stats say nothing about the rates.
     failed = {"duration_s": 999.0, "processing": {"page_count": 20, "preparation_s": 900.0, "passes": passes}}
@@ -42,11 +42,22 @@ def test_rates_come_from_this_deployments_finished_jobs(session, org):
     r = eta.rates(session)
 
     assert r.s_per_page["prep"] == pytest.approx(1.0)
-    assert r.s_per_page["text"] == pytest.approx(2.0)
-    assert r.s_per_page["tables"] == pytest.approx(12.0)
+    assert r.s_per_page["page"] == pytest.approx(5.0)
+    assert r.s_per_page["ocr"] == pytest.approx(5.0)
     assert r.s_per_page["finish"] == pytest.approx(0.5)
     assert r.s_per_page["scan"] == eta.DEFAULT_S_PER_PAGE["scan"]  # no history of scans yet
-    assert r.table_share == pytest.approx(0.25)
+
+
+def test_rates_skip_the_passes_of_jobs_read_text_first(session, org):
+    """Before 2026-11-21, documents of 10 pages or more were read without table structure, then their table pages
+    again: neither pass is a page read with its tables."""
+    passes = [_pass("primary", 20, 40.0, tables=False), _pass("tables", 5, 60.0)]
+    _finished(session, org[0], "succeeded",
+              {"duration_s": 110.0, "processing": {"page_count": 20, "preparation_s": 0.0, "passes": passes}})
+
+    r = eta.rates(session)
+    assert r.s_per_page["page"] == eta.DEFAULT_S_PER_PAGE["page"]
+    assert r.s_per_page["finish"] == pytest.approx(0.5)  # (110 s - 100 s of passes) over 20 pages
 
 
 def test_rates_read_stats_recorded_before_text_first(session, org):
@@ -59,38 +70,36 @@ def test_rates_read_stats_recorded_before_text_first(session, org):
 
 
 def test_seconds_of_the_work_left():
-    r = eta.Rates({**eta.DEFAULT_S_PER_PAGE, "text": 2.0, "tables": 10.0, "finish": 0.5}, table_share=0.5)
-    assert r.seconds([("text", 10), ("maybe_tables", 10), ("finish", 10)]) == pytest.approx(20 + 50 + 5)
+    r = eta.Rates({**eta.DEFAULT_S_PER_PAGE, "page": 2.0, "finish": 0.5})
+    assert r.seconds([("page", 10), ("finish", 10)]) == pytest.approx(20 + 5)
 
 
 def test_the_whole_parse_is_planned_from_the_page_count():
     assert eta.initial_work(3, image_only=False) == [("prep", 3), ("page", 3), ("finish", 3)]
-    assert eta.initial_work(40, image_only=False) == [("prep", 40), ("text", 40), ("maybe_tables", 40), ("finish", 40)]
+    assert eta.initial_work(40, image_only=False) == [("prep", 40), ("page", 40), ("finish", 40)]
     assert eta.initial_work(40, image_only=True) == [("prep", 40), ("scan", 40), ("finish", 40)]
 
 
 def test_a_parse_reports_each_stage_with_the_work_left(tmp_path, monkeypatch):
-    monkeypatch.setattr(parse_engine, "TEXT_FIRST_MIN_PAGES", 1)  # the fixture is 3 pages: read it text first
-    monkeypatch.setattr(eta, "TEXT_FIRST_MIN_PAGES", 1)
+    monkeypatch.setattr(settings, "chunk_pages", 1)  # the fixture's 3 pages: one chunk each
     reports = []
     parse_document(
         (OUT / "tables.pdf").read_bytes(), "application/pdf", tmp_path / "w", document_id="d", job_id="j",
-        on_preliminary=lambda _: None, on_progress=lambda stage, work: reports.append((stage, list(work))),
+        on_progress=lambda stage, work: reports.append((stage, list(work))),
     )
 
-    stages = [stage for stage, _ in reports]
-    assert stages[:2] == ["preparing", "reading"] and stages[-1] == "finishing"
-    assert set(stages[2:-1]) == {"tables"}
-    assert reports[0][1] == [("prep", 3), ("text", 3), ("maybe_tables", 3), ("finish", 3)]
-    assert reports[1][1] == [("text", 3), ("maybe_tables", 3), ("finish", 3)]
-    # Once the text pass is done, the table pages are known: only they, and finishing, are left.
-    for _, work in reports[2:-1]:
-        assert [k for k, _ in work[:-1]] == ["tables"] * (len(work) - 1) and work[-1] == ("finish", 3)
+    assert [stage for stage, _ in reports] == ["preparing", "reading", "reading", "reading", "finishing"]
+    assert reports[0][1] == [("prep", 3), ("page", 3), ("finish", 3)]
+    # Before each chunk: it and the chunks after it, then finishing.
+    assert [work for _, work in reports[1:4]] == [
+        [("page", 1), ("page", 1), ("page", 1), ("finish", 3)],
+        [("page", 1), ("page", 1), ("finish", 3)],
+        [("page", 1), ("finish", 3)],
+    ]
     assert reports[-1][1] == [("finish", 3)]
 
 
 def test_a_running_job_shows_its_stage_and_time_left(client, orgs, session, monkeypatch):
-    monkeypatch.setattr(parse_engine, "TEXT_FIRST_MIN_PAGES", 1)
     job_id = upload(client, orgs[0], "tables.pdf").json()["job"]["id"]
     seen = []
     progress = jobs.progress

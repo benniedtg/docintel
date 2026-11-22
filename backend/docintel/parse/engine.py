@@ -1,6 +1,5 @@
 """Docling conversion: OCR mode chosen per page, plus a native-text quality gate."""
 
-import copy
 import logging
 import re
 import time
@@ -12,12 +11,12 @@ from dataclasses import dataclass, field
 from functools import cache
 from itertools import groupby
 from pathlib import Path
-from typing import ClassVar, Literal
+from typing import TYPE_CHECKING, ClassVar, Literal
 
 import numpy as np
 import rapidocr
 from docling.datamodel.accelerator_options import AcceleratorOptions
-from docling.datamodel.base_models import FailureCategory, InputFormat, LayoutPrediction
+from docling.datamodel.base_models import FailureCategory, InputFormat
 from docling.datamodel.document import ConversionResult
 from docling.datamodel.pipeline_options import (
     HeadingHierarchyOptions,
@@ -33,8 +32,11 @@ from docling_core.types.doc import BoundingBox, DocItemLabel
 
 from docintel import eta
 from docintel.config import settings
-from docintel.parse import figures
-from docintel.parse.budget import Deadline
+from docintel.parse import figures, ocr_gpu
+from docintel.parse.budget import Deadline, chunk_timeout
+
+if TYPE_CHECKING:
+    from docintel.parse.pool import ChunkPool
 
 log = logging.getLogger(__name__)
 
@@ -48,28 +50,22 @@ ENGINE_INFO = {"layout": "docling-layout-heron", "table": "tableformer-accurate"
 # Latin-script languages, but not Cyrillic or Korean). Naming the files means Docling never looks for models to
 # download, and fails at startup if one is missing. The line-direction model stays off: pages reach OCR upright
 # (orientation is fixed at ingest, sideways tables are re-read turned), and it turned upright lines of the scanned
-# fixture upside down, which then read as noise.
+# fixture upside down, which then read as noise. On a GPU, the same two models run as PyTorch weights (ocr_gpu.py).
 OCR_MODELS = Path(rapidocr.__file__).parent / "models"
 PDF = InputFormat.PDF
+# Section header levels from the PDF's bookmarks and the headings' numbering. Docling ranks them per conversion; the
+# adapter ranks them again over the whole document, with the same options, once the chunks are merged.
+HEADINGS = HeadingHierarchyOptions(enabled=True)
 
-Stage = Literal["primary", "tables", "ocr_fallback"]
+Stage = Literal["primary", "ocr_fallback"]
 
-# A tables pass also covers up to this many table-free pages between two table pages: one longer pass keeps
-# Docling's stages busy, where separate short passes each start up and drain on their own.
-TABLE_GAP = 2
-# Below this many pages a parse takes seconds, and the extra pass that showing text first needs costs more
-# than it saves; such documents get their tables in the primary pass.
-TEXT_FIRST_MIN_PAGES = eta.TEXT_FIRST_MIN_PAGES
-# The tables pass restores its pages' layout from the text pass instead of computing it again (_WholeTableLines).
-# False: it reads them again, as before (test_text_first compares the two).
-REUSE_LAYOUT = True
 # What each kind of pass is shown as while it runs (jobs.stage).
-STAGES = {"primary": "reading", "tables": "tables", "ocr_fallback": "ocr"}
+STAGES = {"primary": "reading", "ocr_fallback": "ocr"}
 
 
 @dataclass
 class Run:
-    """One conversion pass over pages first..last (source page numbers)."""
+    """One conversion of pages first..last (source page numbers), table structure included: a chunk of a pass."""
 
     result: ConversionResult
     stage: Stage
@@ -78,7 +74,6 @@ class Run:
     last: int
     timeout_s: float
     elapsed_s: float
-    tables: bool = True  # whether table structure was recognized
     # Per table (self_ref): the share of its text read in reading order and direction (sideways.upright_tables)
     table_checks: dict[str, float] = field(default_factory=dict)
     # Per page: the regions the layout model saw as a title, with its score, before Docling renamed them (_Pipeline)
@@ -213,45 +208,12 @@ def _grow_tables(page) -> None:
     page.predictions.layout.clusters = [c for c in clusters if c.id not in joined]
 
 
-@dataclass
-class _Layout:
-    """A page's layout as a pass without table structure left it, for the tables pass to reuse: its regions after
-    postprocessing (tables grown, figures recovered), its text lines after OCR, its title regions and its scores."""
-
-    layout: LayoutPrediction
-    textlines: list | None
-    titles: list[tuple[BoundingBox, float]]
-    layout_score: float
-    ocr_score: float
-
-
-class _SkipReused:
-    """Wraps Docling's layout or OCR model: pages whose layout is reused (_Pipeline.reuse) pass through unread."""
-
-    def __init__(self, model):
-        self.model = model
-
-    def __getattr__(self, name):
-        return getattr(self.model, name)
-
-    def __call__(self, conv_res: ConversionResult, page_batch):
-        pages = list(page_batch)
-        fresh = [p for p in pages if p.page_no not in _Pipeline.reuse]
-        done = {p.page_no: p for p in self.model(conv_res, fresh)} if fresh else {}
-        for page in pages:  # in order: Docling matches a stage's output to its input by position
-            yield done.get(page.page_no, page)
-
-
 class _WholeTableLines:
     """Wraps Docling's layout postprocessing. The layout model's box for a table sometimes ends inside its last (or
     first) line: TableFormer then reads only what is inside the box, so that row is missing from the table and its
     text becomes a block of its own, or is lost when the page is OCR'd. Tables are grown to whole lines here, before
     TableFormer runs. First, figure regions whose text forms a table become tables (figures.relabel_tables). Before
-    any of that, it records the regions the layout model calls titles (_Pipeline.titles).
-
-    In a pass without table structure, the finished layout of each page with a table is kept (_Pipeline.keep); the
-    tables pass restores it (_Pipeline.reuse) instead of running layout, OCR and this postprocessing again: the
-    same page gives the same layout, and only table structure is left to do."""
+    any of that, it records the regions the layout model calls titles (_Pipeline.titles)."""
 
     def __init__(self, model):
         self.model = model
@@ -261,45 +223,19 @@ class _WholeTableLines:
 
     def __call__(self, conv_res: ConversionResult, page_batch):
         pages = list(page_batch)
-        fresh = [p for p in pages if p.page_no not in _Pipeline.reuse]
-        for page in fresh:  # Docling renames titles section headers in postprocessing; their scores are kept here
+        for page in pages:  # Docling renames titles section headers in postprocessing; their scores are kept here
             if page.predictions.layout is not None:
                 _Pipeline.titles[page.page_no] = [
                     (c.bbox.to_top_left_origin(page.size.height), c.confidence)
                     for c in page.predictions.layout.clusters
                     if c.label == DocItemLabel.TITLE
                 ]
-        done = {}
-        for page in self.model(conv_res, fresh) if fresh else ():
+        for page in self.model(conv_res, pages):  # in order: Docling matches a stage's output to its input by position
             if page.predictions.layout is not None:
                 if relabelled := figures.relabel_tables(page):
                     log.info("Page %d: %d figure regions recognized as tables", page.page_no, relabelled)
                 _grow_tables(page)
-                if _Pipeline.keep is not None and any(c.label in TABLE_LABELS for c in page.predictions.layout.clusters):
-                    _Pipeline.keep[page.page_no] = _kept(conv_res, page)
-            done[page.page_no] = page
-        for page in pages:  # in order: Docling matches a stage's output to its input by position
-            if page.page_no in _Pipeline.reuse:
-                _restore(conv_res, page, _Pipeline.reuse[page.page_no])
-            yield done.get(page.page_no, page)
-
-
-def _kept(conv_res: ConversionResult, page) -> _Layout:
-    textlines = page.parsed_page.textline_cells if page.parsed_page is not None else None
-    # Copied together, so that the regions and the text lines keep sharing their cells.
-    layout, textlines = copy.deepcopy((page.predictions.layout, textlines))
-    scores = conv_res.confidence.pages[page.page_no]
-    return _Layout(layout, textlines, _Pipeline.titles.get(page.page_no, []), scores.layout_score, scores.ocr_score)
-
-
-def _restore(conv_res: ConversionResult, page, kept: _Layout) -> None:
-    page.predictions.layout, textlines = copy.deepcopy((kept.layout, kept.textlines))
-    if page.parsed_page is not None and textlines is not None:
-        page.parsed_page.textline_cells = textlines
-        page.parsed_page.has_lines = len(textlines) > 0
-    _Pipeline.titles[page.page_no] = kept.titles
-    scores = conv_res.confidence.pages[page.page_no]
-    scores.layout_score, scores.ocr_score = kept.layout_score, kept.ocr_score
+            yield page
 
 
 class _TablesInParallel:
@@ -325,20 +261,15 @@ class _TablesInParallel:
 
 
 class _Pipeline(StandardPdfPipeline):
-    """The standard PDF pipeline, with its document timeout and table recognition set per conversion, overprinted
-    text and dot leaders removed, tables the layout model calls figures recovered, and table boxes grown to whole
-    lines.
+    """The standard PDF pipeline, with its document timeout set per conversion, overprinted text and dot leaders
+    removed, tables the layout model calls figures recovered, and table boxes grown to whole lines.
 
     Docling caches pipelines by their options, so a different timeout on the converter's options would
     load another copy of every model. This pipeline keeps its own copy of the options and takes the
-    timeout from `timeout_s`, and whether to recognize table structure from `tables`, when a conversion
-    starts. One conversion at a time per process.
+    timeout from `timeout_s` when a conversion starts. One conversion at a time per process.
     """
 
     timeout_s: float | None = None
-    tables: bool = True  # False: tables come out as regions without structure (TableFormer is skipped)
-    keep: ClassVar[dict[int, _Layout] | None] = None  # set: keep the layout of each page with a table here
-    reuse: ClassVar[dict[int, _Layout]] = {}  # pages whose layout is restored, not computed again
     # Filled per conversion: page -> (box, score) of each region the layout model called a title. Docling renames
     # them all section headers; the adapter picks the document's title from these scores.
     titles: ClassVar[dict[int, list[tuple[BoundingBox, float]]]] = {}
@@ -346,16 +277,27 @@ class _Pipeline(StandardPdfPipeline):
     def __init__(self, pipeline_options: PdfPipelineOptions):
         super().__init__(pipeline_options.model_copy())
         self.preprocessing_model = _CleanPageText(self.preprocessing_model)
-        self.layout_model = _SkipReused(self.layout_model)
-        self.ocr_model = _SkipReused(self.ocr_model)
         self.layout_postprocessing_model = _WholeTableLines(self.layout_postprocessing_model)
         self.table_model = _TablesInParallel(self.table_model, settings.table_threads)
+        if pipeline_options.ocr_options.backend == "torch":
+            ocr_gpu.pick_on_gpu(self.ocr_model.reader)
 
     def _build_document(self, conv_res: ConversionResult) -> ConversionResult:
         self.pipeline_options.document_timeout = _Pipeline.timeout_s
-        self.table_model.model.enabled = _Pipeline.tables  # Docling's table stage checks this on every batch
         _Pipeline.titles = {}
         return super()._build_document(conv_res)
+
+
+def _ocr_models() -> dict[str, str]:
+    """The same OCR models on either engine: PyTorch on a GPU (ocr_gpu.py), ONNX Runtime on the CPU otherwise."""
+    if ocr_gpu.available():
+        return {"backend": "torch", "det_model_path": str(ocr_gpu.DET), "rec_model_path": str(ocr_gpu.REC),
+                "rec_keys_path": str(ocr_gpu.KEYS)}
+    return {
+        "det_model_path": str(OCR_MODELS / "PP-OCRv6_det_small.onnx"),
+        "cls_model_path": str(OCR_MODELS / "ch_ppocr_mobile_v2.0_cls_mobile.onnx"),
+        "rec_model_path": str(OCR_MODELS / "PP-OCRv6_rec_small.onnx"),
+    }
 
 
 @cache
@@ -366,14 +308,12 @@ def converter(full_page_ocr: bool) -> DocumentConverter:
         ocr_options=RapidOcrOptions(
             lang=["en"],
             mode=OcrMode.FULL_PAGE if full_page_ocr else OcrMode.DEFAULT,
-            det_model_path=str(OCR_MODELS / "PP-OCRv6_det_small.onnx"),
-            cls_model_path=str(OCR_MODELS / "ch_ppocr_mobile_v2.0_cls_mobile.onnx"),
-            rec_model_path=str(OCR_MODELS / "PP-OCRv6_rec_small.onnx"),
             use_cls=False,
+            **_ocr_models(),
         ),
         do_table_structure=True,
         table_structure_options=TableStructureOptions(mode=TableFormerMode.ACCURATE),
-        heading_hierarchy_options=HeadingHierarchyOptions(enabled=True),
+        heading_hierarchy_options=HEADINGS,
         accelerator_options=AcceleratorOptions(device=settings.device, num_threads=settings.worker_threads),
     )
     return DocumentConverter(format_options={PDF: PdfFormatOption(pipeline_cls=_Pipeline, pipeline_options=options)})
@@ -390,7 +330,8 @@ def devices() -> dict[str, dict[str, str]]:
         out["full_page_ocr" if full_page_ocr else "default"] = {
             "layout": device(pipeline.layout_model, "engine"),
             "table_structure": device(pipeline.table_model, "tf_predictor"),
-            "ocr": "cpu (onnxruntime)",  # the onnxruntime package installed is CPU-only
+            # On the CPU, OCR runs on ONNX Runtime; the package installed is CPU-only.
+            "ocr": ocr_gpu.device(pipeline.ocr_model.reader) if ocr_gpu.available() else "cpu (onnxruntime)",
         }
     return out
 
@@ -406,88 +347,129 @@ def _ranges(pages: list[int]) -> list[tuple[int, int]]:
     return out
 
 
+
+def convert_pages(
+    pdf_path: Path, first: int | None, last: int | None, full_page_ocr: bool, timeout_s: float | None
+) -> tuple[ConversionResult, dict[int, list[tuple[BoundingBox, float]]]]:
+    """One Docling conversion in this process: pages first..last (every page when None), with table structure, within
+    timeout_s (None: no limit). Returns the result, and the regions the layout model called titles (_Pipeline.titles)."""
+    _Pipeline.timeout_s = timeout_s
+    pages = {} if first is None else {"page_range": (first, last)}
+    result = converter(full_page_ocr).convert(pdf_path, raises_on_error=False, **pages)
+    return result, _Pipeline.titles
+
+
+Chunk = tuple[int, int, Stage, bool]  # first, last, stage, full_page_ocr
+
+
 def convert(
     pdf_path: Path,
     native_text: list[bool],
     deadline: Deadline,
-    on_text: Callable[[list[Run]], None] | None = None,
     on_progress: Callable[[str, list[tuple[str, int]]], None] | None = None,
+    pool: "ChunkPool | None" = None,
 ) -> list[Run]:
-    """Convert every page; returns the passes in order. A later pass's completed pages replace earlier ones.
+    """Convert every page with its table structure, in chunks of at most settings.chunk_pages; returns the chunks
+    in order. A later chunk's completed pages replace earlier ones.
 
-    Text first, for documents of TEXT_FIRST_MIN_PAGES or more: the primary pass reads pages with native text
-    without recognizing table structure, the slow part, and `on_text` gets those passes (to publish a
-    preliminary result). A tables pass then redoes the pages that have tables. Image-only pages get full-page
-    OCR, with their tables, in the primary pass: there OCR is the slow part, and doing it twice would cost
-    more than showing them early gains. Pages with native text keep it (OCR only fills image regions), unless
-    Docling grades that text POOR, in which case they are re-run with full-page OCR and tables.
-    Each pass's time limit comes from its page count, capped by what is left of the job's deadline.
-    Before each pass, `on_progress` gets its stage and the work left (eta.py), this pass included.
+    Pages with native text keep it (OCR only fills image regions); image-only pages get full-page OCR. Pages whose
+    native text Docling grades POOR are converted again with full-page OCR (stage "ocr_fallback").
+    A chunk runs under a guard (budget.chunk_timeout), not a share of a budget. If it runs past it, Docling stops
+    it, and its unfinished pages are converted again in halves, down to single pages: a slow chunk costs time, not
+    pages. Only a page that does not finish on its own fails (timeout). With a pool, a round's chunks are converted
+    side by side in its processes; without one, in turn in this process. Before each round (each chunk, without a
+    pool), `on_progress` gets the stage and the work left (eta.py).
     """
-    runs: list[Run] = []
-    text_first = len(native_text) >= TEXT_FIRST_MIN_PAGES
-    layouts: dict[int, _Layout] = {}  # table pages' layout from the text pass, reused by the tables pass
+    planned: list[Chunk] = []
+    page = 1
+    for has_text, group in groupby(native_text):
+        n = len(list(group))
+        planned += [(first, last, "primary", not has_text) for first, last in _chunks(page, page + n - 1)]
+        page += n
+    runs = _convert_chunks(pdf_path, planned, deadline, on_progress, pool, len(native_text))
 
-    def report(planned: list[tuple[int, int, Stage, bool, bool]], maybe_tables: int = 0) -> None:
-        if on_progress is None:
-            return
-        work = [(eta.kind(stage, ocr, tables), last - first + 1) for first, last, stage, ocr, tables in planned]
-        if maybe_tables:
-            work.append(("maybe_tables", maybe_tables))
-        on_progress(STAGES[planned[0][2]], [*work, ("finish", len(native_text))])
-
-    def run(first: int, last: int, stage: Stage, full_page_ocr: bool, tables: bool = True) -> None:
-        timeout = deadline.pass_timeout(last - first + 1)
-        _Pipeline.timeout_s, _Pipeline.tables = timeout, tables
-        _Pipeline.keep = layouts if REUSE_LAYOUT and stage == "primary" and not tables else None
-        _Pipeline.reuse = layouts if stage == "tables" else {}
-        started = time.monotonic()
-        result = converter(full_page_ocr).convert(pdf_path, page_range=(first, last), raises_on_error=False)
-        elapsed = time.monotonic() - started
-        runs.append(Run(result, stage, full_page_ocr, first, last, timeout, elapsed, tables, titles=_Pipeline.titles))
-
-    try:
-        primary, page = [], 1
-        for has_text, group in groupby(native_text):
-            n = len(list(group))
-            primary.append((page, page + n - 1, "primary", not has_text, not (has_text and text_first)))
-            page += n
-        maybe_tables = sum(native_text) if text_first else 0  # which come back for tables is known after this pass
-        for i, planned in enumerate(primary):
-            report(primary[i:], maybe_tables)
-            run(*planned)
-
-        poor = {p for r in runs if not r.full_page_ocr for p, s in r.result.confidence.pages.items() if s.parse_score < POOR_TEXT}
-        redo = sorted({p for r in runs if not r.tables for p in _table_pages(r.result)} - poor)
-        later = [(first, last, "tables", False, True) for first, last in _table_ranges(redo, native_text, poor)]
-        later += [(first, last, "ocr_fallback", True, True) for first, last in _ranges(sorted(poor))]
-        if redo and on_text:
-            on_text(list(runs))
-        for i, planned in enumerate(later):
-            if planned[2] == "ocr_fallback":
-                log.info("Native text unusable on pages %d-%d; re-running with full-page OCR", planned[0], planned[1])
-            report(later[i:])
-            run(*planned)
-        return runs
-    finally:
-        _Pipeline.keep, _Pipeline.reuse = None, {}  # other conversions (sideways tables) read every page
+    poor = {p for r in runs if not r.full_page_ocr for p, s in r.result.confidence.pages.items() if s.parse_score < POOR_TEXT}
+    planned = []
+    for first, last in _ranges(sorted(poor)):
+        log.info("Native text unusable on pages %d-%d; re-running with full-page OCR", first, last)
+        planned += [(a, b, "ocr_fallback", True) for a, b in _chunks(first, last)]
+    return runs + _convert_chunks(pdf_path, planned, deadline, on_progress, pool, len(native_text))
 
 
-def _table_pages(res: ConversionResult) -> set[int]:
-    """Pages with a region whose structure TableFormer would recognize (tables and tables of contents)."""
-    return {prov.page_no for table in res.document.tables for prov in table.prov}
-
-
-def _table_ranges(pages: list[int], native_text: list[bool], poor: set[int]) -> list[tuple[int, int]]:
-    """Ranges covering `pages` (sorted), bridging gaps of up to TABLE_GAP pages that a tables pass may redo
-    as well: pages with native text that are not re-run for poor text."""
-    out: list[tuple[int, int]] = []
-    for p in pages:
-        if out:
-            first, last = out[-1]
-            between = range(last + 1, p)
-            if len(between) <= TABLE_GAP and all(native_text[q - 1] and q not in poor for q in between):
-                out[-1] = (first, p)
-                continue
-        out.append((p, p))
+def _chunks(first: int, last: int) -> list[tuple[int, int]]:
+    """first..last cut into the fewest ranges of at most settings.chunk_pages pages, of near-equal size."""
+    n = last - first + 1
+    count = -(-n // settings.chunk_pages)
+    out, start = [], first
+    for i in range(count):
+        size = n // count + (i < n % count)
+        out.append((start, start + size - 1))
+        start += size
     return out
+
+
+def _convert_chunks(
+    pdf_path: Path,
+    planned: list[Chunk],
+    deadline: Deadline,
+    on_progress: Callable[[str, list[tuple[str, int]]], None] | None,
+    pool: "ChunkPool | None",
+    n_pages: int,
+) -> list[Run]:
+    """The planned chunks, then, round after round, the halves of any that their guard stopped."""
+    runs: list[Run] = []
+    while planned:
+        if pool is None:
+            done = []
+            for i, chunk in enumerate(planned):
+                _report(on_progress, planned[i:], n_pages)
+                done.append(_convert_here(pdf_path, chunk, deadline))
+        else:
+            _report(on_progress, planned, n_pages)
+            done = _convert_in(pool, pdf_path, planned, deadline)
+        runs += done
+        planned = [half for run in done for half in _halves(run, deadline)]
+    return runs
+
+
+def _convert_here(pdf_path: Path, chunk: Chunk, deadline: Deadline) -> Run:
+    first, last, stage, full_page_ocr = chunk
+    timeout = chunk_timeout(last - first + 1, deadline)
+    started = time.monotonic()
+    result, titles = convert_pages(pdf_path, first, last, full_page_ocr, timeout)
+    return Run(result, stage, full_page_ocr, first, last, timeout, time.monotonic() - started, titles=titles)
+
+
+def _convert_in(pool: "ChunkPool", pdf_path: Path, planned: list[Chunk], deadline: Deadline) -> list[Run]:
+    """The chunks side by side in the pool's processes, each timed there: waiting for a free process doesn't count
+    against its guard."""
+    timeouts = [chunk_timeout(last - first + 1, deadline) for first, last, _, _ in planned]
+    futures = [pool.submit(pdf_path, first, last, ocr, t) for (first, last, _, ocr), t in zip(planned, timeouts)]
+    runs = []
+    for (first, last, stage, ocr), timeout, future in zip(planned, timeouts, futures):
+        result, titles, elapsed = future.result()
+        runs.append(Run(result, stage, ocr, first, last, timeout, elapsed, titles=titles))
+    return runs
+
+
+def _halves(run: Run, deadline: Deadline) -> list[Chunk]:
+    """The pages a chunk left unfinished when its guard stopped it, to convert again: each range of them in two
+    halves, a single page alone. None from a single-page chunk (that page fails on its own), and none once the
+    job's cap is spent."""
+    if not run.timed_out or run.first == run.last or deadline.remaining() <= 0:
+        return []
+    done = {p.page_no for p in run.result.pages}
+    out: list[Chunk] = []
+    for first, last in _ranges([p for p in run.pages if p not in done]):
+        half = (last - first + 1) // 2
+        parts = [(first, last)] if half == 0 else [(first, first + half - 1), (first + half, last)]
+        out += [(a, b, run.stage, run.full_page_ocr) for a, b in parts]
+    return out
+
+
+def _report(
+    on_progress: Callable[[str, list[tuple[str, int]]], None] | None, planned: list[Chunk], n_pages: int
+) -> None:
+    if on_progress is not None and planned:
+        work = [(eta.kind(stage, ocr), last - first + 1) for first, last, stage, ocr in planned]
+        on_progress(STAGES[planned[0][2]], [*work, ("finish", n_pages)])

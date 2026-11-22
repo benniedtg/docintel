@@ -1,0 +1,128 @@
+"""The GPU parse service (backend/modal_app.py), called from the converter process (conversion.py).
+
+The document goes into an ephemeral Modal Volume and the archive comes back through it; both are deleted when the
+call ends. The call itself carries ids and numbers only: Modal keeps a call's inputs and outputs for days, with no
+early deletion (docs/parse-plan.md, D1). Progress comes through an ephemeral Queue. If this process is stopped (SIGTERM:
+the job was canceled, or its document is being deleted), the call is canceled with its container, both are deleted
+on the way out, and the process exits; if it is killed outright, Modal deletes them once their heartbeat stops.
+
+Anything that keeps a document from being parsed there (no GPU within settings.remote_wait_s, a failed call, a
+crash in the parser) raises Unavailable, and the converter parses here instead. A document the parser rejects
+(ProcessingError) is rejected here too, so that comes back as the reply.
+"""
+
+import io
+import logging
+import signal
+import tarfile
+import threading
+import time
+from collections.abc import Callable
+from pathlib import Path
+
+import modal
+
+from docintel.config import settings
+from docintel.errors import ErrorCode
+from docintel.schema import ParseResponse
+
+log = logging.getLogger(__name__)
+
+ORIGINAL, RESULT = "original", "result.tar"  # in the call's volume, as modal_app.py names them
+RESULT_JSON = "./result.json"  # the response, in the archive (service.py)
+POLL_S = 1.0
+
+
+class Unavailable(Exception):
+    """The document can't be parsed on the service: parse it here. The message is a short reason, no content."""
+
+
+class _Stopped(BaseException):
+    """SIGTERM while waiting on the service."""
+
+
+def _stop(*_) -> None:
+    raise _Stopped
+
+
+def call(
+    data: bytes,
+    content_type: str,
+    *,
+    document_id: str,
+    job_id: str,
+    budget_s: float | None,
+    elapsed_s: float,
+    on_progress: Callable[[dict], None] | None = None,
+    chunk_pages: int | None = None,
+) -> tuple[dict, bytes]:
+    """One document through the service: its reply ({"ok", "status", "pages", "summary", "container"} or {"ok":
+    False, "code", "message"}) with the timings seen from here under "client", and the archive (empty unless ok).
+    on_progress gets {"stage", "work"} as each stage starts there."""
+    stop_here = threading.current_thread() is threading.main_thread()
+    previous = signal.signal(signal.SIGTERM, _stop) if stop_here else None
+    try:
+        parser = modal.Cls.from_name(settings.parse_service, "Parser")()
+        started = time.monotonic()
+        with modal.Volume.ephemeral(version=2) as volume, modal.Queue.ephemeral() as queue:
+            with volume.batch_upload() as batch:
+                batch.put_file(io.BytesIO(data), ORIGINAL)
+            spawned_at, uploaded = time.time(), time.monotonic()
+            fc = parser.parse.spawn(volume, queue, content_type, document_id, job_id, budget_s=budget_s,
+                                    elapsed_s=elapsed_s, chunk_pages=chunk_pages)
+            try:
+                reply = _wait(fc, queue, on_progress, uploaded)
+            except BaseException:
+                # The container goes too: a canceled input stops wherever it was, which can be mid-message to its
+                # parser (modal_app.py), and the next document must get a container in a known state.
+                fc.cancel(terminate_containers=True)
+                raise
+            replied = time.monotonic()
+            archive = b"".join(volume.read_file(RESULT)) if reply["ok"] else b""
+        done = time.monotonic()
+    except _Stopped:
+        raise SystemExit(128 + signal.SIGTERM) from None  # canceled and deleted on the way out; exit quietly
+    except Unavailable:
+        raise
+    except Exception as e:  # Modal's errors, the network's, the function's own failures: by type only
+        raise Unavailable(f"call failed: {type(e).__name__}") from None
+    finally:
+        if stop_here:
+            signal.signal(signal.SIGTERM, previous)
+    c = reply.get("container", {})
+    cold = c.get("boot", 0) > spawned_at  # the container's process started after this call
+    reply["client"] = {
+        "cold": cold,
+        "upload_s": round(uploaded - started, 2),
+        "wait_s": round(c["boot"] - spawned_at, 2) if cold else 0.0,  # the queue, a GPU, the container starting
+        "startup_s": round(c["ready"] - c["boot"], 2) if cold else 0.0,  # its processes and models
+        "download_s": round(done - replied, 2),
+        "total_s": round(done - started, 2),
+    }
+    if not reply["ok"] and reply["code"] == ErrorCode.INTERNAL:
+        raise Unavailable("parser crashed")
+    return reply, archive
+
+
+def _wait(fc: modal.FunctionCall, queue: modal.Queue, on_progress, spawned: float) -> dict:
+    reached = False
+    while True:
+        for message in queue.get_many(100, block=False):
+            if "started" in message:
+                reached = True
+            elif on_progress:
+                on_progress(message["progress"])
+        try:
+            return fc.get(timeout=POLL_S)
+        except TimeoutError:  # Python's own: no result yet. (Modal's TimeoutErrors are failures of the call.)
+            pass
+        if not reached and time.monotonic() - spawned > settings.remote_wait_s:
+            raise Unavailable("no GPU in time")
+
+
+def unpack(archive: bytes, workdir: Path) -> ParseResponse:
+    """Write the archive's files (normalized.pdf, pages/) into workdir; return the response it holds."""
+    with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+        response = ParseResponse.model_validate_json(tar.extractfile(RESULT_JSON).read())
+        tar.extractall(workdir, members=[m for m in tar.getmembers() if m.name != RESULT_JSON], filter="data")
+    return response

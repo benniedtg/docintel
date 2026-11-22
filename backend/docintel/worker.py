@@ -83,19 +83,11 @@ def process(job: jobs.ClaimedJob, converter: Converter | InlineConverter) -> Non
         if not jobs.record_writer(session, job, HOST, converter.pid, converter.started, converter.writer_lock):
             log.info("job %s attempt %d: no longer owned; not started", job.id, job.attempt)
             return
-        def on_preliminary(preliminary: dict) -> None:
-            published = ParseResult(
-                id=preliminary["parse_result_id"], org_id=job.org_id, document_id=job.document_id, job_id=job.id,
-                attempt=job.attempt, status=preliminary["status"], phase="preliminary", storage_prefix=prefix,
-            )
-            if not jobs.publish_preliminary(session, job, published, page_count=preliminary["pages"]):
-                log.info("job %s attempt %d: no longer owned; preliminary result unreferenced", job.id, job.attempt)
-
         def on_progress(progress: dict) -> None:
             jobs.progress(session, job, progress["stage"], rates.seconds(progress["work"]))
 
         req = conversion_request(job, claimed, content_type, prefix)
-        reply = converter.run(req, heartbeat.lost, on_preliminary, on_progress)
+        reply = converter.run(req, heartbeat.lost, on_progress)
         jobs.writer_stopped(session, job)  # the converter finished this attempt, or was killed and reaped
         if reply is None:
             log.info("job %s attempt %d: canceled; conversion stopped", job.id, job.attempt)

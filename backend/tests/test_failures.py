@@ -39,8 +39,7 @@ def test_too_many_pages(client, orgs, monkeypatch):
 
 
 def test_budget_spent_before_conversion_fails_the_job_with_the_stage(client, orgs, monkeypatch):
-    monkeypatch.setattr(settings, "startup_budget_s", 1)
-    monkeypatch.setattr(settings, "per_page_budget_s", 0)
+    monkeypatch.setattr(settings, "max_timeout_s", 1)
     deskew = ingest.deskew_pages
     monkeypatch.setattr(ingest, "deskew_pages", lambda *a: (time.sleep(1.5), deskew(*a)))  # preparation outlasts it
     key, _ = orgs
@@ -52,43 +51,38 @@ def test_budget_spent_before_conversion_fails_the_job_with_the_stage(client, org
     assert "while preparing pages" in job["error"]["message"]
 
 
-PASS_TIMEOUT_S = 15
+STALL_S = 8
+GUARD_S = 5
 
 
-def test_docling_timeout_keeps_the_pages_that_finished(client, orgs, monkeypatch):
-    """Real Docling output: per-page timeout errors plus a page-less summary, which must not erase finished pages."""
-    monkeypatch.setattr(settings, "startup_budget_s", PASS_TIMEOUT_S)
-    monkeypatch.setattr(settings, "per_page_budget_s", 0)
+def test_a_page_that_stalls_fails_alone_and_every_other_page_finishes(client, orgs, monkeypatch):
+    """Real Docling output: OCR stalls on page 5, past every guard. The chunk is stopped and its unfinished pages are
+    converted again in halves (engine.convert), down to page 5 alone: only it fails, with a timeout."""
+    monkeypatch.setattr(settings, "guard_min_s", GUARD_S)
+    monkeypatch.setattr(settings, "guard_s_per_page", 0)
     original = RapidOcrModel.__call__
-    calls = 0
 
-    def stall_after_first_batch(self, conv_res, page_batch):
-        nonlocal calls
-        calls += 1
-        if calls > 1:
-            time.sleep(PASS_TIMEOUT_S + 2)
-        yield from original(self, conv_res, page_batch)
+    def stall_on_page_5(self, conv_res, page_batch):
+        pages = list(page_batch)
+        if any(p.page_no == 5 for p in pages):
+            time.sleep(STALL_S)
+        yield from original(self, conv_res, pages)
 
-    monkeypatch.setattr(RapidOcrModel, "__call__", stall_after_first_batch)
+    monkeypatch.setattr(RapidOcrModel, "__call__", stall_on_page_5)
     key, _ = orgs
-    doc_id = upload(client, key, "long.pdf").json()["document"]["id"]  # 12 pages: one primary pass
+    doc_id = upload(client, key, "long.pdf").json()["document"]["id"]  # 12 pages: one chunk
     work_one()
 
     job = _job(client, key, doc_id)
     assert job["status"] == "partial", job["error"]
     parsed = client.get(f"/v1/documents/{doc_id}/parse", headers=auth(key)).json()
-    finished = {p["page"] for p in parsed["pages"] if p["error"] is None}
-    timed_out = {p["page"] for p in parsed["pages"] if p["error"] and p["error"]["code"] == "timeout"}
-    assert finished and timed_out
-    assert finished | timed_out == set(range(1, 13))
-    assert job["stats"]["failed_pages"] == sorted(timed_out)
-    assert {b["bbox"]["page"] for b in parsed["result"]["chunks"][0]["blocks"]} == finished
-    # The pass summary, and possibly a reading-order notice: both run-wide, neither tied to a page
-    assert {(e["code"], e["stage"], tuple(e["pages"])) for e in parsed["errors"]} == {("timeout", "primary", (1, 12))}
-    assert any(e["message"].startswith("Pipeline stage timeout") for e in parsed["errors"])
+    assert {p["page"]: p["error"]["code"] for p in parsed["pages"] if p["error"]} == {5: "timeout"}
+    assert job["stats"]["failed_pages"] == [5]
+    assert {b["bbox"]["page"] for b in parsed["result"]["chunks"][0]["blocks"]} == set(range(1, 13)) - {5}
+    assert parsed["errors"] and all(e["code"] == "timeout" for e in parsed["errors"])  # Docling's run-wide summaries
     processing = job["stats"]["processing"]
-    assert (processing["page_count"], processing["timeout_stage"]) == (12, "primary pages 1-12")
-    assert processing["passes"][0]["completed_pages"] == len(finished)
+    assert processing["timeout_stage"] == "primary pages 1-12"
+    assert [5, 5] in [p["pages"] for p in processing["passes"] if p["timed_out"]]
 
 
 def test_one_failing_page_gives_a_partial_result_with_that_page_flagged(client, orgs, monkeypatch):

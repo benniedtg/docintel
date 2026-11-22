@@ -6,7 +6,6 @@ name: docintel
 x-backend-env: &backend-env
   DOCINTEL_DATABASE_URL: postgresql+psycopg://docintel:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/docintel
   DOCINTEL_WORKER_THREADS: ${DOCINTEL_WORKER_THREADS:-4}
-  DOCINTEL_PER_PAGE_BUDGET_S: ${DOCINTEL_PER_PAGE_BUDGET_S:-5}
   DOCINTEL_BACKUP_RETENTION: ${DOCINTEL_BACKUP_RETENTION:-unknown}
   DOCINTEL_PUBLIC_API_URL: ${DOCINTEL_PUBLIC_API_URL:-http://localhost:8000}
   DOCINTEL_STUDIO_URL: ${DOCINTEL_STUDIO_URL:-http://localhost:3000}
@@ -56,6 +55,13 @@ services:
     <<: *backend
     command: ["docintel", "worker"]
     stop_grace_period: 1h # docs/worker.md: a stopping worker finishes its current job
+    environment:
+      <<: *backend-env
+      # The GPU parse service on Modal (docs/worker.md); empty parses on this host only. Only the worker gets the token.
+      DOCINTEL_PARSE_SERVICE: ${DOCINTEL_PARSE_SERVICE:-}
+      DOCINTEL_REMOTE_WAIT_S: ${DOCINTEL_REMOTE_WAIT_S:-600}
+      MODAL_TOKEN_ID: ${MODAL_TOKEN_ID:-}
+      MODAL_TOKEN_SECRET: ${MODAL_TOKEN_SECRET:-}
 
   janitor:
     <<: *backend

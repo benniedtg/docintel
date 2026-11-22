@@ -18,58 +18,34 @@ from sqlalchemy.orm import Session
 
 from docintel.db import Document, Job
 
-# Documents of this many pages or more are read text first (engine.convert), then their table pages again.
-TEXT_FIRST_MIN_PAGES = 10
-
-# Seconds per page of each kind of work, until this deployment has history: "prep" orientation and deskew;
-# "page" a page read whole, tables included (short documents); "text" a page read without table structure (text
-# first); "scan" an image-only page (full-page OCR and tables); "tables" a page redone for table structure; "ocr" a
-# page re-read with full-page OCR because its text was unusable; "finish" assembling and publishing the result.
-DEFAULT_S_PER_PAGE = {"prep": 0.5, "page": 4.0, "text": 1.5, "scan": 8.0, "tables": 8.0, "ocr": 8.0, "finish": 0.1}
-# Share of a text-first document's pages that come back for table structure, until there is history.
-DEFAULT_TABLE_SHARE = 0.3
+# Seconds per page of each kind of work, until this deployment has history: "prep" orientation and deskew; "page" a
+# page with native text, read with its tables; "scan" an image-only page (full-page OCR and tables); "ocr" a page
+# re-read with full-page OCR because its text was unusable; "finish" assembling and publishing the result.
+DEFAULT_S_PER_PAGE = {"prep": 0.5, "page": 4.0, "scan": 8.0, "ocr": 8.0, "finish": 0.1}
 RECENT_JOBS = 50
 MIN_PAGES = 5  # pages of history a rate needs before it replaces the default
 
 Work = Sequence[tuple[str, int]]
 
 
-def kind(stage: str, full_page_ocr: bool, tables: bool) -> str:
-    """The kind of work of one conversion pass (engine.Run)."""
-    if stage == "tables":
-        return "tables"
+def kind(stage: str, full_page_ocr: bool) -> str:
+    """The kind of work of one conversion chunk (engine.Run)."""
     if stage == "ocr_fallback":
         return "ocr"
-    if full_page_ocr:
-        return "scan"
-    return "page" if tables else "text"
+    return "scan" if full_page_ocr else "page"
 
 
 def initial_work(pages: int, image_only: bool) -> list[tuple[str, int]]:
-    """The work of a whole parse, before preparation has found which pages are scans. "maybe_tables": pages that
-    may come back for table structure (a share of them, from history)."""
-    if image_only:
-        read = [("scan", pages)]
-    elif pages >= TEXT_FIRST_MIN_PAGES:
-        read = [("text", pages), ("maybe_tables", pages)]
-    else:
-        read = [("page", pages)]
-    return [("prep", pages), *read, ("finish", pages)]
+    """The work of a whole parse, before preparation has found which pages are scans."""
+    return [("prep", pages), ("scan" if image_only else "page", pages), ("finish", pages)]
 
 
 @dataclass(frozen=True)
 class Rates:
     s_per_page: dict[str, float]
-    table_share: float
 
     def seconds(self, work: Iterable[Sequence]) -> float:
-        total = 0.0
-        for k, pages in work:
-            if k == "maybe_tables":
-                total += pages * self.table_share * self.s_per_page["tables"]
-            else:
-                total += pages * self.s_per_page[k]
-        return total
+        return sum(pages * self.s_per_page[k] for k, pages in work)
 
 
 def rates(session: Session) -> Rates:
@@ -82,7 +58,6 @@ def rates(session: Session) -> Rates:
     )
     seconds: defaultdict[str, float] = defaultdict(float)
     pages: defaultdict[str, int] = defaultdict(int)
-    text_pages = table_pages = 0
     for stats in rows:
         proc = stats.get("processing") or {}
         n, passes = proc.get("page_count"), proc.get("passes") or []
@@ -92,25 +67,21 @@ def rates(session: Session) -> Rates:
         pages["prep"] += n
         passed = 0.0
         for p in passes:
-            done = p.get("completed_pages") or 0
-            # Passes recorded before text first have no "tables": they all recognized table structure.
-            k = kind(p["stage"], p.get("full_page_ocr", False), p.get("tables", True))
             passed += p["elapsed_s"]
-            if done:
+            # Jobs read text first, before 2026-11-21, had passes without table structure and passes for tables
+            # alone: neither is a kind of work any more.
+            if p["stage"] == "tables" or not p.get("tables", True):
+                continue
+            if done := p.get("completed_pages") or 0:
+                k = kind(p["stage"], p.get("full_page_ocr", False))
                 seconds[k] += p["elapsed_s"]
                 pages[k] += done
-            if k == "text":
-                text_pages += done
-            elif k == "tables":
-                table_pages += done
         if stats.get("duration_s") is not None:
             seconds["finish"] += max(0.0, stats["duration_s"] - proc["preparation_s"] - passed)
             pages["finish"] += n
-    s_per_page = {
+    return Rates({
         k: seconds[k] / pages[k] if pages[k] >= MIN_PAGES else default for k, default in DEFAULT_S_PER_PAGE.items()
-    }
-    share = table_pages / text_pages if text_pages >= 20 else DEFAULT_TABLE_SHARE
-    return Rates(s_per_page, min(share, 1.0))
+    })
 
 
 def _seconds_until(at: datetime | None, now: datetime) -> int | None:

@@ -2,12 +2,17 @@
 
 Stopping that process is proof the attempt stopped writing, so the worker kills it when the job is canceled
 (for example because its document is being deleted) instead of waiting for the conversion to finish.
+
+With a GPU parse service configured (settings.parse_service), that process sends each document there first
+(parse/remote.py) and writes what comes back; when the service can't take it, it parses the document itself, in
+the same attempt.
 """
 
 import logging
 import multiprocessing as mp
 import os
 import resource
+import shutil
 import signal
 import sys
 import threading
@@ -17,9 +22,11 @@ from dataclasses import asdict
 from multiprocessing.connection import Connection
 
 from docintel import jobs
+from docintel.config import settings
 from docintel.db import RESULT_FILES, SessionLocal, new_id
 from docintel.errors import ErrorCode, ProcessingError
-from docintel.parse.budget import Deadline, timeout_for
+from docintel.parse import ingest, remote
+from docintel.parse.budget import Deadline
 from docintel.parse.pipeline import parse_document
 from docintel.procs import hold_writer_lock, process_started_at
 from docintel.schema import ParseResponse
@@ -38,13 +45,13 @@ def _peak_rss_mb() -> float:
 
 
 def _deadline_for(job: jobs.ClaimedJob, claimed: float):
-    """The job's deadline, measured from its first start: the first attempt sets and persists the budget
-    once it knows the page count; a recovery attempt inherits the budget and the time already spent."""
+    """The job's deadline, measured from its first start: the first attempt sets and persists the job's cap; a
+    recovery attempt inherits it and the time already spent."""
 
     def deadline_for(pages: int) -> Deadline:
         budget = job.budget_s
         if budget is None:
-            budget = timeout_for(pages)
+            budget = settings.max_timeout_s
             with SessionLocal() as session:
                 jobs.set_budget(session, job, budget)
         return Deadline(pages, started=claimed - job.elapsed_s, budget_s=budget)
@@ -63,30 +70,61 @@ def _write(prefix: str, result: ParseResponse) -> None:
     storage.write_new(f"{prefix}/{RESULT_FILES[result.phase]}", result.model_dump_json().encode())
 
 
+def _on_service(
+    data: bytes, content_type: str, workdir, job: jobs.ClaimedJob, deadline_for, notify
+) -> tuple[ParseResponse | None, dict]:
+    """The document parsed on the GPU parse service, its files written into workdir; None if the service couldn't
+    take it (the reason is in the stats). Raises ProcessingError if the parser rejected the document."""
+    deadline = deadline_for(ingest.page_count(data, content_type) or 0)
+    try:
+        reply, archive = remote.call(
+            data, content_type, document_id=job.document_id, job_id=job.id, budget_s=deadline.budget_s,
+            elapsed_s=deadline.elapsed(),
+            on_progress=(lambda progress: notify({"progress": progress})) if notify else None,
+        )
+        if not reply["ok"]:
+            raise ProcessingError(ErrorCode(reply["code"]), reply["message"])
+        try:
+            result = remote.unpack(archive, workdir)
+        except Exception as e:
+            raise remote.Unavailable(f"archive unreadable: {type(e).__name__}") from None
+    except remote.Unavailable as e:
+        log.warning("job %s attempt %d: parsing here, not on the GPU service: %s", job.id, job.attempt, e)
+        shutil.rmtree(workdir)  # whatever an unpacking that failed left
+        workdir.mkdir()
+        return None, {"path": "here", "reason": str(e)}
+    summary = reply["summary"]
+    return result, {
+        "path": "service",
+        **reply["client"],
+        "parse_s": summary["parse_s"],
+        "archive_mb": summary["archive_mb"],
+        "devices": reply["container"]["devices"],
+    }
+
+
 def convert(req: dict, notify: Callable[[dict], None] | None = None) -> dict:
     """Run one attempt and write its artifacts under req["prefix"]; returns what the parent publishes.
-    A preliminary result (text before tables) is written first and announced through notify() as
-    {"preliminary": {"parse_result_id", "status", "pages"}}; each stage is announced as {"progress": {"stage",
-    "work"}} as it starts (eta.py).
+    Each stage is announced through notify() as {"progress": {"stage", "work"}} as it starts (eta.py).
     Failures come back as {"ok": False, "code", "message"}, never with document content."""
     job = jobs.ClaimedJob(**req["job"])
     prefix = req["prefix"]
-
-    def preliminary(result: ParseResponse) -> None:
-        _write(prefix, result)
-        if notify is not None:
-            notify({"preliminary": {
-                "parse_result_id": result.parse_result_id, "status": result.status, "pages": result.usage.num_pages,
-            }})
-
+    service = None
     try:
         data = storage.read_bytes(doc_key(job.org_id, job.document_id, "original"))
         workdir = storage.new_dir(prefix)  # raises if it exists: an attempt never writes over another's files
-        result = parse_document(
-            data, req["content_type"], workdir, document_id=job.document_id, job_id=job.id,
-            deadline_for=_deadline_for(job, req["claimed"]), on_preliminary=preliminary,
-            on_progress=(lambda stage, work: notify({"progress": {"stage": stage, "work": work}})) if notify else None,
-        )
+        deadline_for = _deadline_for(job, req["claimed"])
+        result = None
+        if settings.parse_service:
+            result, service = _on_service(data, req["content_type"], workdir, job, deadline_for, notify)
+        if result is None:
+            result = parse_document(
+                data, req["content_type"], workdir, document_id=job.document_id, job_id=job.id,
+                deadline_for=deadline_for,
+                on_progress=(
+                    (lambda stage, work: notify({"progress": {"stage": stage, "work": work}})) if notify else None
+                ),
+            )
         _write(prefix, result)
     except ProcessingError as e:
         return {"ok": False, "code": e.code, "message": e.message}
@@ -109,8 +147,9 @@ def convert(req: dict, notify: Callable[[dict], None] | None = None) -> dict:
             "low_confidence_blocks": sum(b.confidence == "low" for b in blocks),
             "failed_pages": [p.page for p in result.pages if p.error],
             "processing": result.processing.model_dump(),
-            "devices": _devices,
+            "devices": service["devices"] if service and service["path"] == "service" else _devices,
             "converter_peak_rss_mb": _peak_rss_mb(),
+            "parse_service": service,
         },
     }
 
@@ -164,12 +203,8 @@ class Converter:
         self.pid = self._proc.pid
         self.started = process_started_at(self.pid)
 
-    def run(
-        self, req: dict, cancel: threading.Event, on_preliminary: Callable[[dict], None],
-        on_progress: Callable[[dict], None],
-    ) -> dict | None:
-        """Run one attempt; on_preliminary gets the preliminary result's details when it is written, on_progress
-        each stage as it starts. Returns
+    def run(self, req: dict, cancel: threading.Event, on_progress: Callable[[dict], None]) -> dict | None:
+        """Run one attempt; on_progress gets each stage as it starts. Returns
         None if `cancel` was set: the process was then killed and reaped, so it writes nothing more (the next
         ensure() starts a new one)."""
         self._conn.send(req)
@@ -182,12 +217,9 @@ class Converter:
                     self._proc = None
                     return {"ok": False, "code": ErrorCode.INTERNAL, "message": "The converter process exited unexpectedly."}
             reply = self._conn.recv()
-            if "progress" in reply:
-                on_progress(reply["progress"])
-            elif "preliminary" in reply:
-                on_preliminary(reply["preliminary"])
-            else:
+            if "progress" not in reply:
                 return reply
+            on_progress(reply["progress"])
 
     def stop(self) -> None:
         """Terminate the process and wait until it is gone."""
@@ -215,17 +247,8 @@ class InlineConverter:
     def ensure(self) -> None:
         pass
 
-    def run(
-        self, req: dict, cancel: threading.Event, on_preliminary: Callable[[dict], None],
-        on_progress: Callable[[dict], None],
-    ) -> dict | None:
-        def notify(message: dict) -> None:
-            if "progress" in message:
-                on_progress(message["progress"])
-            else:
-                on_preliminary(message["preliminary"])
-
-        return convert(req, notify=notify)
+    def run(self, req: dict, cancel: threading.Event, on_progress: Callable[[dict], None]) -> dict | None:
+        return convert(req, notify=lambda message: on_progress(message["progress"]))
 
     def stop(self) -> None:
         pass

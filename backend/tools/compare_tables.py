@@ -160,7 +160,7 @@ def fast_run(pdf: Path, pages: list[int]):
     converter = DocumentConverter(format_options={engine.PDF: PdfFormatOption(pipeline_cls=engine._Pipeline,
                                                                               pipeline_options=options)})
     docling_settings.debug.profile_pipeline_timings = True
-    engine._Pipeline.timeout_s, engine._Pipeline.tables = None, True
+    engine._Pipeline.timeout_s = None
     tables, words, sizes, seconds = defaultdict(list), {}, {}, 0.0
     for first, last in _ranges(pages):
         res = converter.convert(pdf, page_range=(first, last), raises_on_error=False)

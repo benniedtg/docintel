@@ -172,10 +172,10 @@ def split_spreads(pdf: pdfium.PdfDocument) -> tuple[pdfium.PdfDocument, list[int
 
 
 def _in_parallel[T, R](fn: Callable[[T], R], inputs: Iterable[T]) -> Iterator[R]:
-    """fn over inputs on settings.worker_threads threads, results in input order. The inputs are produced (pages
+    """fn over inputs on settings.prep_threads threads (worker_threads if 0), results in input order. The inputs are produced (pages
     rendered, on the calling thread: pdfium is not thread-safe) at most two per thread ahead of the results
     taken, so memory stays bounded however long the document is."""
-    workers = max(1, settings.worker_threads)
+    workers = max(1, settings.prep_threads or settings.worker_threads)
     with ThreadPoolExecutor(workers, thread_name_prefix="prep") as pool:
         pending = deque()
         for item in inputs:

@@ -162,22 +162,21 @@ flowchart TB
   `documents.latest_parse_result_id`. A stale attempt leaves an unreferenced
   prefix for cleanup and never overwrites anything. Citations name
   `(parse_result_id, block id)`, so they keep resolving after re-parses.
-- **Text first, then tables.** Table structure recognition (TableFormer) is most
-  of a long report's parse time (97% of it on a 248-page annual report's
-  financial statements), and its cost grows with each table's cell count. For
-  documents of 10 pages or more, pages with native text are first converted
-  without it, and the attempt publishes a *preliminary* result
-  (`preliminary.json`, a `parse_results` row with `phase = preliminary`): every
-  page's text, layout and block ids, with tables as plain text and no cells. A
-  tables pass then redoes the pages with tables, and the final result replaces
-  it. Both share the attempt's page images and PDF; blocks keep their ids and
-  boxes. The preliminary result becomes the document's latest only if it has no
-  result yet, so a re-parse keeps showing the previous complete one. Image-only
-  pages are OCR-bound and get their tables in the first pass. The tables pass
-  reuses each table page's layout from the first pass (its regions after
-  postprocessing, its text lines after OCR, its title regions and scores), so it
-  reads the page and recognizes table structure, without running layout and OCR
-  again; the result is the same as reading the page again (`test_text_first`).
+- **Chunks and guards.** Every page is converted with its table structure, in
+  chunks of at most 16 pages (`DOCINTEL_CHUNK_PAGES`). A chunk has a guard, not a
+  share of a time budget: 30 s per page, at least 180 s
+  (`DOCINTEL_GUARD_S_PER_PAGE`, `DOCINTEL_GUARD_MIN_S`). A chunk that runs past its
+  guard is stopped, and its unfinished pages are converted again in halves, down
+  to single pages: a slow chunk costs time, not pages, and only a page that can't
+  finish on its own fails (`timeout`). A job's cap (`DOCINTEL_MAX_TIMEOUT_S`, 4 h,
+  all attempts included) only stops a runaway. Until 2026-11-21, documents of 10
+  pages or more were read text first and published a *preliminary* result
+  (`phase = preliminary`: tables as plain text, no cells); parses no longer do.
+- **Heading levels over the whole document.** A Section Header's `level` comes
+  from the PDF's bookmarks, then the headings' numbering (`PART I` > `1.` > `1.1`),
+  compressed to the levels present. Docling ranks them per conversion, so once the
+  chunks are merged they are ranked again over all the document's headings: a
+  chunked parse gives the levels one conversion would.
 - **Faster table structure is measured before it ships.** `backend/tools/compare_tables.py`
   compares TableFormer FAST and grid rebuilding from the PDF's word positions
   (`docintel/parse/grid.py`, a prototype the pipeline does not use) against ACCURATE on a
@@ -247,7 +246,7 @@ returns to the document list. Receipts and the activity list are operator-facing
 | 1b. Orientation | Before layout, each page's `/Rotate` is set so it displays upright: from the direction of its native text (including text drawn sideways on a page without `/Rotate`, as landscape tables often are), or for image-only pages scanned at 90/180/270°, from Tesseract OSD. Image-only pages are checked, and straightened when scanned a few degrees off, several at a time (one per worker thread; pages are rendered one at a time, as pdfium requires) | pypdfium2, Tesseract OSD (Apache-2.0) |
 | 2. Render | Page images (WebP) at 2× (144 DPI) for Studio (M2b's VLM crops are rendered from the processed PDF instead), written in a background thread while Docling runs | pypdfium2 |
 | 3. Layout | CV detector over page images: title, headers, text, lists, tables, figures, captions, headers/footers, formulas, key-value, checkboxes | Docling layout model `docling-layout-heron` (RT-DETRv2) |
-| 4. Text | Native PDF text preserved; OCR only on bitmap regions and scanned pages, in English (the PP-OCRv6 recognizer also reads other Latin-script languages, Chinese and Japanese; not Cyrillic or Korean). The models ship in the `rapidocr` wheel, pinned by hash, so nothing is downloaded at run time. Pages reach OCR upright (1b), so RapidOCR's per-line direction check is off. With VLM reading on (M2b), OCR keeps lines down to a score of 0.1 instead of 0.5, for the handwriting classifier | docling-parse + RapidOCR (PP-OCRv6 small via ONNX Runtime, CPU) |
+| 4. Text | Native PDF text preserved; OCR only on bitmap regions and scanned pages, in English (the PP-OCRv6 recognizer also reads other Latin-script languages, Chinese and Japanese; not Cyrillic or Korean). The models ship in the `rapidocr` wheel, pinned by hash, so nothing is downloaded at run time. Pages reach OCR upright (1b), so RapidOCR's per-line direction check is off. With VLM reading on (M2b), OCR keeps lines down to a score of 0.1 instead of 0.5, for the handwriting classifier | docling-parse + RapidOCR (PP-OCRv6 small via ONNX Runtime on the CPU; on the GPU parse service, the same models on PyTorch, weights checked by SHA256 at image build) |
 | 4b. Text quality gate | Docling scores each page's native text (`parse_score`: garbage glyphs, `�`, fragmented words). Pages graded POOR (< 0.5) are re-parsed with full-page OCR; every other page keeps native text. Dot leaders on table-of-contents lines (entry, leaders, page number) are removed before grading: some fonts draw them as glyphs with no Unicode mapping, read as `�`, which would send a contents page to OCR | Docling `ConfidenceReport` + forced-OCR pass on those page ranges |
 | 5. Tables | Localized vision model trained on table structure: rows, columns, row/column spans, multi-level and row headers, borderless grids → cells. Each table's `content` is Markdown when simple (30 cells or fewer and 4 merged cells or fewer; merged cells flattened) and HTML otherwise (spans kept); `table_format` says which, and `cells` always carries the full structure. In its own pass after a preliminary result for long documents (above). Before recognition, a table's box is grown to the whole text lines it cuts through (the layout model's box sometimes ends inside the last row). The layout model labels some tables (ruled and merged-cell ones mostly) as figures: a figure region whose words form a grid (3 or more rows of 2 or more boxes, with 2 columns aligned across them) is recognized as a table when its text covers at least a fifth of the region or the grid has 6 or more rows (a chart's legend and axis labels do neither), unless its text is prose: phrases of 5 words or more hold 80% of it (a boxed note, a bulleted list, a picture of a page) | TableFormer (ACCURATE mode); Docling's Markdown and HTML table export |
 | 5b. Sideways and scrambled tables | A table printed sideways on an upright page (its text runs another way than the page's, as wide tables often do) is recognized again on a copy of the page turned to face it, so the table image, text boxes and reading direction agree, and its cells are mapped back onto the page. Some PDFs store each line as short glyph runs, last run first ("ngiongO" for "Ongoing"); Docling joins them in stored order. A table where most cells read differently from their characters in position order, and every turned table, gets each cell's text rebuilt from the PDF's characters by position (only characters running the way the table was recognized, overprints once; never by reversing strings; not for right-to-left scripts or OCR'd text). Counted in `processing.tables_turned` / `table_text_rebuilt`. Each table checked scores the share of its text read in reading order and direction (cells agreeing with a positional reading; text cells running the way it was recognized), which caps its block's `parse_confidence`: layout and page-text scores alone rated scrambled tables 0.98 | `docintel.parse.sideways`, pdfium characters |
@@ -271,7 +270,7 @@ Extract cites `(parse_result_id, block id)`.
   "job_id": "job_…",
   "document_id": "doc_…",
   "status": "succeeded" | "partial",                    // partial: some pages failed, see pages[].error
-  "phase": "final" | "preliminary",                     // preliminary: tables as plain text, no cells yet
+  "phase": "final" | "preliminary",                     // preliminary: only before 2026-11-21 (tables without cells)
   "duration": 41.2,                                     // seconds
   "usage": { "num_pages": 12, "credits": null },        // no billing in v1
   "pdf_url": "…/v1/parse_results/pr_…/pdf",             // processed (upright) PDF; set at read time
@@ -314,11 +313,11 @@ Extract cites `(parse_result_id, block id)`.
   ],
   "errors": [                                           // errors of a whole pass, not of one page
     { "code": "timeout", "message": "…", "stage": "primary|tables|ocr_fallback|vlm", "pages": [1, 206] } ],
-  "processing": {                                       // how the time budget was spent
-    "budget_s": 1360, "page_count": 248, "elapsed_s": 435, "preparation_s": 6.1, "preliminary_s": 120.4,
+  "processing": {                                       // how the time was spent: the job's cap, each chunk
+    "budget_s": 14400, "page_count": 248, "elapsed_s": 435, "preparation_s": 6.1,
     "tables_turned": 1, "table_text_rebuilt": 3, "spreads_split": 0,
-    "passes": [ { "stage": "primary", "pages": [1, 248], "full_page_ocr": false, "tables": false,
-                  "timeout_s": 1300, "elapsed_s": 110, "completed_pages": 248, "timed_out": false } ],
+    "passes": [ { "stage": "primary", "pages": [1, 16], "full_page_ocr": false, "tables": true,
+                  "timeout_s": 480, "elapsed_s": 27, "completed_pages": 16, "timed_out": false }, … ],
     "timeout_stage": null }
 }
 ```
@@ -351,7 +350,7 @@ carries `{code, message}`, shown as-is in Studio and the API.
 |---|---|
 | `unsupported_type` · `file_too_large` · `too_many_pages` | rejected at upload (HTTP 4xx, no job created) |
 | `encrypted` · `corrupt` | file can't be opened by the worker |
-| `timeout` | time budget exceeded: `min(max_timeout_s, startup_budget_s + per_page_budget_s × pages)`, defaults 120 s + 5 s/page (plus `vlm_per_page_budget_s` per page with VLM reading on, M2b), max 3600 s, for the whole job and for each conversion pass (capped by what is left). Per page inside a `partial` result when the engine names the page; pages that finished are kept |
+| `timeout` | a page did not finish within its chunk's guard on its own (a chunk past its guard is converted again in halves, down to single pages; guards: 30 s per page, at least 180 s), or the job's cap (`max_timeout_s`, 4 h, all attempts included) ran out. Per page inside a `partial` result when the engine names the page; pages that finished are kept |
 | `incomplete` | per page, inside a `partial` result: the page did not finish and the engine gave no page-specific cause; the run-level error is in the response's `errors` |
 | `page_failed` | per page, inside a `partial` result |
 | `vlm_incomplete` | per page, inside a `partial` result (M2b): the `vlm` pass did not finish the page (model server unreachable or out of time); its blocks keep their OCR text |
@@ -723,8 +722,8 @@ summaries.
 
 **The `vlm` pass.** Steps 2–5 run as a `vlm` pass inside the parse job, after the tables pass (stages 5 and 5b), only
 with VLM reading on.
-- **Budget:** `min(max_timeout_s, startup_budget_s + (per_page_budget_s + vlm_per_page_budget_s) × pages)`.
-  `vlm_per_page_budget_s` starts at 5 and is fixed after the cost measurement.
+- **Time:** its chunks get guards like the others (budget.py), with `vlm_per_page_budget_s` added per page; it
+  starts at 5 and is fixed after the cost measurement.
 - **Server unreachable or out of time:**
   - finished readings are kept;
   - other blocks keep their OCR text and captions;
@@ -834,7 +833,7 @@ when evals show it improves the metric; cost and latency are recorded per route.
 | PDF render/text | pypdfium2 | Apache-2.0 / BSD-3 | Fast, permissive (**not** PyMuPDF: AGPL) |
 | Parse orchestration | Docling 2.142 | MIT | Layout + OCR + tables + reading order, swappable stages |
 | Layout model | docling-layout-heron (RT-DETRv2) | Apache-2.0 | Doc-specific detector, runs on CPU/MPS/CUDA |
-| OCR | RapidOCR (PP-OCRv6 small, English, ONNX Runtime) | Apache-2.0 | Same engine on macOS dev and Linux prod; models ship in the wheel |
+| OCR | RapidOCR (PP-OCRv6 small, English; ONNX Runtime on the CPU, PyTorch on the GPU) | Apache-2.0 | Same models everywhere; the ONNX files ship in the wheel, the GPU image downloads the PyTorch weights at build time |
 | Page orientation | Tesseract OSD | Apache-2.0 | Detects 90/180/270° scans; RapidOCR's per-line 180° check is off (it turned upright lines upside down) |
 | Table structure | TableFormer v1, ACCURATE | MIT code / CDLA-Permissive-2.0 weights | Spans, multi-level headers, borderless → HTML |
 | Model server (M2a+) | vLLM, OpenAI-compatible API, one 24 GB GPU | Apache-2.0 | Serves every model below; structured outputs (`choice`, `regex`, `json`) for constrained reading; pooling runner for embeddings and reranking. SGLang is the fallback with the same client code |
@@ -871,7 +870,7 @@ and scoped to the key's organization.
 | POST | `/documents` | M1 | multipart upload → `202 {document, job}`; parse is enqueued automatically; optional `retrieval` form field (JSON, M2a; `table_summaries`, M2c) and `reading` form field (JSON `{vlm}`, M2b) |
 | GET | `/documents` | M1 | list, newest first, cursor pagination |
 | GET | `/documents/{id}` | M1 | metadata (with `retrieval`, M2a, and `reading`, M2b) + latest parse job status |
-| GET | `/documents/{id}/parse` | M1 | latest published `ParseResult` (still the previous one while a re-parse runs or after it fails); during a first parse it can be the preliminary one (`phase: "preliminary"`: tables without cells yet); `409` before the first |
+| GET | `/documents/{id}/parse` | M1 | latest published `ParseResult` (still the previous one while a re-parse runs or after it fails); a result published before 2026-11-21 can be a preliminary one (`phase: "preliminary"`: tables without cells); `409` before the first |
 | POST | `/documents/{id}/parse` | M1 | re-parse: a new job; optional body `{retrieval}` (M2a; `table_summaries`, M2c) and `{reading}` (M2b), each kept when omitted; `409 already_running` |
 | GET | `/documents/{id}/pages/{n}/image` · `/documents/{id}/pdf` | M1 | page image (WebP) and processed PDF of the latest result |
 | GET | `/parse_results/{id}` · `/parse_results/{id}/pages/{n}/image` · `/parse_results/{id}/pdf` | M1 | one result and its files, unchanged by later parses |
@@ -980,7 +979,7 @@ Resolved in rev 3.6 (2026-11-10): M2b approved in detail (§5).
 - **Readings:** one per handwritten line.
 - **OCR:** keeps lines down to a score of 0.1 for classification.
 - **Figures:** they get a description, their text, chart data and a crop route.
-- **The `vlm` pass:** it adds `vlm_per_page_budget_s` (starting at 5) to the budget, and its failures make a result
+- **The `vlm` pass:** it adds `vlm_per_page_budget_s` (starting at 5) to its chunks' guards, and its failures make a result
   `partial`.
 - **Table summaries:** they join a chunk set's identity.
 - **Prior-driven errors:** a wrong reading made of dictionary words at least 2 characters from the truth.

@@ -5,7 +5,6 @@ from sqlalchemy import func, select, text, update
 from docintel import jobs, models
 from docintel.config import settings
 from docintel.db import ChunkRow, ChunkSet, Document, Job, ParseResult, SessionLocal, engine, init_db, new_id
-from docintel.parse import engine as parse_engine
 from docintel.retrieval import chunking, indexing
 from docintel.schema import ParseResponse
 from tests.conftest import add_document, auth, upload, work_one
@@ -51,25 +50,6 @@ def test_retrieval_off_indexes_nothing(client, orgs, session, model_server):
     session.commit()
     job = work_one()
     assert session.get(Job, job.id).stats == {"skipped": True} and _sets(session, doc.id) == []
-
-
-def test_only_a_final_publish_queues_indexing(client, orgs, session, model_server, monkeypatch):
-    monkeypatch.setattr(parse_engine, "TEXT_FIRST_MIN_PAGES", 1)  # tables.pdf then publishes a preliminary result
-    key, _ = orgs
-    doc_id = upload(client, key, "tables.pdf", ON).json()["document"]["id"]
-    seen = []
-    publish = jobs.publish_preliminary
-
-    def publish_and_look(*args, **kwargs):
-        published = publish(*args, **kwargs)
-        seen.append(_jobs(session, doc_id))
-        return published
-
-    monkeypatch.setattr(jobs, "publish_preliminary", publish_and_look)
-    work_one()
-
-    assert seen == [[("parse", "running")]]
-    assert _jobs(session, doc_id) == [("parse", "succeeded"), ("index", "queued")]
 
 
 def test_a_stale_attempt_queues_no_indexing(session, org, model_server):

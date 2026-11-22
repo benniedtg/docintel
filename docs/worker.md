@@ -10,14 +10,15 @@ models once (about 10 s), then claims parse jobs from Postgres one at a time.
   and another worker re-claims the job within a minute. Renewal and completion are
   fenced on the attempt number and an unexpired lease, so a stale worker never
   publishes.
-- **Time budget.** `min(DOCINTEL_MAX_TIMEOUT_S, DOCINTEL_STARTUP_BUDGET_S +
-  DOCINTEL_PER_PAGE_BUDGET_S × pages)`, by default 120 s + 5 s/page with a 3600 s
-  cap. The budget covers the whole job, and each conversion pass also gets one for
-  its own pages, capped by what is left. This is separate from the lease. The
-  6-vCPU VPS sets 12 s/page in its `.env` (docs/deploy.md).
-- **The deadline spans attempts.** The budget is set when processing first starts
-  and persisted on the job, so an attempt that re-claims a crashed job only gets
-  what is left. Time spent waiting in the queue does not count.
+- **Time limits.** Pages are converted in chunks of at most 16 (`DOCINTEL_CHUNK_PAGES`). Each
+  chunk has a guard: 30 s per page, at least 180 s (`DOCINTEL_GUARD_S_PER_PAGE`,
+  `DOCINTEL_GUARD_MIN_S`). A chunk that runs past it is stopped, and its unfinished pages are
+  converted again in halves, down to single pages. So a slow host costs time, not pages: only a
+  page that can't finish on its own fails, with `timeout`. This is separate from the lease.
+- **The job's cap spans attempts.** `DOCINTEL_MAX_TIMEOUT_S` (4 h) caps a whole job and only
+  stops a runaway. It is set when processing first starts and persisted on the job, so an
+  attempt that re-claims a crashed job only gets what is left. Time spent waiting in the queue
+  does not count.
 - **Devices.** At startup the worker logs the device each model stage actually
   uses, for example `layout: mps, table_structure: cpu` on Apple silicon with
   `DOCINTEL_DEVICE=auto`. Each job's stats record the same under `devices`. Set
@@ -25,19 +26,16 @@ models once (about 10 s), then claims parse jobs from Postgres one at a time.
 - **Results.** Each attempt writes under
   `documents/{doc}/parses/{job}/attempt-{n}/`. A result is published only by
   the attempt that still owns the job.
-- **Text first.** For documents of 10 pages or more, the attempt publishes a preliminary
-  result (text and layout; tables without structure) as soon as every page has been read,
-  then recognizes table structure on the pages with tables and publishes the final result.
-  The job stays `running` in between. Job stats record when the preliminary result was ready
-  (`processing.preliminary_s`) and each pass (`processing.passes`, with `tables` saying
-  whether it recognized table structure).
+- **One pass with tables.** Every page is read with its table structure; pages whose native
+  text is unusable are read again with full-page OCR. Job stats record each chunk
+  (`processing.passes`). Until 2026-11-21, documents of 10 pages or more were read text first
+  and published a preliminary result; parses no longer do.
 - **Using the CPU.** `DOCINTEL_WORKER_THREADS` (default 4; 6 on the VPS) sets the threads each
-  model uses, and how many scanned pages are oriented and straightened at a time.
+  model uses, and how many scanned pages are oriented and straightened at a time
+  (`DOCINTEL_PREP_THREADS` sets that apart; the GPU service uses all its CPUs).
   `DOCINTEL_TABLE_THREADS` (default 2) sets how many pages get their table structure at
-  the same time: TableFormer reads one table at a time and leaves cores idle. The tables pass
-  of a text-first parse reuses each table page's layout from the first pass, so it only
-  recognizes table structure.
-- **Estimated time left.** As each stage starts (preparing, reading, tables, ocr,
+  the same time: TableFormer reads one table at a time and leaves cores idle.
+- **Estimated time left.** As each stage starts (preparing, reading, ocr,
   finishing), the converter reports the work left in pages, and the worker stores the stage
   and an estimated finish time (`jobs.stage`, `eta_at`; never past the job's deadline). The
   seconds per page come from the stats of the 50 most recently finished parse jobs, so they
@@ -49,6 +47,21 @@ models once (about 10 s), then claims parse jobs from Postgres one at a time.
   When a job is canceled (its document is being deleted), the worker kills that process and
   records that it stopped, then starts a new one (about 10 s to load the models). If the
   worker dies, the converter notices within a second and exits.
+- **Parsing on a GPU.** With `DOCINTEL_PARSE_SERVICE` set to the parse service's Modal app
+  (`backend/modal_app.py`; the worker needs `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET`), the
+  converter process sends each document there first, whatever its size, and writes what comes
+  back under the attempt, so publishing, leases and deletion work as before.
+  - The document goes up in an ephemeral Modal Volume and the result comes back in it; both
+    are deleted when the call ends. The call itself carries ids and numbers only, because Modal
+    keeps a call's inputs and outputs for days. Progress (the time left) comes through an
+    ephemeral Queue.
+  - When the service can't take a document — no GPU within `DOCINTEL_REMOTE_WAIT_S` (600 s),
+    a failed call, a crash in the parser — the converter parses it on this host in the same
+    attempt. A document the parser rejects (encrypted, too many pages) fails as it would here.
+  - A canceled job's converter is stopped as before; stopping it cancels the call and deletes
+    the Volume. If it is killed outright, Modal deletes the Volume once its heartbeat stops.
+  - The job's stats record the path (`parse_service.path`: `service` or `here`, with the
+    reason), the wait for a GPU, start-up, transfer and parsing seconds, and the GPU's devices.
 - **Stopping.** SIGTERM or SIGINT finishes the current job, then exits. A job can take
   up to the 3600 s cap, so give the supervisor a long stop timeout. Otherwise a forced
   kill just means the job is re-claimed after its lease.

@@ -1,0 +1,311 @@
+# Parsing: complete, faster, more accurate — implementation plan
+
+Draft, 2026-11-20; order agreed 2026-11-21. It builds on the measurements in docs/research-parse-speed.md
+(sections 5.3–5.6) and on the CPU work in docs/fast-parsing-plan.md, which is done and deployed. Section
+"Decisions" lists what has to be agreed before each phase starts.
+
+## Agreed on 2026-11-21
+
+- **Where:** the parse service runs on Modal, and every document goes to it, whatever its size. Parsing on the
+  VPS's CPU stays as the fallback, for when no GPU comes in time or the service fails. The model server stays on
+  RunPod.
+- **Warm capacity:** scale to zero. A container stays up 10 minutes after its last job (`scaledown_window`), then
+  stops; at most 4 run at once.
+- **OCR:** on the GPU in the GPU container: the same PP-OCRv6 small models on RapidOCR's PyTorch engine, the best
+  character picked on the GPU (5.6, `docintel/parse/ocr_gpu.py`). ONNX Runtime on the CPU stays for the VPS and
+  any machine without a GPU. Changed 2026-11-21, after scans took 336 s with OCR on the CPU.
+- **Cleanup first:** both paths convert in one pass with tables. Text first, layout reuse and table ranges go, and
+  with them the preliminary result: on the GPU the final result comes in about a minute. Chunk guards replace the
+  per-page budget.
+- **Order:** the cleanup with chunks and guards (Phase 1, without resume); then the Modal service, timed on the
+  benchmark set. Nothing reaches the Studio or the VPS before those timings are seen. Then the remote converter and
+  the VPS change (Phase 2, steps 4–6), then start-up and GPU waits (Phase 3). Resume, one document over several
+  GPUs, accuracy and reuse come after.
+
+## Goals
+
+| Goal | What it means | How it is checked |
+|---|---|---|
+| **Complete** | No page is left unread because time ran out. `partial` stays only for pages that fail on their own (a bad page, or one page that stalls), each named with its cause. | The benchmark documents below end `succeeded` on the VPS, slow days included; a test slows the converter down and checks that nothing is cut. |
+| **Fast** | Large documents go to a GPU. Once a GPU is running: the 245-page digital 10-K within 60 s from claim to final result (23 s of parsing measured on one L4), the image-only copy within 2 min. Small documents (up to 30 pages) within 30 s on whichever path is faster at the time, as agreed in docs/fast-parsing-plan.md. | End-to-end runs through the worker; each job's stats record the path, waiting, start-up and parsing seconds. |
+| **Accurate** | The GPU path reads documents as the CPU path does, within agreed tolerances. Accuracy work after that is measured before it is built. | The golden fixture tests, `tools/table_bench.py`, and OCR word F1 against a text layer (5.2 below). |
+
+## Why documents come back partial today
+
+- **One budget per job:** `120 s + per_page_budget_s × pages`, at most `max_timeout_s` (3600 s). The VPS sets
+  12 s/page, so the 10-K gets 3,060 s. Each conversion pass is one Docling call whose timeout comes from that
+  budget. When it runs out, Docling stops, and every page of the pass that isn't done comes back `incomplete`.
+- **The VPS's speed swings 1.8× from day to day.** The 10-K needs 2,000–3,000 s there, so on slow days its tables
+  pass was cut and the job ended `partial` (research doc, section 1). The spare-time fix (budget.py) narrowed the
+  cut, but did not remove it.
+- **A re-claimed attempt starts from page 1** and inherits the time already spent.
+
+The budget does two jobs. It catches a conversion that is stuck, and it cuts one that is slow but working. Only
+the first needs a timeout.
+
+## Design in brief
+
+1. **Chunks.** Every pass converts page ranges of at most 16 pages (8 when one document is spread over several
+   GPUs, as in 5.5). Each chunk's result is saved as soon as it is done. The result assembly (adapter.py,
+   sideways.py) only uses parts of Docling's result that are plain data: the document, the layout regions it
+   assembled (with their text cells), which pages finished, page scores and errors. So a chunk can be written
+   to storage, read back, or sent between processes and containers.
+2. **Guards instead of budgets.** A chunk may take its predicted time × 4, at least 120 s, using this host's
+   rates (eta.py). A chunk that goes over is split in half and retried, down to single pages. A single page that
+   still can't finish gets its own `timeout` error. Nothing else is ever cut.
+3. **Resume.** A re-claimed attempt reuses the chunks the earlier attempt finished.
+4. **A GPU parse service behind the same interface.** The worker calls `converter.run(...)` today. A remote
+   converter implements the same call. The worker routes each job by predicted time, and falls back to the CPU
+   path when the GPU is slow to come or fails. The CPU path is slow, but now always completes.
+
+Steps 1–3 come first. They fix partial results on the VPS whatever happens with GPUs, and they are also what
+the GPU service needs to run four converter processes per GPU and to spread one document over several GPUs.
+
+## Phase 0: before building
+
+- **Commit what is in flight:** the spare-time budget fix (budget.py, engine.py, their tests, Viewer.tsx,
+  SPEC.md, docs/worker.md), docs/research-parse-speed.md and docs/table-benchmark.md.
+- **Agree the decisions below:** D3 and D4 before Phase 1; D1 and D2 before Phase 2.
+- **Benchmark set**, generated or public only, outside the repo where it's public:
+  - the 10-K and its image-only copy;
+  - gen-text-300, dof-248, apple10k-80 (docs/fast-parsing-plan.md);
+  - the generated fixtures.
+  Record today's results on the VPS as the baseline: status, wall time, failed pages.
+
+## Phase 1: no time-cut partials (CPU path; also the fallback)
+
+**Size:** the largest phase. It touches the engine, the pipeline, the converter and SPEC.
+
+Steps 1–3 and 5–7 are built (2026-11-21); 4 (resume) and 8 (the VPS) are not.
+
+1. **Chunk results across processes** (built). A chunk's Docling result is pickled as it is, with its PDF handles
+   cleared (docintel/parse/pool.py): the adapter and sideways.py use it unchanged, and nothing reads the handles after
+   conversion (a 3-page result is 173 KB). A JSON form, for checkpoints, comes with resume (step 4).
+   - Test: tables.pdf converted in a pool of two processes gives the same response as in one (test_chunks.py).
+2. **Chunked conversion in `engine.convert`** (built). One pass with tables, in chunks of at most
+   `DOCINTEL_CHUNK_PAGES` (16) of near-equal size (245 pages: 5 of 16 and 11 of 15); image-only pages get full-page
+   OCR in chunks of their own, and pages with unusable text are read again with full-page OCR, chunked the same way.
+   Text first, layout reuse, table ranges and the preliminary result are gone.
+   - Risk: heading levels and reading order may differ at chunk edges. On the 10-K, 8-page chunks found the same
+     78 tables with 2,694–2,696 cells, against 2,697–2,698 unchunked. The timing run compares one chunk with many.
+3. **Guards** (built). `budget.chunk_timeout`: 30 s per page (`DOCINTEL_GUARD_S_PER_PAGE`), at least 180 s
+   (`DOCINTEL_GUARD_MIN_S`), capped by what is left of the job's cap. Docling stops a chunk past it; its unfinished
+   pages are converted again in halves, down to single pages, and a single page past its guard gets `timeout`.
+   - Tests: a fake converter stalled on one page of 16 (test_chunks.py), and real Docling with OCR stalled on page
+     5 of 12 (test_failures.py): only that page fails, every other page is complete.
+4. **Checkpoints and resume.** Each finished chunk is written under the attempt's prefix
+   (`…/attempt-{n}/chunks/{pass}-{first}-{last}.json`). A new attempt copies the previous attempt's chunks into
+   its own prefix (an attempt never writes into another's files), then converts only what is missing.
+   - Deletion already removes the whole job prefix, chunks included.
+   - Layouts kept for the tables pass live in memory, so after a resume the tables pass reads those pages'
+     layout again. Same output (`test_text_first`), a little slower.
+   - Test: kill the converter after two chunks. The re-claimed attempt converts only the rest, and its result
+     equals an uninterrupted parse.
+5. **The job cap is a safety net** (built). `max_timeout_s` is 4 h, flat, and spans attempts; it only stops a
+   runaway. If it fires, the result is `partial` with `incomplete` pages. The per-page budget settings are gone.
+   - Not built: SIGTERM stopping after the current chunk (it needs resume).
+6. **Estimated time left** (built): eta.py has one kind for pages read with their tables ("page"), besides "scan"
+   and "ocr"; the converter reports the work left before each chunk. Rates skip the passes of jobs read text first.
+7. **Docs** (done): SPEC, docs/worker.md, docs/deploy.md, .env.example and compose.yaml.
+8. **Measure** on the VPS (after asking, as for every VPS change): the benchmark set ends `succeeded`. The
+   slowdown from chunking must stay within 5%.
+
+**Done when:** no benchmark document ends partial on the VPS, the golden tests pass, and a killed worker's job
+resumes instead of restarting.
+
+## Phase 2: the GPU parse service, one container
+
+**Size:** large. A new service, and a remote converter in the worker.
+
+1. **Image:** the backend's lockfile with the CUDA build of torch (2.14.1, cu130), and RapidOCR's PyTorch
+   weights of the same models (PP-OCRv6 det and rec small), checked against RapidOCR's SHA256 list at build
+   time. Models are baked in; nothing is downloaded at run time.
+2. **GPU settings,** as measured:
+   - one pass with tables, no text first: 18 s faster on an L4 (5.3);
+   - OCR on RapidOCR's PyTorch engine, with the best character picked on the GPU (`docintel/parse/ocr_gpu.py`,
+     a small wrapper): OCR 0.4 s/page against 2.4 s on the CPU, same word F1 (5.6);
+   - four converter processes per L4, taking chunks from a queue (Phase 1's ChunkResult): the 10-K parsed in
+     23 s with 16-page chunks, against 59 s in one process (5.3).
+3. **Service entry** (`docintel/parse/service.py`):
+   - takes the original file, its content type, the job's ids and the deadline;
+   - runs `parse_document`, and returns one archive with the final result JSON, `normalized.pdf` and the page
+     images;
+   - streams progress events, so the time left stays live;
+   - logs ids only, keeps nothing after the call (work directory deleted, no volume), and runs one job per
+     container.
+4. **The remote path** (built 2026-11-22, `docintel/parse/remote.py`): inside the converter process rather than
+   a converter of its own, so that process stays the attempt's only writer and stopping it still stops the
+   attempt. Planned as a `RemoteConverter`:
+   - writes the archive's files under the attempt prefix, so publishing, leases, writer records and deletion
+     stay as they are;
+   - cancels the remote call when the lease is lost or the document is being deleted;
+   - when the remote call fails, or no GPU comes within `DOCINTEL_REMOTE_WAIT_S`, it parses on the local
+     converter in the same attempt;
+   - records in the job's stats the path taken, the wait for a GPU, start-up, transfer and parsing seconds.
+5. **Parity before routing real documents:**
+   - golden fixture tests on CUDA, with the tolerances of D4;
+   - `tools/table_bench.py` on the generated tables and figures sets, on GPU and CPU (TEDS, false tables);
+   - a new `tools/ocr_bench.py`: render public PDFs to images, OCR them, and score word F1 against their own
+     text layer (the method of 5.6; 0.9985–0.9987 on the 10-K's first 16 pages).
+6. **Measure end to end through the worker:** the 10-K, digital and image-only, cold and warm.
+
+**Done when:** the 10-K reaches its final result within 60 s once a GPU is running, parity is within D4, and
+cancel, deletion and fallback are tested.
+
+**Built (2026-11-21):** steps 1–3: `backend/modal_app.py` (the image and the Modal class) and
+`docintel/parse/service.py` (the server it starts). OCR moved to the GPU after the first timings (below):
+`docintel/parse/ocr_gpu.py`, with the recognizer's characters taken from the ONNX model, so the dictionary
+needs no download of its own. On the generated scans (`scanned`, `rotated_scans`, `skewed`, `mixed`) it read
+the same text as ONNX Runtime. Preparation (page orientation, deskew) runs on all 8 CPUs there
+(`DOCINTEL_PREP_THREADS`), not 2. The
+image stays deployed: Modal reuses its layers, so a redeploy rebuilds only what changed (the first build took
+17 min, a redeploy with a new model step 42 s), and the code is added when a container starts, so changing it
+rebuilds nothing. Step 4 is built (2026-11-22) and measured end to end below; 5 (parity) is not, and nothing
+reaches the VPS before it is.
+
+### Measured on Modal (2026-11-21)
+
+One L4, 8 CPUs, four converter processes, called from Australia with `tools/modal_bench.py`. Seconds; "waiting"
+is the queue, a GPU and the container until its process starts; parsing is in the container, with preparation
+(ingest: page orientation and deskew) in brackets.
+
+| Document | Pages | Container | Call | Waiting | Start-up | Parsing (preparation) | Upload | Download | Archive MB |
+|---|---|---|---|---|---|---|---|---|---|
+| `long.pdf` (generated) | 12 | cold | 186.0 | 139.5 | 43.4 | 0.6 | 0.1 | 2.4 | 0.8 |
+| public 10-K, digital | 245 | warm | 49.0 | – | – | 34.9 (4.0) | 4.0 | 9.5 | 49 |
+| the same, again | 245 | warm | 51.3 | – | – | 37.2 (3.8) | 4.7 | 8.9 | 49 |
+| the same, as one chunk | 245 | warm | 81.2 | – | – | 67.8 (3.7) | 3.9 | 9.1 | 49 |
+| the same 10-K as page images, 94 MB | 245 | warm | 380.7 | – | – | 336.4 (107.7) | 19.2 | 21.8 | 137 |
+| generated `digital`, `tables`, `ledger`, `handbook`, `scanned` | 1–6 | warm | 2.0–6.3 | – | – | 0.1–2.9 | 0.2–1.0 | 0.7–3.0 | 0.2–0.9 |
+
+- Every document `succeeded`: no failed pages, no chunk past its guard. The digital 10-K kept its 78 tables
+  (2,698 cells; 2,697 as one chunk); the image-only one found 79 (2,605 cells).
+- Warm, the digital 10-K parses in 35–37 s, against 2,000–3,000 s on the VPS's CPU. Four processes halve it
+  (68 s in one). The call adds 13–14 s: the upload, and the 49 MB archive (mostly page images) coming back.
+- Cold, the first call waited 140 s for an L4 and its container, then 43 s to start (server, four processes,
+  models on the GPU, warm-up): Phase 3. A second cold call, after the redeploy, waited 40 s and started in 46 s
+  (87 s in all, for the 2-page `digital.pdf`).
+- Scans are slow: 336 s for the image-only 10-K. Preparation is 108 s of it (Tesseract orientation per page);
+  the rest is OCR on 8 CPUs. GPU OCR (5.6) is the lever, agreed for later.
+**After OCR moved to the GPU** (the same day, another container; preparation on 8 threads):
+
+| Document | Container | Call | Waiting | Start-up | Parsing (preparation) | Tables / cells |
+|---|---|---|---|---|---|---|
+| `scanned.pdf` (generated, 1 page) | cold | 254.1 | 196.3 | 51.6 | 2.7 (2.1) | – |
+| public 10-K, digital, three runs | warm | 58.0–61.3 | – | – | 43.4–45.2 (5.7–5.9) | 78 / 2,697 |
+| the same 10-K as page images, 94 MB | warm | **187.0** | – | – | **138.5** (68.2) | 79 / 2,605 |
+
+- Scans: 381 s → 187 s per call. OCR and the rest of parsing 229 s → 70 s; preparation 108 s → 68 s. The
+  same tables and cells as with OCR on the CPU. Preparation is now the larger part: Tesseract's orientation
+  check, with every page rendered on one thread first (pdfium is not thread-safe), so 4× the threads gave 1.6×.
+- The start-up's self-check now also fails unless OCR runs on the GPU; this container passed it.
+- The digital 10-K took 43–45 s here against 35–37 s before. Its preparation, which OCR doesn't touch, was
+  also 1.4× slower, which points at a slower host rather than the change. Not checked on one container.
+
+**End to end through the worker (2026-11-22):** a scratch database, the real worker and converter process on a
+Mac, `DOCINTEL_PARSE_SERVICE=docintel-parse`; seconds from claim to the job's end.
+
+| Document | Path | Worker | Parsing | Upload / download | Tables / cells |
+|---|---|---|---|---|---|
+| `tables.pdf`, first call | here: no GPU within 600 s | 609 | – | – | 5 / 211 |
+| public 10-K, digital | service, warm | 58 | 35.9 | 1.1 / 3.3 | 78 / 2,697 |
+| the same as page images, 94 MB | service, warm | 151 | 106.2 | 27.5 / 6.8 | 79 / 2,605 |
+| image-only 10-K, deleted 40 s in | canceled | 42 | – | – | – |
+| `tables.pdf` after that | service, cold (new container) | 62 | 2.2 | 1.7 / 2.0 | 5 / 211 |
+
+- The fallback works, and the first call needed it: no L4 within 600 s (`DOCINTEL_REMOTE_WAIT_S`). Earlier cold
+  waits were 39–196 s; the research saw up to 742 s. More GPU types to fall back to (Modal's `gpu=[...]`), or
+  capacity kept warm, is Phase 3.
+- Through the Volume, the 49 MB archive came back in 3.3 s (9–10 s as the call's result before). The digital
+  10-K parsed in 36 s again, so the 43–45 s seen after the OCR change was the host, not the change.
+- Deleting a document mid-parse cancels the job within 2 s; the call is canceled with its container, and the next
+  document got a new container and parsed.
+- Two bugs found here, both fixed and covered by tests: Modal's client signals "no result yet" with Python's own
+  `TimeoutError`, which the first version took for a failed call, so everything fell back; and a call canceled
+  mid-message to the parser left its container's connection unusable, so the next document hung until Modal's
+  30-minute timeout. Canceling now ends the container too, and a container whose call is interrupted exits.
+
+- **Chunking changes heading levels.** Docling ranks headings per conversion, by their numbering and font styles,
+  and a 16-page chunk sees only its own: the 10-K's headings come out {1: 461, 2: 5} in chunks against
+  {1: 431, 2: 2, 3: 33} in one conversion. **Fixed (2026-11-22):** the adapter ranks the levels again over the
+  whole document once the chunks merge, with Docling's own ranking (bookmarks, then numbering), so chunks give
+  what one conversion gives; `tests/test_chunks.py` checks it on numbered and on bookmarked headings. On Modal
+  the 10-K in chunks now comes out {1: 431, 2: 2, 3: 33}, as in one conversion. Docling's
+  third signal, font style, never runs in either: the pipeline drops the parsed pages it reads before ranking.
+
+## Phase 3: routing and start-up
+
+1. **Route by predicted time:**
+   - the CPU path's time from eta.py;
+   - the GPU path's time: recent waits for a GPU, start-up, transfer, then the GPU's rates (from jobs' stats);
+   - the faster one wins; small documents stay local while no GPU is running.
+2. **Start-up** (5.6), all measured with one process per container:
+
+   | | Ready after the call, best case |
+   |---|---|
+   | No snapshot | 31 s |
+   | CPU snapshot | 19 s |
+   | GPU snapshot | 12 s |
+
+   GPU snapshots don't support several processes. Measure, then pick one:
+   - four converters in one process, on threads;
+   - one process per container, with a snapshot each;
+   - a CPU snapshot, with four processes started after the restore.
+3. **Waiting for a GPU:** 7 of 15 cold calls waited 2.5–12 minutes for an L4 (5.6). Snapshots don't help with
+   that. What helps:
+   - `DOCINTEL_REMOTE_WAIT_S` sends the job back to the CPU;
+   - the warm capacity of D2;
+   - or a GPU type with spare capacity in the chosen region.
+
+## Phase 4: one document over several GPUs (only with warm capacity)
+
+- **Chunks from one queue:** each container takes chunks as soon as its models are loaded. No container waits
+  for the slowest one to start, which the measurement in 5.5 did.
+- **Measured** with 8-page chunks: the 10-K took 11.4 s on four L4s against 26.9 s on one, and the image-only
+  copy 27 s. It is only worth it for documents above about 150 pages, and only while containers are warm.
+
+## Phase 5: accuracy (measure, then build)
+
+1. **Tables the parser loses:** 37 of the 508 RD-TableBench holdout tables (21 lost as figures). Sort the dev
+   split's misses by cause, then fix the largest cause, figure rescue first. RD-TableBench is for measuring
+   only: never train or tune on it.
+2. **TableFormer V2 and fast mode on the GPU:** seconds per table and TEDS (research doc, measurement 4).
+3. **A VLM for table regions (hybrid), measured before building.** Qwen3-VL-4B read whole pages better than the
+   parser on scanned tables: TEDS 0.776 against 0.695, and Cyrillic 0.844 against 0.539. But it invented tables
+   on 29 of 70 figure pages (charts, flowcharts, pictures), and fails on upside-down pages. So measure it on the
+   layout model's table crops, after the parser's orientation step:
+   - TEDS on the holdout;
+   - false tables on the figures set;
+   - seconds per table.
+   Build it only if it beats the parser on Latin tables without false tables. It belongs with M2b, which is on
+   hold for the RAG work.
+4. **Hard pages:** POOR pages already get full-page OCR. A VLM pass for those is M2b's.
+
+## Phase 6: reuse identical files
+
+- A parse result keyed by the file's SHA256, the pipeline version and the parse settings is reused, without
+  parsing again. The same 10-K was uploaded twice.
+- Deletion must still remove every copy. A reused result belongs to the document that reuses it, and is copied
+  under its own prefix, not shared.
+
+## Decisions
+
+| | Decision | Options | Recommendation |
+|---|---|---|---|
+| D1 | Where the GPU service runs | Modal (measured; snapshots; scale to zero; L4 waits of minutes on the current plan) · RunPod Serverless (same provider as the model server; not measured) · an always-on GPU host | **Decided: Modal** (2026-11-21). Checked: Modal keeps call inputs and outputs up to 7 days, with no early deletion, so document content never travels in them. The remote converter puts the original in an ephemeral Volume, deleted when the call's context closes (Modal's security page: Volumes v2 deletion meets HIPAA), and reads the archive back from it; the call carries ids and numbers only. |
+| D2 | Warm capacity | Scale to zero · one warm L4 in working hours (~$1.43/h on Modal) · always on (~$1,045/month on Modal, ~$500 for a RunPod L4 pod) | **Decided: scale to zero** with a 10-minute idle window and at most 4 containers (2026-11-21). Revisit with real traffic. |
+| D3 | What `partial` means | Only pages that fail on their own · keep cutting at a budget | Only pages that fail on their own (Phase 1). |
+| D4 | GPU against CPU tolerances | Exact golden output · agreed differences (blocks, tables, cells, OCR F1) | Agreed differences: devices already differ (Linux CPU finds 8 false tables in the figures set, the Mac 4). |
+| D5 | Order | Phase 1 first · GPU service first | **Decided:** cleanup with chunks and guards, then the GPU service, timed before anything reaches the Studio (2026-11-21). |
+
+## Constraints (carried over)
+
+- Generated or public documents only, in the repo and in benchmarks. Real documents, and questions and answers
+  about them, never go in the repo. Tools print numbers only; logs carry ids only.
+- No hosted model API sees document text. Models docintel runs itself on rented GPUs do, as the model server
+  already does, with no content in logs.
+- Document content must not outlive deletion. That covers the GPU service's work directory, and any copy the
+  provider keeps of call inputs and outputs.
+- No changes on the VPS without asking.
+- The reference vendor is never named in the repo.
+- RD-TableBench (CC BY-NC-ND 4.0) is for measuring only; it stays in `~/datasets`.

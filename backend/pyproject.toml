@@ -21,6 +21,7 @@ dependencies = [
     # version on macOS and Linux, so dev and the VPS run the same torch.
     "torch>=2.14,<2.15",
     "torchvision>=0.29,<0.30",
+    "modal>=1.6.4,<1.7",
 ]
 
 # Linux workers are CPU-only (SPEC §6). PyPI's Linux torch wheel bundles CUDA (~3 GB of nvidia packages), so on

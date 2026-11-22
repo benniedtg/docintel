@@ -16,12 +16,14 @@ class Settings(BaseSettings):
     max_upload_mb: int = 50
     max_pages: int = 500
 
-    # Processing time for n pages: min(max_timeout_s, startup_budget_s + per_page_budget_s * n). A job gets
-    # this for all its pages, covering every stage; each conversion pass gets it for the pages it converts,
-    # capped by what is left of the job's budget (docintel/parse/budget.py).
-    startup_budget_s: float = 120
-    per_page_budget_s: float = 5
-    max_timeout_s: float = 3600
+    # Pages are converted in chunks of at most chunk_pages (engine.convert). A chunk may take guard_s_per_page seconds
+    # for each page, at least guard_min_s, before it counts as stuck: Docling then stops it, and its unfinished pages
+    # are converted again in halves, down to single pages. Only a page that can't finish on its own fails. A job's
+    # cap, all its attempts included, is max_timeout_s; it only stops a runaway (docintel/parse/budget.py).
+    chunk_pages: int = 16
+    guard_s_per_page: float = 30
+    guard_min_s: float = 180
+    max_timeout_s: float = 14400
     # Job ownership, separate from the processing budget: a worker holds a lease of lease_s and a
     # heartbeat renews it every lease_s / 3. When a lease expires (worker crashed or hung), another
     # worker re-claims the job.
@@ -91,7 +93,15 @@ class Settings(BaseSettings):
 
     # Inference: "auto" picks MPS/CUDA when present; production VPS workers run "cpu".
     device: str = "auto"
+    # The GPU parse service (backend/modal_app.py): its Modal app's name; empty parses here only. The worker then
+    # needs a Modal token in its environment (MODAL_TOKEN_ID, MODAL_TOKEN_SECRET).
+    parse_service: str = ""
+    # How long a document waits for the service to take it (a GPU, a container) before it is parsed here instead.
+    remote_wait_s: float = 600
     worker_threads: int = 4
+    # Scanned pages oriented and straightened at a time; 0: worker_threads. The GPU service sets all its CPUs: its
+    # converter processes (worker_threads each) are idle while a document is prepared.
+    prep_threads: int = 0
     # Pages whose table structure is recognized at the same time: TableFormer reads one table at a time and keeps
     # only part of the CPU busy. 1: one page at a time.
     table_threads: int = 2
