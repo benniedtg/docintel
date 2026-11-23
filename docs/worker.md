@@ -55,6 +55,9 @@ models once (about 10 s), then claims parse jobs from Postgres one at a time.
     are deleted when the call ends. The call itself carries ids and numbers only, because Modal
     keeps a call's inputs and outputs for days. Progress (the time left) comes through an
     ephemeral Queue.
+  - A large document's chunks are shared with up to three more containers while they are free
+    (`docintel/parse/fanout.py`). Its PDF and their results go through the same Volume and
+    Queue, so they are deleted with them. Nothing changes on the worker's side.
   - When the service can't take a document — no GPU within `DOCINTEL_REMOTE_WAIT_S` (600 s),
     a failed call, a crash in the parser — the converter parses it on this host in the same
     attempt. A document the parser rejects (encrypted, too many pages) fails as it would here.

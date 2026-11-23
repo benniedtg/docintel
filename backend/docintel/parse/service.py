@@ -3,8 +3,9 @@
 A container runs this module as its parse server, in the backend's own environment: it starts the converter
 processes once, then parses one document per request and packs what an attempt writes (normalized.pdf, pages/,
 result.json) into one archive. Requests come over a local socket from the platform's function, as plain dicts, the
-way the worker talks to its converter process (conversion.py): {"progress": ...} messages, then the reply. Nothing
-stays behind after a request; logs carry ids only.
+way the worker talks to its converter process (conversion.py): {"progress": ...} messages, then the reply. A large
+document's chunks are shared with helper containers (fanout.py), whose servers take them as {"chunk"} requests.
+Nothing stays behind after a request; logs carry ids only.
 
     python -m docintel.parse.service SOCKET PROCESSES WARM_UP_PDF   (key in DOCINTEL_SERVICE_KEY)
 """
@@ -16,9 +17,11 @@ STARTED = time.time()  # this server process, before its imports
 import io  # noqa: E402
 import logging  # noqa: E402
 import os  # noqa: E402
+import queue  # noqa: E402
 import sys  # noqa: E402
 import tarfile  # noqa: E402
 import tempfile  # noqa: E402
+import threading  # noqa: E402
 from collections.abc import Callable  # noqa: E402
 from multiprocessing.connection import Listener  # noqa: E402
 from pathlib import Path  # noqa: E402
@@ -26,6 +29,7 @@ from pathlib import Path  # noqa: E402
 from docintel.config import settings  # noqa: E402
 from docintel.errors import ErrorCode, ProcessingError  # noqa: E402
 from docintel.parse.budget import Deadline  # noqa: E402
+from docintel.parse.fanout import FanOut, helpers_for, serve_chunk  # noqa: E402
 from docintel.parse.pool import ChunkPool  # noqa: E402
 
 # The parser (Docling, PyTorch) is imported in start(), while the converter processes load: importing it first held
@@ -59,8 +63,30 @@ def _archive(workdir: Path) -> bytes:
     return buf.getvalue()
 
 
+SAMPLE = 16  # pages read for native text, spread over a document, to decide on helpers
+
+
+def _work(data: bytes, content_type: str) -> tuple[int, float]:
+    """A PDF's pages, and the share of them without native text (from SAMPLE pages spread over it), to decide on
+    helpers (fanout.helpers_for); (0, 0.0) for other types, and for a PDF that doesn't open (the parse says why)."""
+    from docintel.parse import ingest  # imported by start() already
+
+    if content_type != ingest.PDF:
+        return 0, 0.0
+    try:
+        pdf = ingest.open_pdf(data)
+        try:
+            n = len(pdf)
+            sample = sorted({i * n // SAMPLE for i in range(min(SAMPLE, n))})
+            return n, sum(not ingest.has_native_text(pdf[i]) for i in sample) / len(sample)
+        finally:
+            pdf.close()
+    except Exception:  # as ingest.page_count: damaged or locked files raise many types, and the parse says why
+        return 0, 0.0
+
+
 def parse(
-    pool: ChunkPool,
+    pool: ChunkPool | FanOut,
     data: bytes,
     content_type: str,
     *,
@@ -76,13 +102,20 @@ def parse(
     from docintel.parse.pipeline import parse_document  # imported by start() already
 
     started = time.monotonic()
+    stages: dict[str, float] = {}  # when each stage first started, seconds in
+
+    def progress(stage: str, work: list[tuple[str, int]]) -> None:
+        stages.setdefault(stage, round(time.monotonic() - started, 2))
+        if on_progress:
+            on_progress(stage, work)
+
     with tempfile.TemporaryDirectory(prefix="docintel-parse-") as tmp:
         workdir = Path(tmp) / "attempt"
         try:
             result = parse_document(
                 data, content_type, workdir, document_id=document_id, job_id=job_id,
                 deadline_for=lambda pages: Deadline(pages, started=started - elapsed_s, budget_s=budget_s),
-                on_progress=on_progress, pool=pool,
+                on_progress=progress, pool=pool,
             )
         except ProcessingError as e:
             return {"ok": False, "code": e.code.value, "message": e.message}  # plain str: Modal's Python unpickles it
@@ -98,6 +131,7 @@ def parse(
         "pages": result.usage.num_pages,
         "summary": {
             "parse_s": round(parsed_s, 2),
+            "stages_s": stages,
             "pack_s": round(time.monotonic() - started - parsed_s, 2),
             "archive_mb": round(len(archive) / 1e6, 1),
             "preparation_s": result.processing.preparation_s,
@@ -114,7 +148,9 @@ def parse(
 
 def serve(address: str, processes: int, warm_up: Path) -> None:
     """Accept the platform function's connection, start the converter processes, say whether they are ready
-    ({"ready": devices} or {"error"}), then answer one request at a time until the connection closes. Each message
+    ({"ready": devices} or {"error"}), then take messages until the connection closes: documents, parsed one at a
+    time, with up to the request's "helpers" sharing a large one's chunks (fanout.py), and the helpers' messages
+    about them; and, on a helper, chunks of another container's document, converted side by side. Each message
     about a request carries its "id": a canceled call's messages still come after it, and its successor skips
     them."""
     authkey = os.environ["DOCINTEL_SERVICE_KEY"].encode()
@@ -127,22 +163,49 @@ def serve(address: str, processes: int, warm_up: Path) -> None:
             raise
         conn.send({"ready": devices, "timings": {"started": STARTED, "accepted": accepted, "imported": pool.imported,
                                                  "processes": pool.timings, "ready": time.time()}})
-        while True:
-            try:
-                req = conn.recv()
-            except EOFError:
-                break
+        lock = threading.Lock()
+
+        def send(message: dict) -> None:
+            with lock:
+                conn.send(message)
+
+        documents: queue.SimpleQueue = queue.SimpleQueue()
+        sharing: dict[str, FanOut] = {}  # the document being parsed, by request id, while helpers share its chunks
+
+        def read() -> None:
+            while True:
+                try:
+                    message = conn.recv()
+                except EOFError:
+                    documents.put(None)
+                    return
+                rid = message.get("id")
+                if "content_type" in message:  # a document (a helper's result has "data" too)
+                    documents.put(message)
+                elif "chunk" in message:
+                    serve_chunk(pool, Path(message["path"]), message["chunk"], lambda m, rid=rid: send({**m, "id": rid}))
+                elif rid in sharing:
+                    sharing[rid].on_message(message)
+
+        threading.Thread(target=read, daemon=True).start()
+        while (req := documents.get()) is not None:
             chunk_pages = settings.chunk_pages
             if req.get("chunk_pages"):  # measuring only: chunked against unchunked
                 settings.chunk_pages = req["chunk_pages"]
             rid = req.get("id")
+
+            def to_caller(message: dict, rid=rid) -> None:
+                send({**message, "id": rid})
+
+            helpers = helpers_for(*_work(req["data"], req["content_type"]), pool.processes, req.get("helpers", 0))
+            fan = FanOut(pool, to_caller, helpers) if helpers else None
+            if fan is not None:
+                sharing[rid] = fan
             try:
                 reply = parse(
-                    pool, req["data"], req["content_type"], document_id=req["document_id"], job_id=req["job_id"],
-                    budget_s=req.get("budget_s"), elapsed_s=req.get("elapsed_s", 0.0),
-                    on_progress=lambda stage, work, rid=rid: conn.send(
-                        {"id": rid, "progress": {"stage": stage, "work": work}}
-                    ),
+                    fan or pool, req["data"], req["content_type"], document_id=req["document_id"],
+                    job_id=req["job_id"], budget_s=req.get("budget_s"), elapsed_s=req.get("elapsed_s", 0.0),
+                    on_progress=lambda stage, work: to_caller({"progress": {"stage": stage, "work": work}}),
                 )
             except Exception as e:
                 # The type only: exception messages can quote document content, and logs must not.
@@ -151,7 +214,15 @@ def serve(address: str, processes: int, warm_up: Path) -> None:
                          "message": f"Unexpected error while parsing. Reference: {req['job_id']}"}
             finally:
                 settings.chunk_pages = chunk_pages
-            conn.send({**reply, "id": rid})
+                if fan is not None:
+                    fan.close()
+                    del sharing[rid]
+            if fan is not None and reply["ok"]:
+                trips = fan.trips
+                reply["summary"].update(helpers=helpers, helped=fan.helped, helper_trips=[  # median, max: s, s, MB
+                    [round(sorted(t[i] for t in trips)[len(trips) // 2], 2), round(max(t[i] for t in trips), 2)]
+                    for i in range(3)] if trips else None)
+            send({**reply, "id": rid})
         pool.close()
 
 

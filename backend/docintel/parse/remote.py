@@ -56,11 +56,13 @@ def call(
     on_progress: Callable[[dict], None] | None = None,
     chunk_pages: int | None = None,
     gpu: str | None = None,
+    helpers: int | None = None,
 ) -> tuple[dict, bytes]:
     """One document through the service: its reply ({"ok", "status", "pages", "summary", "container"} or {"ok":
     False, "code", "message"}) with the timings seen from here under "client", and the archive (empty unless ok).
-    on_progress gets {"stage", "work"} as each stage starts there. chunk_pages and gpu (one GPU type instead of the
-    service's list) are for measuring only."""
+    on_progress gets {"stage", "work"} as each stage starts there. chunk_pages, gpu (one GPU type instead of the
+    service's list) and helpers (at most this many more containers, instead of the service's own) are for measuring
+    only."""
     stop_here = threading.current_thread() is threading.main_thread()
     previous = signal.signal(signal.SIGTERM, _stop) if stop_here else None
     try:
@@ -72,7 +74,8 @@ def call(
                 batch.put_file(io.BytesIO(data), ORIGINAL)
             spawned_at, uploaded = time.time(), time.monotonic()
             fc = parser.parse.spawn(volume, queue, content_type, document_id, job_id, budget_s=budget_s,
-                                    elapsed_s=elapsed_s, chunk_pages=chunk_pages)
+                                    elapsed_s=elapsed_s, chunk_pages=chunk_pages,
+                                    **({} if helpers is None else {"helpers": helpers}))
             try:
                 reply = _wait(fc, queue, on_progress, uploaded)
             except BaseException:

@@ -9,8 +9,9 @@ Draft, 2026-11-20; order agreed 2026-11-21. It builds on the measurements in doc
 - **Where:** the parse service runs on Modal, and every document goes to it, whatever its size. Parsing on the
   VPS's CPU stays as the fallback, for when no GPU comes in time or the service fails. The model server stays on
   RunPod.
-- **Warm capacity:** scale to zero. A container stays up 10 minutes after its last job (`scaledown_window`), then
-  stops; at most 4 run at once.
+- **Warm capacity:** scale to zero, at most 4 containers at once. A container stays up one minute after its last
+  job (`scaledown_window`), then stops: 10 minutes until 2026-11-23, when GPU snapshots turned out to start up to
+  4 containers on every cold call (Phase 3).
 - **GPU types** (2026-11-22): an A10, or an L40S when no A10 is free, in Modal's order of preference. No L4: a call
   got no L4 within 10 minutes, and a later test waited longer still. Both have 24 GB or more for four processes.
 - **OCR:** on the GPU in the GPU container: the same PP-OCRv6 small models on RapidOCR's PyTorch engine, the best
@@ -307,15 +308,63 @@ or the service fails.
      `snap=True` in `modal_app.py` and redeploy; starts take 22–25 s again.
    - The A10G's results against the A10's are not checked; the parity step (Phase 2, step 5) covers each GPU
      model the service gets.
-3. **Warm capacity:** unchanged, scale to zero (D2). An A10 container kept up all the time would cost about
-   $1,270 a month.
+   - **Snapshots start more containers** (found 2026-11-23). A cold call to the service with snapshots started
+     4 containers, the cap, both right after a deploy and with snapshots already saved (a restored call, 16.5 s);
+     the same code without snapshots started 1. Modal's page on snapshots doesn't say why. Each extra container
+     then waited out the 10-minute idle window: an isolated document cost about $1.20 instead of $0.31.
+     **Decided (2026-11-23):** keep snapshots, idle window 1 minute. The extras stop a minute later (about $0.15
+     a cold call), and a large document that comes while they are up gets them as helpers at once (Phase 4).
+     A document more than a minute after the last one starts cold: 12–17 s when restored.
+3. **Warm capacity:** scale to zero (D2), now with a one-minute idle window. An A10 container kept up all the
+   time would cost about $1,270 a month.
 
-## Phase 4: one document over several GPUs (only with warm capacity)
+## Phase 4: one document over several GPUs
 
-- **Chunks from one queue:** each container takes chunks as soon as its models are loaded. No container waits
-  for the slowest one to start, which the measurement in 5.5 did.
-- **Measured** with 8-page chunks: the 10-K took 11.4 s on four L4s against 26.9 s on one, and the image-only
-  copy 27 s. It is only worth it for documents above about 150 pages, and only while containers are warm.
+**Built (2026-11-23).** The container that takes a document (its coordinator) shares its chunks with up to three
+more (helpers), within the cap of four containers (decided 2026-11-23: a second document may wait up to a minute
+while a large one has them all).
+
+- **Who gets a chunk:** the coordinator's own processes first, then a helper's process when that helper asks for
+  one. Nobody waits for a helper; one that starts late, or never, just takes fewer. Once no chunk is waiting, a
+  free process on the coordinator also converts the chunk a helper has had longest, and the first result counts,
+  so the last chunks don't wait on a slow helper. A chunk a helper fails, or doesn't return within its guard and
+  60 s, goes back to the front of the line (`docintel/parse/fanout.py`).
+- **When:** helpers are asked for only when the coordinator alone would take over 45 s: pages with native text
+  take about 0.11 s each to prepare and convert there, image-only ones 0.42 s (A10, four processes). Then one
+  helper per round of chunks beyond the first (64 pages a round), up to three. So the 245-page 10-K gets none (a
+  helper would come after its last chunk), 410 or more pages of text get three, and an image-only document of 108
+  pages or more gets one or more. Helpers are started at once, so a restore overlaps the coordinator's
+  preparation.
+- **Content:** the PDF and each chunk's result go through the caller's ephemeral Volume and Queue (partitions per
+  helper), and are deleted with them; the calls carry ids and numbers. The parser's own processes never talk to
+  Modal: after a snapshot restore, their environment would be the snapshot's.
+- **Helpers stop** once the document is done, when they were started for it (decided 2026-11-23); a container
+  that was up already keeps its idle minute. A helper still waiting for a container is told to stop rather than
+  canceled: a canceled one could leave a container Modal had started for it idle.
+- **Page images on threads:** with conversion faster, the result then waited for its page images, rendered and
+  encoded on one thread (about 70 ms a page, 59 of it WebP encoding). They are now encoded on 8 threads
+  (`render.py`; 2.8 s → 0.6 s for 48 pages on a Mac).
+
+**Measured on Modal (2026-11-22 to 23)**, the coordinator warm, seconds:
+
+| Document | Alone | With helpers | Chunks helped | Stages with helpers (prepare / convert / finish) |
+|---|---|---|---|---|
+| public 10-K twice, 490 pages of text | 62.7 (call 75.0) | **44.7** (call 57.0) | 9 of 31 | 7.6 / 23.7 / 13.4 (alone 7.6 / 41.7 / 13.4) |
+| the 10-K as page images, 245 pages | 106.6 (call 126.1) | **67.0–77.3** (call 87.8–98.5) | 6–12 of 16 | 42.2 / 24.0 / 0.7 (an L40S coordinator) |
+| public 10-K, 245 pages of text | 32.1–32.4 | – (no helpers asked) | – | – |
+
+- Conversion takes about half as long with three helpers. Before page images went on threads, the 490-page
+  document's finishing grew from 12.6 to 23.9 s with helpers, eating most of the gain.
+- A helper chunk's round trip is 1.1–1.5 s longer than its conversion (median 9.3 s against 8.2 s for text,
+  15.9 against 14.0 for page images); a result is about 0.6 MB.
+- Helpers started 0.6–12 s after the document's call when containers were up or restored, 25–45 s when new.
+- Same output: the 490-page document with and without helpers gave word F1 1.0, all 156 tables identical and the
+  same heading levels; the image-only 10-K with helpers matched the A10 alone (80/80 tables). Once, a helper on an
+  A10G gave 79 of 80 tables identical and some other heading levels: the GPU-model difference of Phase 3, now
+  within one document.
+- **What bounds it now:** for scans, preparation (42–52 s for 245 pages: Tesseract's orientation check per
+  page, on the coordinator alone); for text, finishing (about 27 ms a page, on the coordinator; not yet broken
+  down).
 
 ## Phase 5: accuracy (measure, then build)
 
@@ -346,7 +395,7 @@ or the service fails.
 | | Decision | Options | Recommendation |
 |---|---|---|---|
 | D1 | Where the GPU service runs | Modal (measured; snapshots; scale to zero; L4 waits of minutes on the current plan) · RunPod Serverless (same provider as the model server; not measured) · an always-on GPU host | **Decided: Modal** (2026-11-21). Checked: Modal keeps call inputs and outputs up to 7 days, with no early deletion, so document content never travels in them. The remote converter puts the original in an ephemeral Volume, deleted when the call's context closes (Modal's security page: Volumes v2 deletion meets HIPAA), and reads the archive back from it; the call carries ids and numbers only. |
-| D2 | Warm capacity | Scale to zero · one warm L4 in working hours (~$1.43/h on Modal) · always on (~$1,045/month on Modal, ~$500 for a RunPod L4 pod) | **Decided: scale to zero** with a 10-minute idle window and at most 4 containers (2026-11-21). Revisit with real traffic. |
+| D2 | Warm capacity | Scale to zero · one warm L4 in working hours (~$1.43/h on Modal) · always on (~$1,045/month on Modal, ~$500 for a RunPod L4 pod) | **Decided: scale to zero** with a 10-minute idle window and at most 4 containers (2026-11-21); idle window 1 minute since 2026-11-23, with GPU snapshots starting up to 4 containers per cold call (Phase 3). Revisit with real traffic. |
 | D3 | What `partial` means | Only pages that fail on their own · keep cutting at a budget | Only pages that fail on their own (Phase 1). |
 | D4 | GPU against CPU tolerances | Exact golden output · agreed differences (blocks, tables, cells, OCR F1) | Agreed differences: devices already differ (Linux CPU finds 8 false tables in the figures set, the Mac 4). |
 | D5 | Order | Phase 1 first · GPU service first | **Decided:** cleanup with chunks and guards, then the GPU service, timed before anything reaches the Studio (2026-11-21). |
