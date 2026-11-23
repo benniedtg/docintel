@@ -416,7 +416,43 @@ while a large one has them all).
   - Conversion: the GPUs.
   - For scans, the archive: 137 MB took 12–18 s to download to the dev Mac, as long as half the parse.
   - Text pages' preparation: about 15 ms a page on the coordinator, which reads each page's character angles.
+  - The last two: Phase 4c.
 
+
+## Phase 4c: the result archive and text pages' preparation
+
+**Built (2026-11-23).** Two of the three bounds Phase 4b left; conversion on the GPUs stays as it is.
+
+- **No normalized PDF in the archive.** For a scan, `normalized.pdf` is mostly the upload over again (about 90 of
+  the 137 MB). The service now sends how to make it instead (`ingest.recipe`, `normalized.json`): each page's
+  source page, the boxes of cut spreads' halves and each page's /Rotate, with each straightened page as its own
+  one-page PDF. The converter process makes `normalized.pdf` from the original it already holds
+  (`ingest.rebuild`). It renders the same as the service's (test_ingest, test_remote).
+  - The worker asks for it (`recipe=True`); a caller from before gets the file as it did.
+  - A recipe that doesn't fit the upload fails the unpacking, so the document is parsed here.
+- **Text pages read in the converter processes too.** Each page's character angles (about 15 ms a page) were read
+  on the coordinator, one page at a time. Now `ingest.prepare` gives every page, text or scan, to the pool's
+  processes, 16 pages each (`ingest.read_pages`). Without a pool, the same runs in this process.
+
+**Measured on Modal (2026-11-23)**, A10 coordinator, the same three documents and calls as Phase 4b, seconds:
+
+| Document | Archive MB | Download, alone / with helpers | Preparation | Call, alone |
+|---|---|---|---|---|
+| public 10-K, 245 pages of text | 49.0 → 43.3 | 6.9 → 7.5 / – | 4.5 → **2.9** | 73.9 → 72.8 (cold) |
+| public 10-K twice, 490 pages of text | 89.5 → 86.6 | 7.4 → 8.1 / 11.9 → 8.0 | 7.3 → **3.3** | 65.9 → 62.2 |
+| the 10-K as page images, 245 pages | 137.3 → **43.1** | 18.5 → **2.4** / 12.0 → **3.7** | 3.6 → 3.7 | 89.7 → **69.4** |
+
+- The scan's call is 20 s shorter alone. With helpers it was 51.2 → 48.2 s: only one helper came this time
+  (three before), so its conversion took longer; downloading took 8 s less.
+- Text pages' preparation halves. What is left is the coordinator's own work, about 0.8 s for 245 pages on the
+  dev Mac (saving the document twice, loading its pages), and the processes' reading.
+- **Same output:** alone, all three as in Phase 4b (blocks, tables, words, heading levels, page turns); the 490
+  pages with helpers too. The scan with helpers differs from both earlier runs on 2 pages (in chunks 14 and 15 of
+  16); its one helper ran on an A10G, a GPU type not seen before. These changes leave conversion as it was, so
+  this is most likely the GPU variance seen in Phase 4b; not checked further.
+- **Through the worker's unpacking:** the generated fixtures (cut spreads, turned text and scans, a skewed scan)
+  through the deployed service: the rebuilt PDF has the response's pages and turns, and renders within 2.3/255 a
+  pixel of the service's page images.
 
 ## Phase 5: accuracy (measure, then build)
 

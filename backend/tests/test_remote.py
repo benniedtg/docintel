@@ -3,14 +3,18 @@ ephemeral Volume and the call carries ids and numbers only; no GPU in time, a fa
 means the document is parsed here, in the same attempt; a document the parser rejects is rejected; a stopped
 converter cancels the call. Modal is faked here; backend/tools/modal_bench.py calls the real service."""
 
+import io
 import os
 import signal
+import tarfile
 import threading
 import time
 from contextlib import contextmanager
 from types import SimpleNamespace
 
 import modal.exception
+import numpy as np
+import pypdfium2 as pdfium
 import pytest
 
 from docintel import conversion
@@ -181,8 +185,10 @@ def test_a_stopped_converter_cancels_the_call(monkeypatch):
 def _service_call(data, content_type, *, document_id, job_id, budget_s, elapsed_s, on_progress=None, **_):
     """The service's own parse, in this process, as the reply and archive the real call returns."""
     reply = service.parse(None, data, content_type, document_id=document_id, job_id=job_id, budget_s=budget_s,
-                          elapsed_s=elapsed_s)
+                          elapsed_s=elapsed_s, recipe=True)
     archive = reply.pop("archive", b"")
+    with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+        assert "./normalized.pdf" not in tar.getnames()  # the converter makes it from the upload
     reply["container"] = {"devices": {"default": {"layout": "cuda:0"}}}
     reply["client"] = {"cold": False, "upload_s": 0.1, "wait_s": 0.0, "startup_s": 0.0, "download_s": 0.1}
     return reply, archive
@@ -208,6 +214,14 @@ def test_the_converter_writes_what_the_service_parsed(client, orgs, monkeypatch)
     assert len(parsed["result"]["chunks"][0]["blocks"]) == here["summary"]["blocks"]
     image = client.get(f"/v1/documents/{doc_id}/pages/1/image", headers=auth(key))
     assert (image.status_code, image.headers["content-type"]) == (200, "image/webp")
+    with tarfile.open(fileobj=io.BytesIO(here["archive"])) as tar:
+        sent = tar.extractfile("./normalized.pdf").read()
+    made = client.get(f"/v1/documents/{doc_id}/pdf", headers=auth(key)).content
+    assert _renders(made) == _renders(sent)
+
+
+def _renders(data: bytes) -> list[bytes]:
+    return [np.asarray(page.render(scale=0.5).to_pil()).tobytes() for page in pdfium.PdfDocument(data)]
 
 
 def test_when_the_service_cant_take_it_the_document_is_parsed_here(client, orgs, monkeypatch):

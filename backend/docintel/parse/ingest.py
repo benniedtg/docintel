@@ -12,7 +12,7 @@ from collections import Counter, deque
 from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 import numpy as np
 import pypdfium2 as pdfium
@@ -193,74 +193,112 @@ def _in_parallel[T, R](fn: Callable[[T], R], inputs: Iterable[T], threads: int |
             yield pending.popleft().result()
 
 
-SCAN_BATCH = 16  # image-only pages per task when a pool's processes judge them
+BATCH = 16  # pages per task when a pool's processes read them
+# How to make normalized.pdf again from the upload (recipe, rebuild), and its straightened pages: <page index>.pdf
+RECIPE, STRAIGHTENED = "normalized.json", "straightened"
 
 
-def prepare(pdf: pdfium.PdfDocument, pool: "ChunkPool | FanOut | None" = None) -> list[bool]:
-    """Turn every page upright and straighten skewed scans, before layout analysis sees them. Returns, per page,
-    whether it has native text (what has_native_text says).
+class Prepared(NamedTuple):
+    native: list[bool]  # per page, whether it has native text (what has_native_text says)
+    straightened: dict[int, bytes]  # the pages replaced by their straightened image (0-based), each a one-page PDF
 
-    A page with native text gets the /Rotate its characters' direction calls for, here. Image-only pages are judged
-    from a copy of the document (scan_pages): side by side in the pool's processes if there is one (the GPU service;
-    they are idle until conversion starts), else on this process's prep threads. Each such page then gets its quarter
-    turn, and a skewed one is replaced by its straightened image.
+
+def prepare(pdf: pdfium.PdfDocument, pool: "ChunkPool | FanOut | None" = None) -> Prepared:
+    """Turn every page upright and straighten skewed scans, before layout analysis sees them.
+
+    Every page is read from a copy of the document (read_pages): side by side in the pool's processes if there is
+    one (the GPU service; they are idle until conversion starts), else on this process's prep threads. Each page then
+    gets the /Rotate that turns it upright, and a skewed scan is replaced by its straightened image.
     """
-    native, image_only = [], []
-    for i, page in enumerate(pdf):
-        angles = _char_angles(page)
-        native.append(angles.total() >= MIN_NATIVE_CHARS)
-        if not native[-1]:
-            image_only.append(i)
-            continue
-        # pdfium measures character angles the other way round from /Rotate (clockwise): text it reports at
-        # 270 runs upward and is upright at /Rotate 90 (judged by rendering, in test_ingest).
-        target = (360 - angles.most_common(1)[0][0]) % 360
-        if target != page.get_rotation():
-            page.set_rotation(target)
-    if not image_only:
-        return native
     with tempfile.TemporaryDirectory(prefix="docintel-prepare-") as tmp:
         path = Path(tmp) / "pages.pdf"
         pdf.save(path)
+        pages = list(range(len(pdf)))
         if pool is None:
-            judged = scan_pages(path, image_only)
+            read = read_pages(path, pages)
         else:
-            batches = [image_only[k:k + SCAN_BATCH] for k in range(0, len(image_only), SCAN_BATCH)]
-            judged = [j for f in [pool.prepare(path, b) for b in batches] for j in f.result()]
-    for i, (turn, straight) in zip(image_only, judged, strict=True):
-        if turn:  # the clockwise correction for the page as displayed now
-            pdf[i].set_rotation((pdf[i].get_rotation() + turn) % 360)
+            batches = [pages[k:k + BATCH] for k in range(0, len(pages), BATCH)]
+            read = [r for f in [pool.prepare(path, b) for b in batches] for r in f.result()]
+    straightened = {}
+    for i, (_, rotation, straight) in enumerate(read):
         if straight is not None:
             pdf.import_pages(pdfium.PdfDocument(straight), [0], index=i)
             pdf.del_page(i + 1)
-    return native
+            straightened[i] = straight
+        elif rotation != pdf[i].get_rotation():
+            pdf[i].set_rotation(rotation)
+    return Prepared([native for native, _, _ in read], straightened)
 
 
-def scan_pages(path: Path, pages: list[int], threads: int | None = None) -> list[tuple[int, bytes | None]]:
-    """For image-only pages of the PDF at `path` (0-based), in order: the clockwise quarter turn that makes each
-    upright (0 for none), and, if it is skewed by MIN_SKEW_DEGREES or more, the page straightened, as a one-page PDF.
+def read_pages(path: Path, pages: list[int], threads: int | None = None) -> list[tuple[bool, int, bytes | None]]:
+    """For pages of the PDF at `path` (0-based), in order: whether each has native text, the /Rotate that makes it
+    upright, and, for an image-only page skewed by MIN_SKEW_DEGREES or more, the page straightened, as a one-page PDF
+    (upright at /Rotate 0, which then stands for it).
 
-    Each page is rendered once at OSD_DPI for both checks (turned upright in memory for the skew; measured at OSD_DPI
-    the skew comes out within 0.05 degrees of DESKEW_DPI's, docs/parse-plan.md), and a skewed one again at
-    DESKEW_DPI to straighten it. Reads its own copy of the document, so it can run in another process; pdfium is
-    used on the calling thread only, the checks on `threads` threads (prep_threads when None).
+    A page with native text is turned as its characters' direction calls for. An image-only page is rendered once at
+    OSD_DPI for both checks (turned upright in memory for the skew; measured at OSD_DPI the skew comes out within
+    0.05 degrees of DESKEW_DPI's, docs/parse-plan.md), and a skewed one again at DESKEW_DPI to straighten it. Reads
+    its own copy of the document, so it can run in another process; pdfium is used on the calling thread only, the
+    image checks on `threads` threads (prep_threads when None).
     """
     pdf = pdfium.PdfDocument(path)
     try:
-        renders = (pdf[i].render(scale=OSD_DPI / 72).to_pil() for i in pages)  # /Rotate applied
+        native, rotations, scans = set(), {}, []
+        for i in pages:
+            angles = _char_angles(pdf[i])
+            if angles.total() >= MIN_NATIVE_CHARS:
+                native.add(i)
+                # pdfium measures character angles the other way round from /Rotate (clockwise): text it reports at
+                # 270 runs upward and is upright at /Rotate 90 (judged by rendering, in test_ingest).
+                rotations[i] = (360 - angles.most_common(1)[0][0]) % 360
+            else:
+                scans.append(i)
+        renders = (pdf[i].render(scale=OSD_DPI / 72).to_pil() for i in scans)  # /Rotate applied
         judged = list(_in_parallel(_judge, renders, threads))
-        out = []
-        for i, (turn, angle) in zip(pages, judged, strict=True):
-            straight = None
+        straight = {}
+        for i, (turn, angle) in zip(scans, judged, strict=True):
+            page = pdf[i]
+            rotations[i] = (page.get_rotation() + turn) % 360  # turn: the clockwise correction for the page as shown
             if abs(angle) >= MIN_SKEW_DEGREES:
-                page = pdf[i]
-                page.set_rotation((page.get_rotation() + turn) % 360)
+                page.set_rotation(rotations[i])
                 image = page.render(scale=DESKEW_DPI / 72).to_pil().convert("L")
-                straight = _straight_pdf(image, angle)
-            out.append((turn, straight))
-        return out
+                straight[i] = _straight_pdf(image, angle)
+        return [(i in native, 0 if i in straight else rotations[i], straight.get(i)) for i in pages]
     finally:
         pdf.close()
+
+
+def recipe(pdf: pdfium.PdfDocument, source_pages: list[int]) -> dict:
+    """How to make the prepared document `pdf` again from the upload (rebuild), apart from its straightened pages:
+    the source page of each page (0-based), the box of each half of a cut spread, and each page's /Rotate. The GPU
+    service sends this back instead of normalized.pdf, mostly the upload over again for a scan (docs/parse-plan.md)."""
+    halves = Counter(source_pages)
+    return {
+        "sources": [s - 1 for s in source_pages],
+        "boxes": [[k, list(pdf[k].get_mediabox())] for k, s in enumerate(source_pages) if halves[s] > 1],
+        "rotations": [page.get_rotation() for page in pdf],
+    }
+
+
+def rebuild(data: bytes, content_type: str, recipe: dict, straightened: dict[int, bytes]) -> pdfium.PdfDocument:
+    """The prepared document made again from the upload: what split_spreads and prepare did to it, as `recipe` and
+    the straightened pages say. Raises ValueError when they don't fit the upload."""
+    pdf = open_pdf(to_pdf(data, content_type))
+    if recipe["sources"] != list(range(len(pdf))):  # spreads were cut: one import of every page, as split_spreads
+        out = pdfium.PdfDocument.new()
+        out.import_pages(pdf, recipe["sources"])
+        pdf.close()
+        pdf = out
+    for k, box in recipe["boxes"]:
+        pdf[k].set_mediabox(*box)
+        pdf[k].set_cropbox(*box)
+    for k, page in sorted(straightened.items()):
+        pdf.import_pages(pdfium.PdfDocument(page), [0], index=k)
+        pdf.del_page(k + 1)
+    for page, rotation in zip(pdf, recipe["rotations"], strict=True):
+        if page.get_rotation() != rotation:
+            page.set_rotation(rotation)
+    return pdf
 
 
 _UPRIGHT = {90: Image.Transpose.ROTATE_270, 180: Image.Transpose.ROTATE_180, 270: Image.Transpose.ROTATE_90}

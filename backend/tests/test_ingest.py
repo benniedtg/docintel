@@ -129,8 +129,9 @@ def test_tesseract_judges_only_pages_the_orientation_model_sees_turned(monkeypat
 
 
 def test_pages_prepared_in_other_processes_come_out_the_same(monkeypatch):
-    """ChunkPool.prepare's processes judge batches of pages from a copy of the document; without Docling loaded."""
-    monkeypatch.setattr(ingest, "SCAN_BATCH", 2)
+    """ChunkPool.prepare's processes read batches of pages, text and scans, from a copy of the document; without
+    Docling loaded."""
+    monkeypatch.setattr(ingest, "BATCH", 2)
     pool = ChunkPool.__new__(ChunkPool)
     pool.processes, pool._pool = 2, ProcessPoolExecutor(2, mp_context=mp.get_context("spawn"))
     pdfs = []
@@ -139,7 +140,7 @@ def test_pages_prepared_in_other_processes_come_out_the_same(monkeypatch):
             pdf = pdfium.PdfDocument.new()
             for name in ("rotated_scans.pdf", "digital.pdf", "skewed.pdf"):
                 pdf.import_pages(pdfium.PdfDocument(_read(name)))
-            pdfs.append((ingest.prepare(pdf, p), pdf))
+            pdfs.append((ingest.prepare(pdf, p).native, pdf))
     finally:
         pool.close()
 
@@ -148,6 +149,44 @@ def test_pages_prepared_in_other_processes_come_out_the_same(monkeypatch):
     assert [p.get_rotation() for p in here] == [p.get_rotation() for p in there] == [90, 180, 270, 0, 0, 0]
     for a, b in zip(here, there, strict=True):
         assert np.array_equal(np.asarray(a.render(scale=0.5).to_pil()), np.asarray(b.render(scale=0.5).to_pil()))
+
+
+def _renders(pdf) -> list[bytes]:
+    return [np.asarray(page.render(scale=0.5).to_pil()).tobytes() for page in pdf]
+
+
+@pytest.mark.parametrize(("names", "content_type"), [
+    (("spread.pdf", "rotated.pdf", "rotated_scans.pdf", "skewed.pdf", "sideways.pdf"), ingest.PDF),
+    (("scanned.tiff",), "image/tiff"),
+])
+def test_the_prepared_document_is_made_again_from_the_upload(names, content_type):
+    """What the GPU service sends instead of normalized.pdf (ingest.recipe, the straightened pages) makes it again from
+    the upload: the same pages, boxes, turns and look."""
+    if content_type == ingest.PDF:
+        joined = pdfium.PdfDocument.new()
+        for name in names:
+            joined.import_pages(pdfium.PdfDocument(_read(name)))
+        buf = io.BytesIO()
+        joined.save(buf)
+        data = buf.getvalue()
+    else:
+        data = _read(names[0])
+    pdf, sources = ingest.split_spreads(ingest.open_pdf(ingest.to_pdf(data, content_type)))
+    prepared = ingest.prepare(pdf)
+    if content_type == ingest.PDF:
+        assert len(set(sources)) < len(sources) and prepared.straightened  # spreads cut, a scan straightened
+
+    again = ingest.rebuild(data, content_type, ingest.recipe(pdf, sources), prepared.straightened)
+
+    assert [(p.get_rotation(), p.get_mediabox(), p.get_cropbox()) for p in again] == [
+        (p.get_rotation(), p.get_mediabox(), p.get_cropbox()) for p in pdf]
+    assert _renders(again) == _renders(pdf)
+
+
+def test_a_recipe_that_does_not_fit_the_upload_is_refused():
+    recipe = {"sources": [0, 1], "boxes": [], "rotations": [0, 0, 0]}  # three pages, for a document of two
+    with pytest.raises(ValueError):
+        ingest.rebuild(_read("digital.pdf"), ingest.PDF, recipe, {})
 
 
 # Two-page spreads (spread.pdf: two sheets of facing pages, then two landscape pages in two columns)

@@ -106,7 +106,7 @@ def _on_service(
         if not reply["ok"]:
             raise ProcessingError(ErrorCode(reply["code"]), reply["message"])
         try:
-            result = remote.unpack(archive, workdir)
+            result = remote.unpack(archive, workdir, data, content_type)
         except Exception as e:
             raise remote.Unavailable(f"archive unreadable: {type(e).__name__}") from None
     except remote.Unavailable as e:

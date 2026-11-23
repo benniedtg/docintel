@@ -1,10 +1,12 @@
 """The GPU parse service (backend/modal_app.py), called from the converter process (conversion.py).
 
-The document goes into an ephemeral Modal Volume and the archive comes back through it; both are deleted when the
-call ends. The call itself carries ids and numbers only: Modal keeps a call's inputs and outputs for days, with no
-early deletion (docs/parse-plan.md, D1). Progress comes through an ephemeral Queue. If this process is stopped (SIGTERM:
-the job was canceled, or its document is being deleted), the call is canceled with its container, both are deleted
-on the way out, and the process exits; if it is killed outright, Modal deletes them once their heartbeat stops.
+The document goes into an ephemeral Modal Volume and the archive comes back through it; both are deleted when the call
+ends. The archive holds how to make normalized.pdf from the document rather than the file itself (for a scan, mostly the
+document over again): unpack makes it here. The call itself carries ids and numbers only: Modal keeps a call's inputs
+and outputs for days, with no early deletion (docs/parse-plan.md, D1). Progress comes through an ephemeral Queue. If
+this process is stopped (SIGTERM: the job was canceled, or its document is being deleted), the call is canceled with its
+container, both are deleted on the way out, and the process exits; if it is killed outright, Modal deletes them once
+their heartbeat stops.
 
 Anything that keeps a document from being parsed there (no GPU within settings.remote_wait_s, a failed call, a
 crash in the parser) raises Unavailable, and the converter parses here instead. A document the parser rejects
@@ -12,18 +14,20 @@ crash in the parser) raises Unavailable, and the converter parses here instead. 
 """
 
 import io
+import json
 import logging
 import signal
 import tarfile
 import threading
 import time
 from collections.abc import Callable
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import modal
 
 from docintel.config import settings
 from docintel.errors import ErrorCode
+from docintel.parse import ingest
 from docintel.schema import ParseResponse
 
 log = logging.getLogger(__name__)
@@ -74,7 +78,7 @@ def call(
                 batch.put_file(io.BytesIO(data), ORIGINAL)
             spawned_at, uploaded = time.time(), time.monotonic()
             fc = parser.parse.spawn(volume, queue, content_type, document_id, job_id, budget_s=budget_s,
-                                    elapsed_s=elapsed_s, chunk_pages=chunk_pages,
+                                    elapsed_s=elapsed_s, chunk_pages=chunk_pages, recipe=True,
                                     **({} if helpers is None else {"helpers": helpers}))
             try:
                 reply = _wait(fc, queue, on_progress, uploaded)
@@ -132,9 +136,18 @@ def _wait(fc: modal.FunctionCall, queue: modal.Queue, on_progress, spawned: floa
             raise Unavailable("no GPU in time")
 
 
-def unpack(archive: bytes, workdir: Path) -> ParseResponse:
-    """Write the archive's files (normalized.pdf, pages/) into workdir; return the response it holds."""
+def unpack(archive: bytes, workdir: Path, data: bytes, content_type: str) -> ParseResponse:
+    """Write the archive's page images into workdir, and normalized.pdf, made from the document (`data`) as its
+    recipe says (ingest.rebuild); return the response it holds."""
     with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
         response = ParseResponse.model_validate_json(tar.extractfile(RESULT_JSON).read())
-        tar.extractall(workdir, members=[m for m in tar.getmembers() if m.name != RESULT_JSON], filter="data")
+        recipe = json.loads(tar.extractfile(f"./{ingest.RECIPE}").read())
+        straightened = {int(PurePosixPath(m.name).stem): tar.extractfile(m).read() for m in tar.getmembers()
+                        if m.isfile() and m.name.startswith(f"./{ingest.STRAIGHTENED}/")}
+        tar.extractall(workdir, filter="data", members=[m for m in tar.getmembers() if m.name.startswith("./pages")])
+    pdf = ingest.rebuild(data, content_type, recipe, straightened)
+    try:
+        pdf.save(workdir / "normalized.pdf")
+    finally:
+        pdf.close()
     return response

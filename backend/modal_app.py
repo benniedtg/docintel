@@ -147,9 +147,10 @@ class Parser:
     @modal.method()
     def parse(self, volume: modal.Volume, queue: modal.Queue, content_type: str, document_id: str, job_id: str,
               budget_s: float | None = None, elapsed_s: float = 0.0, chunk_pages: int | None = None,
-              helpers: int = HELPERS) -> dict:
+              helpers: int = HELPERS, recipe: bool = False) -> dict:
         """Parse the document the caller put in its ephemeral `volume` (ORIGINAL), and put the archive there
-        (RESULT). The call's arguments and result, which Modal keeps for days, hold ids and numbers only.
+        (RESULT); with recipe, it holds how to make normalized.pdf from the upload instead of it (service.parse).
+        The call's arguments and result, which Modal keeps for days, hold ids and numbers only.
         `queue` gets {"started"} when the call reaches this container, then each stage as it starts. A large
         document's chunks are shared with up to `helpers` more containers, through the same volume and queue."""
         received = time.time()
@@ -162,7 +163,7 @@ class Parser:
             rid = secrets.token_hex(8)
             self.conn.send({"id": rid, "data": data, "content_type": content_type, "document_id": document_id,
                             "job_id": job_id, "budget_s": budget_s, "elapsed_s": elapsed_s,
-                            "chunk_pages": chunk_pages, "helpers": helpers})
+                            "chunk_pages": chunk_pages, "helpers": helpers, "recipe": recipe})
             del data
             while True:
                 reply = self.conn.recv()

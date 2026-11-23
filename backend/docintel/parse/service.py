@@ -1,9 +1,10 @@
 """The GPU parse service's work (docs/parse-plan.md), apart from the platform it runs on (modal_app.py).
 
-A container runs this module as its parse server, in the backend's own environment: it starts the converter
-processes once, then parses one document per request and packs what an attempt writes (normalized.pdf, pages/,
-result.json) into one archive. Requests come over a local socket from the platform's function, as plain dicts, the
-way the worker talks to its converter process (conversion.py): {"progress": ...} messages, then the reply. A large
+A container runs this module as its parse server, in the backend's own environment: it starts the converter processes
+once, then parses one document per request and packs what an attempt writes (normalized.pdf, pages/, result.json) into
+one archive; for a caller that asks, how to make normalized.pdf from the upload instead of it (ingest.RECIPE): for a
+scan it is mostly the upload over again. Requests come over a local socket from the platform's function, as plain dicts,
+the way the worker talks to its converter process (conversion.py): {"progress": ...} messages, then the reply. A large
 document's chunks are shared with helper containers (fanout.py), whose servers take them as {"chunk"} requests.
 Nothing stays behind after a request; logs carry ids only.
 
@@ -57,10 +58,12 @@ def start(processes: int, warm_up: Path) -> tuple[ChunkPool, dict]:
     return pool, devices
 
 
-def _archive(workdir: Path) -> bytes:
+def _archive(workdir: Path, recipe: bool) -> bytes:
+    """workdir's files; with recipe, normalized.pdf left out (the caller makes it again from the upload)."""
     buf = io.BytesIO()
+    left_out = {"./normalized.pdf"} if recipe else set()
     with tarfile.open(fileobj=buf, mode="w") as tar:  # page images and the PDF are compressed already
-        tar.add(workdir, arcname=".")
+        tar.add(workdir, arcname=".", filter=lambda member: None if member.name in left_out else member)
     return buf.getvalue()
 
 
@@ -96,8 +99,10 @@ def parse(
     budget_s: float | None = None,
     elapsed_s: float = 0.0,
     on_progress: Callable[[str, list[tuple[str, int]]], None] | None = None,
+    recipe: bool = False,
 ) -> dict:
-    """Parse one document. budget_s and elapsed_s: the job's cap and the time earlier attempts spent (budget.py).
+    """Parse one document. budget_s and elapsed_s: the job's cap and the time earlier attempts spent (budget.py);
+    recipe: the archive holds how to make normalized.pdf from the upload instead of it (ingest.rebuild).
     Returns {"ok": True, "archive", "status", "pages", "summary"} or {"ok": False, "code", "message"}; the summary
     holds numbers only."""
     from docintel.parse.pipeline import parse_document  # imported by start() already
@@ -116,13 +121,13 @@ def parse(
             result = parse_document(
                 data, content_type, workdir, document_id=document_id, job_id=job_id,
                 deadline_for=lambda pages: Deadline(pages, started=started - elapsed_s, budget_s=budget_s),
-                on_progress=progress, pool=pool,
+                on_progress=progress, pool=pool, recipe=recipe,
             )
         except ProcessingError as e:
             return {"ok": False, "code": e.code.value, "message": e.message}  # plain str: Modal's Python unpickles it
         parsed_s = time.monotonic() - started
         (workdir / RESULT).write_bytes(result.model_dump_json().encode())
-        archive = _archive(workdir)
+        archive = _archive(workdir, recipe)
     blocks = result.result.chunks[0].blocks
     passes = result.processing.passes
     return {
@@ -208,6 +213,7 @@ def serve(address: str, processes: int, warm_up: Path) -> None:
                     fan or pool, req["data"], req["content_type"], document_id=req["document_id"],
                     job_id=req["job_id"], budget_s=req.get("budget_s"), elapsed_s=req.get("elapsed_s", 0.0),
                     on_progress=lambda stage, work: to_caller({"progress": {"stage": stage, "work": work}}),
+                    recipe=req.get("recipe", False),
                 )
             except Exception as e:
                 # The type only: exception messages can quote document content, and logs must not.

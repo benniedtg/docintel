@@ -1,3 +1,4 @@
+import json
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -28,16 +29,19 @@ def parse_document(
     deadline_for: Callable[[int], Deadline] | None = None,
     on_progress: Callable[[str, list[tuple[str, int]]], None] | None = None,
     pool: "ChunkPool | FanOut | None" = None,
+    recipe: bool = False,
 ) -> ParseResponse:
     """Ingest -> split spreads -> orient -> deskew -> Docling (+ quality gate) -> ParseResponse, rendering page images
     alongside.
 
-    Writes workdir/normalized.pdf and workdir/pages/<n>.webp. Raises ProcessingError for
-    document-level failures; page-level failures come back as a "partial" response.
+    Writes workdir/normalized.pdf and workdir/pages/<n>.webp; with recipe, also how to make normalized.pdf again from
+    the upload (ingest.RECIPE, and ingest.STRAIGHTENED/<page index>.pdf for its straightened pages; ingest.rebuild),
+    which the GPU service sends back instead of it. Raises ProcessingError for document-level failures; page-level
+    failures come back as a "partial" response.
     Every stage shares one deadline, the job's cap: deadline_for(page_count), by default a fresh one (budget.py).
     on_progress gets each stage as it starts, with the work left (eta.py). With a pool, its processes convert the
-    chunks (engine.convert) and check their tables (sideways.py), and judge scanned pages' orientation and skew
-    first (ingest.prepare); otherwise this process does.
+    chunks (engine.convert) and check their tables (sideways.py), and read every page's orientation and a scan's
+    skew first (ingest.prepare); otherwise this process does.
     """
     started = time.monotonic()
     pdf = ingest.open_pdf(ingest.to_pdf(data, content_type))
@@ -54,10 +58,16 @@ def parse_document(
         deadline.check("starting")  # a recovery attempt may inherit a spent cap
         if on_progress:
             on_progress("preparing", eta.initial_work(len(pdf), content_type != ingest.PDF))
-        native_text = ingest.prepare(pdf, pool)
+        prepared = ingest.prepare(pdf, pool)
+        native_text = prepared.native
         normalized = workdir / "normalized.pdf"
         workdir.mkdir(parents=True, exist_ok=True)
         pdf.save(normalized)
+        if recipe:
+            (workdir / ingest.RECIPE).write_text(json.dumps(ingest.recipe(pdf, source_pages)))
+            for k, page in prepared.straightened.items():
+                (workdir / ingest.STRAIGHTENED).mkdir(exist_ok=True)
+                (workdir / ingest.STRAIGHTENED / f"{k}.pdf").write_bytes(page)
         outline = extract_outline_from_pdfium(pdf)  # bookmarks, for heading levels (adapter._heading_levels)
         rotations = [page.get_rotation() for page in pdf]
         images = PageImages(pdf, workdir / "pages", settings.render_scale)  # from here on, only it uses pdf

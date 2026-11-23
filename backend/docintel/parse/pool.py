@@ -88,14 +88,14 @@ class ChunkPool:
         table checks, (tables turned, tables rebuilt))."""
         return self._pool.submit(_convert, pdf_path, first, last, full_page_ocr, timeout_s, remaining_s)
 
-    def prepare(self, pdf_path: Path, pages: list[int]) -> "Future[list[tuple[int, bytes | None]]]":
-        """ingest.scan_pages for these pages in a free process, on its share of the prep threads (ingest.prepare;
+    def prepare(self, pdf_path: Path, pages: list[int]) -> "Future[list[tuple[bool, int, bytes | None]]]":
+        """ingest.read_pages for these pages in a free process, on its share of the prep threads (ingest.prepare;
         the processes are idle until conversion starts)."""
         from docintel.config import settings
         from docintel.parse import ingest
 
         threads = max(1, (settings.prep_threads or settings.worker_threads) // self.processes)
-        return self._pool.submit(ingest.scan_pages, pdf_path, pages, threads)
+        return self._pool.submit(ingest.read_pages, pdf_path, pages, threads)
 
     def close(self) -> None:
         self._pool.shutdown(wait=True, cancel_futures=True)
