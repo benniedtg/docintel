@@ -32,7 +32,7 @@ from docling_core.types.doc import BoundingBox, DocItemLabel
 
 from docintel import eta
 from docintel.config import settings
-from docintel.parse import figures, ocr_gpu
+from docintel.parse import figures, ocr_gpu, rows
 from docintel.parse.budget import Deadline, chunk_timeout
 
 if TYPE_CHECKING:
@@ -243,7 +243,7 @@ class _WholeTableLines:
 class _TablesInParallel:
     """Wraps Docling's table structure model: the pages of a batch get their table structure on
     settings.table_threads threads at once. TableFormer reads one table at a time, decoding it step by step,
-    and leaves much of the CPU idle."""
+    and leaves much of the CPU idle. Then rows TableFormer merged are split along their text lines (rows.py)."""
 
     def __init__(self, model, threads: int):
         self.model = model
@@ -253,6 +253,14 @@ class _TablesInParallel:
         return getattr(self.model, name)
 
     def __call__(self, conv_res: ConversionResult, page_batch):
+        for page in self._predicted(conv_res, page_batch):
+            if page.predictions.tablestructure is not None:
+                for table in page.predictions.tablestructure.table_map.values():
+                    if split := rows.split_collapsed(table, page.size.height):
+                        log.info("Page %d: %d merged table rows split along their lines", page.page_no, split)
+            yield page
+
+    def _predicted(self, conv_res: ConversionResult, page_batch):
         pages = list(page_batch)
         if self.pool is None or len(pages) < 2 or not self.model.enabled:
             yield from self.model(conv_res, pages)

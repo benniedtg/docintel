@@ -420,10 +420,52 @@ while a large one has them all).
 
 ## Phase 5: accuracy (measure, then build)
 
-1. **Tables the parser loses:** 37 of the 508 RD-TableBench holdout tables (21 lost as figures). Sort the dev
-   split's misses by cause, then fix the largest cause, figure rescue first. RD-TableBench is for measuring
-   only: never train or tune on it.
-2. **TableFormer V2 and fast mode on the GPU:** seconds per table and TEDS (research doc, measurement 4).
+1. **Tables the parser loses. Built (2026-11-23).** Measured where the parser runs: the parse service's image on
+   an A10 (`tools/table_bench.py` on Modal). The RD-TableBench dev split's misses were sorted by cause
+   (`--why`); RD-TableBench is for measuring only, never to train or tune a model on.
+   - **Where TEDS was lost** (sum of 1 − TEDS: 146 over 492 tables): 25 tables not found, 45 in tables found
+     with TEDS under 0.5, 58 in those between 0.5 and 0.8.
+   - **Merged rows, the largest cause.** About 20 tables ruled between columns but not between rows came back
+     with 1 or 2 rows (TEDS under 0.2) where the reference has 9 to 51: TableFormer read each column as one tall
+     cell. `rows.py` splits such a row along its text lines: each entry in its first column starts a row.
+     - Only tables found with 2 rows or fewer. In tables found with more, a row of tall cells is mostly a real
+       row of wrapped text, ruled off from the next: splitting those cost more than the merged ones gained.
+     - Header rows and rows of wrapped paragraphs are left alone.
+   - **Lost as figures (17).** 12 were ruled tables with too little text for the text-grid rule (empty or
+     coloured cells, short codes). Figure rescue now also takes a region ruled into a grid of 3 lines or more
+     each way, with most of its text between them (`figures.ruled_grid`). Thick bars and light gridlines don't
+     count as lines, and a chart's labels lie outside its grid.
+   - **The same table twice.** On 20 dev pages the layout model gave a table both a table region and a figure
+     region, and rescue made it two tables. A figure region mostly covered by a table region now stays a figure.
+     TEDS is about the same (the benchmark scored the better copy), but the table no longer comes out twice.
+   - **Left:** 8 tables the layout model calls text or a form (borderless lists), 10 still lost as figures, and
+     found tables with poor structure or OCR text.
+
+   Results, A10, before = the code at `6d78883`:
+
+   | Set | Before | After |
+   |---|---|---|
+   | RD-TableBench dev, 492 (tuned on) | Latin TEDS 0.712, all 0.702, 467 found | 0.736, 0.726, 474 found |
+   | RD-TableBench holdout, 508 (not tuned on) | Latin TEDS 0.713 (struct 0.780), all 0.694, 471 found, 21 lost as figures | **0.731** (0.801), 0.712, 482 found, 10 lost as figures |
+   | Generated tables, 90 | TEDS 0.995, 90 found | 0.995, 90 found |
+   | Generated figures, 98 | 8 false tables | the same 8: native screenshots and a boxed note the layout model calls tables; none from rescue |
+
+   - Holdout: 36 tables changed. One got worse, a two-row table whose body really was several lines
+     (0.89 → 0.30).
+   - Speed: unchanged, a median of 0.85 s a page.
+   - The public 10-K and its image-only copy: unchanged (78/78 and 80/80 tables identical).
+2. **TableFormer V2 and fast mode on the GPU. Measured (2026-11-23): ACCURATE stays.** Dev split, A10, with the
+   fixes above:
+
+   | Table model | Latin TEDS | TEDS-struct | Table s/page (pages with tables) | s/page (median) | Generated tables |
+   |---|---|---|---|---|---|
+   | ACCURATE | 0.736 | 0.810 | 0.51 | 0.86 | 0.995 |
+   | FAST | 0.691 | 0.791 | 0.28 | 0.67 | 0.993 |
+   | V2 | 0.591 | 0.733 | 0.53 | 0.83 | 0.596 |
+
+   - FAST saves about 0.2 s a page for 0.045 TEDS. On the GPU the table step is a small part of a parse, so
+     accuracy wins.
+   - V2 is less accurate and no faster, as Docling runs it here.
 3. **A VLM for table regions (hybrid), measured before building.** Qwen3-VL-4B read whole pages better than the
    parser on scanned tables: TEDS 0.776 against 0.695, and Cyrillic 0.844 against 0.539. But it invented tables
    on 29 of 70 figure pages (charts, flowcharts, pictures), and fails on upside-down pages. So measure it on the

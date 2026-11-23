@@ -3,8 +3,14 @@ from types import SimpleNamespace
 from docling.datamodel.base_models import Cluster
 from docling_core.types.doc import BoundingBox, CoordOrigin, DocItemLabel
 from docling_core.types.doc.page import BoundingRectangle, TextCell
+from PIL import Image, ImageDraw
 
-from docintel.parse.figures import looks_like_grid, relabel_tables
+from docintel.parse.figures import (
+    RULED_SCALE,
+    looks_like_grid,
+    relabel_tables,
+    ruled_grid,
+)
 
 
 def box(l, t, r, b) -> BoundingBox:
@@ -15,9 +21,10 @@ def cell(l, t, r, b, text="1,200") -> TextCell:
     return TextCell(rect=BoundingRectangle.from_bounding_box(box(l, t, r, b)), text=text, orig=text, from_ocr=True)
 
 
-def page(cells, *clusters, words=None):
+def page(cells, *clusters, words=None, image=None):
     return SimpleNamespace(
         size=SimpleNamespace(height=800),
+        get_image=lambda scale, cropbox: image,
         cells=cells,
         parsed_page=SimpleNamespace(word_cells=words) if words is not None else None,
         predictions=SimpleNamespace(layout=SimpleNamespace(clusters=list(clusters))),
@@ -59,6 +66,14 @@ def test_a_figure_whose_text_is_a_grid_becomes_a_table_with_that_text():
     assert relabel_tables(page(cells, region)) == 1
     assert region.label == DocItemLabel.TABLE
     assert region.cells == cells
+
+
+def test_a_figure_over_a_table_region_stays_a_figure():
+    """The layout model gave the table a table region too: relabelling the figure would make the table twice."""
+    region = picture(50, 100, 360, 190)
+    table = Cluster(id=2, label=DocItemLabel.TABLE, bbox=box(55, 98, 365, 185), confidence=0.9, cells=[])
+    assert relabel_tables(page(grid_cells(), region, table)) == 0
+    assert region.label == DocItemLabel.PICTURE
 
 
 def test_a_chart_legend_keeps_its_figure():
@@ -106,3 +121,53 @@ def test_a_bulleted_note_keeps_its_figure():
     region = picture(50, 100, 360, 180)
     assert relabel_tables(page(words, region, words=words)) == 0
     assert region.label == DocItemLabel.PICTURE
+
+
+# Ruled grids, drawn at RULED_SCALE: a 300 x 120 point region, its top-left corner at (50, 100) on the page
+
+
+def drawing(lines=(), bars=()) -> Image.Image:
+    image = Image.new("RGB", (int(300 * RULED_SCALE), int(120 * RULED_SCALE)), "white")
+    draw = ImageDraw.Draw(image)
+    for x0, y0, x1, y1 in (*lines, *bars):
+        draw.rectangle([v * RULED_SCALE for v in (x0, y0, x1, y1)], fill="black")
+    return image
+
+
+def ruled(rows=3, cols=4) -> list[tuple]:
+    """Lines of a ruled table filling the region, 1 point thick (region coordinates)."""
+    out = [(10, 10 + i * 100 / (rows - 1), 290, 11 + i * 100 / (rows - 1)) for i in range(rows)]
+    return out + [(10 + j * 280 / (cols - 1), 10, 11 + j * 280 / (cols - 1), 111) for j in range(cols)]
+
+
+def page_boxes(*cells) -> list[tuple]:
+    return [(50 + l, 100 + t, 50 + r, 100 + b) for l, t, r, b in cells]
+
+
+def test_a_ruled_table_with_little_text_is_a_grid():
+    codes = page_boxes((20, 20, 40, 30), (110, 20, 130, 30), (200, 70, 220, 80))  # most cells empty
+    assert ruled_grid(drawing(ruled()), codes, 50, 100)
+    region = picture(50, 100, 350, 220)
+    cells = [cell(*b, text="A1") for b in codes]
+    assert relabel_tables(page(cells, region, image=drawing(ruled()))) == 1
+
+
+def test_a_bar_chart_with_gridlines_is_not_a_grid():
+    gridlines = [(10, 10 + i * 25, 290, 11 + i * 25) for i in range(5)]
+    bars = [(40 + i * 60, 30, 70 + i * 60, 111) for i in range(4)]  # 30 points wide: not lines
+    labels = page_boxes(*[(45 + i * 60, 112, 65 + i * 60, 119) for i in range(4)])
+    assert not ruled_grid(drawing(gridlines, bars), labels, 50, 100)
+
+
+def test_a_chart_ruled_both_ways_with_its_labels_outside_is_not_a_grid():
+    grid = [(30, 10 + i * 30, 290, 11 + i * 30) for i in range(4)]
+    grid += [(30 + j * 65, 10, 31 + j * 65, 101) for j in range(5)]
+    labels = page_boxes(*[(5, 8 + i * 30, 25, 14 + i * 30) for i in range(4)], *[(25 + j * 65, 104, 40 + j * 65, 112)
+                                                                               for j in range(5)])
+    assert not ruled_grid(drawing(grid), labels, 50, 100)
+
+
+def test_a_boxed_note_is_not_a_grid():
+    frame = [(10, 10, 290, 11), (10, 110, 290, 111), (10, 10, 11, 111), (289, 10, 290, 111)]
+    text = page_boxes(*[(20, 20 + i * 15, 280, 30 + i * 15) for i in range(5)])
+    assert not ruled_grid(drawing(frame), text, 50, 100)

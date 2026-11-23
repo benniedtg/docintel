@@ -5,7 +5,7 @@ usage (from backend/):
                                      [--ocr rapidocr|tesseract|auto|auto-eng] [--tessdata DIR]
                                      [--tables accurate|fast|v2] [--no-rescue] [--profile]
                                      [--threads LAYOUT,TABLES,OCR] [--ocr-scale S] [--rec-batch N]
-                                     [--layout-engine torch|onnx] [--quantize-tables] [--images-after]
+                                     [--layout-engine torch|onnx] [--quantize-tables] [--images-after] [--why]
 
 DATA_DIR holds pdfs/<name>.pdf and groundtruth/<name>.html: one table per PDF, and its reference as an HTML
 table. A reference without a table marks a page that has none (tools/make_table_set.py writes such pages): any
@@ -48,8 +48,14 @@ thread, which runs alongside the conversion), the process's CPU seconds and its 
 the median seconds per page, which is what SPEC §9 sets. Time a CPU-only worker with the whole process pinned to its
 core count (taskset -c 0-3 on Linux), so OCR subprocesses and the page-image thread compete for the same cores.
 
+--why adds, per file, what the layout model found on each page (per label: regions and their share of the page)
+and each figure region's checks against figure rescue's table rule (docintel/parse/figures.py: text boxes, grid,
+share of the region its text covers, rows, prose share, and whether it passed), numbers only: to sort the tables
+that were missed by cause.
+
 DOCINTEL_DEVICE picks the device (auto by default: CUDA, else CPU for tables; Docling never runs TableFormer
-on MPS). --json OUT writes each table's scores, cause and seconds, keyed by file name, without any table text.
+on MPS). --json OUT writes each table's scores, cause and seconds (and, for a table found, its rows and cells against
+the reference's), keyed by file name, without any table text.
 Keep data sets that are not ours outside the repo.
 """
 
@@ -215,6 +221,32 @@ def use_variant(ocr: str, tessdata: Path | None, tables: str, rescue: bool, resc
         return n
 
     figures.relabel_tables = counted
+
+
+def use_why(why: list[dict]) -> None:
+    """--why: appends, per page, the layout regions by label and each figure region's checks to `why`, before
+    figure rescue relabels any. Install it after use_variant."""
+    from docintel.parse import figures
+
+    relabel = figures.relabel_tables
+
+    def recorded(page) -> int:
+        area = (page.size.width * page.size.height) or 1
+        labels: dict[str, list] = {}
+        for c in page.predictions.layout.clusters:
+            n, a = labels.get(c.label.value, [0, 0.0])
+            labels[c.label.value] = [n + 1, a + c.bbox.area() / area]
+        regions = [
+            {k: v if isinstance(v, bool | int) else round(v, 3) for k, v in checks.items()}
+            | {"area": round(cluster.bbox.area() / area, 3), "confidence": round(cluster.confidence, 3),
+               "table": figures.is_table(checks)}
+            for cluster, _, checks in figures.figure_checks(page)
+        ]
+        why.append({"page": page.page_no, "labels": {k: [n, round(a, 3)] for k, (n, a) in labels.items()},
+                    "figures": regions})
+        return relabel(page)
+
+    figures.relabel_tables = recorded
 
 
 def use_levers(
@@ -461,6 +493,7 @@ def main() -> None:
     parser.add_argument("--layout-engine", choices=["torch", "onnx"], default="torch")
     parser.add_argument("--quantize-tables", action="store_true")
     parser.add_argument("--images-after", action="store_true")
+    parser.add_argument("--why", action="store_true")
     args = parser.parse_args()
     if args.threads and (len(args.threads) != 3 or min(args.threads) < 1):
         parser.error("--threads takes three positive counts: LAYOUT,TABLES,OCR")
@@ -476,6 +509,9 @@ def main() -> None:
     use_levers(args.threads, args.ocr_scale, args.rec_batch, args.layout_engine, args.quantize_tables)
     if args.images_after:
         use_images_after()
+    why: list[dict] = []
+    if args.why:
+        use_why(why)
     profile = Profile() if args.profile else None
     if profile:
         use_profile(profile)
@@ -502,6 +538,7 @@ def main() -> None:
         data = (args.data / "pdfs" / f"{name}.pdf").read_bytes()
         reference = tree_from_html((args.data / "groundtruth" / f"{name}.html").read_text(errors="replace"))
         table_s[0], rescued[0] = 0.0, 0
+        why.clear()
         if profile:
             profile.s.clear()
         started, cpu = time.perf_counter(), time.process_time()
@@ -515,6 +552,8 @@ def main() -> None:
         if profile:
             row |= {"profile": {k: round(v, 3) for k, v in sorted(profile.s.items())},
                     "cpu_s": round(time.process_time() - cpu, 3), "rss_mb": _peak_rss_mb()}
+        if args.why:
+            row["why"] = list(why)
         if reference is None:
             row["false_tables"] = len(table_blocks)
             shown = f"false tables={row['false_tables']}"
@@ -525,7 +564,9 @@ def main() -> None:
                 predicted = tree_from_cells(best.cells)
                 row |= {"cause": "found", "teds": round(teds(predicted, reference), 4),
                         "teds_struct": round(teds(predicted, reference, structure_only=True), 4),
-                        "confidence": best.confidence}
+                        "confidence": best.confidence,
+                        "rows": [len(predicted.children), len(reference.children)],  # found, reference
+                        "cells": [sum(len(tr.children) for tr in t.children) for t in (predicted, reference)]}
             else:
                 cause = "no_cells" if table_blocks else "figure" if any(b.type == "Figure" for b in blocks) else "other"
                 row |= {"cause": cause, "teds": 0.0, "teds_struct": 0.0}
