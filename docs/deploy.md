@@ -116,11 +116,31 @@ parsed before retrieval came get their index with `docker compose run --rm api d
 retrieval on); the first job starts the pod. Only the `models` service holds the RunPod key; the model ports are on
 the compose network only, never published. `docker compose stop models` deletes a running pod.
 
+## 9. Parsing on a GPU
+
+The worker sends each document to the GPU parse service on Modal (`backend/modal_app.py`, docs/parse-plan.md) and
+parses it on this host only when no GPU comes within `DOCINTEL_REMOTE_WAIT_S` or the call fails. In `.env`:
+
+- `DOCINTEL_PARSE_SERVICE=docintel-parse`, the deployed app's name.
+- `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET`: a token made for this host alone (modal.com → Settings → API Tokens),
+  so it can be revoked on its own. Only the worker gets it.
+
+Then `docker compose up -d worker`. Each published parse logs where it ran: `docker compose logs worker | grep
+succeeded` shows `GPU (NVIDIA A10)`, `CPU (<why>)` or `copied from <result>` (an identical file, docs/worker.md).
+
 ## Updating
 
 ```bash
 scripts/push_host.sh docintel-vps                                   # from this Mac
 docker compose build && docker compose up -d                        # on the host
 ```
+
+`push_host.sh` copies the working tree, uncommitted files included. To ship exactly a commit instead:
+`git archive HEAD | ssh docintel-vps 'tar -x --no-same-owner -C docintel'`.
+
+Deploy the parse service from the same commit (`cd backend && modal deploy modal_app.py`, from this Mac). Its
+parse version must equal the worker's (`docker compose exec worker python -c "from docintel.parse import version;
+print(version.parse_version())"`): results the service makes carry its version, and an identical file's result is
+reused only when it matches the worker's (docs/worker.md).
 
 A stopping worker finishes its current job first (`stop_grace_period: 1h`).
