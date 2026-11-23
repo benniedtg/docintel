@@ -132,6 +132,20 @@ def process(job: jobs.ClaimedJob, converter: Converter | InlineConverter) -> Non
         )
         if not jobs.publish(session, job, published, page_count=reply["pages"], stats=reply["stats"]):
             log.warning("job %s attempt %d lost its lease; its result is unreferenced", job.id, job.attempt)
+            return
+        log.info("job %s %s: %d pages, %.1f s, %s", job.id, reply["status"], reply["pages"],
+                 reply["stats"]["duration_s"], ran_on(reply["stats"]))
+
+
+def ran_on(stats: dict) -> str:
+    """Where an attempt was parsed, for the log (users aren't shown it): the GPU service, the CPU here and why, or
+    nowhere (a copy of an identical file's result)."""
+    if "reused_from" in stats:
+        return f"copied from {stats['reused_from']}"
+    service = stats.get("parse_service")
+    if service and service["path"] == "service":
+        return f"GPU ({service.get('gpu') or 'parse service'})"
+    return f"CPU ({service['reason']})" if service else "CPU (no parse service set)"
 
 
 def run() -> None:

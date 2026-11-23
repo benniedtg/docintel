@@ -23,6 +23,10 @@ models once (about 10 s), then claims parse jobs from Postgres one at a time.
   uses, for example `layout: mps, table_structure: cpu` on Apple silicon with
   `DOCINTEL_DEVICE=auto`. Each job's stats record the same under `devices`. Set
   `DOCINTEL_DEVICE=cpu` to measure CPU-only performance.
+- **Where each parse ran.** When a result is published, the worker logs it, for example
+  `job job_… succeeded: 245 pages, 27.8 s, GPU (NVIDIA A10)`, or `CPU (no GPU in time)` when
+  the GPU parse service couldn't take it, or `copied from pr_…` for an identical file. It is
+  for operators: the studio doesn't show it.
 - **Results.** Each attempt writes under
   `documents/{doc}/parses/{job}/attempt-{n}/`. A result is published only by
   the attempt that still owns the job.

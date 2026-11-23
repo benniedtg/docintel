@@ -92,6 +92,8 @@ export interface Job {
     blocks: number;
     low_confidence_blocks: number;
     failed_pages: number[];
+    /** Set when the result is a copy of an identical file's, not parsed again: that result's id. */
+    reused_from?: string;
   } | null;
   created_at: string;
   started_at: string | null;

@@ -262,7 +262,7 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
         <StatusBadge status={doc.job?.status ?? "uploaded"} />
         {stats && (
           <span className="text-xs text-zinc-500">
-            {stats.pages} pages · {stats.duration_s.toFixed(1)} s · {stats.blocks} blocks
+            {stats.pages} pages · {stats.reused_from ? "same file as an earlier upload, result reused" : `${stats.duration_s.toFixed(1)} s`} · {stats.blocks} blocks
             {stats.low_confidence_blocks > 0 && ` · ${stats.low_confidence_blocks} low confidence`}
           </span>
         )}
@@ -540,6 +540,13 @@ function pageRanges(pages: number[]) {
   return out.map(([a, b]) => (a === b ? `${a}` : `${a}–${b}`)).join(", ");
 }
 
+/** A conversion pass (errors[].stage), as the partial-result notice names it. */
+const PASS_NAMES: Record<ParseResponse["errors"][number]["stage"], string> = {
+  primary: "primary",
+  tables: "tables",
+  ocr_fallback: "OCR fallback",
+};
+
 function PartialNotice({ parse }: { parse: ParseResponse }) {
   const unfinished = parse.pages.filter((p) => p.error).map((p) => p.page);
   return (
@@ -550,7 +557,7 @@ function PartialNotice({ parse }: { parse: ParseResponse }) {
       </p>
       {parse.errors.map((e, i) => (
         <p key={i} className="mt-1">
-          <span className="font-mono">{e.code}</span> in the {e.stage === "primary" ? "primary" : "OCR fallback"} pass
+          <span className="font-mono">{e.code}</span> in the {PASS_NAMES[e.stage]} pass
           over pages {e.pages[0]}–{e.pages[1]}: {e.message}
         </p>
       ))}

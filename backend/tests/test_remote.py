@@ -4,6 +4,7 @@ means the document is parsed here, in the same attempt; a document the parser re
 converter cancels the call. Modal is faked here; backend/tools/modal_bench.py calls the real service."""
 
 import io
+import logging
 import os
 import signal
 import tarfile
@@ -190,7 +191,8 @@ def _service_call(data, content_type, *, document_id, job_id, budget_s, elapsed_
     with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
         assert "./normalized.pdf" not in tar.getnames()  # the converter makes it from the upload
     reply["container"] = {"devices": {"default": {"layout": "cuda:0"}}}
-    reply["client"] = {"cold": False, "upload_s": 0.1, "wait_s": 0.0, "startup_s": 0.0, "download_s": 0.1}
+    reply["client"] = {"gpu": "NVIDIA A10", "cold": False, "upload_s": 0.1, "wait_s": 0.0, "startup_s": 0.0,
+                       "download_s": 0.1}
     return reply, archive
 
 
@@ -202,11 +204,13 @@ def _parse(client, key, monkeypatch, call):
     return doc_id, client.get(f"/v1/documents/{doc_id}", headers=auth(key)).json()["job"]
 
 
-def test_the_converter_writes_what_the_service_parsed(client, orgs, monkeypatch):
+def test_the_converter_writes_what_the_service_parsed(client, orgs, monkeypatch, caplog):
     key, _ = orgs
-    doc_id, job = _parse(client, key, monkeypatch, _service_call)
+    with caplog.at_level(logging.INFO, logger="docintel.worker"):
+        doc_id, job = _parse(client, key, monkeypatch, _service_call)
 
     assert job["status"] == "succeeded"
+    assert "succeeded: 3 pages" in caplog.text and "GPU (NVIDIA A10)" in caplog.text  # where it ran: the log only
     assert job["stats"]["parse_service"]["path"] == "service"
     assert job["stats"]["devices"] == {"default": {"layout": "cuda:0"}}
     parsed = client.get(f"/v1/documents/{doc_id}/parse", headers=auth(key)).json()
@@ -224,14 +228,16 @@ def _renders(data: bytes) -> list[bytes]:
     return [np.asarray(page.render(scale=0.5).to_pil()).tobytes() for page in pdfium.PdfDocument(data)]
 
 
-def test_when_the_service_cant_take_it_the_document_is_parsed_here(client, orgs, monkeypatch):
+def test_when_the_service_cant_take_it_the_document_is_parsed_here(client, orgs, monkeypatch, caplog):
     def unavailable(*_, **__):
         raise remote.Unavailable("no GPU in time")
 
     key, _ = orgs
-    doc_id, job = _parse(client, key, monkeypatch, unavailable)
+    with caplog.at_level(logging.INFO, logger="docintel.worker"):
+        doc_id, job = _parse(client, key, monkeypatch, unavailable)
 
     assert job["status"] == "succeeded"
+    assert "CPU (no GPU in time)" in caplog.text
     assert job["stats"]["parse_service"] == {"path": "here", "reason": "no GPU in time"}
     assert client.get(f"/v1/documents/{doc_id}/parse", headers=auth(key)).json()["result"]["chunks"][0]["blocks"]
 
