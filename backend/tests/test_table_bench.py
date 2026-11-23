@@ -1,12 +1,6 @@
 from types import SimpleNamespace
 
-import pypdfium2 as pdfium
-import pytest
-
-from docintel.parse import ingest
-from tests.fixtures.make_fixtures import OUT, ground_truth
 from tools.table_bench import (
-    fast_orient_pages,
     script_of,
     split_of,
     summarize,
@@ -88,38 +82,3 @@ def test_summary_without_a_profile_has_no_profile_keys():
 
     assert out["seconds_median"] == 5.0 and out["pages_within_5s"] == 1
     assert "profile" not in out and "peak_rss_mb" not in out
-
-
-# --prep fast (a prototype for ingest.py): same pages as orient_pages followed by deskew_pages
-
-
-@pytest.mark.parametrize(
-    ("name", "rotations"),
-    [("digital.pdf", [0, 0]), ("rotated.pdf", [0, 0]), ("rotated_scans.pdf", [90, 180, 270]), ("sideways.pdf", [90, 270])],
-)
-def test_fast_prep_turns_pages_as_orient_pages_does(name, rotations):
-    ground_truth()
-    pdf = pdfium.PdfDocument((OUT / name).read_bytes())
-    expected = ingest.orient_pages(pdfium.PdfDocument((OUT / name).read_bytes()))
-
-    assert fast_orient_pages(pdf) == expected
-    assert [p.get_rotation() for p in pdf] == rotations
-
-
-def test_fast_prep_straightens_a_skewed_scan():
-    ground_truth()
-    pdf = pdfium.PdfDocument((OUT / "skewed.pdf").read_bytes())
-
-    fast_orient_pages(pdf)
-
-    assert len(pdf) == 1
-    assert abs(ingest._skew_angle(pdf[0].render(scale=1).to_pil().convert("L"))) < ingest.MIN_SKEW_DEGREES
-
-
-def test_fast_prep_leaves_straight_scans_and_digital_pages_alone():
-    ground_truth()
-    for name in ("digital.pdf", "scanned.pdf"):
-        pdf = pdfium.PdfDocument((OUT / name).read_bytes())
-        objects = [len(list(p.get_objects())) for p in pdf]
-        fast_orient_pages(pdf)
-        assert [len(list(p.get_objects())) for p in pdf] == objects

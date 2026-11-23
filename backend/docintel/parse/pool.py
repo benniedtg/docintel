@@ -35,17 +35,21 @@ def _ready() -> tuple[int, dict, dict]:
     return os.getpid(), engine.devices(), _timings
 
 
-def _convert(pdf_path: Path, first: int | None, last: int | None, full_page_ocr: bool, timeout_s: float):
+def _convert(pdf_path: Path, first: int | None, last: int | None, full_page_ocr: bool, timeout_s: float,
+             remaining_s: float):
     from docintel.parse import engine
+    from docintel.parse.budget import Deadline
 
     started = time.monotonic()
     result, titles = engine.convert_pages(pdf_path, first, last, full_page_ocr, timeout_s)
     elapsed = time.monotonic() - started
+    run = engine.Run(result, "primary", full_page_ocr, first, last, timeout_s, elapsed, titles=titles)
+    engine.check_tables(run, pdf_path, Deadline(0, started, remaining_s))
     result.input._backend = None
     for page in result.pages:
         page._backend = None
         page._image_cache = {}
-    return result, titles, elapsed
+    return result, titles, elapsed, run.table_checks, (run.tables_turned, run.table_text_rebuilt)
 
 
 class ChunkPool:
@@ -76,10 +80,22 @@ class ChunkPool:
         return devices
 
     def submit(
-        self, pdf_path: Path, first: int | None, last: int | None, full_page_ocr: bool, timeout_s: float
-    ) -> "Future[tuple[ConversionResult, dict, float]]":
-        """Convert pages first..last (every page when None) in a free process: (result, title regions, seconds)."""
-        return self._pool.submit(_convert, pdf_path, first, last, full_page_ocr, timeout_s)
+        self, pdf_path: Path, first: int | None, last: int | None, full_page_ocr: bool, timeout_s: float,
+        remaining_s: float,
+    ) -> "Future[tuple[ConversionResult, dict, float, dict, tuple[int, int]]]":
+        """Convert pages first..last (every page when None) in a free process, then check its tables
+        (engine.check_tables) within remaining_s, what is left of the job's cap: (result, title regions, seconds,
+        table checks, (tables turned, tables rebuilt))."""
+        return self._pool.submit(_convert, pdf_path, first, last, full_page_ocr, timeout_s, remaining_s)
+
+    def prepare(self, pdf_path: Path, pages: list[int]) -> "Future[list[tuple[int, bytes | None]]]":
+        """ingest.scan_pages for these pages in a free process, on its share of the prep threads (ingest.prepare;
+        the processes are idle until conversion starts)."""
+        from docintel.config import settings
+        from docintel.parse import ingest
+
+        threads = max(1, (settings.prep_threads or settings.worker_threads) // self.processes)
+        return self._pool.submit(ingest.scan_pages, pdf_path, pages, threads)
 
     def close(self) -> None:
         self._pool.shutdown(wait=True, cancel_futures=True)

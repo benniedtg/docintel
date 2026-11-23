@@ -25,7 +25,7 @@ class _Pool:
         self.calls: list[tuple[str, int, int]] = []
         self.futures: list[Future] = []
 
-    def submit(self, pdf_path, first, last, full_page_ocr, timeout_s) -> Future:
+    def submit(self, pdf_path, first, last, full_page_ocr, timeout_s, remaining_s) -> Future:
         self.calls.append((str(pdf_path), first, last))
         self.futures.append(Future())
         return self.futures[-1]
@@ -47,7 +47,7 @@ def test_helpers_are_asked_for_only_when_this_container_alone_would_take_long(mo
 def test_chunks_go_to_processes_here_first_then_to_a_helper_that_asks():
     pool, sent = _Pool(2), []
     fan = FanOut(pool, sent.append, 1)
-    futures = [fan.submit(PDF, p, p, False, 10.0) for p in (1, 2, 3, 4)]
+    futures = [fan.submit(PDF, p, p, False, 10.0, 3600.0) for p in (1, 2, 3, 4)]
 
     assert sent == [{"helpers": 1}, {"share": str(PDF)}]
     assert [first for _, first, _ in pool.calls] == [1, 2]
@@ -67,7 +67,7 @@ def test_chunks_go_to_processes_here_first_then_to_a_helper_that_asks():
 def test_a_lost_helpers_chunks_go_back_to_the_front_of_the_line():
     pool, sent = _Pool(1), []
     fan = FanOut(pool, sent.append, 1)
-    futures = [fan.submit(PDF, p, p, False, 10.0) for p in (1, 2, 3)]
+    futures = [fan.submit(PDF, p, p, False, 10.0, 3600.0) for p in (1, 2, 3)]
     fan.on_message({"want": 0})
     old = sent[-1]["chunk"]["k"]  # page 2
 
@@ -88,7 +88,7 @@ def test_a_chunk_not_back_within_its_guard_and_margin_goes_back(monkeypatch):
     monkeypatch.setattr(fanout, "MARGIN_S", 0.0)
     pool, sent = _Pool(1), []
     fan = FanOut(pool, sent.append, 1)
-    [fan.submit(PDF, p, p, False, 0.5) for p in (1, 2, 3)]
+    [fan.submit(PDF, p, p, False, 0.5, 3600.0) for p in (1, 2, 3)]
     fan.on_message({"want": 0})  # page 2 to the helper, given up on after 0.5 s
 
     time.sleep(2.5)  # checked every second
@@ -101,7 +101,7 @@ def test_a_chunk_not_back_within_its_guard_and_margin_goes_back(monkeypatch):
 def test_a_free_process_here_also_converts_a_helpers_chunk_and_the_first_result_counts():
     pool, sent = _Pool(1), []
     fan = FanOut(pool, sent.append, 1)
-    futures = [fan.submit(PDF, p, p, False, 10.0) for p in (1, 2)]
+    futures = [fan.submit(PDF, p, p, False, 10.0, 3600.0) for p in (1, 2)]
     fan.on_message({"want": 0})
     k = sent[-1]["chunk"]["k"]  # page 2
 
@@ -118,7 +118,7 @@ def test_a_free_process_here_also_converts_a_helpers_chunk_and_the_first_result_
 def test_a_failed_copy_leaves_the_chunk_to_its_helper():
     pool, sent = _Pool(1), []
     fan = FanOut(pool, sent.append, 1)
-    futures = [fan.submit(PDF, p, p, False, 10.0) for p in (1, 2)]
+    futures = [fan.submit(PDF, p, p, False, 10.0, 3600.0) for p in (1, 2)]
     fan.on_message({"want": 0})
     k = sent[-1]["chunk"]["k"]
     pool.futures[0].set_result(_result("page 1"))
@@ -126,18 +126,6 @@ def test_a_failed_copy_leaves_the_chunk_to_its_helper():
 
     fan.on_message({"result": k, "h": 0, "data": pickle.dumps(_result("there"))})
     assert futures[1].result(timeout=1) == _result("there")
-    fan.close()
-
-
-def test_chunks_of_other_pdfs_stay_here():
-    pool, sent = _Pool(1), []
-    fan = FanOut(pool, sent.append, 1)
-    fan.submit(PDF, 1, 1, False, 10.0)
-    fan.on_message({"want": 0})
-    fan.submit(Path("/work/turned.pdf"), None, None, True, 10.0)  # sideways.py's, while this one's process is busy
-
-    assert pool.calls[-1] == ("/work/turned.pdf", None, None)
-    assert not [m for m in sent if "chunk" in m]
     fan.close()
 
 

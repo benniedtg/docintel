@@ -40,8 +40,8 @@ def test_too_many_pages(client, orgs, monkeypatch):
 
 def test_budget_spent_before_conversion_fails_the_job_with_the_stage(client, orgs, monkeypatch):
     monkeypatch.setattr(settings, "max_timeout_s", 1)
-    deskew = ingest.deskew_pages
-    monkeypatch.setattr(ingest, "deskew_pages", lambda *a: (time.sleep(1.5), deskew(*a)))  # preparation outlasts it
+    prepare = ingest.prepare
+    monkeypatch.setattr(ingest, "prepare", lambda *a: (time.sleep(1.5), prepare(*a))[1])  # preparation outlasts it
     key, _ = orgs
     doc_id = upload(client, key, "long.pdf").json()["document"]["id"]
     work_one()

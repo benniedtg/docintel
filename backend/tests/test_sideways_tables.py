@@ -13,8 +13,10 @@ from docling_core.types.doc import BoundingBox, CoordOrigin
 from reportlab.lib.pagesizes import letter
 from reportlab.pdfgen.canvas import Canvas
 
+from docintel.config import settings
 from docintel.parse import ingest, sideways
 from docintel.parse.pipeline import parse_document
+from docintel.parse.pool import ChunkPool
 from docintel.parse.sideways import _page_chars, _rotate, _text
 from tests.fixtures.make_fixtures import OUT, rotated_tables
 
@@ -71,6 +73,27 @@ def test_pages_turn_and_tables_are_fixed_only_where_needed(parsed, truth):
     assert [p.rotation for p in parsed.pages] == [t["rotation"] for t in truth]
     assert parsed.processing.tables_turned == len(TABLE_TURNED)
     assert parsed.processing.table_text_rebuilt == 1 + len(PAGE_TURNED)
+
+
+def test_chunks_converted_in_other_processes_check_their_tables_there(parsed, tmp_path, monkeypatch):
+    """Each converter process checks the tables of the chunks it converts (engine.check_tables), recognizing turned
+    pages itself: the same tables as here."""
+    monkeypatch.setattr(settings, "chunk_pages", 3)  # eight pages: three chunks, side by side
+    pool = ChunkPool(2, warm_up=OUT / "digital.pdf")
+    try:
+        pool.start()
+        there = parse_document((OUT / "rotated_tables.pdf").read_bytes(), "application/pdf", tmp_path,
+                               document_id="d", job_id="j", pool=pool)
+    finally:
+        pool.close()
+
+    def tables(response):
+        return [(b.bbox.page, b.confidence, _cells(b.cells)) for b in response.result.chunks[0].blocks
+                if b.type == "Table"]
+
+    assert tables(there) == tables(parsed)
+    assert (there.processing.tables_turned, there.processing.table_text_rebuilt) == (
+        parsed.processing.tables_turned, parsed.processing.table_text_rebuilt)
 
 
 @pytest.mark.parametrize("page", [UPRIGHT, RUNS_LAST_FIRST, *TABLE_TURNED, *PAGE_TURNED])

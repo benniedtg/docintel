@@ -5,7 +5,8 @@ each in its own container.
 Every port binds to 127.0.0.1: Studio has no login yet (SPEC §11.2), so it is reached over an SSH tunnel.
 A public reverse proxy (Caddy, TLS) is added once there is a domain and Studio login.
 
-Images: `backend/Dockerfile` (CPU-only torch, models fetched at build time, Tesseract for page orientation) and
+Images: `backend/Dockerfile` (CPU-only torch, models fetched at build time, the page orientation model among them; Tesseract for
+the pages it sees turned) and
 `web/Dockerfile` (Next.js standalone).
 
 Volumes: `pgdata`, `storage`, `ledger` and `writer-locks`. The worker and janitor share `writer-locks`: each

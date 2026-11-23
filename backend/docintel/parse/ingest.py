@@ -11,6 +11,8 @@ import tempfile
 from collections import Counter, deque
 from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pypdfium2 as pdfium
@@ -19,6 +21,11 @@ from PIL import Image, ImageOps, ImageSequence
 
 from docintel.config import settings
 from docintel.errors import ErrorCode, ProcessingError
+from docintel.parse import orientation
+
+if TYPE_CHECKING:
+    from docintel.parse.fanout import FanOut
+    from docintel.parse.pool import ChunkPool
 
 log = logging.getLogger(__name__)
 
@@ -171,11 +178,11 @@ def split_spreads(pdf: pdfium.PdfDocument) -> tuple[pdfium.PdfDocument, list[int
     return out, [i + 1 for i in sources]
 
 
-def _in_parallel[T, R](fn: Callable[[T], R], inputs: Iterable[T]) -> Iterator[R]:
-    """fn over inputs on settings.prep_threads threads (worker_threads if 0), results in input order. The inputs are produced (pages
-    rendered, on the calling thread: pdfium is not thread-safe) at most two per thread ahead of the results
-    taken, so memory stays bounded however long the document is."""
-    workers = max(1, settings.prep_threads or settings.worker_threads)
+def _in_parallel[T, R](fn: Callable[[T], R], inputs: Iterable[T], threads: int | None = None) -> Iterator[R]:
+    """fn over inputs on `threads` threads (settings.prep_threads, worker_threads if 0, when None), results in input
+    order. The inputs are produced (pages rendered, on the calling thread: pdfium is not thread-safe) at most two
+    per thread ahead of the results taken, so memory stays bounded however long the document is."""
+    workers = max(1, threads or settings.prep_threads or settings.worker_threads)
     with ThreadPoolExecutor(workers, thread_name_prefix="prep") as pool:
         pending = deque()
         for item in inputs:
@@ -186,11 +193,17 @@ def _in_parallel[T, R](fn: Callable[[T], R], inputs: Iterable[T]) -> Iterator[R]
             yield pending.popleft().result()
 
 
-def orient_pages(pdf: pdfium.PdfDocument) -> list[bool]:
-    """Set each page's /Rotate so its content displays upright, before layout analysis sees it. Image-only pages
-    are checked by Tesseract, several at a time.
+SCAN_BATCH = 16  # image-only pages per task when a pool's processes judge them
 
-    Returns, per page, whether it has native text (what has_native_text says), read in the same pass.
+
+def prepare(pdf: pdfium.PdfDocument, pool: "ChunkPool | FanOut | None" = None) -> list[bool]:
+    """Turn every page upright and straighten skewed scans, before layout analysis sees them. Returns, per page,
+    whether it has native text (what has_native_text says).
+
+    A page with native text gets the /Rotate its characters' direction calls for, here. Image-only pages are judged
+    from a copy of the document (scan_pages): side by side in the pool's processes if there is one (the GPU service;
+    they are idle until conversion starts), else on this process's prep threads. Each such page then gets its quarter
+    turn, and a skewed one is replaced by its straightened image.
     """
     native, image_only = [], []
     for i, page in enumerate(pdf):
@@ -204,32 +217,73 @@ def orient_pages(pdf: pdfium.PdfDocument) -> list[bool]:
         target = (360 - angles.most_common(1)[0][0]) % 360
         if target != page.get_rotation():
             page.set_rotation(target)
-    renders = (pdf[i].render(scale=OSD_DPI / 72).to_pil() for i in image_only)
-    for i, turn in zip(image_only, _in_parallel(_osd_turn, renders), strict=True):
-        if turn:  # "Rotate" is the clockwise correction for the image as displayed now
+    if not image_only:
+        return native
+    with tempfile.TemporaryDirectory(prefix="docintel-prepare-") as tmp:
+        path = Path(tmp) / "pages.pdf"
+        pdf.save(path)
+        if pool is None:
+            judged = scan_pages(path, image_only)
+        else:
+            batches = [image_only[k:k + SCAN_BATCH] for k in range(0, len(image_only), SCAN_BATCH)]
+            judged = [j for f in [pool.prepare(path, b) for b in batches] for j in f.result()]
+    for i, (turn, straight) in zip(image_only, judged, strict=True):
+        if turn:  # the clockwise correction for the page as displayed now
             pdf[i].set_rotation((pdf[i].get_rotation() + turn) % 360)
-    return native
-
-
-def deskew_pages(pdf: pdfium.PdfDocument, native: list[bool] | None = None) -> None:
-    """Straighten image-only pages scanned a few degrees off, by re-rasterizing them upright.
-
-    /Rotate only handles quarter turns, so a skewed scan is replaced by a straightened image page (which
-    still has no native text). `native`: what orient_pages returned, to skip reading every page's text again.
-    """
-    image_only = [i for i in range(len(pdf)) if not (native[i] if native is not None else has_native_text(pdf[i]))]
-    renders = (pdf[i].render(scale=DESKEW_DPI / 72).to_pil().convert("L") for i in image_only)  # /Rotate applied
-    for i, straight in zip(image_only, _in_parallel(_straightened, renders), strict=True):
         if straight is not None:
             pdf.import_pages(pdfium.PdfDocument(straight), [0], index=i)
             pdf.del_page(i + 1)
+    return native
 
 
-def _straightened(image: Image.Image) -> bytes | None:
-    """The page image straightened, as a one-page PDF; None if it is not skewed enough to need it."""
-    angle = _skew_angle(image)
-    if abs(angle) < MIN_SKEW_DEGREES:
+def scan_pages(path: Path, pages: list[int], threads: int | None = None) -> list[tuple[int, bytes | None]]:
+    """For image-only pages of the PDF at `path` (0-based), in order: the clockwise quarter turn that makes each
+    upright (0 for none), and, if it is skewed by MIN_SKEW_DEGREES or more, the page straightened, as a one-page PDF.
+
+    Each page is rendered once at OSD_DPI for both checks (turned upright in memory for the skew; measured at OSD_DPI
+    the skew comes out within 0.05 degrees of DESKEW_DPI's, docs/parse-plan.md), and a skewed one again at
+    DESKEW_DPI to straighten it. Reads its own copy of the document, so it can run in another process; pdfium is
+    used on the calling thread only, the checks on `threads` threads (prep_threads when None).
+    """
+    pdf = pdfium.PdfDocument(path)
+    try:
+        renders = (pdf[i].render(scale=OSD_DPI / 72).to_pil() for i in pages)  # /Rotate applied
+        judged = list(_in_parallel(_judge, renders, threads))
+        out = []
+        for i, (turn, angle) in zip(pages, judged, strict=True):
+            straight = None
+            if abs(angle) >= MIN_SKEW_DEGREES:
+                page = pdf[i]
+                page.set_rotation((page.get_rotation() + turn) % 360)
+                image = page.render(scale=DESKEW_DPI / 72).to_pil().convert("L")
+                straight = _straight_pdf(image, angle)
+            out.append((turn, straight))
+        return out
+    finally:
+        pdf.close()
+
+
+_UPRIGHT = {90: Image.Transpose.ROTATE_270, 180: Image.Transpose.ROTATE_180, 270: Image.Transpose.ROTATE_90}
+
+
+def _judge(image: Image.Image) -> tuple[int, float]:
+    """A page image's clockwise correction (0 for none) and its skew once upright (degrees, counter-clockwise)."""
+    turn = _upright_turn(image) or 0
+    if turn:
+        image = image.transpose(_UPRIGHT[turn])
+    return turn, _skew_angle(image.convert("L"))
+
+
+def _upright_turn(image: Image.Image) -> int | None:
+    """The clockwise quarter turn that makes a page image upright: none where the orientation model sees it upright;
+    else Tesseract's, None when it is unsure (orientation.py)."""
+    if orientation.turn_seen(image) == 0:
         return None
+    return _osd_turn(image)
+
+
+def _straight_pdf(image: Image.Image, angle: float) -> bytes:
+    """The page image turned by `angle` (degrees, counter-clockwise), as a one-page PDF."""
     straight = image.rotate(angle, resample=Image.Resampling.BICUBIC, fillcolor=255)
     buf = io.BytesIO()
     straight.save(buf, "PDF", resolution=float(DESKEW_DPI))

@@ -60,12 +60,13 @@ class _Chunk:
     last: int | None
     full_page_ocr: bool
     timeout_s: float
+    remaining_s: float
     future: Future
 
 
 class FanOut:
-    """A ChunkPool's submit() for one document, dealing its chunks between `pool` and helpers. The document's PDF is
-    the first one submitted (engine.convert's); chunks of any other (sideways.py's turned pages) stay here."""
+    """A ChunkPool's submit() for one document, dealing its chunks between `pool` and helpers. Every chunk is of the
+    document's PDF, shared with the helpers when the first one comes."""
 
     def __init__(self, pool: ChunkPool, send: Callable[[dict], None], helpers: int):
         self._pool, self._send = pool, send
@@ -77,7 +78,7 @@ class FanOut:
         self._lost: set[int] = set()
         self._copied: set[int] = set()  # chunks out at a helper that a process here converts too
         self._copy_failed: set[int] = set()
-        self._shared: Path | None = None
+        self._shared = False
         self._ks = itertools.count()
         self._closed = threading.Event()
         self.helped = 0  # chunks the helpers converted
@@ -86,18 +87,21 @@ class FanOut:
         threading.Thread(target=self._watch, daemon=True).start()
 
     def submit(
-        self, pdf_path: Path, first: int | None, last: int | None, full_page_ocr: bool, timeout_s: float
+        self, pdf_path: Path, first: int | None, last: int | None, full_page_ocr: bool, timeout_s: float,
+        remaining_s: float,
     ) -> Future:
         with self._lock:
-            if self._shared is None:
-                self._shared = pdf_path
+            if not self._shared:
+                self._shared = True
                 self._send({"share": str(pdf_path)})
-            elif pdf_path != self._shared:
-                return self._pool.submit(pdf_path, first, last, full_page_ocr, timeout_s)
-            chunk = _Chunk(next(self._ks), pdf_path, first, last, full_page_ocr, timeout_s, Future())
+            chunk = _Chunk(next(self._ks), pdf_path, first, last, full_page_ocr, timeout_s, remaining_s, Future())
             self._line.append(chunk)
             self._deal()
         return chunk.future
+
+    def prepare(self, pdf_path: Path, pages: list[int]) -> Future:
+        """Pages are prepared here: helpers start only when the chunks are dealt."""
+        return self._pool.prepare(pdf_path, pages)
 
     def on_message(self, message: dict) -> None:
         if "want" in message:
@@ -134,7 +138,8 @@ class FanOut:
             chunk, h = self._line.popleft(), self._wants.popleft()
             self._out[chunk.k] = (h, time.monotonic() + chunk.timeout_s + MARGIN_S, chunk, time.monotonic())
             self._send({"chunk": {"k": chunk.k, "first": chunk.first, "last": chunk.last,
-                                  "full_page_ocr": chunk.full_page_ocr, "timeout_s": chunk.timeout_s}, "to": h})
+                                  "full_page_ocr": chunk.full_page_ocr, "timeout_s": chunk.timeout_s,
+                                  "remaining_s": chunk.remaining_s}, "to": h})
         while self._free and not self._line:
             k = next((k for k in self._out if k not in self._copied), None)  # dealt longest ago first
             if k is None:
@@ -144,7 +149,8 @@ class FanOut:
 
     def _here(self, chunk: _Chunk) -> None:
         self._free -= 1
-        here = self._pool.submit(chunk.pdf_path, chunk.first, chunk.last, chunk.full_page_ocr, chunk.timeout_s)
+        here = self._pool.submit(chunk.pdf_path, chunk.first, chunk.last, chunk.full_page_ocr, chunk.timeout_s,
+                                 chunk.remaining_s)
         here.add_done_callback(lambda f: self._done_here(chunk, f))
 
     def _done_here(self, chunk: _Chunk, here: Future) -> None:
@@ -193,6 +199,5 @@ def serve_chunk(pool: ChunkPool, pdf_path: Path, chunk: dict, send: Callable[[di
         else:
             send({"result": chunk["k"], "data": pickle.dumps(f.result())})
 
-    pool.submit(pdf_path, chunk["first"], chunk["last"], chunk["full_page_ocr"], chunk["timeout_s"]).add_done_callback(
-        done
-    )
+    pool.submit(pdf_path, chunk["first"], chunk["last"], chunk["full_page_ocr"], chunk["timeout_s"],
+                chunk["remaining_s"]).add_done_callback(done)

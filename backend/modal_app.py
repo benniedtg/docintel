@@ -75,10 +75,16 @@ BAKE_OCR = (
     ".custom_metadata_map['character'].splitlines(); "
     "(m / 'PP-OCRv6_rec_small.keys.txt').write_text(''.join(k + chr(10) for k in keys), encoding='utf-8')"
 )
+# The page orientation model, at the file and commit docintel/parse/orientation.py names (it checks the SHA256).
+BAKE_ORIENTATION = (
+    "from huggingface_hub import hf_hub_download; "
+    "hf_hub_download('PaddlePaddle/PP-LCNet_x1_0_doc_ori_onnx', 'inference.onnx',"
+    " revision='7330ab7039123e46af2dc03154b9969aa412c61d')"
+)
 
 image = (
     modal.Image.debian_slim(python_version="3.12")
-    .apt_install("tesseract-ocr", "procps")  # Tesseract only detects page orientation (ingest.py)
+    .apt_install("tesseract-ocr", "procps")  # Tesseract only checks pages the orientation model sees turned
     .pip_install("uv==0.13.5")
     .env({"UV_COMPILE_BYTECODE": "1", "UV_LINK_MODE": "copy", "UV_PYTHON_DOWNLOADS": "never", "HF_HOME": "/opt/hf"})
     .add_local_file(BACKEND / "pyproject.toml", "/app/pyproject.toml", copy=True)
@@ -89,6 +95,7 @@ image = (
                   " torch==2.14.1 'torchvision>=0.29,<0.30'")
     .run_commands(f"{PY} -c {shlex.quote(BAKE)}")
     .run_commands(f"{PY} -c {shlex.quote(BAKE_OCR)}")
+    .run_commands(f"{PY} -c {shlex.quote(BAKE_ORIENTATION)}")
     .env({"HF_HUB_OFFLINE": "1", "PYTHONPATH": "/app", "DOCINTEL_STORAGE_DIR": "/tmp/storage",
           "DOCINTEL_DEVICE": "auto", "DOCINTEL_WORKER_THREADS": str(CPUS // PROCESSES),
           "DOCINTEL_PREP_THREADS": str(CPUS)})

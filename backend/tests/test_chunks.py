@@ -44,6 +44,12 @@ def _fake(slow: frozenset[int] = frozenset(), poor: frozenset[int] = frozenset()
     return convert_pages
 
 
+def _without_docling(monkeypatch, convert_pages) -> None:
+    """engine.convert with a fake convert_pages, and no table check (its results are not Docling's)."""
+    monkeypatch.setattr(engine, "convert_pages", convert_pages)
+    monkeypatch.setattr(engine, "check_tables", lambda run, pdf_path, deadline: None)
+
+
 def _deadline(pages: int, budget_s: float | None = None) -> Deadline:
     return Deadline(pages, started=time.monotonic(), budget_s=budget_s)
 
@@ -59,7 +65,7 @@ def test_pages_are_cut_into_near_equal_chunks(monkeypatch):
 def test_image_only_pages_get_full_page_ocr_and_poor_text_is_read_again(monkeypatch):
     monkeypatch.setattr(settings, "chunk_pages", 4)
     calls = []
-    monkeypatch.setattr(engine, "convert_pages", _fake(poor=frozenset({2}), calls=calls))
+    _without_docling(monkeypatch, _fake(poor=frozenset({2}), calls=calls))
     runs = engine.convert(Path("doc.pdf"), [True] * 6 + [False] * 3, _deadline(9))
 
     assert calls == [(1, 3, False), (4, 6, False), (7, 9, True), (2, 2, True)]
@@ -68,7 +74,7 @@ def test_image_only_pages_get_full_page_ocr_and_poor_text_is_read_again(monkeypa
 
 def test_a_chunk_stopped_by_its_guard_is_converted_again_in_halves_down_to_the_page_that_stalls(monkeypatch):
     monkeypatch.setattr(settings, "chunk_pages", 16)
-    monkeypatch.setattr(engine, "convert_pages", _fake(slow=frozenset({5})))
+    _without_docling(monkeypatch, _fake(slow=frozenset({5})))
     runs = engine.convert(Path("doc.pdf"), [True] * 16, _deadline(16))
 
     assert [(r.first, r.last) for r in runs] == [(1, 16), (5, 10), (11, 16), (5, 7), (8, 10), (5, 5), (6, 7)]
@@ -78,7 +84,7 @@ def test_a_chunk_stopped_by_its_guard_is_converted_again_in_halves_down_to_the_p
 
 
 def test_nothing_is_converted_again_once_the_jobs_cap_is_spent(monkeypatch):
-    monkeypatch.setattr(engine, "convert_pages", _fake(slow=frozenset({5})))
+    _without_docling(monkeypatch, _fake(slow=frozenset({5})))
     runs = engine.convert(Path("doc.pdf"), [True] * 16, _deadline(16, budget_s=0))
 
     assert [(r.first, r.last, r.timeout_s) for r in runs] == [(1, 16, 0)]
@@ -88,10 +94,10 @@ class _InlinePool:
     def __init__(self, convert_pages):
         self.convert_pages = convert_pages
 
-    def submit(self, pdf_path, first, last, full_page_ocr, timeout_s):
+    def submit(self, pdf_path, first, last, full_page_ocr, timeout_s, remaining_s):
         future = Future()
         result, titles = self.convert_pages(pdf_path, first, last, full_page_ocr, timeout_s)
-        future.set_result((result, titles, 0.5))
+        future.set_result((result, titles, 0.5, {}, (0, 0)))
         return future
 
 

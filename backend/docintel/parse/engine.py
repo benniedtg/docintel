@@ -76,6 +76,8 @@ class Run:
     elapsed_s: float
     # Per table (self_ref): the share of its text read in reading order and direction (sideways.upright_tables)
     table_checks: dict[str, float] = field(default_factory=dict)
+    tables_turned: int = 0  # tables recognized again turned, and tables whose cell text was rebuilt (sideways.py)
+    table_text_rebuilt: int = 0
     # Per page: the regions the layout model saw as a title, with its score, before Docling renamed them (_Pipeline)
     titles: dict[int, list[tuple[BoundingBox, float]]] = field(default_factory=dict)
 
@@ -437,18 +439,30 @@ def _convert_here(pdf_path: Path, chunk: Chunk, deadline: Deadline) -> Run:
     timeout = chunk_timeout(last - first + 1, deadline)
     started = time.monotonic()
     result, titles = convert_pages(pdf_path, first, last, full_page_ocr, timeout)
-    return Run(result, stage, full_page_ocr, first, last, timeout, time.monotonic() - started, titles=titles)
+    run = Run(result, stage, full_page_ocr, first, last, timeout, time.monotonic() - started, titles=titles)
+    check_tables(run, pdf_path, deadline)
+    return run
+
+
+def check_tables(run: Run, pdf_path: Path, deadline: Deadline) -> None:
+    """A chunk's tables put upright and scored (sideways.upright_tables), right after its conversion, in the process
+    that converted it."""
+    from docintel.parse import sideways  # it imports this module
+
+    run.tables_turned, run.table_text_rebuilt = sideways.upright_tables([run], pdf_path, deadline)
 
 
 def _convert_in(pool: "ChunkPool", pdf_path: Path, planned: list[Chunk], deadline: Deadline) -> list[Run]:
     """The chunks side by side in the pool's processes, each timed there: waiting for a free process doesn't count
-    against its guard."""
+    against its guard. Each process checks its chunk's tables too, within what is left of the job's cap."""
     timeouts = [chunk_timeout(last - first + 1, deadline) for first, last, _, _ in planned]
-    futures = [pool.submit(pdf_path, first, last, ocr, t) for (first, last, _, ocr), t in zip(planned, timeouts)]
+    futures = [pool.submit(pdf_path, first, last, ocr, t, deadline.remaining())
+               for (first, last, _, ocr), t in zip(planned, timeouts)]
     runs = []
     for (first, last, stage, ocr), timeout, future in zip(planned, timeouts, futures):
-        result, titles, elapsed = future.result()
-        runs.append(Run(result, stage, ocr, first, last, timeout, elapsed, titles=titles))
+        result, titles, elapsed, checks, (turned, rebuilt) = future.result()
+        runs.append(Run(result, stage, ocr, first, last, timeout, elapsed, table_checks=checks, titles=titles,
+                        tables_turned=turned, table_text_rebuilt=rebuilt))
     return runs
 
 

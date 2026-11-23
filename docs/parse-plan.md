@@ -362,9 +362,61 @@ while a large one has them all).
   same heading levels; the image-only 10-K with helpers matched the A10 alone (80/80 tables). Once, a helper on an
   A10G gave 79 of 80 tables identical and some other heading levels: the GPU-model difference of Phase 3, now
   within one document.
-- **What bounds it now:** for scans, preparation (42–52 s for 245 pages: Tesseract's orientation check per
-  page, on the coordinator alone); for text, finishing (about 27 ms a page, on the coordinator; not yet broken
-  down).
+- **What bounded it then:** for scans, preparation (42–52 s for 245 pages: Tesseract's orientation check per
+  page, on the coordinator alone); for text, finishing (about 27 ms a page, on the coordinator). Both fixed in
+  the next section.
+
+## Phase 4b: preparation and finishing
+
+**Built (2026-11-23).** Three fixes for what bounded Phase 4.
+
+- **Scanned pages prepared in the converter processes.** Preparation ran in the coordinator's main process.
+  Pages were rendered one at a time (pdfium is not thread-safe), twice each (150 dpi for orientation, 300 dpi for
+  skew), with Tesseract on 8 threads. Now `ingest.prepare` saves the document to a temporary file, and the
+  pool's processes judge 16 pages each; they are idle until conversion starts. Each page is rendered once, at
+  150 dpi, for both checks: it is turned upright in memory before its skew is measured. Measured at 150 dpi, the
+  skew is within 0.05° of 300 dpi's, since `_skew_angle` works on a 1000-pixel thumbnail. Only a page skewed
+  0.5° or more is rendered again, at 300 dpi, to straighten it. Without a pool (the CPU worker), the same runs
+  on its prep threads.
+- **An orientation model before Tesseract.** PP-LCNet_x1_0_doc_ori (PaddlePaddle, Apache-2.0, 7 MB ONNX) takes
+  about 30 ms a page on one CPU thread; Tesseract's check takes 450 ms. It is pinned to one commit, checked
+  against its SHA256, and baked into both images (`docintel/parse/orientation.py`).
+  - **Validation:** 113 pages (the public 10-K, its image-only copy, the generated fixtures), each turned four
+    ways.
+    - Three 224-pixel squares along the page, averaged: right on all 452.
+    - The published preprocessing (one square from the middle): right on 428. It called pages blank in the
+      middle upright.
+    - Tesseract: unsure on 18, never wrong.
+  - **The rule:** on pages without text (a bar chart, say), the model sometimes calls an upright page turned,
+    with confidence as low as on turned text pages, so no threshold separates them. So a page the model sees
+    upright stays as it is, and one it sees turned is turned only as Tesseract says (unsure: left as it is).
+- **Tables checked in each chunk's process.** The check for sideways tables (`sideways.upright_tables`) ran on
+  the coordinator after every chunk was back; it was most of finishing. Now each chunk's tables are checked in
+  the process that converted it, a helper's included, within what is left of the job's cap.
+
+**Measured on Modal (2026-11-23)**, A10 coordinator, the same three documents, seconds:
+
+| Document | Alone, Phase 4 → now | With helpers, Phase 4 → now | Stages now, alone (prepare / convert / finish) | Stages now, with helpers |
+|---|---|---|---|---|
+| public 10-K, 245 pages of text | 32.1–32.4 → **27.8** | – (no helpers asked) | 4.3 / 22.8 / 0.5 | – |
+| public 10-K twice, 490 pages of text | 62.7 → **51.1** | 44.7 → **30.3** | 6.9 / 42.5 / 1.3 | 6.8 / 21.8 / 1.3 |
+| the 10-K as page images, 245 pages | 106.6 → **60.0** | 67.0–77.3 → **27.1** | 3.6 / 55.8 / 0.5 | 3.6 / 23.0 / 0.5 |
+
+- Preparation of the image-only 10-K: 42–52 s → 3.6 s. Finishing of 490 pages: 13.4 s → 1.3 s.
+- Helpers started 5.5–8.5 s after the call (three each time), so they now join while the coordinator still
+  converts its first chunks.
+- **Same output:**
+  - The image-only 10-K: same as before, alone and with helpers (80/80 tables, word F1 1.0, same heading
+    levels). The 10-K: 78/78.
+  - 490 pages: word F1 1.0 and the same heading levels; 155 of 156 tables identical alone (one on page 174 has
+    a row fewer), 154 with helpers (another, page 233, from a helper).
+  - The 16 pages around page 174, parsed on the CPU with the code before and after these fixes, gave identical
+    output. So that table is the GPU variance seen between containers in Phase 4, not these changes.
+- **What bounds it now:**
+  - Conversion: the GPUs.
+  - For scans, the archive: 137 MB took 12–18 s to download to the dev Mac, as long as half the parse.
+  - Text pages' preparation: about 15 ms a page on the coordinator, which reads each page's character angles.
+
 
 ## Phase 5: accuracy (measure, then build)
 

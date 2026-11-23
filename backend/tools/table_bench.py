@@ -6,7 +6,6 @@ usage (from backend/):
                                      [--tables accurate|fast|v2] [--no-rescue] [--profile]
                                      [--threads LAYOUT,TABLES,OCR] [--ocr-scale S] [--rec-batch N]
                                      [--layout-engine torch|onnx] [--quantize-tables] [--images-after]
-                                     [--prep fast]
 
 DATA_DIR holds pdfs/<name>.pdf and groundtruth/<name>.html: one table per PDF, and its reference as an HTML
 table. A reference without a table marks a page that has none (tools/make_table_set.py writes such pages): any
@@ -40,12 +39,11 @@ Speed levers, also for measuring only (SPEC §9: scanned p50 <= 5 s/page on a CP
   --layout-engine onnx  the layout model's ONNX export (same weights) on ONNX Runtime, in place of PyTorch
   --quantize-tables   TableFormer's linear layers in int8 (dynamic quantization)
   --images-after      page images rendered after the conversion, not alongside it in a thread
-  --prep fast         orientation and deskew of image-only pages share one render at OSD resolution; only a page
-                      that needs straightening is rendered at deskew resolution (a prototype for ingest.py)
 
 --profile adds, per file, the seconds of each step: Docling's stage timers (page_init, ocr, layout, table_structure,
 ...), RapidOCR's own split of the ocr step (ocr_engine, and within it ocr_det, ocr_cls, ocr_rec; the rest of ocr is
-rendering the page for it), docintel's own (orient, osd, deskew, sideways, adapter; images is the page-image
+rendering the page for it), docintel's own (prepare, and within it orientation, the model's check, and osd, Tesseract's;
+sideways, adapter; images is the page-image
 thread, which runs alongside the conversion), the process's CPU seconds and its peak memory. The summary gives each step's mean and median, and
 the median seconds per page, which is what SPEC §9 sets. Time a CPU-only worker with the whole process pinned to its
 core count (taskset -c 0-3 on Linux), so OCR subprocesses and the page-image thread compete for the same cores.
@@ -312,52 +310,6 @@ def use_images_after() -> None:
     render.PageImages.result = result
 
 
-def fast_orient_pages(pdf) -> list[bool]:
-    """--prep fast: ingest.orient_pages, which also deskews image-only pages from the image it renders for
-    orientation detection (turned upright in memory), so deskew_pages renders nothing. Only a page skewed by
-    MIN_SKEW_DEGREES or more is rendered again, at DESKEW_DPI, to straighten it. A prototype for ingest.py."""
-    import io
-
-    import pypdfium2 as pdfium
-    from PIL import Image
-
-    from docintel.parse import ingest
-
-    upright = {90: Image.Transpose.ROTATE_270, 180: Image.Transpose.ROTATE_180, 270: Image.Transpose.ROTATE_90}
-    native = []
-    for i in range(len(pdf)):
-        page = pdf[i]
-        angles = ingest._char_angles(page)
-        native.append(angles.total() >= ingest.MIN_NATIVE_CHARS)
-        if native[-1]:
-            target = (360 - angles.most_common(1)[0][0]) % 360
-            if target != page.get_rotation():
-                page.set_rotation(target)
-            continue
-        image = page.render(scale=ingest.OSD_DPI / 72).to_pil()  # current /Rotate applied
-        turn = ingest._osd_turn(image)
-        if turn:
-            page.set_rotation((page.get_rotation() + turn) % 360)
-            image = image.transpose(upright[turn])
-        angle = ingest._skew_angle(image.convert("L"))
-        if abs(angle) < ingest.MIN_SKEW_DEGREES:
-            continue
-        image = page.render(scale=ingest.DESKEW_DPI / 72).to_pil().convert("L")
-        straight = image.rotate(angle, resample=Image.Resampling.BICUBIC, fillcolor=255)
-        buf = io.BytesIO()
-        straight.save(buf, "PDF", resolution=float(ingest.DESKEW_DPI))
-        pdf.import_pages(pdfium.PdfDocument(buf.getvalue()), [0], index=i)
-        pdf.del_page(i + 1)
-    return native
-
-
-def use_fast_prep() -> None:
-    from docintel.parse import ingest
-
-    ingest.orient_pages = fast_orient_pages
-    ingest.deskew_pages = lambda pdf, native=None: None
-
-
 class Profile:
     """Seconds per step of the file being parsed: timers around docintel's steps, and Docling's own stage timers."""
 
@@ -381,12 +333,12 @@ def use_profile(profile: Profile) -> None:
     from docling.datamodel.settings import settings as docling_settings
     from rapidocr import RapidOCR
 
-    from docintel.parse import adapter, engine, ingest, render, sideways
+    from docintel.parse import adapter, engine, ingest, orientation, render, sideways
 
     docling_settings.debug.profile_pipeline_timings = True
-    ingest.orient_pages = profile.timed("orient", ingest.orient_pages)
-    ingest._osd_turn = profile.timed("osd", ingest._osd_turn)  # within orient (and --prep fast)
-    ingest.deskew_pages = profile.timed("deskew", ingest.deskew_pages)
+    ingest.prepare = profile.timed("prepare", ingest.prepare)
+    orientation.turn_seen = profile.timed("orientation", orientation.turn_seen)  # within prepare, on its threads
+    ingest._osd_turn = profile.timed("osd", ingest._osd_turn)  # the same, for pages the model sees turned
     sideways.upright_tables = profile.timed("sideways", sideways.upright_tables)
     adapter.build_response = profile.timed("adapter", adapter.build_response)
     convert = engine.convert
@@ -509,7 +461,6 @@ def main() -> None:
     parser.add_argument("--layout-engine", choices=["torch", "onnx"], default="torch")
     parser.add_argument("--quantize-tables", action="store_true")
     parser.add_argument("--images-after", action="store_true")
-    parser.add_argument("--prep", choices=["standard", "fast"], default="standard")
     args = parser.parse_args()
     if args.threads and (len(args.threads) != 3 or min(args.threads) < 1):
         parser.error("--threads takes three positive counts: LAYOUT,TABLES,OCR")
@@ -525,8 +476,6 @@ def main() -> None:
     use_levers(args.threads, args.ocr_scale, args.rec_batch, args.layout_engine, args.quantize_tables)
     if args.images_after:
         use_images_after()
-    if args.prep == "fast":
-        use_fast_prep()
     profile = Profile() if args.profile else None
     if profile:
         use_profile(profile)
@@ -584,14 +533,14 @@ def main() -> None:
         out[name] = row
         steps = ""
         if profile:
-            steps = " " + " ".join(f"{k} {profile.s[k]:.1f}" for k in ("orient", "deskew", "ocr", "layout") if k in profile.s)
+            steps = " " + " ".join(f"{k} {profile.s[k]:.1f}" for k in ("prepare", "ocr", "layout") if k in profile.s)
         print(f"{i + 1}/{len(names)} {name[:24]} {shown} {row['seconds']:.1f}s (tables {row['table_s']:.1f}s){steps}",
               flush=True)
 
     variant = {"ocr": args.ocr, "tables": args.tables, "rescue_figures": not args.no_rescue, "split": args.split,
                "threads": args.threads, "ocr_scale": args.ocr_scale, "rec_batch": args.rec_batch,
                "layout_engine": args.layout_engine, "quantize_tables": args.quantize_tables,
-               "images_after": args.images_after, "prep": args.prep}
+               "images_after": args.images_after}
     summary = {"variant": variant, "table_device": _table_device()} | summarize(list(out.values()))
     print(json.dumps(summary, indent=1))
     if args.json:

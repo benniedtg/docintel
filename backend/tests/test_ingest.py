@@ -1,4 +1,6 @@
 import io
+import multiprocessing as mp
+from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 import pypdfium2 as pdfium
@@ -6,7 +8,8 @@ import pytest
 from reportlab.pdfgen.canvas import Canvas
 
 from docintel.errors import ErrorCode, ProcessingError
-from docintel.parse import ingest
+from docintel.parse import ingest, orientation
+from docintel.parse.pool import ChunkPool
 from tests.fixtures.make_fixtures import OUT, ground_truth
 
 ground_truth()  # make sure the fixtures exist
@@ -66,14 +69,14 @@ def test_damaged_image_is_corrupt():
     [
         ("digital.pdf", [0, 0]),
         ("rotated.pdf", [0, 0]),  # upright text shown sideways by /Rotate is turned back
-        ("rotated_scans.pdf", [90, 180, 270]),  # Tesseract OSD on image-only pages
+        ("rotated_scans.pdf", [90, 180, 270]),  # image-only pages: the orientation model, then Tesseract
         ("sideways.pdf", [90, 270]),  # text drawn sideways on a page with no /Rotate (landscape tables)
         ("skewed.pdf", [0]),  # 3 degrees is skew, not rotation
     ],
 )
-def test_orient_pages_makes_content_upright(name, rotations):
+def test_prepare_makes_content_upright(name, rotations):
     pdf = pdfium.PdfDocument(_read(name))
-    ingest.orient_pages(pdf)
+    ingest.prepare(pdf)
     assert [p.get_rotation() for p in pdf] == rotations
 
 
@@ -81,7 +84,7 @@ def test_sideways_text_ends_up_upright():
     """Judged by the rendering, not by the angle convention: each page must look exactly like the original."""
     upright = np.asarray(pdfium.PdfDocument(_read("digital.pdf"))[0].render(scale=1).to_pil().convert("L"), dtype=float)
     pdf = pdfium.PdfDocument(_read("sideways.pdf"))
-    ingest.orient_pages(pdf)
+    ingest.prepare(pdf)
     for page in pdf:
         shown = np.asarray(page.render(scale=1).to_pil().convert("L"), dtype=float)
         assert shown.shape == upright.shape and np.abs(shown - upright).mean() < 1.0
@@ -91,7 +94,7 @@ def test_skewed_scan_is_straightened():
     pdf = pdfium.PdfDocument(_read("skewed.pdf"))
     before = ingest._skew_angle(pdf[0].render(scale=1).to_pil().convert("L"))
 
-    ingest.deskew_pages(pdf)
+    ingest.prepare(pdf)
     after = ingest._skew_angle(pdf[0].render(scale=1).to_pil().convert("L"))
 
     assert abs(before + 3) < 0.3  # fixture was turned 3 degrees counter-clockwise
@@ -99,13 +102,52 @@ def test_skewed_scan_is_straightened():
     assert len(pdf) == 1
 
 
-def test_deskew_leaves_digital_and_straight_pages_alone():
+def test_prepare_leaves_digital_and_straight_pages_alone():
     for name in ("digital.pdf", "scanned.pdf"):
         original = _read(name)
         pdf = pdfium.PdfDocument(original)
         objects = [len(list(p.get_objects())) for p in pdf]
-        ingest.deskew_pages(pdf)
+        ingest.prepare(pdf)
         assert [len(list(p.get_objects())) for p in pdf] == objects
+
+
+def test_tesseract_judges_only_pages_the_orientation_model_sees_turned(monkeypatch):
+    def no_tesseract(image):
+        raise AssertionError("Tesseract asked about a page the model sees upright")
+
+    monkeypatch.setattr(orientation, "turn_seen", lambda image: 0)
+    monkeypatch.setattr(ingest, "_osd_turn", no_tesseract)
+    pdf = pdfium.PdfDocument(_read("rotated_scans.pdf"))
+    ingest.prepare(pdf)
+    assert [p.get_rotation() for p in pdf] == [0, 0, 0]  # left as they are, model being wrong here
+
+    monkeypatch.undo()
+    monkeypatch.setattr(orientation, "turn_seen", lambda image: 90)  # upright scans the model would call turned
+    pdf = pdfium.PdfDocument(_read("scanned.pdf"))
+    ingest.prepare(pdf)
+    assert {p.get_rotation() for p in pdf} == {0}  # turned only as Tesseract says
+
+
+def test_pages_prepared_in_other_processes_come_out_the_same(monkeypatch):
+    """ChunkPool.prepare's processes judge batches of pages from a copy of the document; without Docling loaded."""
+    monkeypatch.setattr(ingest, "SCAN_BATCH", 2)
+    pool = ChunkPool.__new__(ChunkPool)
+    pool.processes, pool._pool = 2, ProcessPoolExecutor(2, mp_context=mp.get_context("spawn"))
+    pdfs = []
+    try:
+        for p in (None, pool):
+            pdf = pdfium.PdfDocument.new()
+            for name in ("rotated_scans.pdf", "digital.pdf", "skewed.pdf"):
+                pdf.import_pages(pdfium.PdfDocument(_read(name)))
+            pdfs.append((ingest.prepare(pdf, p), pdf))
+    finally:
+        pool.close()
+
+    (native, here), (native_there, there) = pdfs
+    assert native == native_there == [False, False, False, True, True, False]
+    assert [p.get_rotation() for p in here] == [p.get_rotation() for p in there] == [90, 180, 270, 0, 0, 0]
+    for a, b in zip(here, there, strict=True):
+        assert np.array_equal(np.asarray(a.render(scale=0.5).to_pil()), np.asarray(b.render(scale=0.5).to_pil()))
 
 
 # Two-page spreads (spread.pdf: two sheets of facing pages, then two landscape pages in two columns)

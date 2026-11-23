@@ -8,12 +8,13 @@ from docling.utils.pdf_outline import extract_outline_from_pdfium
 from docintel import eta
 from docintel.config import settings
 from docintel.errors import ErrorCode, ProcessingError
-from docintel.parse import adapter, engine, ingest, sideways
+from docintel.parse import adapter, engine, ingest
 from docintel.parse.budget import Deadline
 from docintel.parse.render import PageImages
 from docintel.schema import ParseResponse, PassInfo, Processing
 
 if TYPE_CHECKING:
+    from docintel.parse.fanout import FanOut
     from docintel.parse.pool import ChunkPool
 
 
@@ -26,7 +27,7 @@ def parse_document(
     job_id: str,
     deadline_for: Callable[[int], Deadline] | None = None,
     on_progress: Callable[[str, list[tuple[str, int]]], None] | None = None,
-    pool: "ChunkPool | None" = None,
+    pool: "ChunkPool | FanOut | None" = None,
 ) -> ParseResponse:
     """Ingest -> split spreads -> orient -> deskew -> Docling (+ quality gate) -> ParseResponse, rendering page images
     alongside.
@@ -35,7 +36,8 @@ def parse_document(
     document-level failures; page-level failures come back as a "partial" response.
     Every stage shares one deadline, the job's cap: deadline_for(page_count), by default a fresh one (budget.py).
     on_progress gets each stage as it starts, with the work left (eta.py). With a pool, its processes convert the
-    chunks (engine.convert) and the tables re-read turned (sideways.py); otherwise this process does.
+    chunks (engine.convert) and check their tables (sideways.py), and judge scanned pages' orientation and skew
+    first (ingest.prepare); otherwise this process does.
     """
     started = time.monotonic()
     pdf = ingest.open_pdf(ingest.to_pdf(data, content_type))
@@ -52,8 +54,7 @@ def parse_document(
         deadline.check("starting")  # a recovery attempt may inherit a spent cap
         if on_progress:
             on_progress("preparing", eta.initial_work(len(pdf), content_type != ingest.PDF))
-        native_text = ingest.orient_pages(pdf)
-        ingest.deskew_pages(pdf, native_text)
+        native_text = ingest.prepare(pdf, pool)
         normalized = workdir / "normalized.pdf"
         workdir.mkdir(parents=True, exist_ok=True)
         pdf.save(normalized)
@@ -67,7 +68,8 @@ def parse_document(
         runs = engine.convert(normalized, native_text, deadline, on_progress, pool)
         if on_progress:
             on_progress("finishing", [("finish", len(native_text))])
-        tables_turned, table_text_rebuilt = sideways.upright_tables(runs, normalized, deadline, pool)
+        tables_turned = sum(r.tables_turned for r in runs)  # each chunk's tables checked where it was converted
+        table_text_rebuilt = sum(r.table_text_rebuilt for r in runs)
         sizes = images.result()
         out = adapter.build_response(
             runs, sizes, rotations, document_id=document_id, job_id=job_id,

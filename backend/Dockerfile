@@ -37,8 +37,9 @@ COPY tools ./tools
 COPY tests/fixtures/generated ./tests/fixtures/generated
 
 USER app
-# A first parse downloads the models into HF_HOME; it also proves the image can parse before it ships.
-RUN python tools/bench.py --device cpu tests/fixtures/generated/digital.pdf
+# First parses download the models into HF_HOME (a scanned page's, the orientation model's); they also prove the
+# image can parse before it ships.
+RUN python tools/bench.py --device cpu tests/fixtures/generated/digital.pdf tests/fixtures/generated/scanned.pdf
 ENV HF_HUB_OFFLINE=1
 
 CMD ["docintel", "api", "--host", "0.0.0.0", "--port", "8000"]
