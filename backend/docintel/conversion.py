@@ -5,7 +5,8 @@ Stopping that process is proof the attempt stopped writing, so the worker kills 
 
 With a GPU parse service configured (settings.parse_service), that process sends each document there first
 (parse/remote.py) and writes what comes back; when the service can't take it, it parses the document itself, in
-the same attempt.
+the same attempt. A document whose identical file has a published result (worker.py) gets a copy of that result
+instead, written like any other attempt's.
 """
 
 import logging
@@ -25,7 +26,7 @@ from docintel import jobs
 from docintel.config import settings
 from docintel.db import RESULT_FILES, SessionLocal, new_id
 from docintel.errors import ErrorCode, ProcessingError
-from docintel.parse import ingest, remote
+from docintel.parse import ingest, remote, version
 from docintel.parse.budget import Deadline
 from docintel.parse.pipeline import parse_document
 from docintel.procs import hold_writer_lock, process_started_at
@@ -59,15 +60,35 @@ def _deadline_for(job: jobs.ClaimedJob, claimed: float):
     return deadline_for
 
 
-def request(job: jobs.ClaimedJob, claimed: float, content_type: str, prefix: str) -> dict:
+def request(job: jobs.ClaimedJob, claimed: float, content_type: str, prefix: str, reuse: dict | None = None) -> dict:
     """What the converter needs for one attempt. `claimed` is time.monotonic() at the claim (the clock is
-    system-wide, so it means the same in the converter process)."""
-    return {"job": asdict(job), "claimed": claimed, "content_type": content_type, "prefix": prefix}
+    system-wide, so it means the same in the converter process). reuse: {"id", "prefix", "version"} of a published
+    result of an identical file, to copy instead of parsing."""
+    return {"job": asdict(job), "claimed": claimed, "content_type": content_type, "prefix": prefix, "reuse": reuse}
 
 
 def _write(prefix: str, result: ParseResponse) -> None:
     result.parse_result_id = new_id("pr")
     storage.write_new(f"{prefix}/{RESULT_FILES[result.phase]}", result.model_dump_json().encode())
+
+
+def _copied(source: str, prefix: str, workdir, job: jobs.ClaimedJob) -> ParseResponse | None:
+    """A published result of an identical file (its files under `source`), copied under this attempt's prefix: its
+    page images and normalized PDF, and the result with this job's and document's ids (_write gives it its own id).
+    None, with the workdir emptied, when the source is gone (its document is being deleted)."""
+    try:
+        result = ParseResponse.model_validate_json(storage.read_bytes(f"{source}/{RESULT_FILES['final']}"))
+        for key in storage.list_files(source):
+            name = key[len(source) + 1 :]
+            if name not in RESULT_FILES.values():
+                storage.copy(key, f"{prefix}/{name}")
+    except (OSError, ValueError) as e:  # moved away or fenced while copying; ValueError: not a result
+        log.warning("job %s attempt %d: parsing, not reusing: %s", job.id, job.attempt, type(e).__name__)
+        shutil.rmtree(workdir)
+        workdir.mkdir()
+        return None
+    result.job_id, result.document_id = job.id, job.document_id
+    return result
 
 
 def _on_service(
@@ -100,6 +121,7 @@ def _on_service(
         "parse_s": summary["parse_s"],
         "archive_mb": summary["archive_mb"],
         "devices": reply["container"]["devices"],
+        "parse_version": summary.get("parse_version"),
     }
 
 
@@ -114,8 +136,13 @@ def convert(req: dict, notify: Callable[[dict], None] | None = None) -> dict:
         data = storage.read_bytes(doc_key(job.org_id, job.document_id, "original"))
         workdir = storage.new_dir(prefix)  # raises if it exists: an attempt never writes over another's files
         deadline_for = _deadline_for(job, req["claimed"])
-        result = None
-        if settings.parse_service:
+        result = reused = None
+        if req.get("reuse"):
+            copying = time.monotonic()
+            result = _copied(req["reuse"]["prefix"], prefix, workdir, job)
+            if result is not None:
+                reused = {"from": req["reuse"]["id"], "seconds": round(time.monotonic() - copying, 3)}
+        if result is None and settings.parse_service:
             result, service = _on_service(data, req["content_type"], workdir, job, deadline_for, notify)
         if result is None:
             result = parse_document(
@@ -134,23 +161,33 @@ def convert(req: dict, notify: Callable[[dict], None] | None = None) -> dict:
         return {"ok": False, "code": ErrorCode.INTERNAL, "message": f"Unexpected error while parsing. Reference: {job.id}"}
 
     blocks = result.result.chunks[0].blocks
+    stats = {
+        "pages": result.usage.num_pages,
+        "blocks": len(blocks),
+        "low_confidence_blocks": sum(b.confidence == "low" for b in blocks),
+        "failed_pages": [p.page for p in result.pages if p.error],
+    }
+    on_service = service is not None and service["path"] == "service"
+    if reused:  # no "processing": the time per page of a copy says nothing about parsing (eta.rates skips it)
+        stats |= {"duration_s": reused["seconds"], "reused_from": reused["from"]}
+        made_by = req["reuse"]["version"]
+    else:
+        stats |= {
+            "duration_s": result.duration,
+            "seconds_per_page": round(result.duration / result.usage.num_pages, 3),
+            "processing": result.processing.model_dump(),
+            "devices": service["devices"] if on_service else _devices,
+            "converter_peak_rss_mb": _peak_rss_mb(),
+            "parse_service": service,
+        }
+        made_by = service["parse_version"] if on_service else version.parse_version()
     return {
         "ok": True,
         "parse_result_id": result.parse_result_id,
         "status": result.status,
         "pages": result.usage.num_pages,
-        "stats": {
-            "pages": result.usage.num_pages,
-            "duration_s": result.duration,
-            "seconds_per_page": round(result.duration / result.usage.num_pages, 3),
-            "blocks": len(blocks),
-            "low_confidence_blocks": sum(b.confidence == "low" for b in blocks),
-            "failed_pages": [p.page for p in result.pages if p.error],
-            "processing": result.processing.model_dump(),
-            "devices": service["devices"] if service and service["path"] == "service" else _devices,
-            "converter_peak_rss_mb": _peak_rss_mb(),
-            "parse_service": service,
-        },
+        "parse_version": made_by,
+        "stats": stats,
     }
 
 

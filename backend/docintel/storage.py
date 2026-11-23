@@ -44,6 +44,11 @@ class LocalStorage:
         with self._for_write(key).open("xb") as f:
             f.write(data)
 
+    def copy(self, src: str, dst: str) -> None:
+        """Copy one file to a key that must not exist yet; raises FileExistsError instead of overwriting."""
+        with self.path(src).open("rb") as f, self._for_write(dst).open("xb") as out:
+            shutil.copyfileobj(f, out)
+
     def read_bytes(self, key: str) -> bytes:
         return self.path(key).read_bytes()
 

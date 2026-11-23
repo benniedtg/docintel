@@ -28,6 +28,7 @@ from pathlib import Path  # noqa: E402
 
 from docintel.config import settings  # noqa: E402
 from docintel.errors import ErrorCode, ProcessingError  # noqa: E402
+from docintel.parse import version  # noqa: E402
 from docintel.parse.budget import Deadline  # noqa: E402
 from docintel.parse.fanout import FanOut, helpers_for, serve_chunk  # noqa: E402
 from docintel.parse.pool import ChunkPool  # noqa: E402
@@ -142,6 +143,7 @@ def parse(
             "headings": sorted(b.level or 0 for b in blocks if b.type == "Section Header"),
             "chunks": len(passes),
             "chunks_past_guard": sum(p.timed_out for p in passes),
+            "parse_version": version.parse_version(),  # of this service's code (version.py)
         },
     }
 

@@ -26,6 +26,15 @@ models once (about 10 s), then claims parse jobs from Postgres one at a time.
 - **Results.** Each attempt writes under
   `documents/{doc}/parses/{job}/attempt-{n}/`. A result is published only by
   the attempt that still owns the job.
+- **Identical files.** A document's first parse copies, instead of parsing, a published
+  result of a file with the same SHA256 in the same organization: one that succeeded on
+  every page and was made by the current parse version (`docintel/parse/version.py`). The
+  converter process copies it under the new attempt's prefix; if the source is deleted
+  meanwhile, it parses. The job's stats then hold `reused_from` and no `processing`, so
+  copies don't count towards time estimates. A changed parse version (any change in
+  `docintel/parse`, the schema, Docling's or RapidOCR's version, the page image scale)
+  stops reuse until new results exist. The GPU service reports its own version; a
+  service on other code than the worker's makes results that are not reused.
 - **One pass with tables.** Every page is read with its table structure; pages whose native
   text is unusable are read again with full-page OCR. Job stats record each chunk
   (`processing.passes`). Until 2026-11-21, documents of 10 pages or more were read text first

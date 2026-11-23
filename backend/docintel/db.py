@@ -52,6 +52,7 @@ _ADDED_COLUMNS = [
     ("documents", "retrieval", f"JSONB NOT NULL DEFAULT '{_DEFAULT_RETRIEVAL}'::jsonb"),
     ("chunk_sets", "chunker", "INTEGER NOT NULL DEFAULT 1"),
     ("chunk_sets", "summary_model", "VARCHAR(200)"),
+    ("parse_results", "parse_version", "VARCHAR(64)"),
 ]
 # Constraints dropped since their table was created: (table, name). An attempt now publishes a preliminary and
 # a final result, which share the attempt's job and storage prefix. A chunk set's identity now includes its chunker
@@ -66,6 +67,7 @@ _ADDED_INDEXES = [
     ("uq_parse_results_job_phase", "CREATE UNIQUE INDEX uq_parse_results_job_phase ON parse_results (job_id, phase)"),
     ("uq_chunk_sets_identity", "CREATE UNIQUE INDEX uq_chunk_sets_identity ON chunk_sets "
      "(parse_result_id, mode, chunk_size, embedding_model, chunker, summary_model) NULLS NOT DISTINCT"),
+    ("ix_documents_org_sha256", "CREATE INDEX ix_documents_org_sha256 ON documents (org_id, sha256)"),
 ]
 
 
@@ -126,6 +128,7 @@ class ApiKey(Base):
 
 class Document(Base):
     __tablename__ = "documents"
+    __table_args__ = (Index("ix_documents_org_sha256", "org_id", "sha256"),)  # identical files (worker: reuse)
 
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
     org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
@@ -204,6 +207,9 @@ class ParseResult(Base):
     status: Mapped[str] = mapped_column(String(20))  # succeeded | partial
     phase: Mapped[str] = mapped_column(String(20), default="final", server_default="final")  # preliminary | final
     storage_prefix: Mapped[str] = mapped_column(String(300))
+    # The parse version that made it (parse/version.py); a copy keeps its source's. A succeeded result of the current
+    # version is reused for an identical file (worker.reusable). None: made before versions were recorded.
+    parse_version: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     @property

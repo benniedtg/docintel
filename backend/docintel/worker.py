@@ -1,10 +1,18 @@
 """Job worker: claim -> convert (in the converter process) -> publish. Run several for throughput; each has
-one converter process holding the models."""
+one converter process holding the models.
+
+A document's first parse reuses a published result of an identical file in the same organization (same SHA256),
+made by the current parse version (parse/version.py) and succeeded on every page: the converter copies it under
+the document's own prefix instead of parsing, so each copy is deleted with its own document. A re-parse, which a
+caller asks for, always parses again."""
 
 import logging
 import signal
 import threading
 import time
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from docintel import deletion, eta, jobs
 from docintel.config import settings
@@ -12,6 +20,7 @@ from docintel.conversion import Converter, InlineConverter  # noqa: F401 (Inline
 from docintel.conversion import request as conversion_request
 from docintel.db import Document, ParseResult, SessionLocal, init_db
 from docintel.errors import ErrorCode
+from docintel.parse import version
 from docintel.procs import HOST
 from docintel.retrieval import indexing
 from docintel.storage import attempt_key
@@ -57,6 +66,25 @@ class Heartbeat(threading.Thread):
         self.join()
 
 
+def reusable(session: Session, doc: Document) -> dict | None:
+    """A published result to copy for this document instead of parsing it (see the module docstring): the newest,
+    as {"id", "prefix", "version"}; None if there is none or the document has a result already."""
+    if doc.latest_parse_result_id is not None:
+        return None
+    row = session.execute(
+        select(ParseResult.id, ParseResult.storage_prefix, ParseResult.parse_version)
+        .join(Document, Document.id == ParseResult.document_id)
+        .where(
+            Document.org_id == doc.org_id, Document.sha256 == doc.sha256, Document.id != doc.id,
+            Document.lifecycle == "active", ParseResult.status == "succeeded", ParseResult.phase == "final",
+            ParseResult.parse_version == version.parse_version(),
+        )
+        .order_by(ParseResult.created_at.desc())
+        .limit(1)
+    ).first()
+    return {"id": row.id, "prefix": row.storage_prefix, "version": row.parse_version} if row else None
+
+
 def process(job: jobs.ClaimedJob, converter: Converter | InlineConverter) -> None:
     if job.kind == "index":  # DB rows only, written in one fenced transaction: no converter, no writer to record
         with Heartbeat(job) as heartbeat:
@@ -72,6 +100,7 @@ def process(job: jobs.ClaimedJob, converter: Converter | InlineConverter) -> Non
             )
             return
         content_type = doc.content_type
+        reuse = reusable(session, doc)
         # End the read transaction before the long conversion: Postgres now() is the transaction's start time,
         # and the lease checks and timestamps in jobs must see the time of the write.
         session.commit()
@@ -86,7 +115,7 @@ def process(job: jobs.ClaimedJob, converter: Converter | InlineConverter) -> Non
         def on_progress(progress: dict) -> None:
             jobs.progress(session, job, progress["stage"], rates.seconds(progress["work"]))
 
-        req = conversion_request(job, claimed, content_type, prefix)
+        req = conversion_request(job, claimed, content_type, prefix, reuse)
         reply = converter.run(req, heartbeat.lost, on_progress)
         jobs.writer_stopped(session, job)  # the converter finished this attempt, or was killed and reaped
         if reply is None:
@@ -99,7 +128,7 @@ def process(job: jobs.ClaimedJob, converter: Converter | InlineConverter) -> Non
 
         published = ParseResult(
             id=reply["parse_result_id"], org_id=job.org_id, document_id=job.document_id, job_id=job.id,
-            attempt=job.attempt, status=reply["status"], storage_prefix=prefix,
+            attempt=job.attempt, status=reply["status"], storage_prefix=prefix, parse_version=reply["parse_version"],
         )
         if not jobs.publish(session, job, published, page_count=reply["pages"], stats=reply["stats"]):
             log.warning("job %s attempt %d lost its lease; its result is unreferenced", job.id, job.attempt)

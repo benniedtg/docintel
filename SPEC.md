@@ -186,6 +186,13 @@ flowchart TB
   (`jobs.budget_s`, `deadline_at`) once the page count is known. Recovery
   attempts inherit what is left. An explicit re-parse is a new job with a new
   budget.
+- **An identical file is not parsed twice.** A document's first parse copies a published
+  result of another document in the same organization with the same SHA256, when that
+  result succeeded on every page and was made by the current parse version (a hash of the
+  parse code, its libraries and the settings that change output, `parse_results.parse_version`).
+  The copy (result, page images, normalized PDF) is written under the new document's own
+  prefix with its own ids, so deleting either document leaves the other whole. The job's
+  `stats.reused_from` names the source result. An explicit re-parse always parses.
 - **Estimated time left.** A queued or running parse job shows its stage and the
   estimated seconds until its final result. The work left is a list of page
   counts per kind of pass (preparation, a page read whole, a page read without
@@ -902,7 +909,7 @@ JPEG / TIFF.
 - `documents(id, org_id, filename, content_type, size_bytes, sha256, page_count, created_at)`
 - `documents.latest_parse_result_id` → `parse_results`
 - `jobs(id, org_id, document_id, kind, status, attempts, locked_until, error, created_at, started_at, budget_s, deadline_at, finished_at, stats jsonb)`
-- `parse_results(id, org_id, document_id, job_id, attempt, status, phase, storage_prefix, created_at)`: immutable; `phase` is `preliminary` or `final`, unique per job
+- `parse_results(id, org_id, document_id, job_id, attempt, status, phase, storage_prefix, parse_version, created_at)`: immutable; `phase` is `preliminary` or `final`, unique per job; `parse_version`: what made it (a copy keeps its source's)
 - `documents.lifecycle` (`active` | `deleting`), `deletion_requested_at`, `providers_used`
 - `jobs.writer_host/pid/started/lock/stopped_at`: the converter process writing the attempt, its writer lock, and when it was confirmed stopped
 - `jobs.stage`, `eta_at`: what a running parse is doing and when its final result is expected (§3, estimated time left)

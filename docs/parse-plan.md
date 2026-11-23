@@ -479,10 +479,23 @@ while a large one has them all).
 
 ## Phase 6: reuse identical files
 
-- A parse result keyed by the file's SHA256, the pipeline version and the parse settings is reused, without
-  parsing again. The same 10-K was uploaded twice.
-- Deletion must still remove every copy. A reused result belongs to the document that reuses it, and is copied
-  under its own prefix, not shared.
+**Built (2026-11-23).** The same 10-K was uploaded twice and parsed twice; now the second gets a copy.
+
+- **What is reused:** a published result of a file with the same SHA256, when it succeeded on every page and was
+  made by the current parse version (`parse/version.py`).
+  - The version is a hash of the code in `docintel/parse`, the response schema, the versions of Docling and
+    RapidOCR and pypdfium2, and the page image scale. Device builds of torch and ONNX Runtime are left out:
+    the GPU service and a CPU worker run the same code with different ones.
+  - Each result records the version that made it (`parse_results.parse_version`). The GPU service reports its
+    own, so a service deployed from other code than the worker's makes results that are not reused.
+- **Within the organization only**, so an upload never shows that another organization has the same file.
+- **Only a document's first parse.** A re-parse is a caller asking for a new parse, so it parses.
+- **Partial results are not reused:** a page that failed may parse on another try.
+- **A copy, not a shared file.** The converter process, the attempt's only writer, copies the result, page
+  images and normalized PDF under the new document's own prefix, with its ids. Deleting either document leaves
+  the other whole, and a copy keeps its source's version, so it can be the source of a third upload. If the source
+  is deleted while it is being copied, the document is parsed.
+- **Not counted in estimates:** a copy's job stats hold `reused_from` and no `processing`.
 
 ## Decisions
 
