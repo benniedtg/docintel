@@ -1,6 +1,6 @@
 # docintel v1 — Product & Technical Spec
 
-Status: rev 3.7 · 2026-11-17 · M2a approved 2026-11-03 and built; M2c approved 2026-11-17, not yet built; M2b approved 2026-11-10, on hold until M2c is built · `docintel` is the working name.
+Status: rev 3.8 · 2026-11-25 · M2a approved 2026-11-03 and built; M2c approved 2026-11-17 and built 2026-11-19, except table summaries (paused); M2b approved 2026-11-10, on hold; rev 3.8 (the model server on Modal) approved 2026-11-25, not yet built · `docintel` is the working name.
 
 Rev 3: M2 becomes chunking and search (M2a) plus handwriting and VLM reading (M2b), with open-weight
 models on a GPU model server. The former M2–M5 become M3–M6. Research behind it:
@@ -55,6 +55,20 @@ hold since 2026-11-13 and resumes after M2c, which builds its VLM process and ta
 Sections updated: §1, §2, §3, §4 (ParseResult), §5 (M2a, new M2c, M2b), §6, §7, §8, §9, §10 and §11. Plan:
 `docs/m2c-plan.md`.
 
+Rev 3.8 (approved 2026-11-25): the model server moves from RunPod to Modal, which already runs the GPU parse
+service (`docs/parse-plan.md`), so one GPU vendor serves both.
+- **Service:** a Modal app of its own, `docintel-models`: one container on one GPU (an A10, else an L40S) runs the
+  same three vLLM processes, behind one HTTPS URL that sends each path to its model.
+- **Access:** Modal proxy auth. `DOCINTEL_MODEL_API_KEY` holds a proxy token, so there's no SSH tunnel, pinned host
+  key or vLLM `--api-key`.
+- **On demand:** the supervisor, its states and its `503 model_server_starting` stay. It keeps a container up through
+  Modal instead of creating pods: requests start the container and keep it, and a container nothing keeps stops on
+  its own. The region is Sydney ingress with Asia-Pacific compute, the nearest to the VPS (measured,
+  `docs/model-server.md` §4).
+- **RunPod** keeps working until the VPS passes its checks on Modal, and is then removed.
+
+Sections updated: §3, §6, §9, §10 and §11. Plan: `docs/modal-models-plan.md`.
+
 **Delivery:** milestone by milestone. Each milestone ends with a demo and a
 checklist report against its Definition of Done; the next milestone starts only
 after approval.
@@ -102,7 +116,7 @@ flowchart TB
     DB[("PostgreSQL — metadata and job queue")]
     Storage[("Object storage — local dev / S3-compatible prod")]
     Worker["Python workers — models loaded in memory"]
-    Models["Model server — vLLM on a 24 GB GPU, M2a onward"]
+    Models["Model server — vLLM on a 24 GB GPU on Modal, M2a onward"]
 
     Studio -->|"/api/* rewrite proxy: upload, poll, fetch"| API
     API -->|"Status, results, page images"| Studio
@@ -123,29 +137,37 @@ flowchart TB
 - **API and workers are separate processes.** Workers hold ML models in memory
   and scale independently; the API never runs inference.
 - **Embedding, reranking and VLM models run on a separate model server**
-  (vLLM, OpenAI-compatible HTTP). vLLM serves one model per process, so each
-  model has its own URL: `DOCINTEL_EMBEDDING_URL` and `DOCINTEL_RERANKER_URL`
-  (M2c adds `DOCINTEL_VLM_URL`), with one key, `DOCINTEL_MODEL_API_KEY` (vLLM
-  `--api-key`). The worker stays CPU-only; the API calls the server for search
+  (vLLM, OpenAI-compatible HTTP). vLLM serves one model per process, and each
+  model has its own URL setting: `DOCINTEL_EMBEDDING_URL` and `DOCINTEL_RERANKER_URL`
+  (M2c adds `DOCINTEL_VLM_URL`), with one key, `DOCINTEL_MODEL_API_KEY`. On Modal
+  (rev 3.8) the three processes share one container and one HTTPS URL, which sends
+  each path to its model; the key is a Modal proxy auth token, checked before a
+  request reaches the container. The worker stays CPU-only; the API calls the server for search
   queries and (M2c) answers but loads no model. The server keeps request logging off, so no prompt
-  text or image reaches its logs, and it stores no document text on disk. In
-  development it is reached through an SSH tunnel (`docs/model-server.md`).
-- **The model server runs on demand when a RunPod API key is set** (managed
-  mode, `docs/model-server.md`). One supervisor per database
-  (`docintel models-supervisor`) creates a Secure Cloud pod on the model volume
-  when something needs the models:
+  text or image reaches its logs, and it stores no document text on disk. Until
+  the move it runs on a RunPod pod, reached through an SSH tunnel with vLLM's
+  `--api-key` as the key (`docs/model-server.md`).
+- **The model server runs on demand** (managed mode, `docs/model-server.md`).
+  One supervisor per database (`docintel models-supervisor`) starts it when
+  something needs the models:
   - an index job queued or running;
   - a parse queued or running for a document with retrieval or VLM reading (M2b) on;
   - a search or a question (M2c), or retrieval turned on in Studio (each wants
     the server for 5 minutes).
 
-  It deletes the pod after 5 minutes without demand, and when it exits; a pod
-  is deleted rather than stopped, since a stopped pod can lose its GPU. While
-  the server starts (several minutes), index jobs, and parses of documents with
-  VLM reading on (M2b), wait queued without spending attempts, and search and ask (M2c) answer `503 model_server_starting` with an estimate. A
+  On Modal (rev 3.8) it keeps the container up while there is demand and stops
+  keeping it after 5 minutes without; Modal then stops the container after its
+  idle window. The supervisor keeps it with a request every 30 s: a request
+  starts a container when none runs (answered `503` until it's ready), and a
+  container stopped by itself 67–73 s after the last request (measured
+  2026-11-25). So a supervisor that dies leaves nothing running, with no
+  watchdog. While the server starts, index jobs, and parses of documents with
+  VLM reading on (M2b), wait queued without spending attempts, and search and ask (M2c) answer `503 model_server_starting` with an estimate.
+  Until the move, the supervisor creates a RunPod Secure Cloud pod on the model
+  volume and deletes it after 5 minutes without demand, and when it exits; a
   watchdog on the pod removes it when the supervisor's heartbeat stops for 7
-  minutes. Every pod must present the SSH host key pinned on the supervisor's
-  machine. Without a RunPod key the server is run by hand, as before.
+  minutes, and every pod must present the SSH host key pinned on the
+  supervisor's machine. Without managed mode the server is run by hand.
 - **Job queue = Postgres table.** `FOR UPDATE SKIP LOCKED` claim, a lease
   (`locked_until`, 60 s) renewed by a worker heartbeat every 20 s, so crashed
   jobs are re-claimed within a minute whatever the document size; max 3 attempts.
@@ -852,7 +874,7 @@ when evals show it improves the metric; cost and latency are recorded per route.
 | Quote check (M2c), reading agreement (M2b) | rapidfuzz (`partial_ratio`; normalized edit distance) | MIT | Checks an answer's quotes against their passages; compares the VLM reading with the OCR reading |
 | Extraction LLM (M3+) | Qwen3.5-4B on the model server (the M2b model), JSON-schema-constrained output | Apache-2.0 | One model across milestones; a larger open model (Qwen3.5-9B in FP8) only where evals show the 4B falls short |
 | VLM fallback (M6) | Qwen3.5-4B on region crops first; other open-weight candidates TableFormerV2, Granite Vision 4.1 4B (license to confirm) | Apache-2.0 | Chosen by eval results |
-| Deployment | Single VPS with Docker Compose (web, api, worker, janitor, Postgres; Caddy for TLS once there is a domain and Studio login) — Contabo Cloud VPS 6 (§11.4); plus the model server (M2a+) on a RunPod Secure Cloud RTX A5000 (24 GB, $0.27/h, billed per second) | — | CPU-only x86_64 workers: CPU-only torch wheels, ONNX layout model to be benchmarked |
+| Deployment | Single VPS with Docker Compose (web, api, worker, janitor, Postgres; Caddy for TLS once there is a domain and Studio login) — Contabo Cloud VPS 6 (§11.4); plus the model server (M2a+) on Modal from rev 3.8: one container on demand with an A10 (24 GB) or an L40S, about $1.55/h with an A10 and its CPU and memory, billed per second (before: a RunPod Secure Cloud RTX A5000, $0.27/h) | — | CPU-only x86_64 workers: CPU-only torch wheels, ONNX layout model to be benchmarked |
 | Studio | Next.js (App Router), React, TypeScript, Tailwind CSS | MIT | Page PNG + absolutely-positioned overlays (no PDF.js in v1) |
 | Package mgmt | uv (Python), pnpm (web) | — | — |
 | Tests | pytest + generated PDF fixtures (reportlab, dev only) | — | — |
@@ -933,7 +955,10 @@ it later means migrating every table and query.
   digital PDF p50 ≤ 2 s/page, scanned p50 ≤ 5 s/page on a CPU-only worker; API
   reads p95 < 200 ms. Peak worker memory must fit the VPS plan with Postgres and
   the API on the same host. M2a: search p95 under 1 s for a 200-page document,
-  measured against the target model server. M2c: ask p95 under 10 s for a
+  measured against the target model server. On the VPS it measured 2.16 s
+  against RunPod in Romania, since the VPS is in Australia
+  (`docs/vps-rag-plan.md`). On Modal with Sydney ingress and Asia-Pacific
+  compute (rev 3.8), the VPS's embed + rerank calls took 0.56–0.64 s at p95. M2c: ask p95 under 10 s for a
   200-page document (7.4 s measured in Phase 9, on an RTX PRO 4000 Blackwell
   through the SSH tunnel; `docs/m2c-eval.md`).
 - **Reliability:** jobs survive worker crashes (lease + retry), with a time budget
@@ -944,7 +969,8 @@ it later means migrating every table and query.
   PDFs parsed only in workers, with no embedded-JS execution; uploads checked by
   magic bytes, size, and page count. From M2a, models are self-hosted, so
   document content goes only to our own model server, which logs no requests
-  and stores nothing.
+  and stores nothing. From rev 3.8 that server runs on Modal, where TLS ends at
+  Modal's proxy; Modal also runs the GPU parse service.
 - **Observability:** structured JSON logs with `job_id` and `org_id`; per-stage
   timings; metrics for pages/min, p50/p95 per page, failure rate, and model
   tokens and GPU seconds per job.
@@ -956,11 +982,14 @@ it later means migrating every table and query.
 ```
 docintel/
   SPEC.md
-  backend/            Python package `docintel` (api, worker, parse, retrieval, models, db, storage), tests/,
+  backend/            Python package `docintel` (api, worker, parse, retrieval, gpu, db, storage), tests/,
                       fixtures, tools/ (bench, eval_search, table_bench; M2c: eval_ask; M2b: hw_bench, handwriting/)
+  backend/docintel/gpu/   the GPU provider and the connections to it: the Modal apps for parsing and for the
+                      models, the worker's parse client, the model client, the supervisor and its state
   web/                Next.js Studio
   scripts/dev_db.sh   local Postgres cluster for development (no Docker needed)
-  scripts/model_server.sh   the vLLM model server on a GPU pod (docs/model-server.md)
+  scripts/model_server.sh   the vLLM model server on a GPU pod (docs/model-server.md); replaced in rev 3.8 by
+                      backend/docintel/gpu/models_app.py, the model server on Modal
 ```
 
 ## 11. Open decisions
@@ -1011,6 +1040,19 @@ Resolved in rev 3.7 (2026-11-17): M2c approved in detail (§5), built before M2b
 - **Table summaries:** a retrieval setting, off by default until measured to help.
 - **Speed:** ask p95 under 10 s for 200 pages (7.4 s measured).
 
+Resolved in rev 3.8 (2026-11-25): the model server moves to Modal (§3), so one GPU vendor runs parsing and models.
+- **Shape:** a Modal app of its own, one container on an A10 (else an L40S) with the three vLLM processes, one URL.
+- **Access:** Modal proxy auth tokens, one per machine.
+- **On demand:** the supervisor keeps the container while there is demand; Modal stops it when nothing does.
+- **Cost:** about $1.55/h, ×1.15 for the Asia-Pacific region, against RunPod's $0.27/h. Accepted for one vendor and
+  for latency from the VPS; billed only in use.
+- **Keeping the container:** requests every 30 s; it stops about a minute after they stop.
+- **Region:** Sydney ingress (`ap-southeast-2`) and Asia-Pacific compute (`ap`); Australian compute had no GPU.
+- **Cold starts** took 271–527 s, no faster than RunPod's 252–497 s. With GPU memory snapshots, a restored start is
+  ready in 19–29 s. The first start after a deploy, or on a host without a snapshot, takes 5–12 minutes. Results match
+  a start without snapshots (`docs/model-server.md` §4).
+- **RunPod:** removed once the VPS passes its checks on Modal.
+
 1. **Product name**: `docintel` is the working name for the folder and package.
 2. **Tenancy and auth in M1**: org + API keys now (recommended). Studio user
    login (Clerk / WorkOS / Auth0) before the first external user.
@@ -1035,8 +1077,9 @@ Resolved in rev 3.7 (2026-11-17): M2c approved in detail (§5), built before M2b
 5. **Office formats**: DOCX/PPTX/XLSX need a LibreOffice → PDF step to get page
    geometry. Post-v1 unless needed sooner.
 6. **Default data retention** for uploaded documents and results.
-7. **Model server host after development**: M2a uses a RunPod Secure Cloud RTX
-   A5000 (development ran on an A40, 48 GB). For an always-on deployment and for medical documents, the shortlist
+7. **Model server host after development**: M2a and M2c ran on a RunPod Secure Cloud RTX
+   A5000 (development ran on an A40, 48 GB); from rev 3.8 the server runs on Modal, on demand. Always on, Modal
+   would cost about $1,130 a month with an A10. For an always-on deployment and for medical documents, the shortlist
    in `docs/research-m2-rag.md` §10 applies: Hetzner GEX45 (€214/month, EU), or a
    host that signs a BAA (AWS g6, Google Cloud L4, or RunPod once a BAA is
    signed). Marketplace hosts (Vast.ai, RunPod Community) stay excluded.

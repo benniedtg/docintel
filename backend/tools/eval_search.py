@@ -188,7 +188,7 @@ def attribution(session, chunk_set, response, out, queries, full) -> tuple[list[
 
 def latency(session, chunk_set, queries) -> dict:
     """Seconds per full-mode search: total, in model calls, and the rest."""
-    from docintel import models
+    from docintel.gpu import models
     from docintel.retrieval import search
 
     spent = [0.0]
@@ -254,7 +254,7 @@ def main() -> None:
         sys.exit("--database-url must name a database ending in _eval: its tables are dropped.")
     os.environ["DOCINTEL_DATABASE_URL"] = args.database_url  # before docintel reads its settings
 
-    from docintel import models
+    from docintel.gpu import models
     from docintel.config import settings
     from docintel.db import Base, SessionLocal, engine, init_db
     from docintel.retrieval.chunking import entries

@@ -1,4 +1,4 @@
-"""The GPU parse service's work (docs/parse-plan.md), apart from the platform it runs on (modal_app.py).
+"""The GPU parse service's work (docs/parse-plan.md), apart from the platform it runs on (parse_app.py).
 
 A container runs this module as its parse server, in the backend's own environment: it starts the converter processes
 once, then parses one document per request and packs what an attempt writes (normalized.pdf, pages/, result.json) into
@@ -8,7 +8,7 @@ the way the worker talks to its converter process (conversion.py): {"progress": 
 document's chunks are shared with helper containers (fanout.py), whose servers take them as {"chunk"} requests.
 Nothing stays behind after a request; logs carry ids only.
 
-    python -m docintel.parse.service SOCKET PROCESSES WARM_UP_PDF   (key in DOCINTEL_SERVICE_KEY)
+    python -m docintel.gpu.parse_service SOCKET PROCESSES WARM_UP_PDF   (key in DOCINTEL_SERVICE_KEY)
 """
 
 import time
@@ -29,6 +29,7 @@ from pathlib import Path  # noqa: E402
 
 from docintel.config import settings  # noqa: E402
 from docintel.errors import ErrorCode, ProcessingError  # noqa: E402
+from docintel.gpu.contract import RESULT_JSON  # noqa: E402
 from docintel.parse import version  # noqa: E402
 from docintel.parse.budget import Deadline  # noqa: E402
 from docintel.parse.fanout import FanOut, helpers_for, serve_chunk  # noqa: E402
@@ -38,7 +39,6 @@ from docintel.parse.pool import ChunkPool  # noqa: E402
 # them back 10 s on every cold start (docs/parse-plan.md, Phase 3).
 
 log = logging.getLogger(__name__)
-RESULT = "result.json"
 
 
 def start(processes: int, warm_up: Path) -> tuple[ChunkPool, dict]:
@@ -126,7 +126,7 @@ def parse(
         except ProcessingError as e:
             return {"ok": False, "code": e.code.value, "message": e.message}  # plain str: Modal's Python unpickles it
         parsed_s = time.monotonic() - started
-        (workdir / RESULT).write_bytes(result.model_dump_json().encode())
+        (workdir / RESULT_JSON).write_bytes(result.model_dump_json().encode())
         archive = _archive(workdir, recipe)
     blocks = result.result.chunks[0].blocks
     passes = result.processing.passes

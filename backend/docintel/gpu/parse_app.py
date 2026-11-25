@@ -2,15 +2,15 @@
 free), four converter processes sharing each document's chunks, OCR on the GPU too (docintel/parse/ocr_gpu.py).
 A container starts when a document comes, stays up an idle minute after its last one, then stops; at most four run
 at once. A large document's chunks are shared with up to three more containers while they are free (helpers, Phase 4;
-docintel/parse/fanout.py deals them); a container started to help stops once the document is done. The worker calls it through docintel/parse/remote.py. A container's first start, per GPU type and deploy,
+docintel/parse/fanout.py deals them); a container started to help stops once the document is done. The worker calls it through remote.py. A container's first start, per GPU type and deploy,
 saves a memory snapshot with the models on the GPU (Modal's GPU snapshots, in alpha); later starts restore it, about
 20 s sooner (docs/parse-plan.md). From backend/:
 
-    .venv/bin/modal deploy modal_app.py
+    .venv/bin/modal deploy -m docintel.gpu.parse_app
 
 The image is built from this backend's lockfile with PyTorch's CUDA build in place of the CPU one, and the layout,
 table and OCR models baked in: nothing is downloaded at run time. The parser runs in that environment, as its own server
-process (docintel/parse/service.py); this module only starts it and passes requests on, so it never imports the
+process (parse_service.py); this module only starts it and passes requests on, so it never imports the
 parser into Modal's own Python.
 """
 
@@ -31,8 +31,9 @@ from pathlib import Path  # noqa: E402
 import modal  # noqa: E402
 import modal.experimental  # noqa: E402
 
-APP = "docintel-parse"
-BACKEND = Path(__file__).parent
+from docintel.gpu.contract import ORIGINAL, PARSE_APP, RESULT  # noqa: E402
+
+BACKEND = Path(__file__).resolve().parents[2]
 PY = "/app/.venv/bin/python"
 PROCESSES = 4  # per L4: the 10-K in 23 s, against 59 s in one process (docs/research-parse-speed.md, 5.3)
 CPUS = 8
@@ -46,7 +47,6 @@ HELPER_IDLE_S = 120  # then stops after this long with no word from the document
 GPUS = ["A10", "L40S"]
 WARM_UP = "/app/warm_up.pdf"
 SOCKET = "/tmp/docintel-parse.sock"
-ORIGINAL, RESULT = "original", "result.tar"  # in the caller's volume, as docintel/parse/remote.py names them
 SHARED = "fanout/document.pdf"  # a shared document's PDF, then each chunk's result (fanout/<k>), in the same volume
 COORDINATOR = "coordinator"  # the queue partition helpers write to; each reads its own, h<n>
 # Bakes in the models engine.converter loads from the Hub (layout, table structure; OCR's ship in its wheel) with
@@ -103,7 +103,7 @@ image = (
     .add_local_file(BACKEND / "tests/fixtures/generated/digital.pdf", WARM_UP)
     .add_local_dir(BACKEND / "docintel", "/app/docintel", ignore=["**/__pycache__", "**/*.pyc"])
 )
-app = modal.App(APP)
+app = modal.App(PARSE_APP)
 
 
 # One idle minute: with snapshots, Modal starts up to max_containers on a cold call, not one, and each would wait out
@@ -123,7 +123,7 @@ class Parser:
         ).stdout.strip()
         key = secrets.token_hex(16)
         spawned = time.time()
-        self.server = subprocess.Popen([PY, "-m", "docintel.parse.service", SOCKET, str(PROCESSES), WARM_UP],
+        self.server = subprocess.Popen([PY, "-m", "docintel.gpu.parse_service", SOCKET, str(PROCESSES), WARM_UP],
                                        cwd="/app", env={**os.environ, "DOCINTEL_SERVICE_KEY": key})
         self.conn = None
         while self.conn is None:

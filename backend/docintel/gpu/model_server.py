@@ -1,6 +1,6 @@
-"""The managed model server's shared state (docs/model-server.md). The supervisor (docintel/model_supervisor.py)
-creates and removes the pod and writes the state; the API records demand; workers claim index jobs only while the
-server is ready. Without a RunPod API key the server is run by hand and none of this applies."""
+"""The managed model server's shared state (docs/model-server.md). The supervisor (model_supervisor.py) keeps the
+server's container while it is wanted and writes the state; the API records demand; workers claim index jobs only
+while the server is ready. Without DOCINTEL_MODELS_MANAGED the server is run by hand and none of this applies."""
 
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
@@ -10,11 +10,11 @@ from docintel.config import settings
 from docintel.db import Document, Job, ModelServer
 
 ID = "default"
-FIRST_START_S = 1080.0  # ETA before any start was measured: 18 minutes on a network volume (docs/model-server.md)
+FIRST_START_S = 720.0  # ETA before any start was measured: a start that saves a snapshot (docs/model-server.md §4)
 
 
 def managed() -> bool:
-    return bool(settings.runpod_api_key) or settings.models_managed
+    return settings.models_managed
 
 
 def get(session: Session) -> ModelServer:
@@ -36,7 +36,7 @@ def ready_clause():
 
 def busy(session: Session) -> bool:
     """Work that needs the server, or will once its parse is done: an index job queued or running, or a parse of a
-    document with retrieval on (so a long parse keeps the pod)."""
+    document with retrieval on (so a long parse keeps the server)."""
     pending = Job.status.in_(("queued", "running"))
     active = Document.lifecycle == "active"
     work = (

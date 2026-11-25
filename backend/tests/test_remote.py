@@ -1,4 +1,4 @@
-"""The GPU parse service as the worker uses it (parse/remote.py, conversion.py): the document travels in an
+"""The GPU parse service as the worker uses it (gpu/remote.py, conversion.py): the document travels in an
 ephemeral Volume and the call carries ids and numbers only; no GPU in time, a failed call or a crash in the parser
 means the document is parsed here, in the same attempt; a document the parser rejects is rejected; a stopped
 converter cancels the call. Modal is faked here; backend/tools/modal_bench.py calls the real service."""
@@ -20,7 +20,8 @@ import pytest
 
 from docintel import conversion
 from docintel.config import settings
-from docintel.parse import remote, service
+from docintel.gpu import parse_service as service
+from docintel.gpu import remote
 from tests.conftest import auth, upload, work_one
 from tests.fixtures.make_fixtures import OUT
 

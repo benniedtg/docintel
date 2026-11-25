@@ -1,6 +1,7 @@
 from sqlalchemy import update
 
-from docintel import jobs, model_server
+from docintel import jobs
+from docintel.gpu import model_server
 from docintel.config import settings
 from docintel.db import Job, ModelServer
 from tests.conftest import add_document, auth, upload
@@ -20,7 +21,7 @@ def _claim(session):
 
 
 def test_the_managed_flag_alone_makes_index_jobs_wait_for_the_server(session, org, monkeypatch):
-    monkeypatch.setattr(settings, "models_managed", True)  # no RunPod key: only the supervisor's container has it
+    monkeypatch.setattr(settings, "models_managed", True)  # the API and worker hold no Modal token
     assert model_server.managed()
     doc = add_document(session, org[0])
     jobs.enqueue(session, org[0], doc.id, kind="index")
@@ -33,7 +34,7 @@ def test_the_managed_flag_alone_makes_index_jobs_wait_for_the_server(session, or
 
 
 def test_managed_index_jobs_wait_unspent_until_the_server_is_ready(session, org, monkeypatch):
-    monkeypatch.setattr(settings, "runpod_api_key", "rp-key")
+    monkeypatch.setattr(settings, "models_managed", True)
     doc = add_document(session, org[0])
     index = jobs.enqueue(session, org[0], doc.id, kind="index")
     session.commit()
@@ -53,7 +54,7 @@ def test_managed_index_jobs_wait_unspent_until_the_server_is_ready(session, org,
 
 
 def test_by_hand_index_jobs_do_not_wait_for_a_state(session, org):
-    assert settings.runpod_api_key == ""
+    assert not settings.models_managed
     doc = add_document(session, org[0])
     index = jobs.enqueue(session, org[0], doc.id, kind="index")
     session.commit()
@@ -87,15 +88,15 @@ def test_busy_with_index_jobs_and_parses_of_retrieval_documents(session, org):
 
 def test_demand_and_status(session, monkeypatch):
     assert model_server.status(session)["state"] == "unmanaged"
-    monkeypatch.setattr(settings, "runpod_api_key", "rp-key")
+    monkeypatch.setattr(settings, "models_managed", True)
     assert model_server.status(session) == {
         "state": "down", "phase": None, "eta_s": round(model_server.FIRST_START_S), "error": None,
     }
     model_server.demand(session)
     assert model_server.get(session).demand_at is not None
 
-    session.execute(update(ModelServer).values(state="starting", phase="booting", started_at=ModelServer.demand_at,
-                                               last_start_s=400))
+    session.execute(update(ModelServer).values(state="starting", phase="starting_container",
+                                               started_at=ModelServer.demand_at, last_start_s=400))
     session.commit()
     assert 30 <= model_server.status(session)["eta_s"] <= 400
     _set_state(session, "ready")
@@ -107,7 +108,7 @@ def test_warm_and_parses_with_retrieval_on_ask_for_the_server(client, orgs, sess
     assert client.post("/v1/model-server/warm", headers=auth(key)).json()["state"] == "unmanaged"
     assert session.get(ModelServer, model_server.ID) is None  # by hand: nothing to start, nothing recorded
 
-    monkeypatch.setattr(settings, "runpod_api_key", "rp-key")
+    monkeypatch.setattr(settings, "models_managed", True)
     warm = client.post("/v1/model-server/warm", headers=auth(key))
     assert warm.status_code == 200 and warm.json()["state"] == "down"
     assert model_server.get(session).demand_at is not None

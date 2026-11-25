@@ -125,10 +125,10 @@ class SearchIn(BaseModel):
 
 
 class ModelServerOut(BaseModel):
-    """The model server behind indexing and search. "unmanaged" when it is run by hand (no RunPod key)."""
+    """The model server behind indexing and search. "unmanaged" when it is run by hand (DOCINTEL_MODELS_MANAGED off)."""
 
     state: Literal["unmanaged", "down", "starting", "ready", "stopping", "failed"]
-    phase: str | None = None  # while starting: creating_pod | booting | starting_models | checking
+    phase: str | None = None  # while starting: starting_container | checking
     eta_s: int = 0  # estimated seconds until ready
     error: str | None = None
 

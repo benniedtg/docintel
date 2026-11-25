@@ -2,7 +2,7 @@
 best character at each position picked on the GPU (docs/research-parse-speed.md, 5.6: 0.4 s of OCR per page on an
 L4 against 2.4 s on the CPU, same word F1). Machines without a GPU keep ONNX Runtime on the CPU (engine.py).
 
-RapidOCR's wheel ships the ONNX files only. The GPU image (modal_app.py) downloads these weights at build time with
+RapidOCR's wheel ships the ONNX files only. The GPU image (docintel/gpu/parse_app.py) downloads these weights at build time with
 RapidOCR's own downloader, which checks them against its SHA256 list, and writes the recognizer's characters from
 the ONNX model, so both paths read with the same dictionary.
 """

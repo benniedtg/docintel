@@ -3,9 +3,9 @@ import json
 import httpx
 import pytest
 
-from docintel import runpod
+from docintel.gpu import runpod
 from docintel.config import settings
-from docintel.runpod import RunPodError
+from docintel.gpu.runpod import RunPodError
 
 
 @pytest.fixture

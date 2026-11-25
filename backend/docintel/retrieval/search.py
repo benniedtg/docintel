@@ -14,7 +14,7 @@ from sqlalchemy import Text, cast, func, literal_column, select, union_all
 from sqlalchemy.dialects.postgresql import TSQUERY
 from sqlalchemy.orm import Session
 
-from docintel import models
+from docintel.gpu import models
 from docintel.db import ChunkRow, ChunkSet
 from docintel.schema import Cite, SearchHit
 

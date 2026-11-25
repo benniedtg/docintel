@@ -70,7 +70,7 @@ def measure(path: Path, index: bool = False) -> dict:
         "devices": engine.devices()["default"],
     }
     if index:
-        from docintel import models
+        from docintel.gpu import models
         from docintel.retrieval.chunking import entries
 
         start = time.perf_counter()

@@ -18,7 +18,7 @@ from rapidfuzz import fuzz
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from docintel import models
+from docintel.gpu import models
 from docintel.db import ChunkRow, ChunkSet
 from docintel.markdown import block_markdown
 from docintel.retrieval import search

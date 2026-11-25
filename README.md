@@ -9,7 +9,7 @@ Windows through WSL2, see [Windows](#windows-wsl2)). For one server with Docker 
 ```
 Studio (Next.js, :3000) → API (FastAPI, :8000) → Postgres (:5433) ← worker (parse and index jobs)
                                      ↘ storage/ (files, results)  ↙
-Optional, for search: model server (vLLM on a GPU pod, reached over an SSH tunnel)
+Optional, for search and answers: model server (vLLM on a GPU, on Modal, over HTTPS)
 ```
 
 ## 1. Prerequisites
@@ -91,18 +91,18 @@ own server (`web/app/api/[...path]/route.ts`), so the key never reaches the brow
 
 ## 5. Search Retrieval
 
-Parsing works without it. Chunking, indexing and search need the embedding and reranker models, which run on a GPU
-model server (vLLM), not on the laptop. Set it up with `docs/model-server.md`, keep its SSH tunnel open, then start
-the API and worker with:
+Parsing works without it. Chunking, indexing, search and ask need the embedding model, the reranker and the VLM,
+which run on a GPU model server (vLLM on Modal), not on the laptop. Set it up with `docs/model-server.md` (deploy,
+then a proxy token and `~/.config/docintel/models.env`), then start the API and worker with:
 
 ```bash
-export DOCINTEL_EMBEDDING_URL=http://127.0.0.1:8001 DOCINTEL_RERANKER_URL=http://127.0.0.1:8002 DOCINTEL_MODEL_API_KEY=<key>
-uv run docintel models-check      # both models answer as search needs
+set -a; . ~/.config/docintel/models.env; set +a
+uv run docintel models-check      # the three models answer as search and answers need
 ```
 
 Then turn retrieval on for a document in Studio's Configuration panel (it is off by default), or index documents
-parsed earlier with `uv run docintel reindex`. With a RunPod API key, `uv run docintel models-supervisor` starts
-and stops the pod on demand instead (managed mode, same doc).
+parsed earlier with `uv run docintel reindex`. With `DOCINTEL_MODELS_MANAGED=true`, run `uv run docintel
+models-supervisor` beside them: it keeps the server running while retrieval needs it (managed mode, same doc).
 
 ## 6. Tests and tools
 

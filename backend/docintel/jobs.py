@@ -7,7 +7,7 @@ from datetime import timedelta
 from sqlalchemy import and_, extract, func, or_, select, update
 from sqlalchemy.orm import Session
 
-from docintel import model_server
+from docintel.gpu import model_server
 from docintel.config import settings
 from docintel.db import Document, Job, ParseResult, new_id
 from docintel.errors import ErrorCode

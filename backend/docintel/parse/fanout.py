@@ -8,7 +8,7 @@ has had longest, and the first result counts: the last chunks don't wait on a sl
 on, or that is not back within its guard and MARGIN_S, goes back to the front of the line, and that helper gets no
 more.
 
-This module only deals. The platform's function (modal_app.py) starts the helpers and carries the messages, the PDF
+This module only deals. The platform's function (docintel/gpu/parse_app.py) starts the helpers and carries the messages, the PDF
 and the results, so the parser's own processes never talk to the platform. Messages out, through `send`:
 
     {"helpers": n}                    start n helpers

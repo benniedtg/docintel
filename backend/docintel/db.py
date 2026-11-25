@@ -280,11 +280,8 @@ class ModelServer(Base):
     id: Mapped[str] = mapped_column(String(20), primary_key=True)
     # down | starting | ready | stopping | failed
     state: Mapped[str] = mapped_column(String(20), default="down")
-    # While starting: creating_pod | booting | starting_models | checking
+    # While starting: starting_container | checking
     phase: Mapped[str | None] = mapped_column(String(30))
-    pod_id: Mapped[str | None] = mapped_column(String(40))
-    ssh_host: Mapped[str | None] = mapped_column(String(100))
-    ssh_port: Mapped[int | None] = mapped_column(Integer)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ready_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_start_s: Mapped[float | None] = mapped_column(Float)  # how long the last start took: the next one's ETA

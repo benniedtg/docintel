@@ -2,7 +2,8 @@ from datetime import timedelta
 
 from sqlalchemy import func, select, text, update
 
-from docintel import jobs, models
+from docintel import jobs
+from docintel.gpu import models
 from docintel.config import settings
 from docintel.db import ChunkRow, ChunkSet, Document, Job, ParseResult, SessionLocal, engine, init_db, new_id
 from docintel.retrieval import chunking, indexing

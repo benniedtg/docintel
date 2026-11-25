@@ -110,7 +110,7 @@ class FakeModelServer:
                 results.append({"index": i, "relevance_score": len(query & words) / (len(query) or 1)})
             return httpx.Response(200, json={"results": sorted(results, key=lambda r: -r["relevance_score"])})
         if request.url.path == "/v1/chat/completions":
-            from docintel.models import CHECK_WORD
+            from docintel.gpu.models import CHECK_WORD
 
             text = self.reply(body) if self.reply else CHECK_WORD
             tokens = text.split()
@@ -128,7 +128,7 @@ class FakeModelServer:
 @pytest.fixture
 def model_server(monkeypatch):
     """Indexing, search and chat against FakeModelServer (every URL set, so publish enqueues index jobs)."""
-    from docintel import models
+    from docintel.gpu import models
 
     server = FakeModelServer()
     monkeypatch.setattr(settings, "embedding_url", "http://embedding.test")

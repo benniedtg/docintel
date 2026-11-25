@@ -10,13 +10,14 @@ from sqlalchemy import select, tuple_
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException
 
-from docintel import deletion, eta, model_server
+from docintel import deletion, eta
 from docintel.auth import SCOPE_DELETE, Caller, require_caller, require_org, require_scope
 from docintel.config import settings
 from docintel.db import ChunkSet, Deletion, Document, Job, ParseResult, get_session, init_db, new_id
 from docintel.errors import ErrorCode
 from docintel.jobs import enqueue
-from docintel.models import ModelServerUnavailable
+from docintel.gpu import model_server
+from docintel.gpu.models import ModelServerUnavailable
 from docintel.parse.ingest import SUPPORTED_TYPES, page_count, sniff
 from docintel.retrieval import answer, indexing, search
 from docintel.retrieval.chunking import entries
@@ -139,7 +140,7 @@ async def upload_document(
         storage.delete_prefix(doc_key(org_id, doc.id))
         raise
     if job is not None and config.enabled and model_server.managed():
-        model_server.demand(session)  # start the pod now: it takes minutes, the parse may take less
+        model_server.demand(session)  # start the model server now: it can take minutes, the parse may take less
     session.refresh(doc)
     if job is None:
         return UploadOut(document=_doc_out(doc, None), job=None)
@@ -166,7 +167,7 @@ def start_parse(
     job = enqueue(session, org_id, doc.id)
     session.commit()
     if RetrievalConfig.model_validate(doc.retrieval).enabled and model_server.managed():
-        model_server.demand(session)  # start the pod now: it takes minutes, the parse may take less
+        model_server.demand(session)  # start the model server now: it can take minutes, the parse may take less
     session.refresh(job)
     return _job_out(job, eta.estimates(session, [job]))
 
@@ -316,7 +317,7 @@ def _index_target(
         .order_by(Job.created_at.desc()).limit(1)
     )
     if model_server.managed() and (chunk_set is not None or job_id is not None):
-        model_server.demand(session)  # starts the pod if it is down, and keeps it for another idle period
+        model_server.demand(session)  # starts the model server if it is down, and keeps it for another idle period
         server = model_server.status(session)
         if server["state"] == "failed":
             raise ApiError(503, ErrorCode.MODEL_SERVER_UNAVAILABLE, f"{feature}: {server['error']}")

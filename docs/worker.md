@@ -61,7 +61,7 @@ models once (about 10 s), then claims parse jobs from Postgres one at a time.
   records that it stopped, then starts a new one (about 10 s to load the models). If the
   worker dies, the converter notices within a second and exits.
 - **Parsing on a GPU.** With `DOCINTEL_PARSE_SERVICE` set to the parse service's Modal app
-  (`backend/modal_app.py`; the worker needs `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET`), the
+  (`backend/docintel/gpu/parse_app.py`; the worker needs `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET`), the
   converter process sends each document there first, whatever its size, and writes what comes
   back under the attempt, so publishing, leases and deletion work as before.
   - The document goes up in an ephemeral Modal Volume and the result comes back in it; both

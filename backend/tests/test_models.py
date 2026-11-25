@@ -3,9 +3,9 @@ import json
 import httpx
 import pytest
 
-from docintel import models
+from docintel.gpu import models
 from docintel.config import settings
-from docintel.models import ModelServerUnavailable
+from docintel.gpu.models import ModelServerUnavailable
 from tests.conftest import encode_vector
 
 

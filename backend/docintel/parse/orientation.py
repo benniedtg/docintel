@@ -9,7 +9,7 @@ calls some pages without text turned (a bar chart, say), where Tesseract is unsu
 calls turned only as Tesseract says.
 
 The weights come from the Hugging Face Hub at a pinned commit and are checked against their SHA256. Images download
-them when they are built (modal_app.py, the Dockerfile's first parses); nothing is downloaded at run time.
+them when they are built (docintel/gpu/parse_app.py, the Dockerfile's first parses); nothing is downloaded at run time.
 """
 
 import hashlib

@@ -7,7 +7,7 @@ import httpx
 import pytest
 from sqlalchemy import func, select, text, update
 
-from docintel import models
+from docintel.gpu import models
 from docintel.config import settings
 from docintel.db import Base, ChunkRow, ChunkSet, Job, ModelServer, ParseResult
 from docintel.retrieval import answer
@@ -400,7 +400,7 @@ def test_retrieval_off_and_not_indexed_are_409(client, orgs, session, model_serv
 def test_managed_ask_starts_the_server_and_says_when_to_retry(client, orgs, session, indexed, monkeypatch):
     key, _ = orgs
     doc_id = indexed(key, "digital.pdf")
-    monkeypatch.setattr(settings, "runpod_api_key", "rp-key")
+    monkeypatch.setattr(settings, "models_managed", True)
 
     r = _ask(client, key, doc_id)
 

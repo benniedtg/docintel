@@ -1,98 +1,38 @@
-import io
 import signal
-import subprocess
 from datetime import timedelta
 from types import SimpleNamespace
 
+import httpx
 import pytest
 from sqlalchemy import func, update
 
-from docintel import jobs, model_server, model_supervisor
+from docintel import jobs
 from docintel.config import settings
 from docintel.db import Job, ModelServer
-from docintel.model_supervisor import HEARTBEAT, POD_SCRIPT, SCRIPT, Supervisor
-from docintel.runpod import Pod, RunPodError
+from docintel.gpu import model_server, model_supervisor, models
+from docintel.gpu.model_supervisor import KEEP_ALIVE_S, RETRY_S, START_S, StartFailed, Supervisor
 from tests.conftest import add_document
 
 
-class FakeRunPod:
-    def __init__(self):
-        self.pods: dict[str, Pod] = {}
-        self.attempts = 0
-        self.deleted: list[str] = []
-        self.free = True  # a GPU is free in the data center
-        self.boot_polls = 0  # lookups before the pod has an address
+class FakeContainer:
+    """Modal's side of the keep-alive requests: a request starts a container when none runs, and it answers 503
+    (ping() is False) until it is up, `starting` requests later."""
 
-    def create_pod(self) -> Pod:
-        self.attempts += 1
-        if not self.free:
-            raise RunPodError("POST /pods: HTTP 500: no instances available")
-        pod = Pod(id=f"pod{self.attempts}", status="RUNNING", ssh_host=None, ssh_port=None, cost_per_hr=0.27)
-        self.pods[pod.id] = pod
-        return pod
+    def __init__(self, starting: int = 2):
+        self.starting = starting
+        self.pings = 0
+        self.up = False
+        self.refused = False  # a proxy token Modal does not accept
 
-    def get_pod(self, pod_id: str) -> Pod | None:
-        pod = self.pods.get(pod_id)
-        if pod is None or self.boot_polls > 0:
-            self.boot_polls -= 1
-            return pod
-        return Pod(pod.id, pod.status, "194.68.245.209", 22008, pod.cost_per_hr)
-
-    def find_pods(self) -> list[Pod]:
-        return list(self.pods.values())
-
-    def delete_pod(self, pod_id: str) -> None:
-        self.deleted.append(pod_id)
-        self.pods.pop(pod_id, None)
-
-
-class FakeProc:
-    def __init__(self, code: int | None = 0, out: bytes = b""):
-        self.returncode = code
-        self.stdout = io.BytesIO(out)
-        self.terminated = False
-
-    def poll(self):
-        return self.returncode
-
-    def terminate(self):
-        self.terminated = True
-        self.returncode = -15
-
-    def wait(self, timeout=None):
-        return self.returncode
-
-
-class FakeSsh:
-    """Stands for the Ssh class (called with the pod's address) and the shell it returns."""
-
-    def __init__(self):
-        self.address = None
-        self.commands: list[tuple[str, bytes]] = []
-        self.refused: bytes | None = None  # ssh's stderr when the connection fails (exit 255)
-        self.starter = FakeProc()
-        self.tunnels: list[FakeProc] = []
-
-    def __call__(self, host, port):
-        self.address = (host, port)
-        return self
-
-    def run(self, command, stdin=b"", timeout=30):
-        self.commands.append((command, stdin))
-        if self.refused is not None:
-            return subprocess.CompletedProcess([], 255, b"", self.refused)
-        return subprocess.CompletedProcess([], 0, b"", b"")
-
-    def spawn(self, command, stdin=b""):
-        self.commands.append((command, stdin))
-        return self.starter
-
-    def tunnel(self):
-        self.tunnels.append(FakeProc(code=None))
-        return self.tunnels[-1]
-
-    def beats(self) -> int:
-        return sum(HEARTBEAT in command for command, _ in self.commands)
+    def __call__(self) -> bool:
+        self.pings += 1
+        if self.refused:
+            raise StartFailed("The model server refused the model API key (HTTP 401).")
+        if not self.up:
+            self.starting -= 1
+            self.up = self.starting < 0
+            return False
+        return True
 
 
 class Clock:
@@ -105,16 +45,14 @@ class Clock:
 
 @pytest.fixture
 def rig(session, monkeypatch):
-    managed = {
-        "runpod_api_key": "rp-key", "runpod_network_volume_id": "vol", "runpod_image": "runpod/pytorch",
-        "model_api_key": "model-key", "embedding_url": "http://127.0.0.1:8001", "reranker_url": "http://127.0.0.1:8002",
-    }
+    managed = {"model_api_key": "wk-id.ws-secret", "embedding_url": "https://models.example",
+               "reranker_url": "https://models.example"}
     for name, value in managed.items():
         monkeypatch.setattr(settings, name, value)
-    api, ssh, clock, checks = FakeRunPod(), FakeSsh(), Clock(), []
-    supervisor = Supervisor(api=api, ssh=ssh, check=lambda: checks.append(clock.now), clock=clock)
+    container, clock, checks = FakeContainer(), Clock(), []
+    supervisor = Supervisor(ping=container, check=lambda: checks.append(clock.now), clock=clock)
     supervisor.reset()
-    return SimpleNamespace(supervisor=supervisor, api=api, ssh=ssh, clock=clock, checks=checks)
+    return SimpleNamespace(supervisor=supervisor, container=container, clock=clock, checks=checks)
 
 
 def _row(session) -> ModelServer:
@@ -129,11 +67,10 @@ def _tick(rig, times: int = 1, step: float = 5) -> None:
         rig.supervisor.tick()
 
 
-def _ready(rig, session) -> str:
+def _ready(rig, session) -> None:
     model_server.demand(session)
-    _tick(rig, 4)  # create; address, script, models starting; models up, tunnel; check
+    _tick(rig, 5)  # 503, 503, 503, 200; check
     assert _row(session).state == "ready"
-    return rig.supervisor.pod_id
 
 
 def _idle(session, seconds: float = 400) -> None:
@@ -144,52 +81,45 @@ def _idle(session, seconds: float = 400) -> None:
 
 def test_nothing_starts_without_demand(rig, session):
     _tick(rig, 3)
-    assert rig.api.attempts == 0 and _row(session).state == "down"
+    assert rig.container.pings == 0 and _row(session).state == "down"
 
 
-def test_demand_creates_a_pod_and_it_is_ready_after_the_check(rig, session):
-    rig.api.boot_polls = 1
-    rig.ssh.starter = FakeProc(code=None)
+def test_demand_sends_requests_until_the_container_answers_then_checks_it(rig, session):
     model_server.demand(session)
-
-    _tick(rig)
-    assert (_row(session).state, _row(session).phase, _row(session).pod_id) == ("starting", "booting", "pod1")
-    _tick(rig)  # no address yet
-    assert rig.ssh.address is None
     _tick(rig)
     row = _row(session)
-    assert (row.phase, row.ssh_host, row.ssh_port) == ("starting_models", "194.68.245.209", 22008)
-    upload, start = rig.ssh.commands[:2]
-    assert upload == (f"cat > {POD_SCRIPT}", SCRIPT.read_bytes())  # the pod runs this version of the script
-    assert start == (f"bash {POD_SCRIPT} start --watchdog", b"model-key\n")  # the key on stdin, not in argv
-    _tick(rig, 2)
-    assert _row(session).phase == "starting_models" and not rig.ssh.tunnels
+    assert (row.state, row.phase, rig.container.pings) == ("starting", "starting_container", 1)
+    assert row.started_at is not None
 
-    rig.ssh.starter.returncode = 0
-    _tick(rig)
-    assert _row(session).phase == "checking" and len(rig.ssh.tunnels) == 1 and not rig.checks
+    _tick(rig, 3)  # 503, 503, then 200
+    assert _row(session).phase == "checking" and rig.checks == []
+
     _tick(rig)
     row = _row(session)
     assert (row.state, row.phase, row.error) == ("ready", None, None)
-    assert row.ready_at is not None and row.last_start_s == 30  # six ticks of five seconds after the create
-    assert model_server.status(session)["eta_s"] == 0
-    assert rig.api.attempts == 1 and rig.api.deleted == []
+    assert row.last_start_s == 20 and row.ready_at is not None and len(rig.checks) == 1
 
 
-def test_idle_for_the_period_deletes_the_pod(rig, session):
-    pod_id = _ready(rig, session)
-    _tick(rig)
-    assert _row(session).state == "ready"  # just ready: the idle period starts now
+def test_while_wanted_a_request_every_30_seconds_keeps_the_container(rig, session):
+    _ready(rig, session)
+    pings = rig.container.pings
+    _tick(rig, 24)  # two minutes, demand within pod_idle_s
+    assert _row(session).state == "ready"
+    assert rig.container.pings - pings == 120 // KEEP_ALIVE_S
 
+
+def test_idle_for_the_period_stops_the_requests(rig, session):
+    _ready(rig, session)
     _idle(session)
     _tick(rig)
-
+    pings = rig.container.pings
+    _tick(rig, 30)
     row = _row(session)
-    assert (row.state, row.pod_id, row.ssh_host) == ("down", None, None)
-    assert rig.api.deleted == [pod_id] and rig.ssh.tunnels[0].terminated
+    assert (row.state, row.phase, row.error) == ("down", None, None)
+    assert rig.container.pings == pings  # Modal stops the container about a minute after the last request
 
 
-def test_a_running_parse_with_retrieval_on_keeps_the_pod(rig, session, org):
+def test_a_running_parse_with_retrieval_on_keeps_the_server(rig, session, org):
     doc = add_document(session, org[0])
     doc.retrieval = {"enabled": True, "chunking": {"mode": "variable", "size": 1000}}
     parse = jobs.enqueue(session, org[0], doc.id)
@@ -198,132 +128,84 @@ def test_a_running_parse_with_retrieval_on_keeps_the_pod(rig, session, org):
     _idle(session)
 
     _tick(rig, 3)
-    assert _row(session).state == "ready" and rig.api.deleted == []
+    assert _row(session).state == "ready"
 
     session.execute(update(Job).where(Job.id == parse.id).values(status="succeeded"))
     session.commit()
     _tick(rig)
-    assert _row(session).state == "down" and rig.api.deleted == ["pod1"]
+    assert _row(session).state == "down"
 
 
-def test_heartbeats_feed_the_pods_watchdog_while_it_is_kept(rig, session, monkeypatch):
-    monkeypatch.setattr(settings, "pod_heartbeat_s", 60)
+def test_a_container_that_stops_answering_is_started_again(rig, session):
     _ready(rig, session)
-    beats = rig.ssh.beats()
-    assert beats >= 1  # from the moment the models start: their start outlasts nothing
+    rig.container.up, rig.container.starting = False, 1
+    _tick(rig, 6)  # the next keep-alive fails
+    row = _row(session)
+    assert (row.state, row.phase) == ("starting", "starting_container")
 
-    _tick(rig, 24)  # two minutes
-    assert rig.ssh.beats() - beats == 2
-    _idle(session)
-    _tick(rig, 24)
-    assert rig.ssh.beats() - beats == 2  # deleted: nothing to feed
-
-
-def test_stray_pods_are_deleted_at_startup(rig, session):
-    for pod_id in ("old1", "old2"):
-        rig.api.pods[pod_id] = Pod(pod_id, "RUNNING", "1.2.3.4", 22, 0.27)
-    session.execute(update(ModelServer).values(state="ready", pod_id="old2"))
-    session.commit()
-
-    Supervisor(api=rig.api, ssh=rig.ssh, clock=rig.clock).reset()
-
-    assert sorted(rig.api.deleted) == ["old1", "old2"]
-    assert (_row(session).state, _row(session).pod_id) == ("down", None)
+    _tick(rig, 3)
+    assert _row(session).state == "ready" and len(rig.checks) == 2
 
 
-def test_no_free_gpu_fails_and_is_retried_while_demand_lasts(rig, session):
-    rig.api.free = False
+def test_a_start_past_its_time_limit_fails_and_is_retried_while_demand_lasts(rig, session):
+    rig.container.starting = 10**6  # no container comes up
     model_server.demand(session)
+    _tick(rig, int(START_S // 5) + 2)  # the first request, then past the limit
+    row = _row(session)
+    assert row.state == "failed" and row.error == f"The model server did not start within {START_S / 60:.0f} minutes."
+
+    model_server.demand(session)
+    pings = rig.container.pings
+    _tick(rig, int(RETRY_S // 5) - 1)  # under a minute: no request
+    assert rig.container.pings == pings and _row(session).state == "failed"
     _tick(rig)
     row = _row(session)
-    assert row.state == "failed" and "No GPU pod could be created in EU-RO-1" in row.error
-    assert "HTTP 500" not in row.error  # RunPod's own text goes to the log only
-
-    _tick(rig, 11)  # under a minute
-    assert rig.api.attempts == 1
-    rig.api.free = True
-    _tick(rig, 2)
-    assert rig.api.attempts == 2 and _row(session).state == "starting" and _row(session).error is None
+    assert rig.container.pings == pings + 1 and (row.state, row.error) == ("starting", None)
 
 
 def test_a_failure_with_no_demand_left_goes_down(rig, session):
-    rig.api.free = False
+    rig.container.refused = True
     model_server.demand(session)
     _tick(rig)
+    assert _row(session).state == "failed"
     _idle(session)
     _tick(rig, 20)
-    assert rig.api.attempts == 1 and (_row(session).state, _row(session).error) == ("down", None)
+    assert rig.container.pings == 1 and (_row(session).state, _row(session).error) == ("down", None)
 
 
-def test_a_failed_start_step_deletes_the_pod(rig, session):
-    rig.ssh.starter = FakeProc(code=1, out=b"embedding failed to start\n")
+def test_a_refused_key_fails_at_once_with_the_reason(rig, session):
+    rig.container.refused = True
     model_server.demand(session)
-    _tick(rig, 3)
+    _tick(rig)
     row = _row(session)
-    assert row.state == "failed" and "failed to start" in row.error and "embedding" not in row.error
-    assert rig.api.deleted == ["pod1"] and not rig.ssh.tunnels
+    assert (row.state, row.error) == ("failed", "The model server refused the model API key (HTTP 401).")
 
 
-@pytest.mark.parametrize(
-    ("setup", "ticks", "error"),
-    [
-        (lambda rig: setattr(rig.api, "boot_polls", 10_000), 122, "no address after 10 minutes"),
-        (lambda rig: setattr(rig.ssh, "refused", b"Connection refused"), 39, "SSH did not answer within 3 minutes"),
-        (lambda rig: setattr(rig.ssh, "starter", FakeProc(code=None)), 363, "did not start within 30 minutes"),
-    ],
-    ids=["no-address", "no-ssh", "models-slow"],
-)
-def test_each_start_step_has_a_time_limit(rig, session, setup, ticks, error):
-    setup(rig)
+def test_models_that_answer_wrong_fail_the_start(rig, session):
+    def wrong():
+        raise AssertionError("reranker: answer 0.1 is not above other 0.2")
+
+    rig.supervisor.check = wrong
     model_server.demand(session)
-    _tick(rig, ticks - 1)
-    assert _row(session).state == "starting"
-    _tick(rig)
-    assert _row(session).state == "failed" and error in _row(session).error
-    assert rig.api.deleted == ["pod1"]
-
-
-def test_a_different_host_key_is_refused_at_once(rig, session):
-    rig.ssh.refused = b"@@@ WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED! @@@\nHost key verification failed.\n"
-    model_server.demand(session)
-    _tick(rig, 2)
+    _tick(rig, 5)
     row = _row(session)
-    assert row.state == "failed" and "host key" in row.error
-    assert rig.api.deleted == ["pod1"] and len(rig.ssh.commands) == 1  # the key never left this machine
+    assert row.state == "failed" and "0.1" not in row.error
+    assert row.error == "The models answer, but not as search needs (see the supervisor's log)."
 
 
-def test_a_closed_tunnel_is_reopened_and_a_vanished_pod_replaced(rig, session):
-    _ready(rig, session)
-    rig.ssh.tunnels[0].returncode = 255
-    _tick(rig)
-    assert len(rig.ssh.tunnels) == 2 and _row(session).state == "ready"
+def test_models_still_loading_are_checked_again_until_the_time_limit(rig, session):
+    def unavailable():
+        raise models.ModelServerUnavailable("embedding: 503")
 
-    rig.api.pods.clear()  # the watchdog, or someone in the console, removed it
-    rig.ssh.tunnels[1].returncode = 255
-    _tick(rig)
-    assert _row(session).state == "down"
-    _tick(rig)
-    assert rig.api.attempts == 2 and _row(session).state == "starting"  # still wanted
+    rig.supervisor.check = unavailable
+    model_server.demand(session)
+    _tick(rig, 8)
+    assert (_row(session).state, _row(session).phase) == ("starting", "checking")
+    _tick(rig, int(START_S // 5))
+    assert _row(session).error == "The model server started but its models do not answer."
 
 
-def test_a_pod_that_could_not_be_deleted_is_tried_again(rig, session):
-    pod_id = _ready(rig, session)
-    delete = rig.api.delete_pod
-
-    def unreachable(_):
-        raise RunPodError(f"DELETE /pods/{pod_id}: ConnectError")
-
-    rig.api.delete_pod = unreachable
-    _idle(session)
-    _tick(rig)
-    assert _row(session).state == "down" and rig.supervisor.leftover == {pod_id}
-
-    rig.api.delete_pod = delete
-    _tick(rig)
-    assert rig.api.deleted == [pod_id] and not rig.supervisor.leftover
-
-
-def test_sigterm_deletes_the_pod_and_a_second_supervisor_will_not_run(rig, session, monkeypatch):
+def test_sigterm_releases_the_server_and_a_second_supervisor_will_not_run(rig, session, monkeypatch):
     handlers = {}
     monkeypatch.setattr(signal, "signal", lambda sig, handler: handlers.setdefault(sig, handler))
     refused = []
@@ -332,7 +214,7 @@ def test_sigterm_deletes_the_pod_and_a_second_supervisor_will_not_run(rig, sessi
         rig.clock.now += 5
         if rig.supervisor.state == "ready":
             with pytest.raises(SystemExit) as second:
-                model_supervisor.run(Supervisor(api=rig.api, ssh=rig.ssh, clock=rig.clock))
+                model_supervisor.run(Supervisor(ping=rig.container, clock=rig.clock))
             refused.append(str(second.value))
             handlers[signal.SIGTERM](signal.SIGTERM, None)
 
@@ -342,43 +224,40 @@ def test_sigterm_deletes_the_pod_and_a_second_supervisor_will_not_run(rig, sessi
     model_supervisor.run(rig.supervisor)
 
     assert refused == ["another models-supervisor is running on this database"]
-    assert rig.api.deleted == ["pod1"] and _row(session).state == "down"
+    assert _row(session).state == "down"
 
 
-def test_the_supervisor_refuses_to_run_without_its_settings(session):
+def test_the_supervisor_refuses_to_run_without_its_settings(session, monkeypatch):
+    for name in ("model_api_key", "embedding_url", "reranker_url"):
+        monkeypatch.setattr(settings, name, "")
     with pytest.raises(SystemExit) as e:
         model_supervisor.run()
-    assert "DOCINTEL_RUNPOD_API_KEY" in str(e.value) and "DOCINTEL_RUNPOD_IMAGE" in str(e.value)
+    assert "DOCINTEL_MODEL_API_KEY" in str(e.value) and "DOCINTEL_EMBEDDING_URL" in str(e.value)
 
 
-@pytest.mark.parametrize(("vlm_url", "forwards"), [
-    ("http://127.0.0.1:8003", ["127.0.0.1:8001:127.0.0.1:18001", "127.0.0.1:8002:127.0.0.1:18002",
-                               "127.0.0.1:8003:127.0.0.1:18003"]),
-    ("", ["127.0.0.1:8001:127.0.0.1:18001", "127.0.0.1:8002:127.0.0.1:18002"]),
+@pytest.mark.parametrize(("reply", "expected"), [
+    (httpx.Response(200, text="ok"), True),
+    (httpx.Response(503), False),  # Modal is starting a container
+    (httpx.ConnectError("refused"), False),
 ])
-def test_the_tunnel_forwards_each_configured_model(monkeypatch, vlm_url, forwards):
-    monkeypatch.setattr(settings, "embedding_url", "http://127.0.0.1:8001")
-    monkeypatch.setattr(settings, "reranker_url", "http://127.0.0.1:8002")
-    monkeypatch.setattr(settings, "vlm_url", vlm_url)
-    started = []
-    monkeypatch.setattr(model_supervisor.subprocess, "Popen", lambda args, **kwargs: started.append(args))
+def test_a_keep_alive_request_asks_health_with_the_proxy_token(monkeypatch, reply, expected):
+    monkeypatch.setattr(settings, "embedding_url", "https://models.example/")
+    monkeypatch.setattr(settings, "model_api_key", "wk-id.ws-secret")
+    sent = []
 
-    model_supervisor.Ssh("pod.example", 22).tunnel()
+    def get(url, timeout, headers):
+        sent.append((url, headers))
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
 
-    (args,) = started
-    assert [args[i + 1] for i, a in enumerate(args) if a == "-L"] == forwards
+    monkeypatch.setattr(model_supervisor.httpx, "get", get)
+    assert model_supervisor.ping() is expected
+    assert sent == [("https://models.example/health", {"Authorization": "Bearer wk-id.ws-secret"})]
 
 
-def test_in_its_own_container_the_tunnel_listens_on_the_compose_network(monkeypatch):
-    monkeypatch.setattr(settings, "tunnel_bind", "0.0.0.0")
-    for name, port in (("embedding_url", 8001), ("reranker_url", 8002), ("vlm_url", 8003)):
-        monkeypatch.setattr(settings, name, f"http://models:{port}")
-    started = []
-    monkeypatch.setattr(model_supervisor.subprocess, "Popen", lambda args, **kwargs: started.append(args))
-
-    model_supervisor.Ssh("pod.example", 22).tunnel()
-
-    (args,) = started
-    assert [args[i + 1] for i, a in enumerate(args) if a == "-L"] == [
-        "0.0.0.0:8001:127.0.0.1:18001", "0.0.0.0:8002:127.0.0.1:18002", "0.0.0.0:8003:127.0.0.1:18003",
-    ]
+def test_a_refused_proxy_token_is_not_retried_as_a_start(monkeypatch):
+    monkeypatch.setattr(settings, "embedding_url", "https://models.example")
+    monkeypatch.setattr(model_supervisor.httpx, "get", lambda url, timeout, headers: httpx.Response(401))
+    with pytest.raises(StartFailed, match="HTTP 401"):
+        model_supervisor.ping()

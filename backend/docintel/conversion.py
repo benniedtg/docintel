@@ -4,7 +4,7 @@ Stopping that process is proof the attempt stopped writing, so the worker kills 
 (for example because its document is being deleted) instead of waiting for the conversion to finish.
 
 With a GPU parse service configured (settings.parse_service), that process sends each document there first
-(parse/remote.py) and writes what comes back; when the service can't take it, it parses the document itself, in
+(gpu/remote.py) and writes what comes back; when the service can't take it, it parses the document itself, in
 the same attempt. A document whose identical file has a published result (worker.py) gets a copy of that result
 instead, written like any other attempt's.
 """
@@ -26,7 +26,8 @@ from docintel import jobs
 from docintel.config import settings
 from docintel.db import RESULT_FILES, SessionLocal, new_id
 from docintel.errors import ErrorCode, ProcessingError
-from docintel.parse import ingest, remote, version
+from docintel.gpu import remote
+from docintel.parse import ingest, version
 from docintel.parse.budget import Deadline
 from docintel.parse.pipeline import parse_document
 from docintel.procs import hold_writer_lock, process_started_at

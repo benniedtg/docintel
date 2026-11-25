@@ -21,8 +21,8 @@ Contabo **Cloud VPS 6**: 6 vCPU (AMD EPYC, shared), 12 GB RAM, 100 GB NVMe (SPEC
 worker plus the rest of the stack. When ordering:
 
 - **Storage:** the NVMe option, not the larger SSD one.
-- **Region:** near your users and the model server (RunPod EU-RO-1). Regions outside the EU can cost more; the
-  checkout shows the total.
+- **Region:** near your users and the GPUs (Modal's `ap` region serves Australia). Regions outside the EU can
+  cost more; the checkout shows the total.
 - **Image:** Ubuntu 24.04.
 - **Login:** add your SSH public key (`cat ~/.ssh/id_ed25519.pub`) if the order form offers it. Otherwise Contabo
   emails a root password: run `ssh-copy-id root@<the VPS IP>` from this Mac once, typing that password yourself,
@@ -89,36 +89,23 @@ Then open http://localhost:3000.
 
 ## 8. Retrieval and answers
 
-Indexing, search and ask need the model server, which the `models` service starts on RunPod when there is demand
-and deletes after 5 idle minutes (`docs/model-server.md` §5; the volume and the pinned host key are prepared there
-once). On this host it needs, besides `.env`'s model settings:
+Indexing, search and ask need the model server, `docintel-models` on Modal (`docs/model-server.md`). The `models`
+service keeps it running while there is demand: a request every 30 s, none after 5 idle minutes, and Modal stops
+the container about a minute later (§3 there). In `.env`:
 
-1. **Its own pod SSH key.** On the host:
-
-   ```bash
-   mkdir -p ~/docintel/secrets && ssh-keygen -t ed25519 -N '' -C docintel-vps -f ~/docintel/secrets/runpod_ed25519
-   ```
-
-   Add the `.pub` line to the RunPod account (Settings → SSH Public Keys): new pods accept it from then on.
-2. **The pinned host key line**, from this Mac's `~/.config/docintel/pod_known_hosts`, in
-   `~/docintel/secrets/pod_known_hosts`.
-3. **Ownership:** the image's user is uid 10001, and ssh refuses a key others can read:
-
-   ```bash
-   chown 10001:10001 ~/docintel/secrets/* && chmod 600 ~/docintel/secrets/*
-   ```
-4. **`.env`:** `DOCINTEL_MODEL_API_KEY` (the same as this Mac's), a RunPod key made for this host,
-   `DOCINTEL_RUNPOD_NETWORK_VOLUME_ID`, `DOCINTEL_RUNPOD_IMAGE`, and `DOCINTEL_RUNPOD_POD_NAME=docintel-models-vps`.
-   Each machine on the account needs its own pod name: a supervisor deletes every pod of its name when it starts.
+- `DOCINTEL_EMBEDDING_URL`, `DOCINTEL_RERANKER_URL` and `DOCINTEL_VLM_URL`: all three the server's URL
+  (`docs/model-server.md` §1).
+- `DOCINTEL_MODEL_API_KEY`: a Modal proxy token made for this host alone (`docintel-models-vps`), as
+  `<Modal-Key>.<Modal-Secret>`, so it can be revoked on its own (`docs/model-server.md` §2).
 
 Then `docker compose up -d`, and `docker compose logs models` shows the supervisor waiting in `down`. Documents
 parsed before retrieval came get their index with `docker compose run --rm api docintel reindex` (those with
-retrieval on); the first job starts the pod. Only the `models` service holds the RunPod key; the model ports are on
-the compose network only, never published. `docker compose stop models` deletes a running pod.
+retrieval on); the first job starts the server. The `models` service holds no Modal token and no storage: the proxy
+token is the only key, as for the API and worker.
 
 ## 9. Parsing on a GPU
 
-The worker sends each document to the GPU parse service on Modal (`backend/modal_app.py`, docs/parse-plan.md) and
+The worker sends each document to the GPU parse service on Modal (`backend/docintel/gpu/parse_app.py`, docs/parse-plan.md) and
 parses it on this host only when no GPU comes within `DOCINTEL_REMOTE_WAIT_S` or the call fails. In `.env`:
 
 - `DOCINTEL_PARSE_SERVICE=docintel-parse`, the deployed app's name.
@@ -138,7 +125,8 @@ docker compose build && docker compose up -d                        # on the hos
 `push_host.sh` copies the working tree, uncommitted files included. To ship exactly a commit instead:
 `git archive HEAD | ssh docintel-vps 'tar -x --no-same-owner -C docintel'`.
 
-Deploy the parse service from the same commit (`cd backend && modal deploy modal_app.py`, from this Mac). Its
+Deploy the parse service from the same commit (`cd backend && .venv/bin/modal deploy -m docintel.gpu.parse_app`, from this
+Mac), and the model server too when `backend/docintel/gpu/models_app.py` changed (`-m docintel.gpu.models_app`). The
 parse version must equal the worker's (`docker compose exec worker python -c "from docintel.parse import version;
 print(version.parse_version())"`): results the service makes carry its version, and an identical file's result is
 reused only when it matches the worker's (docs/worker.md).

@@ -8,7 +8,8 @@ import time
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from docintel import jobs, models
+from docintel import jobs
+from docintel.gpu import models
 from docintel.config import settings
 from docintel.db import ChunkRow, ChunkSet, Document, Job, ParseResult, SessionLocal, new_id
 from docintel.errors import ErrorCode

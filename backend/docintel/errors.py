@@ -14,7 +14,7 @@ class ErrorCode(StrEnum):
     INCOMPLETE = "incomplete"  # a page did not finish and the engine gave no page-specific cause
     WORKER_LOST = "worker_lost"
     MODEL_SERVER_UNAVAILABLE = "model_server_unavailable"
-    MODEL_SERVER_STARTING = "model_server_starting"  # managed: the pod is being created; retry after eta_s
+    MODEL_SERVER_STARTING = "model_server_starting"  # managed: the model server is starting; retry after eta_s
     ANSWER_FAILED = "answer_failed"  # ask: the model's reply was cut off, refused or invalid
     INTERNAL = "internal"
 

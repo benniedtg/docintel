@@ -1,4 +1,4 @@
-"""The GPU parse service (backend/modal_app.py), called from the converter process (conversion.py).
+"""The GPU parse service (parse_app.py), called from the converter process (conversion.py).
 
 The document goes into an ephemeral Modal Volume and the archive comes back through it; both are deleted when the call
 ends. The archive holds how to make normalized.pdf from the document rather than the file itself (for a scan, mostly the
@@ -27,13 +27,14 @@ import modal
 
 from docintel.config import settings
 from docintel.errors import ErrorCode
+from docintel.gpu.contract import ORIGINAL, PARSE_CLASS, RESULT
+from docintel.gpu.contract import RESULT_JSON as _RESULT_JSON
 from docintel.parse import ingest
 from docintel.schema import ParseResponse
 
 log = logging.getLogger(__name__)
 
-ORIGINAL, RESULT = "original", "result.tar"  # in the call's volume, as modal_app.py names them
-RESULT_JSON = "./result.json"  # the response, in the archive (service.py)
+RESULT_JSON = f"./{_RESULT_JSON}"  # the response, as a member of the archive
 POLL_S = 1.0
 
 
@@ -70,7 +71,7 @@ def call(
     stop_here = threading.current_thread() is threading.main_thread()
     previous = signal.signal(signal.SIGTERM, _stop) if stop_here else None
     try:
-        parser_cls = modal.Cls.from_name(settings.parse_service, "Parser")
+        parser_cls = modal.Cls.from_name(settings.parse_service, PARSE_CLASS)
         parser = (parser_cls.with_options(gpu=gpu) if gpu else parser_cls)()
         started = time.monotonic()
         with modal.Volume.ephemeral(version=2) as volume, modal.Queue.ephemeral() as queue:
@@ -84,7 +85,7 @@ def call(
                 reply = _wait(fc, queue, on_progress, uploaded)
             except BaseException:
                 # The container goes too: a canceled input stops wherever it was, which can be mid-message to its
-                # parser (modal_app.py), and the next document must get a container in a known state.
+                # parser (parse_app.py), and the next document must get a container in a known state.
                 fc.cancel(terminate_containers=True)
                 raise
             replied = time.monotonic()
@@ -101,7 +102,7 @@ def call(
             signal.signal(signal.SIGTERM, previous)
     c = reply.get("container", {})
     # The container started after this call: from nothing, or restored from a memory snapshot saved on an earlier
-    # start (modal_app.py), its process and models from before the call.
+    # start (parse_app.py), its process and models from before the call.
     cold = c.get("restored", 0) > spawned_at
     restored = cold and c["ready"] < spawned_at
     reply["client"] = {

@@ -6,7 +6,7 @@ Phase 3 is next.
 
 The VPS (`docs/deploy.md`: Contabo Cloud VPS 6, 6 vCPU, 12 GB) runs the M1 stack: Postgres, API, worker, janitor and
 Studio in Docker Compose, measured on 2026-11-11. This plan puts M2a and M2c on it: indexing, hybrid search, the
-ask route and Studio's Explore tab, with the model server on demand (managed mode, `docs/model-server.md` §5).
+ask route and Studio's Explore tab, with the model server on demand (managed mode, `docs/model-server.md` §3).
 Each phase is self-contained: a fresh session can run it from this file alone.
 
 ## What the host lacks today

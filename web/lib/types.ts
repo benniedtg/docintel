@@ -112,7 +112,7 @@ export interface RetrievalConfig {
 /** The model server behind indexing and search. "unmanaged": run by hand, so its state is not known here. */
 export interface ModelServer {
   state: "unmanaged" | "down" | "starting" | "ready" | "stopping" | "failed";
-  phase: "creating_pod" | "booting" | "starting_models" | "checking" | null;
+  phase: "starting_container" | "checking" | null;
   eta_s: number; // estimated seconds until ready
   error: string | null;
 }

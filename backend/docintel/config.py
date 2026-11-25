@@ -62,9 +62,13 @@ class Settings(BaseSettings):
     vlm_revision: str = "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a"
     vlm_timeout_s: float = 30.0
 
-    # Managed model server (docs/model-server.md): with runpod_api_key set, `docintel models-supervisor` creates a
-    # RunPod pod on the model volume when retrieval needs one, and deletes it after pod_idle_s without demand.
-    # Without it, the model server is run by hand. List settings take JSON in the environment.
+    # Managed model server (docs/model-server.md): with models_managed set, `docintel models-supervisor` keeps the
+    # model server's container on Modal while retrieval needs it and releases it after pod_idle_s without demand; the
+    # API and worker wait for it. Without it, the model server is run by hand.
+    models_managed: bool = False
+    pod_idle_s: float = 300
+
+    # RunPod's pods (runpod.py), no longer used by the supervisor. List settings take JSON in the environment.
     runpod_api_key: str = ""
     runpod_network_volume_id: str = ""
     runpod_data_center: str = "EU-RO-1"  # the volume's: a pod can only mount a volume in its own data center
@@ -77,23 +81,13 @@ class Settings(BaseSettings):
     # filtering on it found no host. model_server.sh start refuses a driver older than CUDA 13 instead.
     runpod_cuda_versions: list[str] = []
     runpod_image: str = ""  # the RunPod PyTorch template's image: it runs sshd with the account's keys
-    pod_ssh_key: Path = Path.home() / ".ssh" / "runpod_ed25519"
-    pod_known_hosts: Path = Path.home() / ".config" / "docintel" / "pod_known_hosts"
-    pod_idle_s: float = 300
-    pod_heartbeat_s: float = 60
     # The managed pod's name: a supervisor finds, deletes and counts only pods of its own name, so give each machine
     # that runs one on the same RunPod account its own (the VPS: docintel-models-vps).
     runpod_pod_name: str = "docintel-models"
-    # Where the supervisor's tunnel listens: 127.0.0.1 when the API and worker run on the same machine; 0.0.0.0 when
-    # the supervisor has a container of its own and they reach it over the compose network (never published).
-    tunnel_bind: str = "127.0.0.1"
-    # Managed mode without the RunPod key: the API and worker only need to know that a supervisor starts the server,
-    # so on the VPS only the supervisor's container holds the key that can create pods.
-    models_managed: bool = False
 
     # Inference: "auto" picks MPS/CUDA when present; production VPS workers run "cpu".
     device: str = "auto"
-    # The GPU parse service (backend/modal_app.py): its Modal app's name; empty parses here only. The worker then
+    # The GPU parse service (docintel/gpu/parse_app.py): its Modal app's name; empty parses here only. The worker then
     # needs a Modal token in its environment (MODAL_TOKEN_ID, MODAL_TOKEN_SECRET).
     parse_service: str = ""
     # How long a document waits for the service to take it (a GPU, a container) before it is parsed here instead.

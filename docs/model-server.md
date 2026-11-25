@@ -1,7 +1,9 @@
 # Model server (M2a search, M2c answers)
 
 docintel embeds chunks, reranks search candidates and answers questions on its own model server: three
-open-weight models served by vLLM on one rented GPU. No hosted model API sees document text.
+open-weight models served by vLLM on one rented GPU, on Modal since SPEC rev 3.8 (2026-11-25). It ran on a RunPod pod
+before; that setup and its measurements are kept at the end ("RunPod, until 2026-11-25"). No hosted model API sees
+document text.
 
 | | Pinned |
 |---|---|
@@ -10,10 +12,193 @@ open-weight models served by vLLM on one rented GPU. No hosted model API sees do
 | Reranker | `Qwen/Qwen3-Reranker-0.6B` @ `e61197ed45024b0ed8a2d74b80b4d909f1255473`, with vLLM's `qwen3_reranker.jinja` score template |
 | VLM | `Qwen/Qwen3.5-4B` @ `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a` (Apache-2.0, reads images), thinking off, one image per prompt, 8,192-token context, 16 sequences at once |
 
-`scripts/model_server.sh` holds these pins; `DOCINTEL_EMBEDDING_REVISION` defaults to the same embedding commit and
-is recorded on every chunk set, and `DOCINTEL_VLM_REVISION` to the same VLM commit. Change them together.
+`backend/docintel/gpu/models_app.py` holds these pins; `DOCINTEL_EMBEDDING_REVISION` defaults to the same embedding
+commit and is recorded on every chunk set, and `DOCINTEL_VLM_REVISION` to the same VLM commit. Change them together.
 
 ## How text travels
+
+- One Modal container (app `docintel-models`, `backend/docintel/gpu/models_app.py`) runs the three vLLM processes
+  on `127.0.0.1:18001` (embedding), `:18002` (reranker) and `:18003` (VLM), with the same flags and memory shares
+  as on the pod: 0.2, 0.2 and 0.5 of an A10's 24 GB (an L40S when no A10 is free). nginx on port 8000 sends
+  `/v1/embeddings`, `/v1/rerank` and `/v1/chat/completions` to them and answers `/health` itself; any other path is a
+  404. So the three URL settings all name the server's one URL.
+- docintel reaches it over HTTPS through Modal's proxy in Sydney (`ap-southeast-2`); the GPU runs in Asia-Pacific
+  (`ap`), the nearest compute to a host in Australia. TLS ends at Modal's proxy.
+- Every request needs a Modal proxy token, sent as `Authorization: Bearer <Modal-Key>.<Modal-Secret>`
+  (`DOCINTEL_MODEL_API_KEY`); without one the proxy answers 401. Each machine has a token of its own, so either can
+  be revoked alone (Modal → Settings → Proxy Auth Tokens).
+- vLLM 0.32 logs no requests (`enable_log_requests` is off), nginx's access log is off, usage stats and Hugging Face
+  telemetry are off, and the models load offline from the image. Modal doesn't store a server's request and response
+  bodies; container logs are kept a day (§4, retention).
+
+## 1. Deploy (from this Mac)
+
+```bash
+cd backend && .venv/bin/modal deploy -m docintel.gpu.models_app
+```
+
+The image holds vLLM and the three models at their pins. After a deploy, the first start saves a GPU memory snapshot
+(5–12 minutes); later starts restore it in 20–30 s (§4). The URL:
+
+```bash
+.venv/bin/python -c 'import modal; print(modal.Server.from_name("docintel-models", "Models").get_url())'
+```
+
+## 2. Connect docintel
+
+Make a proxy token for the machine once, into a file only you can read (it is never printed):
+
+```bash
+(umask 077; .venv/bin/modal workspace proxy-tokens create --name docintel-models-mac --json > ~/.config/docintel/modal-proxy-mac.json)
+```
+
+Then put the settings in `~/.config/docintel/models.env` (`chmod 600`): the three URLs are the URL from step 1, and
+the key is the file's `Authorization` value without `Bearer `:
+
+```bash
+python3 -c 'import json, sys; print("DOCINTEL_MODEL_API_KEY=" + json.load(open(sys.argv[1]))["Authorization"].removeprefix("Bearer "))' ~/.config/docintel/modal-proxy-mac.json >> ~/.config/docintel/models.env
+```
+
+```bash
+DOCINTEL_EMBEDDING_URL=<url>
+DOCINTEL_RERANKER_URL=<url>
+DOCINTEL_VLM_URL=<url>
+DOCINTEL_MODELS_MANAGED=true
+```
+
+Run the API and worker with them (`set -a; . ~/.config/docintel/models.env; set +a`), and check:
+
+```bash
+uv run docintel models-check
+```
+
+It prints three lines: the embedding model ranks the answer above another passage, the reranker scores it above
+another, and the VLM reads a word off an image. A request starts the container when none runs, and Modal answers 503
+until it is ready, so a first `models-check` may report the server unavailable: run it again a minute later. Search
+indexes nothing by itself: documents parsed before need `uv run docintel reindex`.
+
+## 3. Managed mode: the server on demand
+
+With `DOCINTEL_MODELS_MANAGED=true`, the supervisor keeps the server while retrieval needs it, and the API and worker
+wait for it. Run it beside them, with the same settings:
+
+```bash
+uv run docintel models-supervisor
+```
+
+### What happens
+
+- **Start.** The supervisor starts the server when there is demand:
+  - an index job queued or running;
+  - a parse queued or running for a document with retrieval on;
+  - a search, an ask, or retrieval turned on in Studio, within the last 5 minutes (`DOCINTEL_POD_IDLE_S`, 300).
+
+  It sends `GET /health` every 5 s (phase `starting_container`); the first request makes Modal start a container.
+  When the container answers, it runs the `models-check` tests (phase `checking`), and the state is `ready`. A start
+  has 20 minutes.
+- **While it starts.** Studio shows "Starting the search server (about N min)", and searches run again on their
+  own. Index jobs stay queued without using up their attempts. `GET /v1/model-server` shows the state, the phase
+  and the estimate, which is the last start's duration (12 minutes before any).
+- **While wanted.** A `/health` request every 30 s keeps the container; Modal stops it a minute after the last
+  request (`scaledown_window`). If one fails, the container is gone: the state goes back to `starting`, and that
+  request has already asked Modal for a new one.
+- **Idle.** After 5 minutes without demand, counted from the last demand or from ready, the supervisor stops
+  sending, and the state is `down`. Modal stops the container about a minute later.
+- **Exit, or the supervisor dies.** Ctrl+C, SIGTERM, `kill -9`, the laptop sleeping or the network dropping all
+  end the requests the same way, so the container stops about a minute later. Nothing needs deleting and there is
+  no watchdog. The supervisor holds no Modal token: only the proxy token, like the API and worker.
+- **Failures.** A start that runs out of time, models that answer wrongly, or a refused token (401) make the state
+  `failed` with the reason, shown in Studio and in search's `503`; the start is tried again every minute while the
+  demand lasts.
+
+The supervisor logs states, phases and timings, never document text.
+
+### Measured
+
+On 2026-11-25, on the Mac (Australia), supervisor, API and worker in managed mode on a scratch database, with
+`handbook.pdf` (6 pages, synthetic) uploaded with retrieval on and `DOCINTEL_POD_IDLE_S=120` to shorten the check:
+
+| | Measured |
+|---|---|
+| Upload to `starting_container` | 5 s (the supervisor's next tick) |
+| Start | Ready 436 s after the upload: this host had no snapshot yet, so the container loaded the models (327 s) and saved one. A restored start was ready 46 s after a `POST /v1/model-server/warm` |
+| Indexed and searchable | 457 s after the upload |
+| Search | 0.58–0.65 s (5 searches) |
+| Ask | HTTP 200 in 0.75 s; `not_found`, as it should be: the question was about another fixture |
+| Idle | Released 126 s after the last demand; container gone 162 s after it |
+| `kill -9` on the supervisor | Container gone 70 s later |
+| Afterwards | No container; the scratch database dropped |
+
+## 4. Modal measurements (rev 3.8)
+
+The move to Modal (`docs/modal-models-plan.md`): the Phase 2 spike, Phase 3's GPU snapshots, and the hosts on
+Modal. The spike apps were `docintel-models-spike*`, and the Mac's proxy token is in
+`~/.config/docintel/modal-proxy-mac.json` (mode 600).
+
+### Spike, 2026-11-25
+
+Unpinned app (routing `us-east`, compute anywhere), synthetic text and generated fixtures only:
+
+| | Measured |
+|---|---|
+| No proxy token | HTTP 401 from Modal's proxy |
+| While no container is ready | HTTP 503, with or without `target_concurrency`. A request starts a container: run 1's started 15 s after the first request, minutes before `min_containers` was set. `Server._experimental_list_containers()` lists a container only once it serves, so it can't tell "starting" from "down" |
+| Cold start, run 1 | Models ready 367 s after the container started: embedding 93 s, reranker 86 s, VLM 188 s (engine setup 129 s, compilation 24 s). Ready to the client 382 s after the first request |
+| Cold start, run 2 (another host, A10G) | 527 s: embedding 208 s, reranker 125 s, VLM 193 s. Compilation 57–64 s per model: vLLM's compile cache on the volume did not hit (it holds 6 cache keys after 2 starts), so caching on a volume doesn't carry across hosts |
+| GPU memory (A10G) | 18,902 of 23,028 MiB with the three models |
+| `models-check` | Three lines: cosine 0.523 > 0.314, reranker 0.993 > 0.000, VLM read the word (92 prompt tokens) |
+| Search quality, handbook (`eval_search.py`) | Identical to RunPod in every mode: keyword 0.855/0.580, vector 0.873/0.767, fused 0.909/0.720, full 0.945/0.900 (recall@10/MRR, 55 questions) |
+| Search latency from the Mac (Australia), 200-page index | p50 0.651 s, p95 0.808 s, of which models 0.599/0.766 s (RunPod through the tunnel: 1.613/2.062 s) |
+| Answers, handbook (`eval_ask.py`) | 49 of 55 right (0.891; RunPod's last run 50, 0.909), grounded 1.000 (0.962), abstains 1.000, wrong `not_found` 0.073 (0.055). Generation p50/p95 2.36/3.38 s, 35 reply tokens/s. The difference is one question, within GPU-type variance |
+| Round trip from the Mac to the container's nginx | 0.28–0.34 s on a kept connection, 0.80–0.88 s on a new one |
+| From the VPS (Australia), synthetic embed + rerank of 30 passages | Kept connection p50/p95 0.80/1.00 s; new connection 1.64/1.83 s. `/health`: 0.37 s kept, 0.78 s new. RunPod gave search p95 2.16 s on the host |
+| Compute in Australia (`compute_region="au"`) | Never scheduled: Modal logged that it was waiting for A10G or L40S capacity, "Relaxing requirements (region=au) may lead to faster scheduling" |
+
+Regional apps, each started by requests alone (no `min_containers`), measured from the VPS with the same synthetic
+embed + rerank of 30 passages, then left with no requests:
+
+| Routing / compute | Ready after the first request | VPS embed + rerank, kept p50 / p95 | New connection p50 / p95 | VPS `/health` kept / new | Stopped by itself |
+|---|---|---|---|---|---|
+| `us-east` / anywhere (above) | 382 s, 527 s | 0.80 / 1.00 s | 1.64 / 1.83 s | 0.37 / 0.78 s | yes (run 1 stopped by hand) |
+| `us-west` / `us-west` (×1.75) | 271 s | 0.56 / 0.65 s | 1.30 / 1.38 s | 0.24 / 0.74 s | 67 s after the last request |
+| `ap-southeast-2` (Sydney) / `ap` (×1.15) | 338 s | 0.38 / 0.64 s | 0.48 / 0.56 s | 0.15 / 0.28 s | 73 s after the last request |
+
+- **Keep-alive works as a dead man's switch:** a container starts on a request and stops about 60–75 s after the
+  last one, with nothing else to clean up.
+- **Retention (Modal's security page, 2026-11-25):**
+  - Servers' request and response bodies are not stored; they are proxied to the container and never written to
+    disk.
+  - Container logs are kept 1 day on the Starter plan (30 on Team), so nothing may log payloads.
+  - Function inputs and outputs, which the parse service uses, are kept up to 7 days.
+  - HIPAA (a BAA) is Enterprise-only.
+
+### GPU snapshots (Phase 3), 2026-11-25
+
+`docintel-models` (Sydney ingress, `ap` compute, A10): the first start on a host loads the three models, answers one
+request of each kind (embedding, rerank, schema-constrained VLM reply, VLM reply to an image, the VLM's with
+logprobs as `models.py` asks), puts the three vLLM processes to sleep (`--enable-sleep-mode`, level 1: weights to CPU
+memory, caches dropped) and saves a GPU memory snapshot. Later starts restore it and wake the processes. Each round
+below started a container with requests alone and stopped it by hand; synthetic text and generated fixtures only.
+
+| | Measured |
+|---|---|
+| Restored start, ready after the first request | 19.2–28.7 s (5 restores; waking the three processes took 1–2 s) |
+| Start that saves a snapshot | 290–723 s after the first request: loading 228–667 s (host to host), then about a minute to save. It happens on the first start after a deploy and on a host that has no snapshot yet (1 of 5 starts on the first deploy) |
+| VLM's first request after a restore (`models-check`) | 0.43–0.47 s. 0.96–1.01 s before the warm-up asked for logprobs: each restore compiled a Triton kernel (`_topk_log_softmax_kernel`) on the first real request |
+| `models-check` | Three lines on every start, the same numbers: cosine 0.522 > 0.316, reranker 0.993 > 0.000, VLM read the word |
+| Search quality, handbook (`eval_search.py --pages 0`), 2 runs per container | Full 0.945/0.900 and keyword 0.855/0.580 on every run. Vector MRR 0.758 or 0.757, fused 0.718 or 0.717, alternating run to run within one container. A baseline app with no snapshot and no sleep mode in the same region (`docintel-models-nosnap`, stopped since) gave the same two values, so the snapshot changes nothing. The spike's 0.767/0.720 (unpinned `us-east`) is host-to-host variance |
+| Errors | One `EngineDeadError` per stop: vLLM's shutdown after Modal's stop kills its engine processes. Nothing during serving |
+
+**Kept:** restored starts are 8–35× faster than loading (19–29 s against 228–667 s), `models-check` passes, and
+the eval numbers match the no-snapshot baseline.
+
+## RunPod, until 2026-11-25
+
+Before rev 3.8 the model server ran on a RunPod pod: the same three processes, started by `scripts/model_server.sh`
+from a network volume in EU-RO-1, reached over an SSH tunnel, and created and deleted on demand by the supervisor.
+The steps and measurements below are kept as history.
+
+### How text travelled
 
 - The three vLLM processes listen on `127.0.0.1` inside the pod, on ports 18001 (embedding), 18002 (reranker)
   and 18003 (VLM). RunPod templates run an nginx
@@ -26,7 +211,7 @@ is recorded on every chunk set, and `DOCINTEL_VLM_REVISION` to the same VLM comm
   and Hugging Face telemetry are off, and the models load offline. The volume holds the Python environment, the
   model weights and the server logs, no document text.
 
-## 1. Create the pod (RunPod web console)
+### 1. Create the pod (RunPod web console)
 
 Once, in **Settings → SSH Public Keys**: paste the public key (`runpod_ed25519.pub`).
 
@@ -45,7 +230,7 @@ Then **Pods → Deploy**:
 
 When it is running, **Connect → SSH over exposed TCP** shows the address: `root@<IP> -p <PORT>`.
 
-## 2. Install and start the servers
+### 2. Install and start the servers
 
 On your machine, make an API key once and keep it (you need it for every start):
 
@@ -88,7 +273,7 @@ Two VLM settings keep it inside half of a 24 GB GPU and off a compiler:
 - `VLLM_USE_FLASHINFER_SAMPLER=0`. FlashInfer's sampler compiles its kernel at warmup, and the pod has no `ninja`
   or `nvcc` on `PATH`; vLLM's own sampler needs neither.
 
-## 3. Tunnel and connect docintel
+### 3. Tunnel and connect docintel
 
 On your machine, keep this running while you use search:
 
@@ -128,19 +313,19 @@ It indexes the handbook fixture into the `docintel_eval` database, prints recall
 then search p50/p95 over a 200-page index. Through the tunnel, the model calls include the round trip to the pod;
 `uv run python tools/bench.py --index` adds chunking and embedding seconds per page to the parse benchmark.
 
-## 4. Stop when idle
+### 4. Stop when idle
 
 The pod costs about $0.27 per hour while running, billed per second. In managed mode (section 5) this happens on
 its own. Otherwise, stop it from the console when you are done;
 the volume (environment and models) is kept and billed at the storage rate. After a restart the IP and port may
 change: run `start` again (no setup), then reopen the tunnel with the new address.
 
-## 5. Managed mode: the pod on demand
+### 5. Managed mode: the pod on demand
 
 With a RunPod API key, docintel creates the pod when indexing or search needs it and deletes it when idle. Only
 the network volume bills between uses. Steps 1 to 4 are then needed once, to prepare the volume.
 
-### Once
+#### Once
 
 1. **A network volume.** The pod from step 1 must use a network volume (Storage → Network Volumes), mounted at
    `/workspace`, in one data center: every managed pod is created there, with that volume. Run `setup` (step 2)
@@ -174,7 +359,7 @@ the network volume bills between uses. Steps 1 to 4 are then needed once, to pre
    the VPS uses `docintel-models-vps`); the supervisor deletes any left under its name when it starts, and never
    touches other pods. Each machine that runs a supervisor on the same account needs its own name.
 
-### Each session
+#### Each session
 
 Run the supervisor beside the API and worker, all three with the same settings:
 
@@ -189,7 +374,7 @@ uv run docintel models-supervisor
 The RunPod key also switches the API and worker to managed mode: index jobs wait for the server, and search
 reports that it is starting.
 
-### What happens
+#### What happens
 
 - **Start.** The supervisor starts the pod when there is demand:
   - an index job queued or running;
@@ -215,7 +400,7 @@ reports that it is starting.
 
 The supervisor logs states, phases and timings, never document text. RunPod's API sees pod settings only.
 
-### Measured
+#### Measured
 
 On 2026-11-06, in EU-RO-1, from a machine in Australia:
 
@@ -282,6 +467,8 @@ The same day, the environment kept as `venv.tar` (two pods, RTX PRO 4000 Blackwe
 | Kernel caches on the volume (`cuda-cache`, `triton-cache`) | The first pod filled them (CUDA's 110 MB, Triton's 183 MB) and still took 94 s and 144 s to capture graphs. The next new pod on the same GPU type captured them in 3–4 s per model and was ready 309 s after it was created: SSH at 41 s, environment unpacked in 36 s, embedding about 68 s, reranker about 44 s, VLM about 103 s, check 9 s |
 | Bytecode in `venv.tar` (`compileall` in `setup`) | The tar grows from 8.4 to 8.9 GB. The next new pod was ready in 252 s: embedding about 47 s (68 s without), reranker about 43 s, VLM about 97 s (103 s), unpacking 40 s (36 s). About 20 s of the 57 s gained is the bytecode; most of the rest is SSH answering at 12 s instead of 41 s |
 | Volume quota | The 30 GB volume holds one `venv.tar`, not two (`df` shows the storage cluster, not the quota). Writing a second one failed with "Disk quota exceeded", and the full volume then failed every start: the supervisor could not write `model_server.sh` ("The pod's volume is not as expected"). `setup` now deletes the old tar before writing the new one, and stops if writing fails |
+| Two pods on one volume (VPS plan V3, 2026-11-19) | Yes. With the VPS's pod running (`docintel-models-vps`), a second pod created from the Mac (`docintel-models-v3test`, same volume, EU-RO-1) answered SSH 18 s after creation with `/workspace/docintel-models` mounted; deleted at once. Both pods start their own servers, so local evals and the host can run at the same time, each on its own pod and bill |
+| Managed start on the VPS (2026-11-19) | Ready 482 s after the pod was created (`creating_pod` 03:26:45 → `ready` 03:34:49, host clock); the Mac's Docker rehearsal the same day took 460 s. Removed 5 min after the last demand, as configured |
 | Container memory | The container is capped at 31 GB (the host has 128 GB). During a start its memory reached the cap and stayed there until ready; the count includes the file cache (the unpacked environment, the weights read), and the start finished. A start that fails without a model error, with SSH closed by the pod, may be worth checking against it. The one such failure seen came a minute before RunPod refused new pods for a low balance (HTTP 402) |
 
 ## Troubleshooting

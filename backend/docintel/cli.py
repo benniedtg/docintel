@@ -19,7 +19,7 @@ def main() -> None:
     reindex = sub.add_parser("reindex", help="queue indexing for documents with no index for their current settings")
     reindex.add_argument("--document", help="only this document id")
     sub.add_parser("models-check", help="check the model servers (embedding and reranker) answer as search needs")
-    sub.add_parser("models-supervisor", help="run the model server's pod on demand: start it, remove it when idle")
+    sub.add_parser("models-supervisor", help="keep the model server running while retrieval needs it")
     sub.add_parser("janitor", help="run deletion cleanup and the retention sweep")
     sub.add_parser("apply-deletion-ledger", help="after restoring a backup: delete again what the ledger says is deleted")
     args = parser.parse_args()
@@ -66,14 +66,14 @@ def main() -> None:
             queued = reindex(session, args.document)
         print(f"queued {len(queued)} index job(s)")
     elif args.command == "models-check":
-        from docintel.models import ModelServerUnavailable, check
+        from docintel.gpu.models import ModelServerUnavailable, check
 
         try:
             print("\n".join(check()))
         except (ModelServerUnavailable, AssertionError) as e:
             raise SystemExit(f"models-check failed: {e}") from None
     elif args.command == "models-supervisor":
-        from docintel.model_supervisor import run
+        from docintel.gpu.model_supervisor import run
 
         run()
     elif args.command == "janitor":

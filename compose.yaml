@@ -9,11 +9,11 @@ x-backend-env: &backend-env
   DOCINTEL_BACKUP_RETENTION: ${DOCINTEL_BACKUP_RETENTION:-unknown}
   DOCINTEL_PUBLIC_API_URL: ${DOCINTEL_PUBLIC_API_URL:-http://localhost:8000}
   DOCINTEL_STUDIO_URL: ${DOCINTEL_STUDIO_URL:-http://localhost:3000}
-  # Retrieval and answers (docs/model-server.md §5): the model server through the models service's tunnel, on the
-  # compose network only. Managed mode without the RunPod key: only the models service holds that.
-  DOCINTEL_EMBEDDING_URL: http://models:8001
-  DOCINTEL_RERANKER_URL: http://models:8002
-  DOCINTEL_VLM_URL: http://models:8003
+  # Retrieval and answers (docs/model-server.md §3): the model server on Modal (docintel-models). The three URLs are
+  # its one URL, and the key is a Modal proxy token made for this host. Managed: the models service keeps it running.
+  DOCINTEL_EMBEDDING_URL: ${DOCINTEL_EMBEDDING_URL:?set DOCINTEL_EMBEDDING_URL in .env}
+  DOCINTEL_RERANKER_URL: ${DOCINTEL_RERANKER_URL:?set DOCINTEL_RERANKER_URL in .env}
+  DOCINTEL_VLM_URL: ${DOCINTEL_VLM_URL:?set DOCINTEL_VLM_URL in .env}
   DOCINTEL_MODEL_API_KEY: ${DOCINTEL_MODEL_API_KEY:?set DOCINTEL_MODEL_API_KEY in .env}
   DOCINTEL_MODELS_MANAGED: "true"
 
@@ -67,28 +67,12 @@ services:
     <<: *backend
     command: ["docintel", "janitor"]
 
-  # Creates the model pod on RunPod when indexing, search or ask needs it, holds the tunnel to it, and deletes it
-  # after 5 idle minutes or when stopped (docs/model-server.md §5). The SSH key and the pinned host key line are
-  # in ./secrets/, owned by uid 10001 (the image's user) with mode 600.
+  # Keeps the model server on Modal while indexing, search or ask needs it: a request every 30 s, none after 5 idle
+  # minutes, and Modal stops the container about a minute later (docs/model-server.md §3). No storage.
   models:
     <<: *backend
     command: ["docintel", "models-supervisor"]
-    environment:
-      <<: *backend-env
-      DOCINTEL_RUNPOD_API_KEY: ${DOCINTEL_RUNPOD_API_KEY:?set DOCINTEL_RUNPOD_API_KEY in .env}
-      DOCINTEL_RUNPOD_NETWORK_VOLUME_ID: ${DOCINTEL_RUNPOD_NETWORK_VOLUME_ID:?set DOCINTEL_RUNPOD_NETWORK_VOLUME_ID in .env}
-      DOCINTEL_RUNPOD_IMAGE: ${DOCINTEL_RUNPOD_IMAGE:?set DOCINTEL_RUNPOD_IMAGE in .env}
-      # Each machine on the RunPod account needs its own: a supervisor deletes every pod of its name when it starts.
-      DOCINTEL_RUNPOD_POD_NAME: ${DOCINTEL_RUNPOD_POD_NAME:-docintel-models-vps}
-      DOCINTEL_TUNNEL_BIND: 0.0.0.0 # the API and worker reach the tunnel over the compose network; no port published
-      DOCINTEL_POD_SSH_KEY: /run/docintel/runpod_ed25519
-      DOCINTEL_POD_KNOWN_HOSTS: /run/docintel/pod_known_hosts
-    volumes:
-      - ./secrets/runpod_ed25519:/run/docintel/runpod_ed25519:ro
-      - ./secrets/pod_known_hosts:/run/docintel/pod_known_hosts:ro
-      # The supervisor copies this script to the pod on every start (model_supervisor.py SCRIPT); the image has no scripts/.
-      - ./scripts/model_server.sh:/scripts/model_server.sh:ro
-    stop_grace_period: 2m # a stop deletes the pod first
+    volumes: []
 
   web:
     build: ./web

@@ -2,7 +2,7 @@ import pytest
 from sqlalchemy import func, select, text, update
 
 from docintel import jobs
-from docintel import model_server as managed
+from docintel.gpu import model_server as managed
 from docintel.config import settings
 from docintel.db import ChunkRow, ChunkSet, Document, Job, ModelServer, ParseResult, new_id
 from docintel.retrieval import search
@@ -168,7 +168,7 @@ def test_model_server_down_or_missing_is_503(client, orgs, indexed, model_server
 def test_managed_search_starts_the_server_and_says_when_to_retry(client, orgs, session, indexed, monkeypatch):
     key, _ = orgs
     doc_id = indexed(key, "digital.pdf")
-    monkeypatch.setattr(settings, "runpod_api_key", "rp-key")  # managed from now on; its server is down
+    monkeypatch.setattr(settings, "models_managed", True)  # managed from now on; its server is down
 
     starting = _search(client, key, doc_id)
     error = starting.json()["error"]
@@ -195,7 +195,7 @@ def test_managed_search_of_an_unindexable_document_starts_nothing(client, orgs, 
     monkeypatch.setattr(settings, "embedding_url", "")
     work_one()  # parsed with no index job: nothing pending, so a server would not help
     monkeypatch.setattr(settings, "embedding_url", url)
-    monkeypatch.setattr(settings, "runpod_api_key", "rp-key")
+    monkeypatch.setattr(settings, "models_managed", True)
 
     assert _search(client, key, doc_id).json()["error"]["code"] == "not_indexed"
     assert managed.get(session).demand_at is None

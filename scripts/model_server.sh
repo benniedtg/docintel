@@ -44,9 +44,9 @@ PIDS=/tmp/docintel-models  # container-local: a pod restart clears it, so a stal
 EMBEDDING_PORT=18001
 RERANKER_PORT=18002
 VLM_PORT=18003
-HOST_KEY="$ROOT/ssh/ssh_host_ed25519_key"  # docintel/runpod.py installs it at boot, before the template's /start.sh
+HOST_KEY="$ROOT/ssh/ssh_host_ed25519_key"  # docintel/gpu/runpod.py installs it at boot, before the template's /start.sh
 HEARTBEAT="$PIDS/heartbeat"  # the supervisor touches it every minute while it keeps the pod
-RUNPOD_API=https://api.runpod.io/v2  # as in docintel/runpod.py
+RUNPOD_API=https://api.runpod.io/v2  # as in docintel/gpu/runpod.py
 IDLE_S="${IDLE_S:-420}"  # no heartbeat for this long: the watchdog removes the pod (the supervisor waits 300)
 
 wait_up() {  # port, name: until /health answers, or fail if the process died
