@@ -468,3 +468,79 @@ the Definition of Done targets: accuracy is 0.909 on the handbook, 0.900 on the 
 question under 0.85 (Phase 9's code scored 0.873 there in this session, 0.891 in Phase 9's); abstention 1.000 on
 all three; wrong `not_found` at most 0.127 on the haystack, over the 0.10 target. Still open: the two answers the
 new instruction turns into `not_found`.
+
+## On the host (2026-11-19)
+
+The VPS (Contabo Cloud VPS 6, 6 vCPU, 12 GB) running `main` at `8f951d6` in Docker, against its own pod
+(`docintel-models-vps`, EU-RO-1; RTX PRO 4000 Blackwell class, $0.57/h). Same tools and stored `manual.pdf` result
+as on the Mac (`docs/vps-rag-plan.md`, Phase 4), database `docintel_eval` on the host.
+
+**The host is not near the GPU.** The VPS is in Australia: 18–98 ms from the Mac, 262–295 ms (ping) from the pod.
+A `/health` call to a model server through the supervisor's tunnel takes 0.27 s on a reused connection (one round
+trip) and 0.84–0.97 s on a new one. The model clients keep idle connections for 2 s only
+(`models.py:179`, `keepalive_expiry=2.0`), so a search after a pause pays the new-connection cost for each server.
+
+Search, haystack, full mode (1,500 entries, 200 pages, 55 questions; latency over 62 queries):
+
+| | recall@10 | MRR | search p50 | search p95 | models p50 | models p95 | database p50 | database p95 |
+|---|---|---|---|---|---|---|---|---|
+| Host | 0.945 | 0.897 | 1.547 s | 2.156 s | 1.436 s | 2.061 s | 0.090 s | 0.323 s |
+
+Quality matches the Mac's after RRF k 10 (0.945 / 0.897). Search p95 2.16 s misses the 1 s target; the model calls
+are 2.06 s of it, and round trips to the pod are most of those. From the Mac, through the tunnel, the haystack's
+search p95 was 1.68 s (Phase 2) and 3.12 s (Phase 3): the host is no closer to the GPU than the Mac. Indexing the haystack: 1,500 entries embedded in 36.7 s.
+
+Ask, haystack (62 questions, 304 s, no failed reply):
+
+| Accuracy | Grounded | Relevant quotes | Abstains | Wrong not_found | retrieval / context / generation / grounding | search p50 / p95 | generation p50 / p95 | ask p50 / p95 |
+|---|---|---|---|---|---|---|---|---|
+| 0.873 (48 of 55) | 1.000 | 1.000 | 1.000 | 0.091 | 3 / 0 / 4 / 0 | 2.54 / 3.58 s | 2.50 / 3.37 s | 5.14 / 6.13 s |
+
+Against the Definition of Done: accuracy 0.873 (target 0.85), abstention 1.000, wrong `not_found` 0.091 (target at
+most 0.10) on this run, with the code shipped after the answer fixes; ask p95 6.13 s against 10 s. The same code
+scored 0.836 and 0.127 on the Mac's run of the fixes (another pod), so the haystack sits near both thresholds and
+moves between runs. Reply speed p50 33.4 tokens/s (min 19.5). Three quotes matched fuzzily (91–95), all table rows.
+
+Memory while both fixtures were parsed and indexed: worker peak 2.0 GB, whole stack 2.5 GB of 11.7 GB.
+
+## On the host, Modal (2026-11-25)
+
+The VPS running `main` at `ea515ba` in Docker, against `docintel-models` on Modal (one A10, Sydney ingress, `ap`
+compute; `docs/model-server.md`) instead of the RunPod pod. Same tools, stored `manual.pdf` result and
+`docintel_eval` database as "On the host" above. The model server was started in managed mode, by a demand (what
+Studio's warm button sends), and kept by the eval's own requests (`docs/modal-models-plan.md`, Phase 6).
+
+Search, haystack, full mode (1,500 entries, 200 pages, 55 questions; latency over 62 queries):
+
+| | recall@10 | MRR | search p50 | search p95 | models p50 | models p95 | database p50 | database p95 |
+|---|---|---|---|---|---|---|---|---|
+| Host, RunPod (2026-11-19) | 0.945 | 0.897 | 1.547 s | 2.156 s | 1.436 s | 2.061 s | 0.090 s | 0.323 s |
+| Host, Modal | 0.945 | 0.897 | 0.618 s | 1.020 s | 0.522 s | 0.692 s | 0.088 s | 0.354 s |
+
+Full-mode quality is unchanged, as are keyword (0.709 / 0.440) and fused (0.855 / 0.657); vector MRR is 0.698
+against 0.707, another GPU's rounding, and full mode does not move. Search p95 is 1.02 s against the 1 s target
+(p50 0.62 s): the model calls fell from 2.06 s to 0.69 s at p95. Indexing the haystack: 1,500 entries embedded in
+14.2 s (36.7 s on RunPod).
+
+Ask, haystack (62 questions, 122 s against 304 s, no failed reply):
+
+| | Accuracy | Grounded | Relevant quotes | Abstains | Wrong not_found | retrieval / context / generation / grounding | search p50 / p95 | generation p50 / p95 | ask p50 / p95 |
+|---|---|---|---|---|---|---|---|---|---|
+| Host, RunPod (2026-11-19) | 0.873 (48 of 55) | 1.000 | 1.000 | 1.000 | 0.091 | 3 / 0 / 4 / 0 | 2.54 / 3.58 s | 2.50 / 3.37 s | 5.14 / 6.13 s |
+| Host, Modal | 0.873 (48 of 55) | 1.000 | 1.000 | 1.000 | 0.091 | 4 / 0 / 3 / 0 | 0.62 / 1.08 s | 1.41 / 1.93 s | 2.03 / 2.82 s |
+
+Same accuracy, abstention and wrong `not_found` (targets 0.85, 1.000 and at most 0.10). One `multi` question moved
+from a generation miss to a retrieval miss (fusion), so the attribution reads 4 / 0 / 3 / 0. Ask p50 / p95 is search
+plus generation over the 54 questions that reached generation, computed the same way for both rows. Reply speed p50
+58.6 tokens/s (min 46.4) against 33.4 (19.5). Three quotes matched fuzzily, as before.
+
+Starts and idle, managed mode on the host:
+
+| | Measured |
+|---|---|
+| First start after the models deploy | Ready 316 s after the supervisor started it: the container loaded the models and saved a GPU snapshot (asleep after 231 s). The index job queued since 2026-11-23 then ran: 771 entries embedded in 11 s |
+| Second start (a demand) | Ready 220 s after the demand: another host, which saved its own snapshot (asleep after 153 s) |
+| Third start (a demand) | Ready 176 s after the demand. The container restored a snapshot and was awake 25 s after its first log line, but that line came 142 s after the request (5–9 s for the first two starts). Whether Modal was waiting for a GPU or fetching the snapshot is not visible from here |
+| Idle | Released 304–310 s after ready (300 s idle period, 5 s ticks); no container 38 s and 46 s after the release |
+
+`parse_version` is the same on the Mac and the VPS worker (`07d76cf0…`), so identical-file reuse holds.

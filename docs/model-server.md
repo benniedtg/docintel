@@ -139,6 +139,15 @@ On 2026-11-25, on the Mac (Australia), supervisor, API and worker in managed mod
 | `kill -9` on the supervisor | Container gone 70 s later |
 | Afterwards | No container; the scratch database dropped |
 
+On 2026-11-25, on the VPS (Australia), after deploying `ea515ba` (`docs/m2c-eval.md`, "On the host, Modal"):
+
+| | Measured |
+|---|---|
+| Starts | 316 s and 220 s on hosts that saved a new snapshot; 176 s for a restored one, of which 142 s passed before the container's first log line and 25 s after it |
+| Haystack search p95 | 1.02 s (RunPod: 2.16 s); models 0.69 s of it |
+| Haystack ask | Accuracy 0.873, wrong `not_found` 0.091, as on RunPod; ask p95 2.82 s (6.13 s) |
+| Idle | Released 304–310 s after ready; no container 38–46 s after the release |
+
 ## 4. Modal measurements (rev 3.8)
 
 The move to Modal (`docs/modal-models-plan.md`): the Phase 2 spike, Phase 3's GPU snapshots, and the hosts on

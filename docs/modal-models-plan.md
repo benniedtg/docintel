@@ -1,14 +1,15 @@
 # Plan: the model server on Modal
 
-Status: approved 2026-11-25 (G1–G10 as recommended). Phases 1–5 and 7 are done (SPEC rev 3.8; the spike; the
-service, with GPU snapshots, so Phase 5 too; the supervisor on Modal; RunPod removed; numbers in
-`docs/model-server.md` §3–4). G5 and G6 are decided below. Phase 6, the VPS, waits for the user's deploy: its code
-and compose are in place, and its checks follow it.
+Status: approved 2026-11-25 (G1–G10 as recommended); all phases done the same day (SPEC rev 3.8; the spike; the
+service, with GPU snapshots, so Phase 5 too; the supervisor on Modal; the VPS on Modal; RunPod removed; numbers in
+`docs/model-server.md` §3–4 and `docs/m2c-eval.md`, "On the host, Modal"). G5 and G6 are decided below. Left to
+the user: deleting the RunPod volume and pods, revoking its API keys and SSH key, and removing `secrets/` and
+`.env.before-modal` on the VPS.
 
 All GPU-provider code is in `backend/docintel/gpu/` since Phase 3: the two Modal apps (`parse_app.py`,
 `models_app.py`), their clients (`remote.py`, `models.py`), the parse server (`parse_service.py`), the managed-mode
-code (`model_server.py`, `model_supervisor.py`, `runpod.py`) and `contract.py`, which holds the app, class and file
-names both sides of a call use. `tests/test_gpu_contract.py` checks that they agree.
+code (`model_server.py`, `model_supervisor.py`; `runpod.py` until Phase 7) and `contract.py`, which holds the app,
+class and file names both sides of a call use. `tests/test_gpu_contract.py` checks that they agree.
 
 **Why:** since 2026-11-23 the VPS parses on Modal (`backend/docintel/gpu/parse_app.py`, app `docintel-parse`), and the model
 server (embedding, reranker, VLM) still runs on RunPod. The user wants one GPU vendor for both. This plan moves the
@@ -217,14 +218,14 @@ vLLM's own sleep mode for snapshots is out of scope unless a plain snapshot fail
 
 ## Phase 6: the VPS on Modal
 
-**Code ready 2026-11-25; deploy and checks pending.** RunPod was already unusable on the VPS: creating its pod
+**Done 2026-11-25.** RunPod was already unusable on the VPS: creating its pod
 failed with "network volume not found", and an index job had waited since 2026-11-23. So Phase 7 came before this
 phase's checks, and the VPS is deployed once, from the commit that removes RunPod. The supervisor needs no Modal
 token (Phase 4), so the VPS gets only the proxy token and the three URLs.
 
 **What to do:**
-- In the VPS `.env`: the three URLs set to the Modal URL, the VPS's proxy token as the model key, and the models
-  service's Modal token (for the supervisor only).
+- In the VPS `.env`: the three URLs set to the Modal URL and the VPS's proxy token as the model key. The models
+  service needs no Modal token (Phase 4).
 - The `models` service in `compose.yaml` loses the RunPod settings and the `secrets/` mounts.
 - Deploy `models_app.py` and the VPS from one commit (`git archive HEAD`, as `vps-gpu-parse` notes).
 
@@ -237,6 +238,16 @@ Modal"):
 
 Existing chunk sets stay: the embedding model and revision are the same, so no reindex is needed. The eval confirms
 the scores hold.
+
+**Result (2026-11-25):** the user deployed `ea515ba` (both Modal apps, then the VPS).
+- Parse versions match on the Mac and the VPS worker. The index job queued since 2026-11-23 started the server
+  (ready 316 s, saving a snapshot) and ran.
+- Starts: 316 s and 220 s on hosts that saved a snapshot, 176 s for a restored one (142 s of it before the
+  container's first log line). The Mac's restores took 19–46 s, so restored starts on the VPS vary; the ETA uses
+  the last start.
+- Haystack: search p95 1.02 s (RunPod 2.16 s; target 1 s), ask p95 2.82 s (6.13 s); full-mode recall@10/MRR
+  0.945/0.897, accuracy 0.873, wrong `not_found` 0.091, all as on RunPod.
+- Idle: released 304–310 s after ready, no container 38–46 s later.
 
 ## Phase 7: remove RunPod
 

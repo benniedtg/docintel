@@ -955,7 +955,8 @@ it later means migrating every table and query.
   measured against the target model server. On the VPS it measured 2.16 s
   against RunPod in Romania, since the VPS is in Australia
   (`docs/vps-rag-plan.md`). On Modal with Sydney ingress and Asia-Pacific
-  compute (rev 3.8), the VPS's embed + rerank calls took 0.56–0.64 s at p95. M2c: ask p95 under 10 s for a
+  compute (rev 3.8), the VPS's embed + rerank calls took 0.56–0.64 s at p95, and the VPS's haystack search
+  p95 1.02 s, ask p95 2.82 s (2026-11-25, `docs/m2c-eval.md`). M2c: ask p95 under 10 s for a
   200-page document (7.4 s measured in Phase 9, on an RTX PRO 4000 Blackwell
   through the SSH tunnel; `docs/m2c-eval.md`).
 - **Reliability:** jobs survive worker crashes (lease + retry), with a time budget

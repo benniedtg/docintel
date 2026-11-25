@@ -1,8 +1,10 @@
 # VPS plan: the RAG pipeline on the host
 
 Status: approved 2026-11-19 (V1–V7 as recommended). Phase 0's code is done the same day; committing and merging
-it is the user's step. Phase 1 passed on the Mac the same day, with one fix to Phase 0 (below), and the host was prepared (Phase 2).
-Phase 3 is next.
+it is the user's step. Phase 1 passed on the Mac the same day, with one fix to Phase 0 (below), the host was prepared (Phase 2), and
+`main` (`8f951d6`) was deployed (Phase 3) and verified (Phase 4). Search p95 on the host was 2.16 s against 1 s,
+because the VPS is in Australia and the GPU in Romania (Phase 4); with the model server on Modal in Asia-Pacific
+since 2026-11-25 it is 1.02 s (`docs/m2c-eval.md`, "On the host, Modal").
 
 The VPS (`docs/deploy.md`: Contabo Cloud VPS 6, 6 vCPU, 12 GB) runs the M1 stack: Postgres, API, worker, janitor and
 Studio in Docker Compose, measured on 2026-11-11. This plan puts M2a and M2c on it: indexing, hybrid search, the
@@ -163,6 +165,17 @@ local `.env` and `./secrets/`, and the pod name `docintel-models-docker` (no oth
 **Rollback:** `docker compose down`, retag the `:m1` images as `latest`, restore the dump if a migration went
 wrong, and `docker compose up -d`. The new columns and tables are additions: the M1 code ignores them.
 
+**Result (2026-11-19):** done, from `main` at `8f951d6`.
+- Pushed 92 changed files, none untracked. `docker compose build` on the host: `exit=0`; the image's bench parse
+  ran at 7.42 s/page (`digital.pdf`, 2 pages). No job was queued or running at the restart.
+- `docker compose up -d`: six services up. The worker loaded its models in 55 s; no error in any log. The
+  supervisor started in `down` with no demand, and reads the key and `/scripts/model_server.sh`.
+- Guards: the RunPod key is set in `models` only (`api`, `worker`, `janitor`, `web`: not set); published ports are
+  only `127.0.0.1:8000` (api) and `127.0.0.1:3000` (web). `GET /v1/model-server`: `down`.
+- Memory just after the start: worker 0.9 GB, every other service under 0.1 GB.
+- `docintel reindex`: 0 index jobs (no document has retrieval on), so no pod was created. The host key's create
+  and delete are first exercised in Phase 4.
+
 ## Phase 4: verify on the host
 
 **What to do:**
@@ -187,6 +200,24 @@ wrong, and `docker compose up -d`. The new columns and tables are additions: the
 
 **Verification:** each check above has a result in `docs/m2c-eval.md` or `docs/model-server.md`; no pod left at the
 end (`find_pods()` for both names).
+
+**Result (2026-11-19):** done; one premise was wrong.
+- Uploads with retrieval on started the host's first pod with its own RunPod key (create works), ready 482 s after
+  creation; both fixtures parsed and indexed (50 and 52 entries). The pod was removed 5 min after the last demand
+  (delete works); `find_pods()` 0 for every docintel name at the end.
+- Studio over the tunnel: handbook search ranked the return-policy chunk first (0.93), its question was verified with
+  the page 1 block highlighted, and an unanswerable question showed "Not found in this document" with the passages;
+  the ledger question was verified with only the NW-214 row highlighted.
+- Speed (`docs/m2c-eval.md`, "On the host"): search p95 2.16 s (target 1 s), ask p95 6.13 s (target 10 s); haystack
+  accuracy 0.873, wrong `not_found` 0.091.
+- **The premise "next to the GPU's region" is wrong:** the VPS is in Australia (18–98 ms from the Mac) and the pod
+  262–295 ms away. Search time is mostly round trips, and the model clients drop idle connections after 2 s, so a
+  new search pays about three round trips per model server. The 1 s target needs the GPU and the host on one
+  continent, or fewer round trips per search.
+- Memory: worker peak 2.0 GB, stack 2.5 GB of 11.7 GB while indexing.
+- Two pods on one volume (V3): yes (`docs/model-server.md`, "Measured").
+- Left on the host: the fixtures in the Studio org (two documents with retrieval on), the `docintel_eval` database,
+  and `~/phase4-results` (fixture results and eval output).
 
 ## Costs and risks
 
