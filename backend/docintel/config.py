@@ -46,7 +46,7 @@ class Settings(BaseSettings):
 
     # Model server (M2a+): vLLM, OpenAI-compatible, one process (and so one URL) per model (docs/model-server.md).
     # Indexing runs only when embedding_url is set; search needs both URLs. embedding_revision is the Hugging Face
-    # commit the server runs (scripts/model_server.sh pins the same); it is recorded on every chunk set.
+    # commit the server runs (docintel/gpu/models_app.py pins the same); it is recorded on every chunk set.
     embedding_url: str = ""
     reranker_url: str = ""
     model_api_key: str = ""
@@ -55,8 +55,8 @@ class Settings(BaseSettings):
     reranker_model: str = "Qwen/Qwen3-Reranker-0.6B"
     search_timeout_s: float = 5.0
     index_timeout_s: float = 60.0
-    # The VLM (answers, M2c), on the same pod: its own process and URL. vlm_revision is the commit model_server.sh
-    # pins.
+    # The VLM (answers, M2c), on the same server: its own process and path. vlm_revision is the commit
+    # docintel/gpu/models_app.py pins.
     vlm_url: str = ""
     vlm_model: str = "Qwen/Qwen3.5-4B"
     vlm_revision: str = "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a"
@@ -67,23 +67,6 @@ class Settings(BaseSettings):
     # API and worker wait for it. Without it, the model server is run by hand.
     models_managed: bool = False
     pod_idle_s: float = 300
-
-    # RunPod's pods (runpod.py), no longer used by the supervisor. List settings take JSON in the environment.
-    runpod_api_key: str = ""
-    runpod_network_volume_id: str = ""
-    runpod_data_center: str = "EU-RO-1"  # the volume's: a pod can only mount a volume in its own data center
-    # Tried in this order: the cheapest first, the RTX 4090 ($0.89/h) only when nothing else is free. The VLM shares
-    # the GPU with the other two models, so 24 GB or more: no RTX A4500 (20 GB).
-    runpod_gpu_types: list[str] = [
-        "NVIDIA RTX A5000", "NVIDIA RTX PRO 4000 Blackwell", "NVIDIA L4", "NVIDIA A40", "NVIDIA GeForce RTX 4090",
-    ]
-    # Hosts' CUDA versions to accept; empty: any. RunPod's list ends at 13.0, so it cannot name newer drivers, and
-    # filtering on it found no host. model_server.sh start refuses a driver older than CUDA 13 instead.
-    runpod_cuda_versions: list[str] = []
-    runpod_image: str = ""  # the RunPod PyTorch template's image: it runs sshd with the account's keys
-    # The managed pod's name: a supervisor finds, deletes and counts only pods of its own name, so give each machine
-    # that runs one on the same RunPod account its own (the VPS: docintel-models-vps).
-    runpod_pod_name: str = "docintel-models"
 
     # Inference: "auto" picks MPS/CUDA when present; production VPS workers run "cpu".
     device: str = "auto"

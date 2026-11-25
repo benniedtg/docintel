@@ -1,8 +1,9 @@
 # Plan: the model server on Modal
 
-Status: approved 2026-11-25 (G1–G10 as recommended). Phases 1–5 are done (SPEC rev 3.8; the spike; the service,
-with GPU snapshots, so Phase 5 too; the supervisor on Modal; numbers in `docs/model-server.md` §3–4). G5 and G6 are
-decided below. Phase 6 is next.
+Status: approved 2026-11-25 (G1–G10 as recommended). Phases 1–5 and 7 are done (SPEC rev 3.8; the spike; the
+service, with GPU snapshots, so Phase 5 too; the supervisor on Modal; RunPod removed; numbers in
+`docs/model-server.md` §3–4). G5 and G6 are decided below. Phase 6, the VPS, waits for the user's deploy: its code
+and compose are in place, and its checks follow it.
 
 All GPU-provider code is in `backend/docintel/gpu/` since Phase 3: the two Modal apps (`parse_app.py`,
 `models_app.py`), their clients (`remote.py`, `models.py`), the parse server (`parse_service.py`), the managed-mode
@@ -216,6 +217,11 @@ vLLM's own sleep mode for snapshots is out of scope unless a plain snapshot fail
 
 ## Phase 6: the VPS on Modal
 
+**Code ready 2026-11-25; deploy and checks pending.** RunPod was already unusable on the VPS: creating its pod
+failed with "network volume not found", and an index job had waited since 2026-11-23. So Phase 7 came before this
+phase's checks, and the VPS is deployed once, from the commit that removes RunPod. The supervisor needs no Modal
+token (Phase 4), so the VPS gets only the proxy token and the three URLs.
+
 **What to do:**
 - In the VPS `.env`: the three URLs set to the Modal URL, the VPS's proxy token as the model key, and the models
   service's Modal token (for the supervisor only).
@@ -233,6 +239,9 @@ Existing chunk sets stay: the embedding model and revision are the same, so no r
 the scores hold.
 
 ## Phase 7: remove RunPod
+
+**Done 2026-11-25** (in code): `runpod.py`, its tests, `scripts/model_server.sh` and the RunPod settings are gone;
+`docs/model-server.md` keeps the RunPod measurements as history. The user's steps below remain.
 
 **What to do:**
 - Delete `docintel/gpu/runpod.py`, the SSH and tunnel code, `scripts/model_server.sh` (its pins move to

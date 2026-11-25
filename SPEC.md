@@ -65,7 +65,8 @@ service (`docs/parse-plan.md`), so one GPU vendor serves both.
   Modal instead of creating pods: requests start the container and keep it, and a container nothing keeps stops on
   its own. The region is Sydney ingress with Asia-Pacific compute, the nearest to the VPS (measured,
   `docs/model-server.md` §4).
-- **RunPod** keeps working until the VPS passes its checks on Modal, and is then removed.
+- **RunPod** is removed (2026-11-25): its code, settings and `scripts/model_server.sh`. By then RunPod refused to
+  create the VPS's pod (its network volume was not found), so there was nothing to fall back to.
 
 Sections updated: §3, §6, §9, §10 and §11. Plan: `docs/modal-models-plan.md`.
 
@@ -144,9 +145,9 @@ flowchart TB
   each path to its model; the key is a Modal proxy auth token, checked before a
   request reaches the container. The worker stays CPU-only; the API calls the server for search
   queries and (M2c) answers but loads no model. The server keeps request logging off, so no prompt
-  text or image reaches its logs, and it stores no document text on disk. Until
-  the move it runs on a RunPod pod, reached through an SSH tunnel with vLLM's
-  `--api-key` as the key (`docs/model-server.md`).
+  text or image reaches its logs, and it stores no document text on disk. Before
+  rev 3.8 it ran on a RunPod pod, reached through an SSH tunnel with vLLM's
+  `--api-key` as the key (`docs/model-server.md`, history).
 - **The model server runs on demand** (managed mode, `docs/model-server.md`).
   One supervisor per database (`docintel models-supervisor`) starts it when
   something needs the models:
@@ -163,11 +164,7 @@ flowchart TB
   2026-11-25). So a supervisor that dies leaves nothing running, with no
   watchdog. While the server starts, index jobs, and parses of documents with
   VLM reading on (M2b), wait queued without spending attempts, and search and ask (M2c) answer `503 model_server_starting` with an estimate.
-  Until the move, the supervisor creates a RunPod Secure Cloud pod on the model
-  volume and deletes it after 5 minutes without demand, and when it exits; a
-  watchdog on the pod removes it when the supervisor's heartbeat stops for 7
-  minutes, and every pod must present the SSH host key pinned on the
-  supervisor's machine. Without managed mode the server is run by hand.
+  Without managed mode the server is run by hand.
 - **Job queue = Postgres table.** `FOR UPDATE SKIP LOCKED` claim, a lease
   (`locked_until`, 60 s) renewed by a worker heartbeat every 20 s, so crashed
   jobs are re-claimed within a minute whatever the document size; max 3 attempts.
@@ -988,8 +985,6 @@ docintel/
                       models, the worker's parse client, the model client, the supervisor and its state
   web/                Next.js Studio
   scripts/dev_db.sh   local Postgres cluster for development (no Docker needed)
-  scripts/model_server.sh   the vLLM model server on a GPU pod (docs/model-server.md); replaced in rev 3.8 by
-                      backend/docintel/gpu/models_app.py, the model server on Modal
 ```
 
 ## 11. Open decisions
@@ -1051,7 +1046,7 @@ Resolved in rev 3.8 (2026-11-25): the model server moves to Modal (§3), so one 
 - **Cold starts** took 271–527 s, no faster than RunPod's 252–497 s. With GPU memory snapshots, a restored start is
   ready in 19–29 s. The first start after a deploy, or on a host without a snapshot, takes 5–12 minutes. Results match
   a start without snapshots (`docs/model-server.md` §4).
-- **RunPod:** removed once the VPS passes its checks on Modal.
+- **RunPod:** removed on 2026-11-25, when RunPod could no longer create the VPS's pod (network volume not found).
 
 1. **Product name**: `docintel` is the working name for the folder and package.
 2. **Tenancy and auth in M1**: org + API keys now (recommended). Studio user

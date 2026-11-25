@@ -1,6 +1,6 @@
 """The model server on Modal (docs/modal-models-plan.md): the embedding model, the reranker and the VLM as three vLLM
-processes in one container on one GPU (an A10, or an L40S when no A10 is free), with the same versions, revisions,
-flags and memory shares as scripts/model_server.sh. nginx on the server's port sends each path to its process:
+processes in one container on one GPU (an A10, or an L40S when no A10 is free), with the versions, revisions, flags
+and memory shares the RunPod pod ran (docs/model-server.md). nginx on the server's port sends each path to its process:
 /v1/embeddings, /v1/rerank and /v1/chat/completions, so DOCINTEL_EMBEDDING_URL, _RERANKER_URL and _VLM_URL all name
 this server's one URL. Modal's proxy auth stands in front of it: DOCINTEL_MODEL_API_KEY holds a proxy token,
 "<wk-id>.<ws-secret>", which models.py already sends as `Authorization: Bearer`. Nothing logs requests, and

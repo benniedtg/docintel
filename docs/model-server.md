@@ -77,6 +77,16 @@ another, and the VLM reads a word off an image. A request starts the container w
 until it is ready, so a first `models-check` may report the server unavailable: run it again a minute later. Search
 indexes nothing by itself: documents parsed before need `uv run docintel reindex`.
 
+To measure search quality and speed with the same settings (`scripts/dev_db.sh` creates its database):
+
+```bash
+uv run python tools/eval_search.py
+```
+
+It indexes the handbook fixture into the `docintel_eval` database, prints recall@10 and MRR for each search mode,
+then search p50/p95 over a 200-page index; `tools/eval_ask.py` does the same for answers. The model calls include
+the round trip to Modal.
+
 ## 3. Managed mode: the server on demand
 
 With `DOCINTEL_MODELS_MANAGED=true`, the supervisor keeps the server while retrieval needs it, and the API and worker
@@ -195,8 +205,9 @@ the eval numbers match the no-snapshot baseline.
 ## RunPod, until 2026-11-25
 
 Before rev 3.8 the model server ran on a RunPod pod: the same three processes, started by `scripts/model_server.sh`
-from a network volume in EU-RO-1, reached over an SSH tunnel, and created and deleted on demand by the supervisor.
-The steps and measurements below are kept as history.
+from a network volume in EU-RO-1, reached over an SSH tunnel, and created and deleted on demand by the supervisor,
+with a watchdog on the pod. That code was removed on 2026-11-25 (`docs/modal-models-plan.md`, Phase 7); its
+measurements are kept below as history.
 
 ### How text travelled
 
@@ -211,196 +222,7 @@ The steps and measurements below are kept as history.
   and Hugging Face telemetry are off, and the models load offline. The volume holds the Python environment, the
   model weights and the server logs, no document text.
 
-### 1. Create the pod (RunPod web console)
-
-Once, in **Settings → SSH Public Keys**: paste the public key (`runpod_ed25519.pub`).
-
-Then **Pods → Deploy**:
-
-- **Secure Cloud** (not Community Cloud).
-- GPU: **RTX A5000**, count 1 (24 GB or more: the embedding model and the reranker get 0.2 of its memory each, the
-  VLM 0.5).
-- **CUDA version filter: 13.0** (the vLLM wheel uses CUDA 13; an older host driver fails at start).
-- Template: the official **RunPod PyTorch** template, which runs an SSH server with your key. The script installs
-  its own Python environment, so the template's PyTorch version does not matter.
-- Container disk: 20 GB. **Volume disk: 50 GB**, mounted at `/workspace` (the environment and models live there and
-  survive stopping the pod).
-- Expose **TCP port 22** only. Remove any HTTP ports the template adds (8888 Jupyter and so on).
-- No environment variables are needed.
-
-When it is running, **Connect → SSH over exposed TCP** shows the address: `root@<IP> -p <PORT>`.
-
-### 2. Install and start the servers
-
-On your machine, make an API key once and keep it (you need it for every start):
-
-```bash
-openssl rand -hex 32
-```
-
-Copy the script to the pod and connect (`<IP>` and `<PORT>` from step 1):
-
-```bash
-scp -P <PORT> -i ~/.ssh/runpod_ed25519 scripts/model_server.sh root@<IP>:/workspace/
-```
-
-```bash
-ssh -p <PORT> -i ~/.ssh/runpod_ed25519 root@<IP>
-```
-
-On the pod: set up once per volume (about 10 minutes: Python, vLLM, about 12 GB of weights), then start. On a
-volume set up before M2c, run `setup` again: it keeps the environment and downloads only the VLM.
-
-The volume keeps the Python environment as one file, `docintel-models/venv.tar`, and `start` unpacks it to the
-container disk (`/opt/docintel-venv`): Python imports from the network volume are slow (Measured, 2026-11-18). A
-volume set up before 2026-11-18 still starts from its old `venv` directory, slowly; run `setup` once to replace it
-with the file.
-
-```bash
-MODEL_API_KEY=<key> bash /workspace/model_server.sh setup
-```
-
-```bash
-MODEL_API_KEY=<key> bash /workspace/model_server.sh start
-```
-
-`start` returns when all three servers answer `/health`. `status` and `stop` do what they say; logs are in
-`/workspace/docintel-models/logs/`.
-
-Two VLM settings keep it inside half of a 24 GB GPU and off a compiler:
-- `--max-num-seqs 16`. At vLLM's default of 256, memory profiling copies the model's linear-attention state for a
-  256-sequence batch and runs out of memory. 16 covers the handwriting pass's 8 concurrent requests.
-- `VLLM_USE_FLASHINFER_SAMPLER=0`. FlashInfer's sampler compiles its kernel at warmup, and the pod has no `ninja`
-  or `nvcc` on `PATH`; vLLM's own sampler needs neither.
-
-### 3. Tunnel and connect docintel
-
-On your machine, keep this running while you use search:
-
-```bash
-ssh -N -L 8001:127.0.0.1:18001 -L 8002:127.0.0.1:18002 -L 8003:127.0.0.1:18003 -p <PORT> -i ~/.ssh/runpod_ed25519 root@<IP>
-```
-
-Start the API and worker with:
-
-```bash
-export DOCINTEL_EMBEDDING_URL=http://127.0.0.1:8001 DOCINTEL_RERANKER_URL=http://127.0.0.1:8002 DOCINTEL_VLM_URL=http://127.0.0.1:8003 DOCINTEL_MODEL_API_KEY=<key>
-```
-
-Check the models before indexing:
-
-```bash
-uv run docintel models-check
-```
-
-It embeds a query, its answer and an unrelated text (the query must be nearer its answer), reranks the two texts
-(the answer must score higher), asks the VLM to read a word off a generated image (when `DOCINTEL_VLM_URL` is set),
-and prints the scores and timings: three lines, or two without the VLM.
-
-Documents parsed while the server was off, or before retrieval was turned on, are indexed with:
-
-```bash
-uv run docintel reindex
-```
-
-To measure search quality and speed, with the same exports (`scripts/dev_db.sh` creates its database):
-
-```bash
-uv run python tools/eval_search.py
-```
-
-It indexes the handbook fixture into the `docintel_eval` database, prints recall@10 and MRR for each search mode,
-then search p50/p95 over a 200-page index. Through the tunnel, the model calls include the round trip to the pod;
-`uv run python tools/bench.py --index` adds chunking and embedding seconds per page to the parse benchmark.
-
-### 4. Stop when idle
-
-The pod costs about $0.27 per hour while running, billed per second. In managed mode (section 5) this happens on
-its own. Otherwise, stop it from the console when you are done;
-the volume (environment and models) is kept and billed at the storage rate. After a restart the IP and port may
-change: run `start` again (no setup), then reopen the tunnel with the new address.
-
-### 5. Managed mode: the pod on demand
-
-With a RunPod API key, docintel creates the pod when indexing or search needs it and deletes it when idle. Only
-the network volume bills between uses. Steps 1 to 4 are then needed once, to prepare the volume.
-
-#### Once
-
-1. **A network volume.** The pod from step 1 must use a network volume (Storage → Network Volumes), mounted at
-   `/workspace`, in one data center: every managed pod is created there, with that volume. Run `setup` (step 2)
-   on it.
-2. **The pinned host key.** Copy the current script to the pod (step 2's `scp`), then on the pod:
-
-   ```bash
-   bash /workspace/model_server.sh hostkey
-   ```
-
-   It makes an SSH host key on the volume and prints one line, `docintel-model-pod ssh-ed25519 AAAA…`. Every
-   managed pod installs that key before its SSH server starts. On your machine, put the line in
-   `~/.config/docintel/pod_known_hosts`. The supervisor then accepts a pod at any address with that key and
-   refuses any other. The line reached you over the SSH connection you already trust.
-3. **A RunPod API key** that can create and delete pods (Settings → API Keys). Add it to
-   `~/.config/docintel/models.env` (`chmod 600`), with the volume and the image:
-
-   ```bash
-   DOCINTEL_RUNPOD_API_KEY=<key>
-   DOCINTEL_RUNPOD_NETWORK_VOLUME_ID=<the volume's id>
-   DOCINTEL_RUNPOD_IMAGE=<the image your step 1 pod runs: its imageName>
-   ```
-
-   Keep the three model settings from step 3 in the same file. Other settings and their defaults:
-   - `DOCINTEL_RUNPOD_DATA_CENTER`: `EU-RO-1` (the volume's; not every data center supports network volumes);
-   - `DOCINTEL_RUNPOD_GPU_TYPES`, tried in order: RTX A5000, RTX PRO 4000 Blackwell, L4, A40, then RTX 4090
-     (`["NVIDIA RTX A5000", …]`, as JSON). All have 24 GB or more; the RTX A4500 (20 GB) left the list with the VLM;
-   - `DOCINTEL_POD_SSH_KEY`: `~/.ssh/runpod_ed25519`;
-   - `DOCINTEL_POD_IDLE_S`: `300`.
-4. **Delete the step 1 pod** in the console. Managed pods are named `docintel-models` (`DOCINTEL_RUNPOD_POD_NAME`;
-   the VPS uses `docintel-models-vps`); the supervisor deletes any left under its name when it starts, and never
-   touches other pods. Each machine that runs a supervisor on the same account needs its own name.
-
-#### Each session
-
-Run the supervisor beside the API and worker, all three with the same settings:
-
-```bash
-set -a; . ~/.config/docintel/models.env; set +a
-```
-
-```bash
-uv run docintel models-supervisor
-```
-
-The RunPod key also switches the API and worker to managed mode: index jobs wait for the server, and search
-reports that it is starting.
-
-#### What happens
-
-- **Start.** The supervisor starts the pod when there is demand:
-  - an index job queued or running;
-  - a parse queued or running for a document with retrieval on;
-  - a search, or retrieval turned on in Studio, within the last 5 minutes.
-
-  It creates the pod, waits for its address and for SSH, copies `model_server.sh` to the volume, runs
-  `start --watchdog` (the model API key goes on stdin), opens the tunnel and runs the `models-check` tests.
-  Each step has a time limit: 10 minutes for the address, 3 for SSH, 30 for the models.
-- **While it starts.** Studio shows "Starting the search server (about N min)", and searches run again on their
-  own. Index jobs stay queued without using up their attempts. `GET /v1/model-server` shows the state, the phase
-  and the estimate, which is the last start's duration.
-- **Idle.** After 5 minutes without demand, counted from the last demand or from ready, the supervisor closes
-  the tunnel and deletes the pod.
-- **Exit.** Ctrl+C or SIGTERM deletes the pod. If the supervisor dies without that (`kill -9`, the laptop
-  sleeps, the network drops), its heartbeat stops. The watchdog on the pod then stops the models after
-  7 minutes and deletes the pod through RunPod's REST API with the pod's own key, trying again every 30 s if
-  that fails. If it still fails, the GPU keeps billing until the supervisor's next start deletes the pod, or
-  until you delete `docintel-models` in the console.
-- **Failures.** A start that fails deletes its pod. The state becomes `failed` with the reason, shown in Studio
-  and in search's `503`, and the start is tried again every minute while the demand lasts. A pod with a
-  different host key is refused at once.
-
-The supervisor logs states, phases and timings, never document text. RunPod's API sees pod settings only.
-
-#### Measured
+### Measured
 
 On 2026-11-06, in EU-RO-1, from a machine in Australia:
 
@@ -473,12 +295,11 @@ The same day, the environment kept as `venv.tar` (two pods, RTX PRO 4000 Blackwe
 
 ## Troubleshooting
 
-- `start` prints a CUDA or driver error: the host's driver is older than CUDA 13. Redeploy with the CUDA 13.0
-  filter.
-- `models-check` says the model server is unavailable: the tunnel is down, the pod stopped, or the key differs
-  between `MODEL_API_KEY` and `DOCINTEL_MODEL_API_KEY` (a 401).
+- `models-check` says the model server is unavailable: no container is ready yet (Modal answers 503 while it starts
+  one; try again a minute later), or the URL is wrong.
+- A 401: the proxy token is wrong or revoked. `DOCINTEL_MODEL_API_KEY` is `<Modal-Key>.<Modal-Secret>`, without
+  `Bearer `. In managed mode the state is `failed` with "refused the model API key".
+- Managed mode: "did not start within 20 minutes": Modal found no A10 or L40S in `ap`, or the container failed to
+  load. `modal app logs docintel-models` shows which; the supervisor tries again every minute while there is demand.
 - Search returns `409 retrieval_disabled`: retrieval is off for that document. Turn it on when starting the parse.
-- Managed mode: "No GPU pod could be created": no listed GPU is free in the volume's data center. The supervisor
-  keeps trying; the volume ties the pod to that data center.
-- Managed mode: "SSH host key is not the pinned one": the volume's host key and `pod_known_hosts` differ. On a pod
-  you create by hand with the volume, `hostkey` prints the volume's key (it keeps an existing one): pin that line.
+- After a deploy the first start is slow (5–12 minutes): it saves a new GPU snapshot. Later starts restore it.
