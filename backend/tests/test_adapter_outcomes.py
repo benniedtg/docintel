@@ -76,6 +76,19 @@ def _block_counts(response) -> Counter:
     return Counter(b.bbox.page for b in response.result.chunks[0].blocks)
 
 
+def test_a_formula_block_holds_the_characters_docling_read():
+    """Docling leaves a formula's text empty unless its formula model runs, and keeps what it read in orig."""
+    result = _result({1: 1})
+    for k, (text, orig) in enumerate((("", "f(x) = α·x2 ± β ≤ ε"), ("\\alpha x^2", "αx2"))):
+        box = BoundingBox(l=72, t=500 - 40 * k, r=540, b=480 - 40 * k, coord_origin=CoordOrigin.BOTTOMLEFT)
+        result.document.add_text(label=DocItemLabel.FORMULA, text=text, orig=orig,
+                                 prov=ProvenanceItem(page_no=1, bbox=box, charspan=(0, len(orig))))
+
+    blocks = _build([_run(result, 1, 1)], 1).result.chunks[0].blocks
+
+    assert [(b.type, b.content) for b in blocks[1:]] == [("Text", "f(x) = α·x2 ± β ≤ ε"), ("Text", "\\alpha x^2")]
+
+
 def test_annual_report_timeout_keeps_118_finished_pages_and_the_ocr_page():
     """The reported run: a primary pass over 1-206 timed out after 118 pages; page 207 had its own OCR pass."""
     rng = random.Random(207)

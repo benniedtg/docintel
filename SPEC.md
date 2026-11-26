@@ -349,6 +349,8 @@ Extract cites `(parse_result_id, block id)`.
 ```
 
 - Caption, footnote, formula and code regions are `Text` blocks. Picture and chart regions are `Figure` blocks.
+  A formula block holds the characters Docling read, in reading order and without structure (no LaTeX: Docling's
+  formula model is off; `docs/symbol-benchmark.md`).
 - `Title`: at most one per document. Docling renames every title a section header, so the title is the first
   page's section header that the layout model scored highest as a title, among the regions it called one.
 - `Key Value`: a key-value region is one block. In a form region, a line pairing a label with a value is one

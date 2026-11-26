@@ -134,6 +134,10 @@ def _content(
     if isinstance(item, PictureItem):
         return item.caption_text(doc)
     text = getattr(item, "text", None)
+    if item.label == DocItemLabel.FORMULA and not text:
+        # Docling leaves a formula's text empty unless its formula model runs (it is off), and keeps the characters
+        # it read in orig: without them every display equation is an empty block (docs/symbol-benchmark.md).
+        text = item.orig
     if text is None:  # key-value / form regions keep their text in a graph
         graph = getattr(item, "graph", None)
         text = " ".join(c.text for c in graph.cells) if graph else ""
