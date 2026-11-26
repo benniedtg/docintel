@@ -49,11 +49,14 @@ class Heartbeat(threading.Thread):
             try:
                 with SessionLocal() as session:
                     owned = jobs.renew(session, self.job, settings.lease_s)
+                    # A renewal that waited on the job's row while this attempt finished it sees it ended, not lost.
+                    finished = not owned and jobs.finished_by(session, self.job)
             except Exception as e:  # a database blip: try again next beat; the lease covers several more
                 log.warning("job %s: lease renewal failed: %s", self.job.id, type(e).__name__)
                 continue
             if not owned:
-                log.warning("job %s attempt %d lost its lease", self.job.id, self.job.attempt)
+                if not finished:
+                    log.warning("job %s attempt %d lost its lease", self.job.id, self.job.attempt)
                 self.lost.set()
                 return
 

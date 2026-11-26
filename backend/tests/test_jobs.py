@@ -1,3 +1,4 @@
+import logging
 import time
 from datetime import timedelta
 
@@ -6,6 +7,7 @@ from sqlalchemy import func, update
 from docintel import jobs
 from docintel.config import settings
 from docintel.db import Document, Job
+from docintel.errors import ErrorCode
 from docintel.parse.budget import Deadline
 from docintel.worker import Heartbeat
 from tests.conftest import add_document
@@ -110,6 +112,46 @@ def test_heartbeat_renews_the_lease_until_another_attempt_takes_over(session, or
         assert heartbeat.lost.wait(2)
     assert jobs.finish(session, claimed, "succeeded") is False
     assert session.get(Job, job.id, populate_existing=True).attempts == 2
+
+
+def test_a_heartbeat_ends_without_a_warning_when_its_own_attempt_finishes_the_job(session, org, monkeypatch, caplog):
+    monkeypatch.setattr(settings, "lease_s", 0.6)  # beats every 0.2 s
+    _enqueue(session, org[0])
+    claimed = jobs.claim(session, settings.lease_s, MAX)
+
+    with caplog.at_level(logging.WARNING, logger="docintel.worker"), Heartbeat(claimed) as heartbeat:
+        assert jobs.finish(session, claimed, "succeeded")  # a renewal after this sees the job no longer running
+        assert heartbeat.lost.wait(2)
+    assert "lost its lease" not in caplog.text
+
+    second = _enqueue(session, org[0])
+    claimed = jobs.claim(session, settings.lease_s, MAX)
+    with caplog.at_level(logging.WARNING, logger="docintel.worker"), Heartbeat(claimed) as heartbeat:
+        _expire_leases(session)
+        assert jobs.claim(session, LEASE, MAX).id == second.id  # another attempt took it: that is a loss
+        assert heartbeat.lost.wait(2)
+    assert "lost its lease" in caplog.text
+
+
+def test_finished_by_is_true_only_for_an_outcome_the_attempt_recorded(session, org):
+    _enqueue(session, org[0])
+    done = jobs.claim(session, LEASE, MAX)
+    assert not jobs.finished_by(session, done)  # still running
+    jobs.finish(session, done, "failed", error_code=ErrorCode.INTERNAL, error_message="x")
+    assert jobs.finished_by(session, done)
+
+    _enqueue(session, org[0])
+    stale = jobs.claim(session, LEASE, MAX)
+    _expire_leases(session)
+    current = jobs.claim(session, LEASE, MAX)
+    jobs.finish(session, current, "succeeded")
+    assert not jobs.finished_by(session, stale) and jobs.finished_by(session, current)
+
+    _enqueue(session, org[0])
+    lost = jobs.claim(session, LEASE, 1)
+    _expire_leases(session)
+    assert jobs.claim(session, LEASE, 1) is None  # the claim fails it: worker_lost on its only attempt
+    assert not jobs.finished_by(session, lost)
 
 
 def test_queue_wait_does_not_count_against_the_budget(session, org):

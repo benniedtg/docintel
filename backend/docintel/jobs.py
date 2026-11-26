@@ -140,6 +140,16 @@ def renew(session: Session, job: ClaimedJob, lease_s: float) -> bool:
     return row is not None
 
 
+def finished_by(session: Session, job: ClaimedJob) -> bool:
+    """This attempt recorded the job's outcome itself (finish or publish), which also ends its lease. Not a job
+    re-claimed, canceled for a deletion, or failed by a claim because its worker stopped responding."""
+    finished = select(Job.id).where(
+        Job.id == job.id, Job.attempts == job.attempt, Job.status.in_(("succeeded", "partial", "failed")),
+        Job.error_code.is_distinct_from(ErrorCode.WORKER_LOST),
+    )
+    return session.scalar(finished) is not None
+
+
 def set_budget(session: Session, job: ClaimedJob, budget_s: float) -> bool:
     """Persist the job's processing budget and deadline (from its first start). Only the first call sets them."""
     row = session.execute(
