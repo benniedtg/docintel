@@ -1,5 +1,6 @@
 """Docling conversion: OCR mode chosen per page, plus a native-text quality gate."""
 
+import hashlib
 import logging
 import re
 import time
@@ -19,6 +20,7 @@ from docling.datamodel.accelerator_options import AcceleratorOptions
 from docling.datamodel.base_models import FailureCategory, InputFormat
 from docling.datamodel.document import ConversionResult
 from docling.datamodel.pipeline_options import (
+    CodeFormulaVlmOptions,
     HeadingHierarchyOptions,
     OcrMode,
     PdfPipelineOptions,
@@ -26,9 +28,11 @@ from docling.datamodel.pipeline_options import (
     TableFormerMode,
     TableStructureOptions,
 )
+from docling.datamodel.vlm_engine_options import TransformersVlmEngineOptions
 from docling.document_converter import DocumentConverter, PdfFormatOption
 from docling.pipeline.standard_pdf_pipeline import StandardPdfPipeline
 from docling_core.types.doc import BoundingBox, DocItemLabel
+from huggingface_hub import snapshot_download
 
 from docintel import eta
 from docintel.config import settings
@@ -56,6 +60,15 @@ PDF = InputFormat.PDF
 # Section header levels from the PDF's bookmarks and the headings' numbering. Docling ranks them per conversion; the
 # adapter ranks them again over the whole document, with the same options, once the chunks are merged.
 HEADINGS = HeadingHierarchyOptions(enabled=True)
+# Display formulas are read into LaTeX from their image by CodeFormulaV2 (docling-project, CDLA-Permissive-2.0, 316M
+# parameters), on Transformers: in bfloat16 on a GPU, in float32 on the CPU (a page with one formula, on a Mac's CPU:
+# 5.6 s against 36.8 s in bfloat16, which it has no native support for), with Docling's image size and batch of 5
+# (smaller images read worse, larger batches ran out of GPU memory: docs/symbol-benchmark.md). The weights come from
+# the Hugging Face Hub at a pinned commit and are checked against their SHA256; images download them when they are
+# built (gpu/parse_app.py, the Dockerfile's first parses). The characters the PDF holds stay the fallback (adapter).
+FORMULA_REPO = "docling-project/CodeFormulaV2"
+FORMULA_REVISION = "ecedbe111d15c2dc60bfd4a823cbe80127b58af4"
+FORMULA_SHA256 = "4b04e77af34c4e682a7ab1617628340d658f3c3dcd12456dd2a7fff805cf79d2"  # model.safetensors
 
 Stage = Literal["primary", "ocr_fallback"]
 
@@ -291,11 +304,46 @@ class _Pipeline(StandardPdfPipeline):
         self.table_model = _TablesInParallel(self.table_model, settings.table_threads)
         if pipeline_options.ocr_options.backend == "torch":
             ocr_gpu.pick_on_gpu(self.ocr_model.reader)
+        # The formula model loads at its first formula; loaded here, it is in the GPU service's warm-up, and so in
+        # its snapshot. Docling's internals as of 2.142: the first enrichment model is the code and formula one.
+        _check_formula_weights()
+        self.enrichment_pipe[0].engine.initialize()
 
     def _build_document(self, conv_res: ConversionResult) -> ConversionResult:
         self.pipeline_options.document_timeout = _Pipeline.timeout_s
         _Pipeline.titles = {}
         return super()._build_document(conv_res)
+
+    def _enrich_document(self, conv_res: ConversionResult) -> ConversionResult:
+        # A formula batch needs GPU memory at once (the model's processor scales each formula's image to 2048 pixels
+        # and cuts it into up to 17 tiles, all through its image encoder together), and each process keeps what its
+        # page models and formula batches reserved: given back before and after, the processes sharing the GPU can
+        # use it. Batches of 8 and 16 ran four processes out of a 24 GB GPU; Docling's 5 did not
+        # (docs/symbol-benchmark.md).
+        ocr_gpu.release()
+        try:
+            return super()._enrich_document(conv_res)
+        finally:
+            ocr_gpu.release()
+
+
+@cache
+def _check_formula_weights() -> None:
+    path = Path(snapshot_download(FORMULA_REPO, revision=FORMULA_REVISION)) / "model.safetensors"
+    digest = hashlib.sha256()
+    with path.open("rb") as f:
+        while block := f.read(1 << 24):
+            digest.update(block)
+    if digest.hexdigest() != FORMULA_SHA256:
+        raise RuntimeError(f"{FORMULA_REPO} does not match its SHA256")
+
+
+def _formula_options() -> CodeFormulaVlmOptions:
+    dtype = "bfloat16" if ocr_gpu.available() else "float32"
+    options = CodeFormulaVlmOptions.from_preset("codeformulav2",
+                                                engine_options=TransformersVlmEngineOptions(torch_dtype=dtype))
+    options.model_spec = options.model_spec.model_copy(update={"revision": FORMULA_REVISION})
+    return options
 
 
 def _ocr_models() -> dict[str, str]:
@@ -324,6 +372,8 @@ def converter(full_page_ocr: bool) -> DocumentConverter:
         do_table_structure=True,
         table_structure_options=TableStructureOptions(mode=TableFormerMode.ACCURATE),
         heading_hierarchy_options=HEADINGS,
+        do_formula_enrichment=True,
+        code_formula_options=_formula_options(),
         accelerator_options=AcceleratorOptions(device=settings.device, num_threads=settings.worker_threads),
     )
     return DocumentConverter(format_options={PDF: PdfFormatOption(pipeline_cls=_Pipeline, pipeline_options=options)})

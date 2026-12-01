@@ -349,8 +349,10 @@ Extract cites `(parse_result_id, block id)`.
 ```
 
 - Caption, footnote, formula and code regions are `Text` blocks. Picture and chart regions are `Figure` blocks.
-  A formula block holds the characters Docling read, in reading order and without structure (no LaTeX: Docling's
-  formula model is off; `docs/symbol-benchmark.md`).
+  A display formula block holds its LaTeX as display math (`$$…$$`), read from the formula's image by Docling's
+  formula model (CodeFormulaV2). Where the model gives nothing, or a formula is split over regions, it holds the
+  characters Docling read instead, in reading order and without structure (`docs/symbol-benchmark.md`). Math inside
+  a line of text stays as the PDF's characters.
 - `Title`: at most one per document. Docling renames every title a section header, so the title is the first
   page's section header that the layout model scored highest as a title, among the regions it called one.
 - `Key Value`: a key-value region is one block. In a form region, a line pairing a label with a value is one
@@ -863,6 +865,7 @@ when evals show it improves the metric; cost and latency are recorded per route.
 | Layout model | docling-layout-heron (RT-DETRv2) | Apache-2.0 | Doc-specific detector, runs on CPU/MPS/CUDA |
 | OCR | RapidOCR (PP-OCRv6 small, English; ONNX Runtime on the CPU, PyTorch on the GPU) | Apache-2.0 | Same models everywhere; the ONNX files ship in the wheel, the GPU image downloads the PyTorch weights at build time |
 | Page orientation | Tesseract OSD | Apache-2.0 | Detects 90/180/270° scans; RapidOCR's per-line 180° check is off (it turned upright lines upside down) |
+| Formulas | CodeFormulaV2 (Idefics3, 316M) through Docling on Transformers, pinned revision, SHA256 checked; bfloat16 on the GPU, float32 on the CPU | CDLA-Permissive-2.0 | Display formulas to LaTeX from their image, at Docling's image size and batch of 5. About 1 s of GPU time a formula (math-heavy papers parse 2–11× slower), about 4 s on a Mac's CPU (`docs/symbol-benchmark.md`) |
 | Table structure | TableFormer v1, ACCURATE | MIT code / CDLA-Permissive-2.0 weights | Spans, multi-level headers, borderless → HTML |
 | Model server (M2a+) | vLLM, OpenAI-compatible API, one 24 GB GPU | Apache-2.0 | Serves every model below; structured outputs (`choice`, `regex`, `json`) for constrained reading; pooling runner for embeddings and reranking. SGLang is the fallback with the same client code |
 | Search (M2a) | pgvector (`halfvec(1024)`), Postgres full-text, RRF fusion | PostgreSQL | One database for tenancy, deletion and backups; exact distance inside one document |

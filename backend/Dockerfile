@@ -37,8 +37,8 @@ COPY tools ./tools
 COPY tests/fixtures/generated ./tests/fixtures/generated
 
 USER app
-# First parses download the models into HF_HOME (a scanned page's, the orientation model's); they also prove the
-# image can parse before it ships.
+# First parses download the models into HF_HOME (a scanned page's, the orientation model's, the formula model's);
+# they also prove the image can parse before it ships.
 RUN python tools/bench.py --device cpu tests/fixtures/generated/digital.pdf tests/fixtures/generated/scanned.pdf
 ENV HF_HUB_OFFLINE=1
 

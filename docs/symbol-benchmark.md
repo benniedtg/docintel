@@ -92,8 +92,48 @@ Run times on the Mac: 566 s as it is, 2,337 s with every page OCR'd.
      most symbols (finding 1) but not structure. It changed `parse_version`, so files parsed before are parsed
      again rather than reused.
   2. Read formulas into LaTeX with a formula model: Docling's CodeFormulaV2 (316M parameters, CDLA-Permissive-2.0)
-     on the GPU parse path, or Qwen3-VL on formula crops through the model server. Either needs its own measurement
-     of LaTeX accuracy against the sources here.
+     on the GPU parse path, or Qwen3-VL on formula crops through the model server. **Done 2026-12-01 with
+     CodeFormulaV2** (`parse/engine.py`), on both paths: a display formula block holds `$$LaTeX$$`, and `orig`
+     stays the fallback. The symbol counts above don't apply to it as they stand (the tool counts characters, the
+     blocks now hold `\alpha`). Cost and settings: the next section.
 - **A VLM for tables** helps less than expected on digital papers (0.934 already). Where it would help: Greek in
   cells read wrongly from native text (finding 2), scans, and fonts that don't map (2202.06121). The table benchmark
   of 2026-11-20 (`docs/table-benchmark.md`) has Qwen3-VL's strengths and risks for whole tables.
+
+## Formulas to LaTeX: cost and settings (2026-12-01)
+
+CodeFormulaV2 through Docling, on Transformers (bfloat16 on the GPU, float32 on the CPU), measured on the 12 papers
+above and the 15-page attention paper (283 pages) on a separate deployment of the GPU parse service (one A10, four
+converter processes, no helpers), against the production service without formulas.
+
+| Setting | Time in container, 13 papers | Peak GPU memory | Formulas lost to out-of-memory |
+|---|---|---|---|
+| Without formulas (production) | 131.9 s | 10.6 GB | — |
+| Docling's defaults: images to 2048 px, batches of 5 | 484.0 s | 14.3 GB | none |
+| Batches of 8 or 16, 2048 px | not run on all 13 | 22.5 GB of 23 | several batches (CUDA out of memory) |
+| Batches of 8, images to 1024 px | 512.7 s | 12.8 GB | none |
+
+- **Cost: about 1 s of GPU time per display formula** (368 formulas here). These papers parse 2–11× slower:
+  2202.06121 (37 pages, 86 formulas) 9.4 → 101.4 s. Documents without display formulas are unaffected. Batches of
+  16 took the four heaviest papers from 244 s to 119 s, but ran the GPU out of memory, and failed batches keep the
+  PDF's characters instead.
+- **Memory:** the model's processor scales each formula's image to 2048 px on its long side and cuts it into up to
+  16 tiles of 512 px plus an overview, all through the image encoder at once; one process needed up to 5.4 GB for a
+  batch of 16. Each converter process now gives back the GPU memory it keeps reserved before and after its formulas
+  (`torch.cuda.empty_cache`), and the service runs with `expandable_segments`. A 37-page scan of 2202.06121 parsed
+  without errors at the defaults (89.2 s).
+- **Smaller images read worse.** LaTeX of each run was scored against the papers' own sources: each formula matched
+  to the source's display equation (or one line of it) closest to both runs' outputs, normalized (labels, spacing,
+  `\left`/`\right`, `\mathrm`, braces around one character), token edit similarity. 316 of 367 formulas matched.
+
+  | | 50 formulas (seeded sample, 12 papers) | All 316 matched |
+  |---|---|---|
+  | 2048 px (defaults) | 0.788 mean similarity, 9 exact | 0.791, 57 exact |
+  | 1024 px | 0.698, 4 exact | 0.729, 31 exact |
+  | Better on | 2048: 30, 1024: 1, tie 19 | 2048: 165, 1024: 22, tie 129 |
+
+  A similarity of about 0.8 is not an error rate: notation the normalization does not cover (macros with
+  arguments, `\mathcal`, alignment) counts as a difference too. It compares the two settings; it is not an absolute
+  score. The defaults read the same formulas identically on two runs (368 of 368).
+- **CPU (the fallback):** about 4 s a formula on a Mac's CPU in float32 (bfloat16, which it has no native support
+  for, was 6× slower), so a math-heavy paper is slow there.

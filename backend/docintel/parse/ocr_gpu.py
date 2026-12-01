@@ -27,6 +27,12 @@ def available() -> bool:
     return decide_device(settings.device).startswith("cuda")
 
 
+def release() -> None:
+    """Give the GPU memory this process holds but no longer uses back, for the other processes on the GPU."""
+    if available():
+        torch.cuda.empty_cache()
+
+
 class _Best:
     """What RapidOCR's CTC decoder takes from the recognizer's scores, preds.argmax(axis=2) and preds.max(axis=2),
     computed on the GPU. Copying every position's scores over the dictionary's 18,710 characters back to the CPU

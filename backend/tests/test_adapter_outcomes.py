@@ -76,17 +76,24 @@ def _block_counts(response) -> Counter:
     return Counter(b.bbox.page for b in response.result.chunks[0].blocks)
 
 
-def test_a_formula_block_holds_the_characters_docling_read():
-    """Docling leaves a formula's text empty unless its formula model runs, and keeps what it read in orig."""
+def test_a_formula_block_holds_its_latex_or_else_the_characters_docling_read():
+    """The formula model's LaTeX, as display math. Docling leaves a formula's text empty when the model gives nothing,
+    and keeps what it read in orig; a formula split over two regions keeps orig too, whose spans its regions are."""
     result = _result({1: 1})
     for k, (text, orig) in enumerate((("", "f(x) = α·x2 ± β ≤ ε"), ("\\alpha x^2", "αx2"))):
         box = BoundingBox(l=72, t=500 - 40 * k, r=540, b=480 - 40 * k, coord_origin=CoordOrigin.BOTTOMLEFT)
         result.document.add_text(label=DocItemLabel.FORMULA, text=text, orig=orig,
                                  prov=ProvenanceItem(page_no=1, bbox=box, charspan=(0, len(orig))))
+    left = BoundingBox(l=72, t=400, r=300, b=380, coord_origin=CoordOrigin.BOTTOMLEFT)
+    right = BoundingBox(l=320, t=400, r=540, b=380, coord_origin=CoordOrigin.BOTTOMLEFT)
+    split = result.document.add_text(label=DocItemLabel.FORMULA, text="a + b = c, d = e", orig="a+b=c d=e",
+                                     prov=ProvenanceItem(page_no=1, bbox=left, charspan=(0, 5)))
+    split.prov.append(ProvenanceItem(page_no=1, bbox=right, charspan=(6, 9)))
 
     blocks = _build([_run(result, 1, 1)], 1).result.chunks[0].blocks
 
-    assert [(b.type, b.content) for b in blocks[1:]] == [("Text", "f(x) = α·x2 ± β ≤ ε"), ("Text", "\\alpha x^2")]
+    assert [(b.type, b.content) for b in blocks[1:]] == [
+        ("Text", "f(x) = α·x2 ± β ≤ ε"), ("Text", "$$\\alpha x^2$$"), ("Text", "a+b=c"), ("Text", "d=e")]
 
 
 def test_annual_report_timeout_keeps_118_finished_pages_and_the_ocr_page():

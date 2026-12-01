@@ -9,7 +9,7 @@ saves a memory snapshot with the models on the GPU (Modal's GPU snapshots, in al
     .venv/bin/modal deploy -m docintel.gpu.parse_app
 
 The image is built from this backend's lockfile with PyTorch's CUDA build in place of the CPU one, and the layout,
-table and OCR models baked in: nothing is downloaded at run time. The parser runs in that environment, as its own server
+table, OCR, orientation and formula models baked in: nothing is downloaded at run time. The parser runs in that environment, as its own server
 process (parse_service.py); this module only starts it and passes requests on, so it never imports the
 parser into Modal's own Python.
 """
@@ -82,6 +82,12 @@ BAKE_ORIENTATION = (
     " revision='7330ab7039123e46af2dc03154b9969aa412c61d')"
 )
 
+# The formula model, at the commit docintel/parse/engine.py names (it checks the SHA256 when it loads it).
+BAKE_FORMULA = (
+    "from huggingface_hub import snapshot_download; "
+    "snapshot_download('docling-project/CodeFormulaV2', revision='ecedbe111d15c2dc60bfd4a823cbe80127b58af4')"
+)
+
 image = (
     modal.Image.debian_slim(python_version="3.12")
     .apt_install("tesseract-ocr", "procps")  # Tesseract only checks pages the orientation model sees turned
@@ -96,7 +102,10 @@ image = (
     .run_commands(f"{PY} -c {shlex.quote(BAKE)}")
     .run_commands(f"{PY} -c {shlex.quote(BAKE_OCR)}")
     .run_commands(f"{PY} -c {shlex.quote(BAKE_ORIENTATION)}")
-    .env({"HF_HUB_OFFLINE": "1", "PYTHONPATH": "/app", "DOCINTEL_STORAGE_DIR": "/tmp/storage",
+    .run_commands(f"{PY} -c {shlex.quote(BAKE_FORMULA)}")
+    # Expandable segments: the converter processes' memory, given back between formula batches, fragments less.
+    .env({"HF_HUB_OFFLINE": "1", "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
+          "PYTHONPATH": "/app", "DOCINTEL_STORAGE_DIR": "/tmp/storage",
           "DOCINTEL_DEVICE": "auto", "DOCINTEL_WORKER_THREADS": str(CPUS // PROCESSES),
           "DOCINTEL_PREP_THREADS": str(CPUS)})
     # Last, and added when a container starts rather than built in: changing the code rebuilds nothing.
