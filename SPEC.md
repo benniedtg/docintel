@@ -350,9 +350,10 @@ Extract cites `(parse_result_id, block id)`.
 
 - Caption, footnote, formula and code regions are `Text` blocks. Picture and chart regions are `Figure` blocks.
   A display formula block holds its LaTeX as display math (`$$…$$`), read from the formula's image by Docling's
-  formula model (CodeFormulaV2). Where the model gives nothing, or a formula is split over regions, it holds the
-  characters Docling read instead, in reading order and without structure (`docs/symbol-benchmark.md`). Math inside
-  a line of text stays as the PDF's characters.
+  formula model (CodeFormulaV2), without the space the model writes between tokens (`MultiHead(Q,K,V)=…`, not
+  `M u l t i H e a d ( Q , K , V ) = …`; text groups keep theirs). Studio typesets it with KaTeX. Where the model
+  gives nothing, or a formula is split over regions, it holds the characters Docling read instead, in reading order
+  and without structure (`docs/symbol-benchmark.md`). Math inside a line of text stays as the PDF's characters.
 - `Title`: at most one per document. Docling renames every title a section header, so the title is the first
   page's section header that the layout model scored highest as a title, among the regions it called one.
 - `Key Value`: a key-value region is one block. In a form region, a line pairing a label with a value is one
@@ -878,6 +879,7 @@ when evals show it improves the metric; cost and latency are recorded per route.
 | VLM fallback (M6) | Qwen3.5-4B on region crops first; other open-weight candidates TableFormerV2, Granite Vision 4.1 4B (license to confirm) | Apache-2.0 | Chosen by eval results |
 | Deployment | Single VPS with Docker Compose (web, api, worker, janitor, Postgres; Caddy for TLS once there is a domain and Studio login) — Contabo Cloud VPS 6 (§11.4); plus the model server (M2a+) on Modal from rev 3.8: one container on demand with an A10 (24 GB) or an L40S, about $1.55/h with an A10 and its CPU and memory, billed per second (before: a RunPod Secure Cloud RTX A5000, $0.27/h) | — | CPU-only x86_64 workers: CPU-only torch wheels, ONNX layout model to be benchmarked |
 | Studio | Next.js (App Router), React, TypeScript, Tailwind CSS | MIT | Page PNG + absolutely-positioned overlays (no PDF.js in v1) |
+| Formula display (Studio) | KaTeX 0.19 | MIT | Typesets `$$LaTeX$$` blocks; `trust` off, errors shown as written |
 | Package mgmt | uv (Python), pnpm (web) | — | — |
 | Tests | pytest + generated PDF fixtures (reportlab, dev only) | — | — |
 

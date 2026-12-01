@@ -6,6 +6,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { ConfigSummary } from "@/components/ConfigPanel";
 import { DeleteDialog } from "@/components/DeleteDialog";
 import { DocumentActions } from "@/components/DocumentActions";
+import { Formula, formulaLatex } from "@/components/Formula";
 import { type Box, PageView, sourceLabel } from "@/components/PageView";
 import { SearchPanel } from "@/components/SearchPanel";
 import { SplitPane, type SplitPaneHandle } from "@/components/SplitPane";
@@ -516,6 +517,7 @@ const BlockCard = memo(function BlockCard({
   const score = block.granular_confidence.parse_confidence;
   const heading = block.type === "Title" || block.type === "Section Header";
   const furniture = block.type === "Header" || block.type === "Footer";
+  const latex = formulaLatex(block.content);
   return (
     <li
       id={`card-${block.id}`}
@@ -545,6 +547,14 @@ const BlockCard = memo(function BlockCard({
             {block.table_format === "markdown" ? "Markdown" : "HTML"}
           </span>
         )}
+        {latex && (
+          <span
+            className="rounded bg-zinc-100 px-1.5 py-0.5 text-zinc-600"
+            title="A display formula, read into LaTeX by the formula model; content is $$LaTeX$$"
+          >
+            LaTeX
+          </span>
+        )}
         <span
           className={`ml-auto rounded px-1.5 py-0.5 tabular-nums ${
             block.confidence === "low" ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"
@@ -559,6 +569,8 @@ const BlockCard = memo(function BlockCard({
       )}
       {block.cells ? (
         <TableGrid cells={block.cells} />
+      ) : latex ? (
+        <Formula latex={latex} />
       ) : (
         <p
           className={`leading-snug ${heading ? "font-semibold text-zinc-900" : furniture ? "text-zinc-500" : "text-zinc-700"} ${

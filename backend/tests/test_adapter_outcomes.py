@@ -20,7 +20,7 @@ from docling.datamodel.base_models import (
 from docling_core.types.doc import BoundingBox, CoordOrigin, DocItemLabel, DoclingDocument, ProvenanceItem, Size
 
 from docintel.errors import ProcessingError
-from docintel.parse.adapter import build_response
+from docintel.parse.adapter import build_response, compact_latex
 from docintel.parse.engine import Run
 
 WIDTH, HEIGHT = 612.0, 792.0
@@ -94,6 +94,17 @@ def test_a_formula_block_holds_its_latex_or_else_the_characters_docling_read():
 
     assert [(b.type, b.content) for b in blocks[1:]] == [
         ("Text", "f(x) = α·x2 ± β ≤ ε"), ("Text", "$$\\alpha x^2$$"), ("Text", "a+b=c"), ("Text", "d=e")]
+
+
+@pytest.mark.parametrize(("model", "compact"), [
+    (r"M u l t i H e a d ( Q , K , V ) = \text {Concat} ( h e a d _ { 1 } , \dots , h e a d _ { h } ) W ^ { O }",
+     r"MultiHead(Q,K,V)=\text{Concat}(head_{1},\dots,head_{h})W^{O}"),
+    (r"\text {where head} _ { i } = \mbox { the } i", r"\text{where head}_{i}=\mbox{ the }i"),  # text keeps its spaces
+    (r"\alpha x + \beta \in R ^ { d } \ y", r"\alpha x+\beta\in R^{d}\ y"),  # \alphax would be another command
+    (r"\frac { a } { b } \\ \begin {array} { c c } a & b \end {array}", r"\frac{a}{b}\\\begin{array}{cc}a&b\end{array}"),
+])
+def test_the_formula_models_spaces_between_tokens_are_removed(model, compact):
+    assert compact_latex(model) == compact
 
 
 def test_annual_report_timeout_keeps_118_finished_pages_and_the_ocr_page():

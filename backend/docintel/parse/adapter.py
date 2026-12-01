@@ -139,7 +139,7 @@ def _content(
         # nothing, and keeps the characters it read in orig: those then, as for a formula split over regions, whose
         # character spans are orig's (docs/symbol-benchmark.md).
         if text and len(item.prov) == 1:
-            return f"$${text}$$"
+            return f"$${compact_latex(text)}$$"
         text = item.orig
     if text is None:  # key-value / form regions keep their text in a graph
         graph = getattr(item, "graph", None)
@@ -154,6 +154,34 @@ def _content(
     if item.label == DocItemLabel.CHECKBOX_UNSELECTED and not _has_box(text):
         return f"[ ] {text}".strip()
     return text
+
+
+# Text groups, whose spaces are printed; and LaTeX tokens: control words, control symbols ("\ ", "\\"), whitespace,
+# one character.
+_TEXT_GROUP = re.compile(r"(\\(?:text|textrm|textit|textbf|textsf|texttt|mbox))\s*(\{[^{}]*\})")
+_LATEX_TOKEN = re.compile(r"\\[A-Za-z]+|\\.|\s+|.", re.S)
+_CONTROL_WORD = re.compile(r"\\[A-Za-z]+")
+
+
+def compact_latex(latex: str) -> str:
+    """The formula model writes a space between every token ("M u l t i H e a d ( Q , K )", "h e a d _ { 1 }"). Math
+    mode ignores them, so they change nothing rendered; read raw, or searched, they get in the way. Removed, except
+    inside text groups ("\\text{where head}") and between a control word and a letter ("\\alpha x")."""
+    out: list[str] = []
+    for k, part in enumerate(_TEXT_GROUP.split(latex)):
+        if k % 3:  # a text group's command, then its braced text: kept as they are
+            out.append(part)
+            continue
+        space = False
+        for token in _LATEX_TOKEN.findall(part):
+            if token.isspace():
+                space = True
+                continue
+            if space and out and _CONTROL_WORD.fullmatch(out[-1]) and token[0].isalpha():
+                out.append(" ")
+            out.append(token)
+            space = False
+    return "".join(out)
 
 
 def _has_box(text: str) -> bool:
