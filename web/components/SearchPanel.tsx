@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { ApiError, askDocument, etaLabel, searchDocument } from "@/lib/api";
 import type { AskOut, DocumentInfo, SearchHit } from "@/lib/types";
@@ -435,79 +435,6 @@ function SearchResults({
         </ol>
       )}
     </>
-  );
-}
-
-/**
- * A round search button in a corner of the result; it widens into a search field on hover or focus, and stays
- * wide while it holds a query. Hits open in a card above it. Its parent must be positioned.
- */
-export function SearchPill({ doc, selected, onSelect }: Props) {
-  const { query, setQuery, state, run } = useSearch(doc, onSelect);
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-
-  // The card closes on Escape or a click outside it; the selected hit stays highlighted.
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    const onDown = (e: MouseEvent) => root.current?.contains(e.target as Node) || setOpen(false);
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("mousedown", onDown);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("mousedown", onDown);
-    };
-  }, [open]);
-
-  return (
-    <div ref={root} className="absolute bottom-4 right-4 z-10 flex max-w-[calc(100%-2rem)] flex-col items-end gap-2">
-      {open && state.kind !== "idle" && (
-        <div className="max-h-[60vh] w-96 max-w-full overflow-auto rounded-xl border border-zinc-200 bg-white p-2 shadow-lg">
-          {state.kind === "searching" && <p className="p-2 text-sm text-zinc-500">Searching…</p>}
-          <SearchResults state={state} selected={selected} onSelect={onSelect} onRetry={run} />
-        </div>
-      )}
-      <form
-        role="search"
-        className="max-w-full"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!query.trim()) return;
-          setOpen(true);
-          run();
-        }}
-      >
-        <div
-          className={`group relative h-14 max-w-full overflow-hidden rounded-full border border-slate-200 bg-white shadow-sm transition-[width,box-shadow] duration-300 ease-out hover:w-80 hover:shadow-lg focus-within:w-80 focus-within:ring-2 focus-within:ring-indigo-500 motion-reduce:transition-none ${
-            query ? "w-80" : "w-14"
-          }`}
-        >
-          <input
-            id="document-search"
-            name="q"
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onFocus={() => state.kind !== "idle" && setOpen(true)}
-            maxLength={1000}
-            aria-label="Search this document"
-            placeholder="What are you looking for?"
-            className="h-full w-full min-w-0 rounded-full bg-transparent pl-14 pr-4 text-sm text-slate-800 outline-none placeholder:text-slate-400"
-          />
-          <label
-            htmlFor="document-search"
-            className="absolute inset-y-0 left-0 flex w-14 cursor-text items-center justify-center text-slate-500 group-hover:text-indigo-600 group-focus-within:text-indigo-600"
-          >
-            <span className="sr-only">Open search</span>
-            <svg aria-hidden="true" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-              <circle cx="10.75" cy="10.75" r="6.75" />
-              <path d="m16 16 4.5 4.5" />
-            </svg>
-          </label>
-        </div>
-      </form>
-    </div>
   );
 }
 

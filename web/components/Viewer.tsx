@@ -7,7 +7,7 @@ import { ConfigSummary } from "@/components/ConfigPanel";
 import { DeleteDialog } from "@/components/DeleteDialog";
 import { DocumentActions } from "@/components/DocumentActions";
 import { type Box, PageView, sourceLabel } from "@/components/PageView";
-import { SearchPanel, SearchPill } from "@/components/SearchPanel";
+import { SearchPanel } from "@/components/SearchPanel";
 import { SplitPane, type SplitPaneHandle } from "@/components/SplitPane";
 import { StatusBadge } from "@/components/StatusBadge";
 import { TableGrid } from "@/components/TableGrid";
@@ -37,8 +37,7 @@ function union(boxes: Box[]): Box | null {
 
 /**
  * A document's source pages beside its parse result. `process`: the /process layout, two panels from the start of
- * the parse, with the document's configuration above the result and, once the result is final and retrieval is on,
- * search in the result's bottom-right corner instead of the Search tab.
+ * the parse, with the document's configuration above the result, and the Explore tab only when retrieval is on.
  */
 export function Viewer({ id, process = false }: { id: string; process?: boolean }) {
   const [doc, setDoc] = useState<DocumentInfo | null>(null);
@@ -197,9 +196,7 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
   if (!doc) return <p className="p-6 text-sm text-zinc-500">Loading…</p>;
 
   const stats = doc.job?.stats;
-  const tabs = process ? TABS.filter((t) => t !== "search") : TABS;
-  const pill = process && parse?.phase === "final" && doc.retrieval.enabled;
-  const clearPill = pill ? "pb-20" : ""; // the end of a list scrolls clear of the search pill
+  const tabs = process && !doc.retrieval.enabled ? TABS.filter((t) => t !== "search") : TABS;
   // Job status: above both panels in the document viewer, in the right panel in the process layout.
   const notice = (
     <>
@@ -399,7 +396,7 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
                 </div>
                 {/* The browser's own scroll anchoring stays on here: off-screen cards are skipped with an estimated
                     height (below), and it keeps the view still when their real height comes in. */}
-                <ol data-scroll-anchor className={`relative min-h-0 flex-1 space-y-1.5 overflow-auto p-3 ${clearPill}`}>
+                <ol data-scroll-anchor className="relative min-h-0 flex-1 space-y-1.5 overflow-auto p-3">
                   {visible.map((b) => (
                     <BlockCard
                       key={b.id}
@@ -416,24 +413,23 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
               </>
             )}
             {/* Kept mounted while hidden, so the query and its hits survive a look at the other tabs. */}
-            {!process && (
+            {tabs.includes("search") && (
               <div className={tab === "search" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
                 <SearchPanel doc={doc} selected={hit} onSelect={setHit} />
               </div>
             )}
             {tab === "markdown" && (
-              <pre data-scroll-anchor className={`relative [overflow-anchor:none] min-h-0 flex-1 overflow-auto whitespace-pre-wrap p-4 font-mono text-xs leading-relaxed ${clearPill}`}>
+              <pre data-scroll-anchor className="relative [overflow-anchor:none] min-h-0 flex-1 overflow-auto whitespace-pre-wrap p-4 font-mono text-xs leading-relaxed">
                 {parse.result.chunks.map((c) => c.content).join("\n\n")}
               </pre>
             )}
             {tab === "json" && (
-              <pre data-scroll-anchor className={`relative [overflow-anchor:none] min-h-0 flex-1 overflow-auto p-4 font-mono text-[11px] leading-relaxed ${clearPill}`}>
+              <pre data-scroll-anchor className="relative [overflow-anchor:none] min-h-0 flex-1 overflow-auto p-4 font-mono text-[11px] leading-relaxed">
                 {JSON.stringify(parse, null, 2)}
               </pre>
             )}
             </>
             )}
-            {pill && <SearchPill doc={doc} selected={hit} onSelect={setHit} />}
             </div>
           }
         />
