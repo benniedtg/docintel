@@ -40,6 +40,10 @@ SUPPORTED_TYPES = {PDF, "image/png", "image/jpeg", "image/tiff"}
 
 DEFAULT_IMAGE_DPI = 200
 MIN_NATIVE_CHARS = 20  # fewer native characters than this: treat the page as image-only
+# A page with native text is turned the way most of its characters in lines this long run. Shorter lines are labels
+# (a chart's axis labels, the words of a plot drawn on end): many of them, drawn sideways, outnumbered the upright
+# caption of an upright page and had it turned. All characters count on a page with no line this long.
+LINE_CHARS = 20
 OSD_DPI = 150
 OSD_MIN_CONFIDENCE = 3.0
 DESKEW_DPI = 300
@@ -105,28 +109,43 @@ def open_pdf(data: bytes) -> pdfium.PdfDocument:
     return pdf
 
 
-def _chars(page: pdfium.PdfPage) -> list[tuple[float, float, float, float, int]]:
-    """Native (non-space) characters on the page: (left, bottom, right, top) in unrotated page space, and angle
-    rounded to 90 degrees. pdfium's text API ignores the crop box, so characters whose centre lies outside it
-    (another page's, on a spread cut in two) are left out here."""
+def _chars(page: pdfium.PdfPage) -> list[tuple[float, float, float, float, int, int]]:
+    """Native (non-space) characters on the page: (left, bottom, right, top) in unrotated page space, angle
+    rounded to 90 degrees, and the number of the line it is on (pdfium breaks lines; so does a change of angle).
+    pdfium's text API ignores the crop box, so characters whose centre lies outside it (another page's, on a spread
+    cut in two) are left out here."""
     x0, y0, x1, y1 = page.get_cropbox()
     textpage = page.get_textpage()
-    out = []
+    out, line = [], 0
     for i in range(textpage.count_chars()):
-        if chr(pdfium_c.FPDFText_GetUnicode(textpage, i)).isspace():
+        char = chr(pdfium_c.FPDFText_GetUnicode(textpage, i))
+        if char in "\r\n":
+            line += 1
+        if char.isspace():
             continue
         radians = pdfium_c.FPDFText_GetCharAngle(textpage, i)
         if radians < 0:
             continue
+        angle = round(math.degrees(radians) / 90) * 90 % 360
+        if out and out[-1][4] != angle and out[-1][5] == line:
+            line += 1
         left, bottom, right, top = textpage.get_charbox(i)
         if x0 <= (left + right) / 2 <= x1 and y0 <= (bottom + top) / 2 <= y1:
-            out.append((left, bottom, right, top, round(math.degrees(radians) / 90) * 90 % 360))
+            out.append((left, bottom, right, top, angle, line))
     return out
 
 
 def _char_angles(page: pdfium.PdfPage) -> Counter[int]:
     """Native (non-space) characters by angle, rounded to 90 degrees, in unrotated page space."""
-    return Counter(angle for *_, angle in _chars(page))
+    return Counter(angle for *_, angle, _ in _chars(page))
+
+
+def _text_angle(chars: list[tuple[float, float, float, float, int, int]]) -> int:
+    """The angle the page's text runs at: that of most characters in lines of LINE_CHARS or more, or of most
+    characters when no line is that long."""
+    lengths = Counter(line for *_, line in chars)
+    long = Counter(angle for *_, angle, line in chars if lengths[line] >= LINE_CHARS)
+    return (long or Counter(angle for *_, angle, _ in chars)).most_common(1)[0][0]
 
 
 def has_native_text(page: pdfium.PdfPage) -> bool:
@@ -140,11 +159,11 @@ def _spread_centre(page: pdfium.PdfPage) -> float | None:
     if page.get_rotation() != 0 or not SPREAD_HALF_ASPECT[0] <= height / (width / 2) <= SPREAD_HALF_ASPECT[1]:
         return None
     chars = _chars(page)
-    if not chars or Counter(angle for *_, angle in chars).most_common(1)[0][0] != 0:  # upright text only
+    if not chars or Counter(angle for *_, angle, _ in chars).most_common(1)[0][0] != 0:  # upright text only
         return None
     centre = x0 + width / 2
     left = 0
-    for l, _, r, _, _ in chars:
+    for l, _, r, *_ in chars:
         if r > centre - GUTTER_PT and l < centre + GUTTER_PT:
             return None
         left += r <= centre
@@ -245,12 +264,12 @@ def read_pages(path: Path, pages: list[int], threads: int | None = None) -> list
     try:
         native, rotations, scans = set(), {}, []
         for i in pages:
-            angles = _char_angles(pdf[i])
-            if angles.total() >= MIN_NATIVE_CHARS:
+            chars = _chars(pdf[i])
+            if len(chars) >= MIN_NATIVE_CHARS:
                 native.add(i)
                 # pdfium measures character angles the other way round from /Rotate (clockwise): text it reports at
                 # 270 runs upward and is upright at /Rotate 90 (judged by rendering, in test_ingest).
-                rotations[i] = (360 - angles.most_common(1)[0][0]) % 360
+                rotations[i] = (360 - _text_angle(chars)) % 360
             else:
                 scans.append(i)
         renders = (pdf[i].render(scale=OSD_DPI / 72).to_pil() for i in scans)  # /Rotate applied

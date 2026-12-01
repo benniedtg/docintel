@@ -90,6 +90,29 @@ def test_sideways_text_ends_up_upright():
         assert shown.shape == upright.shape and np.abs(shown - upright).mean() < 1.0
 
 
+def test_short_labels_drawn_sideways_do_not_turn_an_upright_page():
+    """A plot whose words are drawn on end (as attention plots and charts' axis labels are) above an upright
+    caption: the labels have more characters than the caption, but the page is upright."""
+    words = ["The", "law", "will", "never", "be", "fair", "but", "its", "use", "must", "be", "just", "<pad>"] * 4
+    buf = io.BytesIO()
+    c = Canvas(buf, pagesize=(612, 792))
+    for row, y in enumerate((620, 420)):
+        for k, word in enumerate(words):
+            c.saveState()
+            c.translate(80 + k * 9.5, y)
+            c.rotate(90)
+            c.drawString(0, 0, word)
+            c.restoreState()
+    for k in range(3):
+        c.drawString(72, 300 - k * 14, f"Figure {k + 4}: Attention heads in layer 5 of 6, here for the word in row {k}.")
+    c.save()
+    pdf = pdfium.PdfDocument(buf.getvalue())
+    assert ingest._char_angles(pdf[0]).most_common(1)[0][0] != 0  # the labels have more characters
+
+    ingest.prepare(pdf)
+    assert pdf[0].get_rotation() == 0
+
+
 def test_skewed_scan_is_straightened():
     pdf = pdfium.PdfDocument(_read("skewed.pdf"))
     before = ingest._skew_angle(pdf[0].render(scale=1).to_pil().convert("L"))
