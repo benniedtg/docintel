@@ -35,6 +35,47 @@ function union(boxes: Box[]): Box | null {
   return { left, top, width: right - left, height: bottom - top };
 }
 
+// Frames after a jump during which the target is kept in place, and what the reader does to take over sooner.
+const SETTLE_FRAMES = 10;
+const USER_SCROLL = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+
+/**
+ * Scrolls `el` to the middle of its scroller (its nearest [data-scroll-anchor] ancestor), or its top to the top if
+ * it is taller than the view. Off-screen block cards are laid out at an estimated height until drawn, so a long
+ * smooth scroll, whose end is fixed when it starts, stops short or overshoots as the cards it passes get their real
+ * height. A target more than a view away is jumped to instead, and kept in place while the cards around it are
+ * drawn over the next frames. Returns a cleanup.
+ */
+function scrollToBlock(el: Element): (() => void) | undefined {
+  const scroller = el.closest<HTMLElement>("[data-scroll-anchor]");
+  if (!scroller) return;
+  const offset = () => {
+    const r = el.getBoundingClientRect();
+    const s = scroller.getBoundingClientRect();
+    return r.height > s.height ? r.top - s.top : r.top + r.height / 2 - (s.top + s.height / 2);
+  };
+  const distance = offset();
+  if (Math.abs(distance) < scroller.clientHeight) {
+    scroller.scrollBy({ top: distance, behavior: "smooth" });
+    return;
+  }
+  scroller.scrollTop += distance;
+  let frame = 0;
+  let left = SETTLE_FRAMES;
+  const stop = () => {
+    cancelAnimationFrame(frame);
+    for (const type of USER_SCROLL) scroller.removeEventListener(type, stop);
+  };
+  const settle = () => {
+    scroller.scrollTop += offset();
+    if (--left > 0) frame = requestAnimationFrame(settle);
+    else stop();
+  };
+  for (const type of USER_SCROLL) scroller.addEventListener(type, stop, { passive: true });
+  frame = requestAnimationFrame(settle);
+  return stop;
+}
+
 /**
  * A document's source pages beside its parse result. `process`: the /process layout, two panels from the start of
  * the parse, with the document's configuration above the result, and the Explore tab only when retrieval is on.
@@ -162,13 +203,21 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
   const selectedPage = selectedId ? pageOf.get(selectedId) : undefined;
   const hoveredPage = hoveredId ? pageOf.get(hoveredId) : undefined;
 
+  // A click on one side brings the block into view on the other, once React has drawn the selection: the selected
+  // card shows its full text, and the Blocks tab may only just have opened.
+  const [scrollTarget, setScrollTarget] = useState<{ id: string; side: "page" | "list" } | null>(null);
   const select = useCallback((blockId: string, from: "page" | "list") => {
     setSelectedId(blockId);
     setTab("blocks");
-    const target =
-      from === "page" ? document.getElementById(`card-${blockId}`) : document.querySelector(`[data-block="${blockId}"]`);
-    target?.scrollIntoView({ block: "center", behavior: "smooth" });
+    setScrollTarget({ id: blockId, side: from === "page" ? "list" : "page" });
   }, []);
+  useLayoutEffect(() => {
+    if (!scrollTarget) return;
+    const { id: blockId, side } = scrollTarget;
+    const el =
+      side === "list" ? document.getElementById(`card-${blockId}`) : document.querySelector(`[data-block="${blockId}"]`);
+    return el ? scrollToBlock(el) : undefined;
+  }, [scrollTarget]);
   const selectFromPage = useCallback((blockId: string) => select(blockId, "page"), [select]);
   const selectFromList = useCallback((blockId: string) => select(blockId, "list"), [select]);
 
