@@ -309,8 +309,8 @@ def _index_target(
         )
     if not all(urls):
         raise _unavailable(feature)
-    result, chunking = indexing.target(session, doc)
-    chunk_set = indexing.find_set(session, result.id, chunking) if result is not None else None
+    result, retrieval = indexing.target(session, doc)
+    chunk_set = indexing.find_set(session, result.id, retrieval) if result is not None else None
     # Only a pending job is worth polling: a finished one means indexing failed or never ran.
     job_id = None if chunk_set is not None else session.scalar(
         select(Job.id).where(Job.document_id == doc.id, Job.status.in_(("queued", "running")))

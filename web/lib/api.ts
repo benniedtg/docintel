@@ -108,7 +108,7 @@ export const warmModelServer = () => api<ModelServer>("/model-server/warm", { me
 /** 420 -> "about 7 min" */
 export const etaLabel = (seconds: number) => `about ${Math.max(1, Math.round(seconds / 60))} min`;
 
-export const DEFAULT_RETRIEVAL: RetrievalConfig = { enabled: false, chunking: { mode: "variable", size: 1000 } };
+export const DEFAULT_RETRIEVAL: RetrievalConfig = { enabled: false, chunking: { mode: "variable", size: 1000 }, table_summaries: false };
 export const CHUNK_SIZE = { min: 200, max: 8000, step: 50 };
 
 export const SCOPE_DELETE = "documents:delete";

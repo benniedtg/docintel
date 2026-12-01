@@ -1,6 +1,6 @@
 # docintel v1 — Product & Technical Spec
 
-Status: rev 3.8 · 2026-11-25 · M2a approved 2026-11-03 and built; M2c approved 2026-11-17 and built 2026-11-19, except table summaries (paused); M2b approved 2026-11-10, on hold; rev 3.8 (the model server on Modal) approved 2026-11-25, not yet built · `docintel` is the working name.
+Status: rev 3.8 · 2026-11-25 · M2a approved 2026-11-03 and built; M2c approved 2026-11-17 and built 2026-11-19, table summaries 2026-12-01 (off by default); M2b approved 2026-11-10, on hold; rev 3.8 (the model server on Modal) approved 2026-11-25, not yet built · `docintel` is the working name.
 
 Rev 3: M2 becomes chunking and search (M2a) plus handwriting and VLM reading (M2b), with open-weight
 models on a GPU model server. The former M2–M5 become M3–M6. Research behind it:

@@ -107,6 +107,8 @@ export interface Job {
 export interface RetrievalConfig {
   enabled: boolean;
   chunking: { mode: "variable"; size: number }; // size in characters; chunks fall within ±25%
+  /** A summary of each table, written by the VLM, in the text search embeds. */
+  table_summaries: boolean;
 }
 
 /** The model server behind indexing and search. "unmanaged": run by hand, so its state is not known here. */

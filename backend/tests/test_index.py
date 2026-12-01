@@ -1,5 +1,9 @@
+import json
+import logging
+import zlib
 from datetime import timedelta
 
+import httpx
 from sqlalchemy import func, select, text, update
 
 from docintel import jobs
@@ -12,6 +16,7 @@ from tests.conftest import add_document, auth, upload, work_one
 from tests.fixtures.make_fixtures import OUT
 
 ON = {"enabled": True}
+SUMMARIES = {"enabled": True, "table_summaries": True}
 
 
 def _jobs(session, doc_id):
@@ -228,6 +233,83 @@ def test_a_set_from_an_older_chunker_counts_as_missing(client, orgs, session, mo
     work_one()
     assert sorted(s.chunker for s in _sets(session, doc_id)) == [chunking.VERSION - 1, chunking.VERSION]
     assert indexing.reindex(session) == []
+
+
+def _summary(body: dict) -> str:
+    """The fake VLM's table summary: a marker and a checksum of the prompt."""
+    return f"SUMMARY{zlib.crc32(body['messages'][0]['content'].encode())} of this table."
+
+
+def test_table_summaries_go_into_the_embed_text_of_a_set_recording_their_model(client, orgs, session, model_server,
+                                                                                caplog):
+    key, _ = orgs
+    model_server.reply = _summary
+    doc_id = upload(client, key, "handbook.pdf", SUMMARIES).json()["document"]["id"]
+    work_one()
+    with caplog.at_level(logging.DEBUG):
+        index_job = work_one()
+
+    (chunk_set,) = _sets(session, doc_id)
+    assert chunk_set.summary_model == f"{settings.vlm_model}@{settings.vlm_revision}"
+    parsed = ParseResponse.model_validate(client.get(f"/v1/documents/{doc_id}/parse", headers=auth(key)).json())
+    prompts = {k: indexing.SUMMARY_PROMPT.format(table=t) for k, t in chunking.table_texts(parsed).items()}
+    chats = [json.loads(r.content) for r in model_server.requests if r.url.path == "/v1/chat/completions"]
+    assert prompts and sorted(c["messages"][0]["content"] for c in chats) == sorted(prompts.values())  # text only
+    summaries = {k: _summary({"messages": [{"content": p}]}) for k, p in prompts.items()}
+    rows = session.scalars(select(ChunkRow).where(ChunkRow.chunk_set_id == chunk_set.id).order_by(ChunkRow.ordinal)).all()
+    assert [(r.kind, r.content, r.embed) for r in rows] == [
+        (e.kind, e.content, e.embed) for e in chunking.entries(parsed, 1000, summaries)
+    ]
+    assert any("SUMMARY" in r.embed for r in rows)
+    assert not any("SUMMARY" in r.content or (r.kind == "table_row" and "SUMMARY" in r.embed) for r in rows)
+    stats = session.get(Job, index_job.id).stats
+    assert stats["table_summaries"] == len(prompts) and stats["summary_model"] == chunk_set.summary_model
+    assert "SUMMARY" not in caplog.text
+    search = client.post(f"/v1/documents/{doc_id}/search", headers=auth(key), json={"query": "annual leave"})
+    assert search.json()["chunk_set_id"] == chunk_set.id
+
+
+def test_a_set_without_summaries_counts_as_missing_once_they_are_on(client, orgs, session, model_server, monkeypatch):
+    key, _ = orgs
+    doc_id = upload(client, key, "handbook.pdf", ON).json()["document"]["id"]
+    work_one()
+    work_one()
+    assert [s.summary_model for s in _sets(session, doc_id)] == [None]
+
+    session.get(Document, doc_id).retrieval = SUMMARIES
+    session.commit()
+    monkeypatch.setattr(settings, "vlm_url", "")  # no VLM to make them: the set without them stands
+    assert indexing.reindex(session) == []
+    monkeypatch.setattr(settings, "vlm_url", "http://vlm.test")
+    assert indexing.reindex(session) == [doc_id]
+    work_one()
+    model = f"{settings.vlm_model}@{settings.vlm_revision}"
+    assert sorted(s.summary_model or "" for s in _sets(session, doc_id)) == ["", model]
+    assert indexing.reindex(session) == []
+
+
+def test_a_vlm_outage_retries_then_fails_and_parsing_is_unaffected(client, orgs, session, model_server):
+    key, _ = orgs
+    doc_id = upload(client, key, "handbook.pdf", SUMMARIES).json()["document"]["id"]
+    work_one()
+
+    def down(body):
+        raise httpx.ConnectError("down")
+
+    model_server.reply = down
+    job = work_one()
+    row = session.get(Job, job.id)
+    assert (row.status, row.error_code) == ("queued", "model_server_unavailable")
+    for _ in range(2):
+        _ready_now(session)
+        work_one()
+
+    session.expire_all()
+    row = session.get(Job, job.id)
+    assert (row.status, row.attempts, row.error_code) == ("failed", 3, "model_server_unavailable")
+    assert _sets(session, doc_id) == []
+    assert not any(r.url.path == "/v1/embeddings" for r in model_server.requests)
+    assert client.get(f"/v1/documents/{doc_id}/parse", headers=auth(key)).status_code == 200
 
 
 def test_init_db_moves_chunk_sets_from_the_old_constraint_to_the_identity_index(session):

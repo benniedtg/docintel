@@ -31,7 +31,8 @@ export function ConfigSummary({ value }: { value: RetrievalConfig }) {
         <span className="text-sm font-semibold">Configuration</span>
         <span className="min-w-0 flex-1 truncate text-xs text-zinc-500">
           {value.enabled
-            ? `Retrieval on · ${value.chunking.mode} chunks of about ${value.chunking.size.toLocaleString()} characters`
+            ? `Retrieval on · ${value.chunking.mode} chunks of about ${value.chunking.size.toLocaleString()} characters` +
+              (value.table_summaries ? " · table summaries" : "")
             : "Retrieval off"}
         </span>
         <svg viewBox="0 0 16 16" className={`size-4 shrink-0 text-zinc-400 transition ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.5">
@@ -82,19 +83,28 @@ export function ConfigPanel({ value, onChange }: { value: RetrievalConfig; onCha
                   : "Off: documents are parsed only, and cannot be searched."}
               </p>
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={value.enabled}
-              aria-labelledby="rag-label"
-              onClick={() => change({ ...value, enabled: !value.enabled })}
-              className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition disabled:opacity-60 ${value.enabled ? "bg-indigo-600" : "bg-zinc-300"}`}
-            >
-              <span
-                className={`absolute top-0.5 size-4 rounded-full bg-white shadow transition-all ${value.enabled ? "left-[18px]" : "left-0.5"}`}
-              />
-            </button>
+            <Switch on={value.enabled} labelledBy="rag-label" onToggle={() => change({ ...value, enabled: !value.enabled })} />
           </div>
+
+          {value.enabled && (
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p id="summaries-label" className="text-sm text-zinc-800">
+                  Table summaries
+                </p>
+                <p className="text-xs text-zinc-500">
+                  {value.table_summaries
+                    ? "Each table is summarized in a few sentences, so searches can find it by what it shows."
+                    : "Off: tables are searched by their caption, column names and rows."}
+                </p>
+              </div>
+              <Switch
+                on={value.table_summaries}
+                labelledBy="summaries-label"
+                onToggle={() => change({ ...value, table_summaries: !value.table_summaries })}
+              />
+            </div>
+          )}
 
           {value.enabled && (
             <fieldset className="space-y-3 rounded-md border border-zinc-200 p-3">
@@ -145,5 +155,20 @@ export function ConfigPanel({ value, onChange }: { value: RetrievalConfig; onCha
         </fieldset>
       )}
     </section>
+  );
+}
+
+function Switch({ on, labelledBy, onToggle }: { on: boolean; labelledBy: string; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-labelledby={labelledBy}
+      onClick={onToggle}
+      className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition disabled:opacity-60 ${on ? "bg-indigo-600" : "bg-zinc-300"}`}
+    >
+      <span className={`absolute top-0.5 size-4 rounded-full bg-white shadow transition-all ${on ? "left-[18px]" : "left-0.5"}`} />
+    </button>
   );
 }

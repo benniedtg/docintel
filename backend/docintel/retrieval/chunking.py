@@ -21,6 +21,10 @@ with recognized structure also gets one entry per data row, for exact lookups.
 
 A table continued on the next page (`_continuations`) takes the first part's column names and caption in its embed
 text and its row entries. Its blocks, `content` and `cites` don't change: each part stays its page's own block.
+
+Table summaries (`retrieval.table_summaries`, M2c Phase 7) are made by the index job from `table_texts` and passed
+to `entries`, which puts each into the embed text of every chunk holding its table, after the table's caption. Never
+into `content` or row entries; without summaries the entries are the same as before.
 """
 
 import html
@@ -41,6 +45,10 @@ _TABLE_CAPTION = re.compile(r"^(table|tab\.)\s*[0-9A-Z]", re.IGNORECASE)
 # it). 1: M2a. 2: continued tables take the first part's column names and caption.
 VERSION = 2
 COLUMN_TOLERANCE = 0.02  # of the page width: how far a continued table's column left edges may move
+SUMMARY_ROWS = 20  # data rows a table summary is made from
+# Characters of a table's text a summary is made from, at most: with the prompt and reply, inside the VLM's 8,192
+# tokens even at a token per character (Qwen reads each digit as one).
+SUMMARY_CHARS = 6000
 
 
 @dataclass(frozen=True)
@@ -59,21 +67,16 @@ class Piece:
 Unit = list[Piece]
 
 
-def entries(response: ParseResponse, size: int = 1000) -> list[ChunkOut]:
-    """The result's chunks, then one entry per table data row, numbered in that order."""
+def entries(response: ParseResponse, size: int = 1000, summaries: dict[str, str] | None = None) -> list[ChunkOut]:
+    """The result's chunks, then one entry per table data row, numbered in that order. `summaries`: table block id ->
+    its summary, for the chunks' embed text."""
     blocks = [b for c in response.result.chunks for b in c.blocks]
     body = [b for b in blocks if b.type not in FURNITURE]
     if not body:
         return []
     lo, hi = 0.75 * size, 1.25 * size
     paths = _paths(body)
-    captions = _table_captions(body)
-    links = _continuations(body, captions)
-    tables: dict[str, _Table | None] = {}
-    for b in body:  # in order, so a first part's table exists before its continuations'
-        if b.type == "Table":
-            tables[b.id] = _Table.of(b, tables[links[b.id]] if b.id in links else None)
-    captions |= {u: captions[t] for u, t in links.items() if t in captions}  # a continuation's is the first part's
+    captions, tables = _tables(body)
 
     groups: list[list[Unit]] = []
     for unit in _units(blocks, body, captions, tables):
@@ -83,11 +86,41 @@ def entries(response: ParseResponse, size: int = 1000) -> list[ChunkOut]:
         else:
             groups[-1].append(unit)
     parts = [_flat(part) for group in groups for part in _split(group, size)]
-    chunks = [_chunk(pieces, paths, captions) for pieces in _merge(parts, lo, hi)]
+    chunks = [_chunk(pieces, paths, captions, summaries or {}) for pieces in _merge(parts, lo, hi)]
     out = [ChunkOut(kind="chunk", ordinal=i, **c) for i, c in enumerate(chunks)]
     for row in _table_rows(body, paths, captions, tables):
         out.append(ChunkOut(kind="table_row", ordinal=len(out), **row))
     return out
+
+
+def table_texts(response: ParseResponse) -> dict[str, str]:
+    """What each table's summary is made from: table block id -> its caption, column names and first SUMMARY_ROWS data
+    rows as records (a continuation's caption and names are its first part's), at most SUMMARY_CHARS. Tables without
+    recognized cells or data are left out."""
+    body = [b for c in response.result.chunks for b in c.blocks if b.type not in FURNITURE]
+    captions, tables = _tables(body)
+    out = {}
+    for block_id, table in tables.items():
+        data = [r for r in range(table.header_rows, table.n_rows) if table.record(r)] if table else []
+        if not data:
+            continue
+        lines = [f"Caption: {captions[block_id][1]}"] if block_id in captions else []
+        lines.append(table.text(range(table.header_rows, data[:SUMMARY_ROWS][-1] + 1)))
+        text = "\n".join(lines)
+        out[block_id] = text if len(text) <= SUMMARY_CHARS else text[:SUMMARY_CHARS].rsplit("\n", 1)[0]
+    return out
+
+
+def _tables(body: list[Block]) -> tuple[dict[str, tuple[str, str]], dict[str, "_Table | None"]]:
+    """Each table's caption (a continuation's is its first part's) and grid."""
+    captions = _table_captions(body)
+    links = _continuations(body, captions)
+    tables: dict[str, _Table | None] = {}
+    for b in body:  # in order, so a first part's table exists before its continuations'
+        if b.type == "Table":
+            tables[b.id] = _Table.of(b, tables[links[b.id]] if b.id in links else None)
+    captions |= {u: captions[t] for u, t in links.items() if t in captions}
+    return captions, tables
 
 
 # --- units: what stays together (rule 2) ---------------------------------------------------------------------------
@@ -534,12 +567,18 @@ def _paths(body: list[Block]) -> dict[str, list[str]]:
     return out
 
 
-def _chunk(pieces: list[Piece], paths: dict[str, list[str]], captions: dict[str, tuple[str, str]]) -> dict:
+def _chunk(
+    pieces: list[Piece], paths: dict[str, list[str]], captions: dict[str, tuple[str, str]], summaries: dict[str, str]
+) -> dict:
     body = [p for p in pieces if not p.furniture]
     ids = list(dict.fromkeys(p.block.id for p in pieces))
     texts = [PATH_SEP.join(paths[body[0].block.id])] if body else []
+    summarized: set[str] = set()
     for p in body:
         text = p.embed
+        if p.block.id in summaries and p.block.id not in summarized:  # once per chunk, before the table's text
+            summarized.add(p.block.id)
+            text = f"{summaries[p.block.id]}\n{text}"
         caption = captions.get(p.block.id) if p.block.type == "Table" else None
         if caption and caption[0] not in ids:  # a later part of a table, away from its caption
             text = f"{caption[1]}\n{text}"

@@ -544,3 +544,39 @@ Starts and idle, managed mode on the host:
 | Idle | Released 304–310 s after ready (300 s idle period, 5 s ticks); no container 38 s and 46 s after the release |
 
 `parse_version` is the same on the Mac and the VPS worker (`07d76cf0…`), so identical-file reuse holds.
+
+## Phase 7: table summaries (2026-12-01)
+
+`retrieval.table_summaries` on: the index job asks the VLM (Qwen3.5-4B on `docintel-models`, Modal) for one to three
+sentences per table with cells, from its caption, column names and first 20 row records, and puts each summary into
+the embed text of the chunks holding the table, after its caption (`indexing.summarize`, `chunking.table_texts`).
+Measured with `eval_search.py --pages 0` and `--table-summaries`, on the same stored parse results, summaries off
+then on; chunk size 1,000. Each fixture has 3 tables with cells (the ledger's are one table on three pages), summarized
+in 1.4–1.7 s, 8 requests at a time.
+
+| | keyword | vector | fused | full |
+|---|---|---|---|---|
+| Handbook, off | 0.855 / 0.580 | 0.873 / 0.758 | 0.909 / 0.718 | 0.945 / 0.900 |
+| Handbook, on | 0.855 / 0.577 | 0.873 / 0.759 | 0.909 / 0.724 | 0.945 / 0.900 |
+| Ledger, off | 1.000 / 0.723 | 0.900 / 0.850 | 0.900 / 0.850 | 1.000 / 1.000 |
+| Ledger, on | 1.000 / 0.723 | 0.800 / 0.750 | 1.000 / 0.786 | 1.000 / 1.000 |
+
+Question by question (recall@10 / MRR above; ranks below, off → on):
+- **Full mode:** no question moved on either fixture. So answers, which read the reranked passages, get the same
+  context.
+- **Handbook:** keyword 2 worse ("What do guests wear around their neck at the depot?" 6 → 7, "Is a fire extinguisher
+  part of the van check?" 3 → 5), none better; vector 1 better (the Darwin Port `multi` question 8 → 5); fused 1 worse
+  ("Where are deliveries made by bicycle?" 4 → 5) and 2 better (10, 50: 4 → 2, 6 → 3). Vector and fused move by
+  ±0.001 run to run anyway; these rank changes are larger than that.
+- **Ledger:** vector loses "Do the costs in the ledger include GST?" (1 → not in the top 10), and fused ranks it
+  9th; fused finds "Who bills the van maintenance work?" (not found → 4). The GST answer is in the "Notes" after the
+  table's last four rows on page 3, in the same chunk: the summary put before those rows is longer than they are and
+  pulls the chunk's vector towards the table.
+
+An earlier prompt also gave the model the table's row count ("the first 20 of 24 rows"); one summary repeated it as
+a fact, so it was dropped. Its numbers were the same in full mode.
+
+**DoD "Table summaries keep search quality":** met in full mode (the search the API runs): recall@10 and MRR are the
+same on both fixtures. Not met mode by mode: ledger vector 0.900 → 0.800. **No gain either**, so the default stays
+off (D7). On these fixtures full mode leaves no table question to win: every handbook miss is a `vocabulary` or
+`paraphrase` question lost at fusion, and the ledger is at 1.000. Real documents with many tables would show more.

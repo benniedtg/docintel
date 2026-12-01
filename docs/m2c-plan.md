@@ -1,7 +1,9 @@
 # M2c plan: search quality and grounded answers
 
 Status: draft 2026-11-16, Phase 2 amended 2026-11-17 (a large-document test and new question types). Approved
-2026-11-17: Phase 1 is done, and SPEC.md rev 3.7 holds D1–D11 as recommended below. Phase 2 is next.
+2026-11-17: Phase 1 is done, and SPEC.md rev 3.7 holds D1–D11 as recommended below. Built 2026-11-18 to
+2026-11-19: Phases 2–6 and 8–10. Phase 7 (table summaries) was paused by the user, then built 2026-12-01 with Phase 8's
+"Table summaries" switch and Phase 9 step 3; results in `docs/m2c-eval.md` ("Phase 7"). The default stays off.
 Phase 1 is the gate: SPEC.md gets the M2c detail (rev 3.7) and the user approves it before any code is written.
 Sources:
 - the reference vendor research of 2026-11-13 to 2026-11-15, condensed in §0.6;
@@ -12,8 +14,7 @@ Sources:
 - `docs/m2b-plan.md` Phases 3 and 7, which move into M2c;
 - `docs/research-m2-rag.md` §2 (joining tables across pages).
 
-Nothing in this plan is built yet. Each phase below is self-contained: a fresh session can run it from this file
-alone.v
+Every phase is built. Each phase below is self-contained: a fresh session can run it from this file alone.
 
 ## Why M2c
 
@@ -578,6 +579,11 @@ each test sets.
 **Anti-pattern guards:** §0.7 "Answers".
 
 ## Phase 7: table summaries as a retrieval option (D7; M2b Phase 7)
+
+**Done 2026-12-01.** Summaries are made 8 requests at a time (`indexing.SUMMARY_REQUESTS`; the VLM runs 16
+sequences), from at most 6,000 characters of table text (`chunking.SUMMARY_CHARS`, inside the VLM's 8,192 tokens).
+A chunk holding two parts of one table gets its summary once. Measured on and off in `docs/m2c-eval.md`: full mode
+unchanged on both fixtures, no gain, so the default stays off.
 
 **What to do:** carry out `docs/m2b-plan.md` Phase 7 (lines 611–629), with the switch moved:
 - **Setting:** `RetrievalConfig.table_summaries: bool = False`. The upload and parse requests already carry

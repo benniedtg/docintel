@@ -337,6 +337,64 @@ def test_columns_within_the_tolerance_still_link():
 
 # --- the rules as properties over the generated fixtures ---------------------------------------------------------
 
+# --- table summaries (M2c Phase 7) ----------------------------------------------------------------------------------
+
+SUMMARY = "Vans kept at each depot."
+
+
+def test_a_summary_goes_into_embed_after_the_caption_and_nowhere_else():
+    tbl = table([["Depot", "Vans"], ["Perth", "42"], ["Melbourne", "57"]], top=0.3)
+    blocks = stack([("h", "Section Header", "Fleet", {"level": 1}), ("cap", "Text", "Table 2: Vans by depot")]) + [tbl]
+    plain, summed = entries(response(blocks), SIZE), entries(response(blocks), SIZE, {"tbl": SUMMARY})
+    assert summed[0].embed == (f"Fleet\n\nTable 2: Vans by depot\n\n{SUMMARY}\nColumns: Depot | Vans\n"
+                               "Depot: Perth; Vans: 42\nDepot: Melbourne; Vans: 57")
+    assert summed[0].content == plain[0].content
+    assert summed[1:] == plain[1:]  # the row entries
+    assert entries(response(blocks), SIZE, {}) == plain
+
+
+def test_every_chunk_holding_a_split_table_has_its_summary_once():
+    rows = [["Depot", "Code", "Vans"]] + [[f"Depot {i}", f"DEP-{i:03d}", str(10 + i)] for i in range(20)]
+    plain = chunks([table(rows)])
+    summed = [e for e in entries(response([table(rows)]), SIZE, {"tbl": SUMMARY}) if e.kind == "chunk"]
+    assert len(summed) > 1
+    assert all(c.embed.count(SUMMARY) == 1 and c.embed.startswith(f"{SUMMARY}\nColumns: Depot | Code | Vans\n")
+               for c in summed)
+    assert [c.content for c in summed] == [c.content for c in plain]
+
+
+def test_a_continuation_away_from_its_caption_has_the_caption_then_its_summary():
+    blocks = continued(table(DATA[4:], header_rows=0, id="t2", top=0.05, page=2))
+    cs = [e for e in entries(response(blocks), SIZE, {"t1": "First part.", "t2": "Second part."}) if e.kind == "chunk"]
+    part = next(c for c in cs if c.block_ids == ["t2"])
+    assert part.embed.startswith(f"{CAPTION}\nSecond part.\nColumns: Date | Van | Cost\nDate: 2026-09-05;")
+
+
+def test_a_table_text_holds_the_caption_names_and_first_rows():
+    rows = [["Depot", "Vans"]] + [[f"Depot {i}", str(i)] for i in range(25)]
+    blocks = stack([("cap", "Text", "Table 2: Vans by depot")]) + [table(rows, top=0.3), block("t0", "Table", "| a |", top=0.9)]
+    texts = chunking.table_texts(response(blocks))
+    assert list(texts) == ["tbl"]  # a table without recognized cells has none
+    lines = texts["tbl"].split("\n")
+    assert lines[:3] == ["Caption: Table 2: Vans by depot", "Columns: Depot | Vans", "Depot: Depot 0; Vans: 0"]
+    assert lines[-1] == "Depot: Depot 19; Vans: 19" and len(lines) == 22
+
+
+def test_a_continuations_table_text_has_the_first_parts_caption_and_names():
+    blocks = continued(table(DATA[4:], header_rows=0, id="t2", top=0.05, page=2))
+    texts = chunking.table_texts(response(blocks))
+    assert texts["t2"].startswith(f"Caption: {CAPTION}\nColumns: Date | Van | Cost\nDate: 2026-09-05;")
+
+
+def test_a_long_table_text_is_cut_between_records(monkeypatch):
+    rows = [["Depot", "Vans"]] + [[f"Depot {i}", str(i)] for i in range(10)]
+    full = chunking.table_texts(response([table(rows)]))["tbl"].split("\n")
+    monkeypatch.setattr(chunking, "SUMMARY_CHARS", 120)
+    cut = chunking.table_texts(response([table(rows)]))["tbl"]
+    assert len(cut) <= 120 and 2 < len(cut.split("\n")) < len(full)
+    assert cut.split("\n") == full[: len(cut.split("\n"))]
+
+
 FIXTURES = ["digital.pdf", "tables.pdf", "mixed.pdf", "long.pdf", "handbook.pdf"]
 
 
@@ -431,6 +489,24 @@ def test_other_fixtures_change_only_by_continuation_captions(parsed, name, monke
             assert a.embed == b.embed or a.embed.replace(f"{caption}\n", "", 1) == b.embed
         else:  # the same record, titled with the first part's caption
             assert a.content == f"{caption} — {b.content.split(' — ', 1)[-1]}"
+
+
+@pytest.mark.parametrize("name", ["tables.pdf", "handbook.pdf", "ledger.pdf"])
+def test_summaries_change_only_the_embed_text_of_chunks_holding_their_tables(parsed, name):
+    r, _ = parsed(name)
+    texts = chunking.table_texts(r)
+    assert texts
+    summaries = {k: f"Summary of table {k}." for k in texts}
+    plain, summed = entries(r, 1000), entries(r, 1000, summaries)
+    assert len(plain) == len(summed)
+    for p, s in zip(plain, summed, strict=True):
+        assert s.model_copy(update={"embed": p.embed}) == p
+        embed = s.embed
+        for k in (s.block_ids if s.kind == "chunk" else []):
+            if k in summaries:
+                assert embed.count(summaries[k]) == 1
+                embed = embed.replace(f"{summaries[k]}\n", "", 1)
+        assert embed == p.embed
 
 
 @pytest.mark.parametrize("golden_name", ["search_golden.json", "ledger_golden.json"])

@@ -113,6 +113,8 @@ class RetrievalConfig(BaseModel):
 
     enabled: bool = False  # RAG on: each final result is chunked, embedded and searchable. Off: nothing is indexed.
     chunking: ChunkingConfig = ChunkingConfig()
+    # A summary of each table, by the VLM, in the embed text of the chunks holding it (when a VLM is configured).
+    table_summaries: bool = False
 
 
 class ParseIn(BaseModel):

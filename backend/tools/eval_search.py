@@ -2,7 +2,7 @@
 
 usage (from backend/, with the model server settings exported, see docs/model-server.md):
   uv run python tools/eval_search.py [--queries GOLDEN] [--haystack] [--modes M,...] [--types T,...] [--size N]
-                                     [--pages N] [--result FILE | --save-result FILE] [--json OUT]
+                                     [--pages N] [--result FILE | --save-result FILE] [--table-summaries] [--json OUT]
   uv run python tools/eval_search.py --doc FILE --queries FILE [same options, no --haystack]
 
 Documents: by default the generated handbook fixture with tests/fixtures/search_golden.json. --queries with another
@@ -17,6 +17,8 @@ Keyword alone needs no model server: its rows are stored without vectors. A hit 
 one of the query's expected strings, whitespace collapsed; a needs_all query is found when each of its strings is in a
 top-10 hit, at the rank of the hit that completes the set. Reports recall@10 (found in the top 10) and MRR (1/rank,
 0 past 10), overall and by query type; --types keeps some types. Unanswerable queries are left out.
+--table-summaries summarizes each table with the VLM (DOCINTEL_VLM_URL) and puts the summaries in the embed text, as
+the index job does with retrieval.table_summaries on (docs/m2c-plan.md, Phase 7). Compare two --json files' ranks.
 
 Attribution (when full mode runs): each full-mode miss counts against the first stage that loses it, and a needs_all
 query against the earliest stage that loses any of its strings:
@@ -85,7 +87,7 @@ def parse(path: Path):
         return parse_document(data, ingest.sniff(data[:2048]), Path(work), document_id="eval", job_id="eval")
 
 
-def index(session, out, vectors, size: int, pages: int, copies: int):
+def index(session, out, vectors, size: int, pages: int, copies: int, summary_model: str | None = None):
     """A chunk set of the entries, repeated `copies` times with their pages shifted, under a fresh org and
     document (the rows a chunk set references)."""
     from docintel.db import ChunkRow, ChunkSet, Document, Job, Organization, ParseResult, new_id
@@ -101,7 +103,7 @@ def index(session, out, vectors, size: int, pages: int, copies: int):
     rows = [(k, e, v) for k in range(copies) for e, v in zip(out, vectors, strict=True)]
     chunk_set = ChunkSet(
         id=new_id("cs"), org_id=org.id, document_id=doc.id, parse_result_id=result.id, mode="variable",
-        chunk_size=size, embedding_model=embedding_model(), chunker=VERSION, summary_model=None,
+        chunk_size=size, embedding_model=embedding_model(), chunker=VERSION, summary_model=summary_model,
         chunks=[
             ChunkRow(
                 id=new_id("ch"), org_id=org.id, ordinal=i, kind=e.kind, content=e.content, embed=e.embed,
@@ -234,6 +236,7 @@ def main() -> None:
     parser.add_argument("--size", type=int, default=1000, help="chunk size in characters (default 1000)")
     parser.add_argument("--pages", type=int, default=200, help="pages the latency index covers; 0 skips it")
     parser.add_argument("--database-url", default=EVAL_DB, help="must name a database ending in _eval")
+    parser.add_argument("--table-summaries", action="store_true", help="summarize tables with the VLM, as indexing does")
     parser.add_argument("--json", type=Path, help="also write the scores here")
     args = parser.parse_args()
 
@@ -257,8 +260,9 @@ def main() -> None:
     from docintel.gpu import models
     from docintel.config import settings
     from docintel.db import Base, SessionLocal, engine, init_db
+    from docintel.retrieval import indexing
     from docintel.retrieval.chunking import entries
-    from docintel.schema import ParseResponse
+    from docintel.schema import ParseResponse, RetrievalConfig
 
     if not engine.url.database.endswith("_eval"):  # docintel was imported (by a caller) before the line above
         sys.exit(f"The database engine names {engine.url.database!r}, not an _eval database: import nothing from "
@@ -267,6 +271,9 @@ def main() -> None:
     if served and not (settings.embedding_url and settings.reranker_url):
         sys.exit("Set DOCINTEL_EMBEDDING_URL and DOCINTEL_RERANKER_URL first (docs/model-server.md), or use "
                  "--modes keyword.")
+    if args.table_summaries and not settings.vlm_url:
+        sys.exit("--table-summaries needs DOCINTEL_VLM_URL.")
+    summarizer = indexing.summary_model(RetrievalConfig(enabled=True, table_summaries=args.table_summaries))
     golden = json.loads(golden_path.read_text())
     queries = golden["queries"]
     if args.types:
@@ -286,7 +293,12 @@ def main() -> None:
         if args.save_result:
             args.save_result.write_text(response.model_dump_json())
     pages = response.usage.num_pages
-    out = entries(response, args.size)
+    summaries, summarized = {}, ""
+    if summarizer:
+        start = time.perf_counter()
+        summaries = indexing.summarize(response)
+        summarized = f", {len(summaries)} tables summarized in {time.perf_counter() - start:.1f}s"
+    out = entries(response, args.size, summaries)
     vectors, embedded = [None] * len(out), ""
     if served:
         start = time.perf_counter()
@@ -297,16 +309,18 @@ def main() -> None:
     rows = sum(e.kind == "table_row" for e in out)
     name = "your document" if own else ("manual.pdf (haystack)" if args.haystack else golden["fixture"])
     print(f"{name}: {pages} pages; {len(out)} entries ({len(out) - rows} chunks, {rows} table rows) at size "
-          f"{args.size}{embedded}; {len(answerable)} queries ({len(queries) - len(answerable)} unanswerable left out)")
+          f"{args.size}{summarized}{embedded}; {len(answerable)} queries ({len(queries) - len(answerable)} unanswerable "
+          f"left out)")
 
     Base.metadata.drop_all(engine)
     init_db()
     report = {"document": name, "pages": pages, "size": args.size, "entries": len(out), "chunks": len(out) - rows,
               "table_rows": rows, "queries": len(answerable), "unanswerable": len(queries) - len(answerable),
-              "modes": modes, "types": args.types.split(",") if args.types else None}
+              "modes": modes, "types": args.types.split(",") if args.types else None,
+              "summary_model": summarizer, "table_summaries": len(summaries)}
     try:
         with SessionLocal() as session:
-            chunk_set = index(session, out, vectors, args.size, pages, 1)
+            chunk_set = index(session, out, vectors, args.size, pages, 1, summarizer)
             hits = quality(session, chunk_set, answerable, modes)
             report["quality"] = {mode: scores(answerable, hits[mode]) for mode in modes}
             print(f"\n{'mode':<8} {'recall@10':>9} {'MRR':>6}")
@@ -334,7 +348,7 @@ def main() -> None:
 
             if args.pages and "full" in modes:
                 copies = math.ceil(args.pages / pages)
-                chunk_set = index(session, out, vectors, args.size, pages, copies)
+                chunk_set = index(session, out, vectors, args.size, pages, copies, summarizer)
                 report["latency"] = {"pages": copies * pages, "entries": copies * len(out),
                                      **latency(session, chunk_set, queries)}
                 lat = report["latency"]
