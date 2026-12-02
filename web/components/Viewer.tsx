@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
@@ -12,7 +13,7 @@ import { SearchPanel } from "@/components/SearchPanel";
 import { SplitPane, type SplitPaneHandle } from "@/components/SplitPane";
 import { StatusBadge } from "@/components/StatusBadge";
 import { TableGrid } from "@/components/TableGrid";
-import { ApiError, api, etaLabel, fileUrl, isActive, jobProgress, resultPdfUrl, startParse } from "@/lib/api";
+import { ApiError, api, etaLabel, fileUrl, isActive, jobProgress, resultBlockImageUrl, resultPdfUrl, startParse } from "@/lib/api";
 import { badgeStyle } from "@/lib/blockStyles";
 import type { Block, BlockType, DocumentInfo, ParseResponse, SearchHit } from "@/lib/types";
 import { restoreAll } from "@/lib/scrollAnchor";
@@ -88,9 +89,7 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
   useEffect(() => {
     parseRef.current = parse;
   }, [parse]);
-  // Page images come from the first result of the current job: a preliminary result and the final one that
-  // replaces it share the same images, so switching to the final one reloads none.
-  const [imageResultId, setImageResultId] = useState<string | null>(null);
+  const imageResultId = parse?.parse_result_id ?? null;
   const [error, setError] = useState<string | null>(null);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -112,23 +111,25 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
       .then(async (d) => {
         const done = d.job?.status === "succeeded" || d.job?.status === "partial";
         const current = parseRef.current;
-        // While a job runs, look for its first (preliminary) result until there is one; once it is done, fetch
-        // its final result unless that is what is shown.
-        const want = done
-          ? !(current?.phase === "final" && current.job_id === d.job?.id)
-          : isActive(d.job?.status) && !current;
-        const p = want
-          ? await api<ParseResponse>(`/documents/${id}/parse`).catch((e) => {
-              if (e instanceof ApiError && e.status === 409 && !done) return null; // nothing published yet
+        const active = isActive(d.job?.status);
+        const preview = active ? d.job?.preliminary_parse_result_id : null;
+        let path: string | null = null;
+        if (preview && current?.parse_result_id !== preview) {
+          path = `/parse_results/${preview}`;
+        } else if (done && (current?.phase !== "final" || current.job_id !== d.job?.id)) {
+          path = `/documents/${id}/parse`;
+        } else if ((!current && active) || (d.job?.status === "failed" && current?.phase !== "final")) {
+          path = `/documents/${id}/parse`;
+        }
+        const p = path
+          ? await api<ParseResponse>(path).catch((e) => {
+              if (e instanceof ApiError && e.status === 409 && !done) return null;
               throw e;
             })
           : null;
         if (ignore) return;
         setDoc(d);
-        if (p) {
-          setParse(p);
-          setImageResultId((prev) => (current && prev && current.job_id === p.job_id ? prev : p.parse_result_id));
-        }
+        if (p) setParse(p);
       })
       .catch((e) => !ignore && setError(e instanceof Error ? e.message : String(e)));
     return () => {
@@ -253,8 +254,10 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
       {isActive(status) && parse?.phase === "preliminary" ? (
         <div className="flex shrink-0 items-center gap-2 border-b border-sky-200 bg-sky-50 px-4 py-2 text-sm text-sky-900">
           <span className="size-1.5 animate-pulse rounded-full bg-sky-500" />
-          Text is ready. Tables are still being processed and show their text until then; this page updates
-          automatically.{doc.job?.eta_s != null && ` Final result in ${etaLabel(doc.job.eta_s)}.`}
+          {doc.job?.preliminary_parse_result_id
+            ? "The base parse is ready. VLM enhancement is in progress."
+            : "Text is ready. Table structure is still processing."}
+          {doc.job?.eta_s != null && ` Final result in ${etaLabel(doc.job.eta_s)}.`}
         </div>
       ) : (
         isActive(status) && (
@@ -394,7 +397,7 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
           }
           output={
             <div className="relative flex min-h-0 flex-1 flex-col">
-            {process && <ConfigSummary value={doc.retrieval} />}
+            {process && <ConfigSummary value={doc.retrieval} enhance={doc.enhance} />}
             {process && notice}
             {parse && (
             <>
@@ -449,8 +452,9 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
                 <ol data-scroll-anchor className="relative min-h-0 flex-1 space-y-1.5 overflow-auto p-3">
                   {visible.map((b) => (
                     <BlockCard
-                      key={b.id}
+                      key={`${parse?.parse_result_id}-${b.id}`}
                       block={b}
+                      resultId={parse?.parse_result_id}
                       bodySize={bodySize}
                       selected={b.id === selectedId}
                       hovered={b.id === hoveredId}
@@ -501,6 +505,7 @@ const NO_BOXES: Box[] = [];
 
 const BlockCard = memo(function BlockCard({
   block,
+  resultId,
   bodySize,
   selected,
   hovered,
@@ -508,6 +513,7 @@ const BlockCard = memo(function BlockCard({
   onSelect,
 }: {
   block: Block;
+  resultId?: string;
   bodySize: number;
   selected: boolean;
   hovered: boolean;
@@ -518,6 +524,8 @@ const BlockCard = memo(function BlockCard({
   const heading = block.type === "Title" || block.type === "Section Header";
   const furniture = block.type === "Header" || block.type === "Footer";
   const latex = formulaLatex(block.content);
+  const [showFigure, setShowFigure] = useState(false);
+  const reread = block.vlm && block.vlm.scope !== "figure" ? block.vlm : null;
   return (
     <li
       id={`card-${block.id}`}
@@ -555,6 +563,7 @@ const BlockCard = memo(function BlockCard({
             LaTeX
           </span>
         )}
+        {reread && <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-indigo-800">Read by VLM</span>}
         <span
           className={`ml-auto rounded px-1.5 py-0.5 tabular-nums ${
             block.confidence === "low" ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"
@@ -573,14 +582,40 @@ const BlockCard = memo(function BlockCard({
         <Formula latex={latex} />
       ) : (
         <p
-          className={`leading-snug ${heading ? "font-semibold text-zinc-900" : furniture ? "text-zinc-500" : "text-zinc-700"} ${
-            selected ? "" : "line-clamp-4"
-          }`}
+          className={`leading-snug ${heading ? "font-semibold text-zinc-900" : furniture ? "text-zinc-500" : "text-zinc-700"} ${selected ? "" : "line-clamp-4"}`}
           style={{ fontSize: textPx(block.font_size, bodySize) }}
           title={block.font_size ? `~${block.font_size} pt in the source` : undefined}
         >
           {block.content ? <MathText text={block.content} /> : <span className="italic text-zinc-400">(no text)</span>}
         </p>
+      )}
+      {reread && (
+        <details className="mt-2 text-xs text-zinc-600">
+          <summary className="cursor-pointer">Original reading</summary>
+          <div className="mt-1 whitespace-pre-wrap break-words"><MathText text={reread.before} /></div>
+        </details>
+      )}
+      {block.type === "Figure" && (block.image_url || block.figure_text || block.chart) && (
+        <details className="mt-2 text-xs text-zinc-600" onToggle={(event) => setShowFigure(event.currentTarget.open)}>
+          <summary className="cursor-pointer">Figure details</summary>
+          {showFigure && (
+            <div className="mt-2 space-y-2">
+              {resultId && block.image_url && (
+                <Image src={resultBlockImageUrl(resultId, block.id)} alt={block.description || "Figure crop"}
+                  width={640} height={480} className="h-auto w-full rounded border border-zinc-200" unoptimized />
+              )}
+              {block.figure_text && <p className="whitespace-pre-wrap"><MathText text={block.figure_text} /></p>}
+              {block.chart && block.chart.columns.length > 0 && (
+                <TableGrid cells={[block.chart.columns, ...block.chart.rows].flatMap((row, r) =>
+                  row.map((text, c) => ({
+                    row: r, col: c, row_span: 1, col_span: 1, text, bbox: null,
+                    is_column_header: r === 0, is_row_header: false,
+                  })),
+                )} />
+              )}
+            </div>
+          )}
+        </details>
       )}
     </li>
   );
@@ -602,6 +637,7 @@ const PASS_NAMES: Record<ParseResponse["errors"][number]["stage"], string> = {
   primary: "primary",
   tables: "tables",
   ocr_fallback: "OCR fallback",
+  vlm: "VLM enhancement",
 };
 
 function PartialNotice({ parse }: { parse: ParseResponse }) {

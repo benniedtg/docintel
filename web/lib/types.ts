@@ -45,6 +45,18 @@ export interface Block {
   /** Tables: how `content` is written. Markdown for simple tables (30 cells or fewer, 4 merged or fewer), else HTML. */
   table_format?: "markdown" | "html" | null;
   font_size: number | null; // estimated, points
+  vlm?: {
+    scope: EnhanceScope;
+    model: string;
+    revision: string;
+    before: string;
+    agreement: number | null;
+    mean_logprob: number | null;
+  } | null;
+  description?: string | null;
+  figure_text?: string | null;
+  chart?: { columns: string[]; rows: string[][] } | null;
+  figure_class?: string | null;
 }
 
 export interface PageInfo {
@@ -69,11 +81,11 @@ export interface ParseResponse {
   studio_link: string;
   document_id: string;
   status: "succeeded" | "partial";
-  /** "preliminary": text and layout while table structure is still being recognized (tables have no cells yet). */
+  /** "preliminary": base parse while enhancement runs, or a legacy text-first result. */
   phase: "preliminary" | "final";
   pages: PageInfo[];
   /** Errors for a whole conversion pass, not tied to one page. */
-  errors: { code: string; message: string; stage: "primary" | "tables" | "ocr_fallback"; pages: [number, number] }[];
+  errors: { code: string; message: string; stage: "primary" | "tables" | "ocr_fallback" | "vlm"; pages: [number, number] }[];
 }
 
 export type JobStatus = "queued" | "running" | "succeeded" | "partial" | "failed" | "canceled";
@@ -99,8 +111,9 @@ export interface Job {
   started_at: string | null;
   finished_at: string | null;
   /** While queued or running: what the parse is doing, and the estimated seconds until its final result. */
-  stage?: "queued" | "preparing" | "reading" | "tables" | "ocr" | "finishing" | null;
+  stage?: "queued" | "preparing" | "reading" | "tables" | "ocr" | "vlm" | "finishing" | null;
   eta_s?: number | null;
+  preliminary_parse_result_id?: string | null;
 }
 
 /** Per-document settings for indexing and search. Off: the document is parsed only. */
@@ -109,6 +122,13 @@ export interface RetrievalConfig {
   chunking: { mode: "variable"; size: number }; // size in characters; chunks fall within ±25%
   /** A summary of each table, written by the VLM, in the text search embeds. */
   table_summaries: boolean;
+}
+
+export type EnhanceScope = "text" | "table" | "figure";
+
+export interface EnhanceConfig {
+  summarize_figures: boolean;
+  correct: EnhanceScope[];
 }
 
 /** The model server behind indexing and search. "unmanaged": run by hand, so its state is not known here. */
@@ -128,6 +148,7 @@ export interface DocumentInfo {
   created_at: string;
   job: Job | null; // the latest parse job
   retrieval: RetrievalConfig;
+  enhance?: EnhanceConfig;
 }
 
 /** A block a search hit cites, and where to highlight it. Ids and boxes only. */
@@ -142,7 +163,7 @@ export interface Cite {
 
 export interface SearchHit {
   chunk_id: string;
-  kind: "chunk" | "table_row";
+  kind: "chunk" | "table_row" | "figure";
   score: number; // reranker relevance, 0-1
   content: string;
   pages: number[];

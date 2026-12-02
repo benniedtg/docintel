@@ -29,7 +29,7 @@ from docintel.config import settings
 from docintel.errors import ErrorCode
 from docintel.gpu.contract import ORIGINAL, PARSE_CLASS, RESULT
 from docintel.gpu.contract import RESULT_JSON as _RESULT_JSON
-from docintel.parse import ingest
+from docintel.parse import ingest, version
 from docintel.schema import ParseResponse
 
 log = logging.getLogger(__name__)
@@ -62,6 +62,7 @@ def call(
     chunk_pages: int | None = None,
     gpu: str | None = None,
     helpers: int | None = None,
+    classify_figures: bool = False,
 ) -> tuple[dict, bytes]:
     """One document through the service: its reply ({"ok", "status", "pages", "summary", "container"} or {"ok":
     False, "code", "message"}) with the timings seen from here under "client", and the archive (empty unless ok).
@@ -80,7 +81,8 @@ def call(
             spawned_at, uploaded = time.time(), time.monotonic()
             fc = parser.parse.spawn(volume, queue, content_type, document_id, job_id, budget_s=budget_s,
                                     elapsed_s=elapsed_s, chunk_pages=chunk_pages, recipe=True,
-                                    **({} if helpers is None else {"helpers": helpers}))
+                                    **({} if helpers is None else {"helpers": helpers}),
+                                    **({"classify_figures": True} if classify_figures else {}))
             try:
                 reply = _wait(fc, queue, on_progress, uploaded)
             except BaseException:
@@ -89,6 +91,8 @@ def call(
                 fc.cancel(terminate_containers=True)
                 raise
             replied = time.monotonic()
+            if classify_figures and reply["ok"] and reply["summary"].get("parse_version") != version.parse_version():
+                raise Unavailable("figure classifier parse version differs")
             archive = b"".join(volume.read_file(RESULT)) if reply["ok"] else b""
         done = time.monotonic()
     except _Stopped:

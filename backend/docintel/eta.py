@@ -21,7 +21,7 @@ from docintel.db import Document, Job
 # Seconds per page of each kind of work, until this deployment has history: "prep" orientation and deskew; "page" a
 # page with native text, read with its tables; "scan" an image-only page (full-page OCR and tables); "ocr" a page
 # re-read with full-page OCR because its text was unusable; "finish" assembling and publishing the result.
-DEFAULT_S_PER_PAGE = {"prep": 0.5, "page": 4.0, "scan": 8.0, "ocr": 8.0, "finish": 0.1}
+DEFAULT_S_PER_PAGE = {"prep": 0.5, "page": 4.0, "scan": 8.0, "ocr": 8.0, "vlm": 5.0, "finish": 0.1}
 RECENT_JOBS = 50
 MIN_PAGES = 5  # pages of history a rate needs before it replaces the default
 
@@ -30,6 +30,8 @@ Work = Sequence[tuple[str, int]]
 
 def kind(stage: str, full_page_ocr: bool) -> str:
     """The kind of work of one conversion chunk (engine.Run)."""
+    if stage == "vlm":
+        return "vlm"
     if stage == "ocr_fallback":
         return "ocr"
     return "scan" if full_page_ocr else "page"

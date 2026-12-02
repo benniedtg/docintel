@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
-import { ConfigPanel, retrievalValid } from "@/components/ConfigPanel";
-import { ApiError, DEFAULT_RETRIEVAL, startParse, uploadFile, warmModelServer } from "@/lib/api";
-import type { RetrievalConfig } from "@/lib/types";
+import { ConfigPanel, EnhancementPanel, retrievalValid } from "@/components/ConfigPanel";
+import { ApiError, DEFAULT_ENHANCE, DEFAULT_RETRIEVAL, startParse, uploadFile, warmModelServer } from "@/lib/api";
+import type { EnhanceConfig, RetrievalConfig } from "@/lib/types";
 
 interface Upload {
   name: string;
@@ -29,6 +29,7 @@ export function ProcessView() {
   const router = useRouter();
   const [file, setFile] = useState<Upload | null>(null);
   const [retrieval, setRetrieval] = useState<RetrievalConfig>(DEFAULT_RETRIEVAL);
+  const [enhance, setEnhance] = useState<EnhanceConfig>(DEFAULT_ENHANCE);
   const [dragging, setDragging] = useState(false);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
@@ -55,7 +56,7 @@ export function ProcessView() {
     setStarting(true);
     setStartError(null);
     try {
-      await startParse(file!.docId!, retrieval);
+      await startParse(file!.docId!, retrieval, enhance);
       router.replace(`/process?document=${encodeURIComponent(file!.docId!)}`);
     } catch (e) {
       setStartError(e instanceof Error ? e.message : String(e));
@@ -146,6 +147,7 @@ export function ProcessView() {
           </div>
           <div className="min-h-0 flex-1 overflow-auto">
             <ConfigPanel value={retrieval} onChange={configure} />
+            <EnhancementPanel value={enhance} onChange={setEnhance} />
           </div>
           <div className="border-t border-zinc-200 p-4">
             {startError && <p className="mb-2 text-xs text-red-700">{startError}</p>}

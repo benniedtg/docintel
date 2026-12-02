@@ -21,7 +21,7 @@ from docintel.storage import storage
 
 log = logging.getLogger(__name__)
 
-RETRY_DELAYS_S = (30, 120)  # after the first and second failed attempt to reach the model server
+RETRY_DELAYS_S = jobs.MODEL_RETRY_DELAYS_S
 SUMMARY_PROMPT = (
     "Here is a table from a document: its caption if it has one, its column names, and its rows as records.\n\n"
     "{table}\n\n"

@@ -100,6 +100,7 @@ def parse(
     elapsed_s: float = 0.0,
     on_progress: Callable[[str, list[tuple[str, int]]], None] | None = None,
     recipe: bool = False,
+    classify_figures: bool = False,
 ) -> dict:
     """Parse one document. budget_s and elapsed_s: the job's cap and the time earlier attempts spent (budget.py);
     recipe: the archive holds how to make normalized.pdf from the upload instead of it (ingest.rebuild).
@@ -121,7 +122,7 @@ def parse(
             result = parse_document(
                 data, content_type, workdir, document_id=document_id, job_id=job_id,
                 deadline_for=lambda pages: Deadline(pages, started=started - elapsed_s, budget_s=budget_s),
-                on_progress=progress, pool=pool, recipe=recipe,
+                on_progress=progress, pool=pool, recipe=recipe, classify_figures=classify_figures,
             )
         except ProcessingError as e:
             return {"ok": False, "code": e.code.value, "message": e.message}  # plain str: Modal's Python unpickles it
@@ -214,6 +215,7 @@ def serve(address: str, processes: int, warm_up: Path) -> None:
                     job_id=req["job_id"], budget_s=req.get("budget_s"), elapsed_s=req.get("elapsed_s", 0.0),
                     on_progress=lambda stage, work: to_caller({"progress": {"stage": stage, "work": work}}),
                     recipe=req.get("recipe", False),
+                    classify_figures=req.get("classify_figures", False),
                 )
             except Exception as e:
                 # The type only: exception messages can quote document content, and logs must not.

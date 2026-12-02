@@ -12,7 +12,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship, sessionmaker
 
 from docintel.config import settings
-from docintel.schema import RetrievalConfig
+from docintel.schema import EnhanceConfig, RetrievalConfig
 
 engine = create_engine(settings.database_url, pool_pre_ping=True)
 SessionLocal = sessionmaker(engine, expire_on_commit=False)
@@ -29,6 +29,7 @@ def get_session() -> Iterator[Session]:
 
 # json.dumps writes ": " (a bare ":1000" would read as a bind parameter in text()).
 _DEFAULT_RETRIEVAL = json.dumps(RetrievalConfig().model_dump())
+_DEFAULT_ENHANCE = json.dumps(EnhanceConfig().model_dump())
 
 # Columns added to tables that already existed: (table, column, definition). create_all only creates missing
 # tables; Alembic replaces this before the first customer deploy (SPEC.md).
@@ -50,9 +51,11 @@ _ADDED_COLUMNS = [
     ("api_keys", "scopes", "JSONB NOT NULL DEFAULT '[]'::jsonb"),
     ("parse_results", "phase", "VARCHAR(20) NOT NULL DEFAULT 'final'"),
     ("documents", "retrieval", f"JSONB NOT NULL DEFAULT '{_DEFAULT_RETRIEVAL}'::jsonb"),
+    ("documents", "enhance", f"JSONB NOT NULL DEFAULT '{_DEFAULT_ENHANCE}'::jsonb"),
     ("chunk_sets", "chunker", "INTEGER NOT NULL DEFAULT 1"),
     ("chunk_sets", "summary_model", "VARCHAR(200)"),
     ("parse_results", "parse_version", "VARCHAR(64)"),
+    ("parse_results", "enhance_identity", "JSONB"),
 ]
 # Constraints dropped since their table was created: (table, name). An attempt now publishes a preliminary and
 # a final result, which share the attempt's job and storage prefix. A chunk set's identity now includes its chunker
@@ -151,6 +154,10 @@ class Document(Base):
         JSONB, default=lambda: RetrievalConfig().model_dump(),
         server_default=text(f"'{_DEFAULT_RETRIEVAL}'::jsonb"),
     )
+    enhance: Mapped[dict] = mapped_column(
+        JSONB, default=lambda: EnhanceConfig().model_dump(),
+        server_default=text(f"'{_DEFAULT_ENHANCE}'::jsonb"),
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -192,8 +199,8 @@ class ParseResult(Base):
     """One published parse: an immutable artifact under storage_prefix, written by the attempt that owned
     the job. Citations name it by id; a re-parse adds a new row and moves Document.latest_parse_result_id.
 
-    An attempt may publish a "preliminary" result (text and layout, before table structure) and then its
-    "final" one. Both share the attempt's prefix (page images, normalized PDF); each has its own JSON file.
+    An attempt may publish a base "preliminary" result before its "final" one. Both use the same prefix when
+    published by the same attempt, with a separate JSON file for each phase.
     """
 
     __tablename__ = "parse_results"
@@ -210,6 +217,7 @@ class ParseResult(Base):
     # The parse version that made it (parse/version.py); a copy keeps its source's. A succeeded result of the current
     # version is reused for an identical file (worker.reusable). None: made before versions were recorded.
     parse_version: Mapped[str | None] = mapped_column(String(64))
+    enhance_identity: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     @property

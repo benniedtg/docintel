@@ -133,6 +133,21 @@ def test_the_document_goes_through_the_volume_and_the_call_carries_ids_and_numbe
     assert reply["client"]["cold"] is False
 
 
+def test_figure_classification_requires_matching_parse_versions(monkeypatch):
+    from docintel.parse.version import parse_version
+
+    fake = _Modal(_container({"ok": True, "summary": {"parse_version": "older-version"}}))
+    monkeypatch.setattr(remote, "modal", fake)
+    with pytest.raises(remote.Unavailable, match="parse version"):
+        _call(classify_figures=True)
+
+    fake = _Modal(_container({"ok": True, "summary": {"parse_version": parse_version()}}))
+    monkeypatch.setattr(remote, "modal", fake)
+    reply, _ = _call(classify_figures=True)
+    assert reply["ok"]
+    assert fake.spawned[1]["classify_figures"] is True
+
+
 def test_a_container_restored_for_the_call_counts_as_cold(monkeypatch):
     fake = _Modal(_container({"ok": True, "status": "succeeded", "pages": 3, "summary": {}}, restored=True))
     monkeypatch.setattr(remote, "modal", fake)

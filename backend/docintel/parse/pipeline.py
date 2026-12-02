@@ -30,6 +30,7 @@ def parse_document(
     on_progress: Callable[[str, list[tuple[str, int]]], None] | None = None,
     pool: "ChunkPool | FanOut | None" = None,
     recipe: bool = False,
+    classify_figures: bool = False,
 ) -> ParseResponse:
     """Ingest -> split spreads -> orient -> deskew -> Docling (+ quality gate) -> ParseResponse, rendering page images
     alongside.
@@ -81,6 +82,11 @@ def parse_document(
         tables_turned = sum(r.tables_turned for r in runs)  # each chunk's tables checked where it was converted
         table_text_rebuilt = sum(r.table_text_rebuilt for r in runs)
         sizes = images.result()
+        if classify_figures:
+            from docintel.parse.figure_classifier import enrich
+
+            deadline.check("classifying figures")
+            enrich(runs, normalized, len(sizes))
         out = adapter.build_response(
             runs, sizes, rotations, document_id=document_id, job_id=job_id,
             duration=time.monotonic() - started, phase="final", source_pages=source_pages, outline=outline,

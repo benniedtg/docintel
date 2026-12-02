@@ -2,7 +2,7 @@
 server's container while it is wanted and writes the state; the API records demand; workers claim index jobs only
 while the server is ready. Without DOCINTEL_MODELS_MANAGED the server is run by hand and none of this applies."""
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -35,14 +35,19 @@ def ready_clause():
 
 
 def busy(session: Session) -> bool:
-    """Work that needs the server, or will once its parse is done: an index job queued or running, or a parse of a
-    document with retrieval on (so a long parse keeps the server)."""
+    """Queued or running work that needs the server for indexing, retrieval or VLM enhancement."""
     pending = Job.status.in_(("queued", "running"))
     active = Document.lifecycle == "active"
+    enhancement = and_(
+        bool(settings.vlm_url), Job.kind == "parse",
+        or_(Document.enhance["summarize_figures"].as_boolean().is_(True),
+            func.jsonb_array_length(Document.enhance["correct"]) > 0),
+    )
     work = (
         select(Job.id)
         .join(Document, Document.id == Job.document_id)
-        .where(pending, active, or_(Job.kind == "index", Document.retrieval["enabled"].as_boolean().is_(True)))
+        .where(pending, active, or_(Job.kind == "index", Document.retrieval["enabled"].as_boolean().is_(True),
+                                   enhancement))
         .exists()
     )
     return bool(session.scalar(select(work)))
