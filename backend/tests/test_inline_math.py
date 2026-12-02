@@ -1,4 +1,4 @@
-"""Inline math rebuilt as LaTeX from a PDF's characters (inline_math.py), on synthetic lines and one generated PDF."""
+"""Inline math rebuilt as LaTeX from a PDF's characters (inline_math.py), on synthetic lines and generated PDFs."""
 
 import io
 from types import SimpleNamespace
@@ -60,8 +60,11 @@ def test_a_run_ends_at_a_word_and_at_text_punctuation():
 
 
 def test_scripts_on_words_are_text_and_on_numbers_math():
-    """A footnote mark on a word stays text; a power of ten is math."""
+    """Footnote marks on words stay text, even when drawn in TeX's symbol font."""
     assert _latex(*_word("shown"), ("1", "CMR7", 7, 3.6)) == []
+    for mark in ("∗", "†", "‡", "\x03"):
+        assert _latex(*_word("Surname", "NimbusRomNo9L-Medi"), (mark, "CMSY7", 7, 3.6)) == []
+    assert _latex(("x", "CMMI10", 10, 0), ("∗", "CMSY7", 7, 3.6)) == [r"x^{\ast}"]
     power = [("1", "CMR10", 10, 0), ("0", "CMR10", 10, 0), ("5", "CMR7", 7, 3.6)]
     assert _latex(*_word("about"), " ", *power) == ["10^{5}"]
 
@@ -129,3 +132,67 @@ def test_rewrite_puts_latex_in_the_blocks_text(tmp_path):
     assert rewrite(SimpleNamespace(document=doc), path) == 1
     assert item.text == r"Rates rose to \(10^{5}\) per year."
     assert item.orig == text
+
+
+def _draw_power(canvas, x, y, exponent):
+    canvas.setFont("Helvetica", 10)
+    canvas.drawString(x, y, "10")
+    canvas.setFont("Helvetica", 7)
+    canvas.drawString(x + canvas.stringWidth("10", "Helvetica", 10), y + 3.6, exponent)
+
+
+def test_rewrite_keeps_math_in_its_provenance_region(tmp_path):
+    """Only the middle region prints a power, though Docling reads the same digits in all three."""
+    path = tmp_path / "regions.pdf"
+    canvas = Canvas(str(path), pagesize=(612, 792))
+    canvas.setFont("Helvetica", 10)
+    canvas.drawString(72, BASELINE, "105")
+    _draw_power(canvas, 240, BASELINE, "5")
+    canvas.setFont("Helvetica", 10)
+    canvas.drawString(420, BASELINE, "105")
+    canvas.save()
+
+    doc = DoclingDocument(name="regions")
+    doc.add_page(page_no=1, size=Size(width=612, height=792))
+    provenance = [ProvenanceItem(
+        page_no=1, charspan=(4 * i, 4 * i + 3),
+        bbox=BoundingBox(l=x - 2, t=712, r=x + 30, b=696, coord_origin=CoordOrigin.BOTTOMLEFT),
+    ) for i, x in enumerate((72, 240, 420))]
+    text = "105 105 105"
+    item = doc.add_text(label=DocItemLabel.TEXT, text=text, prov=provenance[0])
+    item.prov.extend(provenance[1:])
+
+    assert rewrite(SimpleNamespace(document=doc), path) == 1
+    assert [item.text[start:end] for start, end in (p.charspan for p in item.prov)] == ["105", r"\(10^{5}\)", "105"]
+    assert item.orig == text
+
+
+def test_inline_math_survives_the_table_reading_order_check(tmp_path):
+    from docintel.parse.pipeline import parse_document
+
+    buf = io.BytesIO()
+    canvas = Canvas(buf, pagesize=(612, 792))
+    columns = (72, 200, 310, 420, 540)
+    for x in columns:
+        canvas.line(x, 590, x, 710)
+    for y in range(590, 711, 24):
+        canvas.line(columns[0], y, columns[-1], y)
+    canvas.setFont("Helvetica-Bold", 10)
+    for x, header in zip(columns, ("Model", "Runtime", "Memory", "Operations")):
+        canvas.drawString(x + 8, 695, header)
+    for row, y in enumerate(range(671, 598, -24), start=1):
+        canvas.setFont("Helvetica", 10)
+        canvas.drawString(columns[0] + 8, y, f"Variant {row}")
+        for col, x in enumerate(columns[1:-1], start=1):
+            _draw_power(canvas, x + 8, y, str(row + col))
+    canvas.save()
+
+    response = parse_document(buf.getvalue(), "application/pdf", tmp_path, document_id="d", job_id="j")
+
+    chunk = response.result.chunks[0]
+    table, = (block for block in chunk.blocks if block.type == "Table")
+    cells = {(cell.row, cell.col): cell.text for cell in table.cells}
+    assert cells[1, 1] == r"\(10^{2}\)"
+    assert cells[4, 3] == r"\(10^{7}\)"
+    assert cells[1, 1] in chunk.content and cells[4, 3] in chunk.content
+    assert response.processing.table_text_rebuilt == 0

@@ -412,16 +412,10 @@ def convert_pages(
     pdf_path: Path, first: int | None, last: int | None, full_page_ocr: bool, timeout_s: float | None
 ) -> tuple[ConversionResult, dict[int, list[tuple[BoundingBox, float]]]]:
     """One Docling conversion in this process: pages first..last (every page when None), with table structure, within
-    timeout_s (None: no limit), inline math in native text written as LaTeX (inline_math.py). Returns the result,
-    and the regions the layout model called titles (_Pipeline.titles)."""
+    timeout_s (None: no limit). Returns the result and the regions the layout model called titles (_Pipeline.titles)."""
     _Pipeline.timeout_s = timeout_s
     pages = {} if first is None else {"page_range": (first, last)}
     result = converter(full_page_ocr).convert(pdf_path, raises_on_error=False, **pages)
-    if not full_page_ocr and result.document is not None:
-        try:
-            inline_math.rewrite(result, pdf_path)
-        except Exception as e:  # noqa: BLE001 (the text stays as Docling read it; the message could quote the page)
-            log.warning("Inline math not rewritten on pages %s-%s: %s", first, last, type(e).__name__)
     return result, _Pipeline.titles
 
 
@@ -510,10 +504,15 @@ def _convert_here(pdf_path: Path, chunk: Chunk, deadline: Deadline) -> Run:
 
 def check_tables(run: Run, pdf_path: Path, deadline: Deadline) -> None:
     """A chunk's tables put upright and scored (sideways.upright_tables), right after its conversion, in the process
-    that converted it."""
+    that converted it. Then write inline math as LaTeX, after the check has compared and repaired the raw cell text."""
     from docintel.parse import sideways  # it imports this module
 
     run.tables_turned, run.table_text_rebuilt = sideways.upright_tables([run], pdf_path, deadline)
+    if not run.full_page_ocr and run.result.document is not None:
+        try:
+            inline_math.rewrite(run.result, pdf_path)
+        except Exception as e:  # noqa: BLE001 (the message could quote the page)
+            log.warning("Inline math not rewritten on pages %s-%s: %s", run.first, run.last, type(e).__name__)
 
 
 def _convert_in(pool: "ChunkPool", pdf_path: Path, planned: list[Chunk], deadline: Deadline) -> list[Run]:

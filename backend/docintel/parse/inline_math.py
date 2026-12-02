@@ -23,7 +23,14 @@ from statistics import median
 import pypdfium2 as pdfium
 import pypdfium2.raw as pdfium_c
 from docling.datamodel.document import ConversionResult
-from docling_core.types.doc import BoundingBox, DocItemLabel, TableItem, TextItem
+from docling_core.types.doc import (
+    BoundingBox,
+    DocItemLabel,
+    ProvenanceItem,
+    TableCell,
+    TableItem,
+    TextItem,
+)
 
 # Fonts whose characters are math: TeX's math italic, symbol and extension fonts and their successors (Latin Modern,
 # newtx, newpx, Libertine), the AMS and Euler fonts, and OpenType math fonts.
@@ -147,6 +154,7 @@ OPERATOR_NAMES = OPERATORS | {
     "span", "supp", "logit", "sigmoid", "relu", "ReLU", "KL"
 }
 PUNCTUATION = ".,;:"
+FOOTNOTE_MARKS = {"*", r"\ast", r"\dagger", r"\ddagger"}
 OPEN, CLOSE = "([{⟨⌊⌈", ")]}⟩⌋⌉"
 # A character this much smaller than its line's body size, and raised or lowered this much (shares of the body
 # size), is a superscript or subscript. TeX raises a superscript by about 0.36 of the size and lowers a subscript by
@@ -475,8 +483,8 @@ def _kinds(line: list[_Char], math_punctuation: bool, rules: _Rules) -> list[str
         kinds[i:j] = ["m" if math else "t"] * len(word)
         i = j
     # A fraction (_fraction) is math. Scripts are, anchoring it, when their base is math, a number, a closing
-    # bracket or a single letter, or when they hold a math font's character (then an upright name they are on is
-    # math too: Pe_{H,ε}). Other scripts on a word (a footnote mark, "2nd") are text.
+    # bracket or a single letter, or when they hold a math font's character (Pe_{H,ε}). Footnote marks on words
+    # are text even when printed in a math symbol font.
     i = 0
     while i < len(line):
         if not line[i].role:
@@ -498,6 +506,9 @@ def _kinds(line: list[_Char], math_punctuation: bool, rules: _Rules) -> list[str
               or line[base].text.isdigit() and re.search(r"[\d+\-−]", script)
               or kinds[base] == "m" and line[base].text.isalpha()):
             kind = "a"
+        elif (kinds[base] == "t" and line[base].text.isalpha()
+              and all(c.role == 1 and _symbol(c) in FOOTNOTE_MARKS for c in line[i:j])):
+            kind = "t"
         elif any(c.math_font for c in line[i:j]):
             kind = "a"
             while base >= 0 and kinds[base] == "t" and line[base].text.isalpha():
@@ -837,18 +848,18 @@ def rewrite(result: ConversionResult, pdf_path: Path) -> int:
     """Inline math in the text of the result's text blocks and table cells written as \\(LaTeX\\). Returns the
     number of runs written."""
     doc = result.document
-    targets: dict[int, list] = {}  # page -> (box, item, cell or None)
+    targets: dict[int, list[tuple[BoundingBox, TextItem | TableCell, ProvenanceItem | None]]] = {}
     for item, _ in doc.iterate_items():
         if isinstance(item, TextItem) and item.label in TEXT_LABELS and item.prov:
             for prov in item.prov:
                 height = doc.pages[prov.page_no].size.height
-                targets.setdefault(prov.page_no, []).append((prov.bbox.to_bottom_left_origin(height), item, None))
+                targets.setdefault(prov.page_no, []).append((prov.bbox.to_bottom_left_origin(height), item, prov))
         elif isinstance(item, TableItem) and item.prov:
             page = item.prov[0].page_no
             height = doc.pages[page].size.height
             for cell in item.data.table_cells:
                 if cell.bbox is not None and cell.text:
-                    targets.setdefault(page, []).append((cell.bbox.to_bottom_left_origin(height), item, cell))
+                    targets.setdefault(page, []).append((cell.bbox.to_bottom_left_origin(height), cell, None))
     if not targets:
         return 0
     written = 0
@@ -859,18 +870,27 @@ def rewrite(result: ConversionResult, pdf_path: Path) -> int:
             if page.get_rotation():
                 continue
             spans = page_spans(page)
-            for box, item, cell in entries:
+            for box, target, prov in entries:
                 inside = [s for s in spans if _centre_in(s, box)]
                 if not inside:
                     continue
-                text = cell.text if cell is not None else item.text
+                regions = target.prov if isinstance(target, TextItem) else ()
+                start, end = 0, len(target.text)
+                if prov is not None and len(regions) > 1:
+                    start, end = prov.charspan
+                text = target.text[start:end]
                 new, used = splice(text, inside)
                 if not used:
                     continue
-                if cell is not None:
-                    cell.text = new
-                else:
-                    item.text = new
+                target.text = target.text[:start] + new + target.text[end:]
+                if prov is not None:
+                    # The adapter slices a merged text item by these ranges, one block per region.
+                    prov.charspan = (start, start + len(new))
+                    delta = len(new) - len(text)
+                    for other in regions:
+                        a, b = other.charspan
+                        if other is not prov and a >= end:
+                            other.charspan = (a + delta, b + delta)
                 spans = [s for s in spans if s not in used]
                 written += len(used)
     finally:
