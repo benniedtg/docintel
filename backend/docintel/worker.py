@@ -23,6 +23,7 @@ from docintel.errors import ErrorCode
 from docintel.parse import version
 from docintel.procs import HOST
 from docintel.retrieval import indexing
+from docintel.schema import EnhanceConfig
 from docintel.storage import attempt_key
 
 log = logging.getLogger(__name__)
@@ -74,6 +75,7 @@ def reusable(session: Session, doc: Document) -> dict | None:
     as {"id", "prefix", "version"}; None if there is none or the document has a result already."""
     if doc.latest_parse_result_id is not None:
         return None
+    identity = enhance_identity(EnhanceConfig.model_validate(doc.enhance))
     row = session.execute(
         select(ParseResult.id, ParseResult.storage_prefix, ParseResult.parse_version)
         .join(Document, Document.id == ParseResult.document_id)
@@ -81,11 +83,23 @@ def reusable(session: Session, doc: Document) -> dict | None:
             Document.org_id == doc.org_id, Document.sha256 == doc.sha256, Document.id != doc.id,
             Document.lifecycle == "active", ParseResult.status == "succeeded", ParseResult.phase == "final",
             ParseResult.parse_version == version.parse_version(),
+            ParseResult.enhance_identity == identity,
         )
         .order_by(ParseResult.created_at.desc())
         .limit(1)
     ).first()
     return {"id": row.id, "prefix": row.storage_prefix, "version": row.parse_version} if row else None
+
+
+def enhance_identity(config: EnhanceConfig) -> dict:
+    """Compare the settings that made the immutable result, including whether a VLM actually ran."""
+    active = bool(settings.vlm_url) and config.enabled
+    return {
+        "summarize_figures": config.summarize_figures,
+        "correct": sorted(set(config.correct)),
+        "model": settings.vlm_model if active else None,
+        "revision": settings.vlm_revision if active else None,
+    }
 
 
 def process(job: jobs.ClaimedJob, converter: Converter | InlineConverter) -> None:
@@ -104,6 +118,7 @@ def process(job: jobs.ClaimedJob, converter: Converter | InlineConverter) -> Non
             return
         content_type = doc.content_type
         reuse = reusable(session, doc)
+        enhancement = enhance_identity(EnhanceConfig.model_validate(doc.enhance))
         # End the read transaction before the long conversion: Postgres now() is the transaction's start time,
         # and the lease checks and timestamps in jobs must see the time of the write.
         session.commit()
@@ -118,7 +133,7 @@ def process(job: jobs.ClaimedJob, converter: Converter | InlineConverter) -> Non
         def on_progress(progress: dict) -> None:
             jobs.progress(session, job, progress["stage"], rates.seconds(progress["work"]))
 
-        req = conversion_request(job, claimed, content_type, prefix, reuse)
+        req = conversion_request(job, claimed, content_type, prefix, reuse, enhance=enhancement)
         reply = converter.run(req, heartbeat.lost, on_progress)
         jobs.writer_stopped(session, job)  # the converter finished this attempt, or was killed and reaped
         if reply is None:
@@ -126,12 +141,18 @@ def process(job: jobs.ClaimedJob, converter: Converter | InlineConverter) -> Non
             return
         if not reply["ok"]:
             log.info("job %s failed: %s", job.id, reply["code"])
-            jobs.finish(session, job, "failed", error_code=reply["code"], error_message=reply["message"])
+            if reply["code"] == ErrorCode.MODEL_SERVER_UNAVAILABLE:
+                delay = jobs.MODEL_RETRY_DELAYS_S[min(job.attempt, len(jobs.MODEL_RETRY_DELAYS_S)) - 1]
+                jobs.retry_later(session, job, delay, settings.max_attempts, error_code=reply["code"],
+                                 error_message=reply["message"])
+            else:
+                jobs.finish(session, job, "failed", error_code=reply["code"], error_message=reply["message"])
             return
 
         published = ParseResult(
             id=reply["parse_result_id"], org_id=job.org_id, document_id=job.document_id, job_id=job.id,
             attempt=job.attempt, status=reply["status"], storage_prefix=prefix, parse_version=reply["parse_version"],
+            enhance_identity=enhancement,
         )
         if not jobs.publish(session, job, published, page_count=reply["pages"], stats=reply["stats"]):
             log.warning("job %s attempt %d lost its lease; its result is unreferenced", job.id, job.attempt)

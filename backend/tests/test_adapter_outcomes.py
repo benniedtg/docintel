@@ -20,7 +20,7 @@ from docling.datamodel.base_models import (
 from docling_core.types.doc import BoundingBox, CoordOrigin, DocItemLabel, DoclingDocument, ProvenanceItem, Size
 
 from docintel.errors import ProcessingError
-from docintel.parse.adapter import build_response, compact_latex, well_formed_latex
+from docintel.parse.adapter import _parse_confidence, build_response, compact_latex, well_formed_latex
 from docintel.parse.engine import Run
 
 WIDTH, HEIGHT = 612.0, 792.0
@@ -74,6 +74,25 @@ def _build(runs: list[Run], n_pages: int):
 
 def _block_counts(response) -> Counter:
     return Counter(b.bbox.page for b in response.result.chunks[0].blocks)
+
+
+@pytest.mark.parametrize(("layout", "native", "ocr", "table", "score", "source", "text_source"), [
+    (0.55, 0.98, None, None, 0.55, "layout", None),
+    (0.96, 0.68, None, None, 0.68, "text", "native"),
+    (0.96, 0.50, 0.67, None, 0.67, "text", "ocr"),
+    (0.96, 0.91, None, 0.60, 0.60, "table", None),
+])
+def test_parse_confidence_records_the_weakest_signal(layout, native, ocr, table, score, source, text_source):
+    result = _result({1: 1})
+    result.confidence.pages[1].parse_score = native
+    cell = SimpleNamespace(from_ocr=ocr is not None, confidence=ocr)
+    region = SimpleNamespace(confidence=layout, cells=[cell])
+
+    confidence = _parse_confidence(result, 1, region, table)
+
+    assert confidence.parse_confidence == score
+    assert confidence.weakest_source == source
+    assert confidence.text_source == text_source
 
 
 def test_a_formula_block_holds_its_latex_or_else_the_characters_docling_read():

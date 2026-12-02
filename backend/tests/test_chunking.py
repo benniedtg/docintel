@@ -6,7 +6,7 @@ import pytest
 from docintel.retrieval import chunking
 from docintel.retrieval.chunking import FURNITURE, HEADERS, entries
 from docintel.schema import (
-    BBox, Block, Chunk, ChunkOut, FullResult, GranularConfidence, ParseResponse, TableCell, Usage,
+    BBox, Block, ChartData, Chunk, ChunkOut, FullResult, GranularConfidence, ParseResponse, TableCell, Usage, VLMReading,
 )
 
 SIZE = 200  # chunks of 150-250 characters
@@ -108,6 +108,29 @@ def test_a_figure_keeps_its_caption_written_once():
     assert "cap" in holder.block_ids
     assert holder.content.count(caption) == 1
     assert sum(c.content.count(caption) for c in cs) == 1
+
+
+def test_an_enhanced_figure_is_searchable_with_its_chart_and_caption():
+    caption = "Figure 3. Distribution volume."
+    description = "Throughput increased in the second period."
+    blocks = stack([
+        ("t", "Title", "Distribution"),
+        ("fig", "Figure", description),
+        ("cap", "Text", caption),
+    ])
+    figure = blocks[1]
+    figure.description = description
+    figure.vlm = VLMReading(scope="figure", model="Qwen", revision="test", before=caption)
+    figure.figure_text = "Pallets per hour"
+    figure.chart = ChartData(columns=["Period", "Volume"], rows=[["2", "30"]])
+    current = entries(response(blocks))
+    looks_up = next(e for e in current if e.kind == "figure")
+    assert looks_up.block_ids == ["fig"]
+    assert [c.id for c in looks_up.cites] == ["fig"]
+    assert looks_up.embed.splitlines() == [
+        "Distribution", caption, description, "Pallets per hour", "Period: 2; Volume: 30",
+    ]
+    assert any(description in e.content and caption in e.content for e in current if e.kind == "chunk")
 
 
 def test_a_list_run_stays_whole():

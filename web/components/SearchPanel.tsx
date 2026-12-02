@@ -419,7 +419,7 @@ function SearchResults({
                   <div className="mb-1 flex items-center gap-2 text-xs text-zinc-500">
                     <span className="font-medium tabular-nums text-zinc-700">{i + 1}</span>
                     <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-zinc-600">
-                      {hit.kind === "table_row" ? "Table row" : "Chunk"}
+                      {hit.kind === "table_row" ? "Table row" : hit.kind === "figure" ? "Figure" : "Chunk"}
                     </span>
                     <span>{pagesLabel(hit.pages)}</span>
                     <span className="ml-auto tabular-nums" title="Reranker relevance, 0–1">

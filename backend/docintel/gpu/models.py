@@ -93,7 +93,7 @@ def rerank(query: str, docs: list[str]) -> list[float]:
 
 def chat(
     image_png: bytes | None, prompt: str, *, choice: list[str] | None = None, regex: str | None = None,
-    json_schema: dict | None = None, max_tokens: int = 64,
+    json_schema: dict | None = None, max_tokens: int = 64, timeout_s: float | None = None,
 ) -> Reply:
     """One VLM reply, thinking off, at temperature 0. With an image, the message holds it (a PNG data URL) and then
     the prompt; without one, the message is the prompt alone. At most one of choice, regex and json_schema constrains
@@ -110,7 +110,8 @@ def chat(
     constraint = {k: v for k, v in (("choice", choice), ("regex", regex), ("json", json_schema)) if v is not None}
     if constraint:
         request["structured_outputs"] = constraint
-    body = _post(settings.vlm_url, "/v1/chat/completions", request, settings.vlm_timeout_s)
+    body = _post(settings.vlm_url, "/v1/chat/completions", request,
+                 settings.vlm_timeout_s if timeout_s is None else timeout_s)
     first = body["choices"][0]
     logprobs = [t["logprob"] for t in (first.get("logprobs") or {}).get("content") or []]
     usage = body.get("usage") or {}
@@ -177,7 +178,7 @@ def _post(base_url: str, path: str, body: dict, timeout: float) -> dict:
         # vLLM (uvicorn) closes a connection idle for 5 s, httpx's default expiry too: a request on one at that
         # moment fails with RemoteProtocolError. Drop idle connections well before the server does.
         _clients[key] = httpx.Client(base_url=base_url, transport=transport, limits=httpx.Limits(keepalive_expiry=2.0))
-    request = {"json": body, "headers": headers, "timeout": httpx.Timeout(timeout, connect=3.0)}
+    request = {"json": body, "headers": headers, "timeout": httpx.Timeout(timeout, connect=min(3.0, timeout))}
     try:
         try:
             response = _clients[key].post(path, **request)

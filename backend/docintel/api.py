@@ -1,5 +1,6 @@
 import hashlib
 import logging
+import re
 import time
 from contextlib import asynccontextmanager
 
@@ -22,8 +23,8 @@ from docintel.parse.ingest import SUPPORTED_TYPES, page_count, sniff
 from docintel.retrieval import answer, indexing, search
 from docintel.retrieval.chunking import entries
 from docintel.schema import (
-    AskIn, AskOut, ChunkList, DocumentList, DocumentOut, ErrorOut, JobOut, ModelServerOut, ParseIn, ParseResponse,
-    RetrievalConfig, SearchIn, SearchOut, UploadOut,
+    AskIn, AskOut, ChunkList, DocumentList, DocumentOut, EnhanceConfig, ErrorOut, JobOut, ModelServerOut, ParseIn,
+    ParseResponse, RetrievalConfig, SearchIn, SearchOut, UploadOut,
 )
 from docintel.storage import doc_key, storage
 
@@ -66,7 +67,10 @@ async def _http_error(_: Request, exc: HTTPException) -> JSONResponse:
     return JSONResponse({"error": {"code": code, "message": exc.detail}}, status_code=exc.status_code)
 
 
-def _job_out(job: Job | None, estimates: dict[str, tuple[str, int | None]] | None = None) -> JobOut | None:
+def _job_out(
+    job: Job | None, estimates: dict[str, tuple[str, int | None]] | None = None,
+    preliminaries: dict[str, str] | None = None,
+) -> JobOut | None:
     if job is None:
         return None
     error = ErrorOut(code=job.error_code, message=job.error_message or "") if job.error_code else None
@@ -74,15 +78,18 @@ def _job_out(job: Job | None, estimates: dict[str, tuple[str, int | None]] | Non
     return JobOut(
         id=job.id, document_id=job.document_id, kind=job.kind, status=job.status, attempts=job.attempts, error=error,
         stats=job.stats, created_at=job.created_at, started_at=job.started_at, finished_at=job.finished_at,
-        stage=stage, eta_s=eta_s,
+        stage=stage, eta_s=eta_s, preliminary_parse_result_id=(preliminaries or {}).get(job.id),
     )
 
 
-def _doc_out(doc: Document, job: Job | None, estimates: dict[str, tuple[str, int | None]] | None = None) -> DocumentOut:
+def _doc_out(
+    doc: Document, job: Job | None, estimates: dict[str, tuple[str, int | None]] | None = None,
+    preliminaries: dict[str, str] | None = None,
+) -> DocumentOut:
     return DocumentOut(
         id=doc.id, filename=doc.filename, content_type=doc.content_type, size_bytes=doc.size_bytes,
-        page_count=doc.page_count, created_at=doc.created_at, job=_job_out(job, estimates),
-        retrieval=RetrievalConfig.model_validate(doc.retrieval),
+        page_count=doc.page_count, created_at=doc.created_at, job=_job_out(job, estimates, preliminaries),
+        retrieval=RetrievalConfig.model_validate(doc.retrieval), enhance=EnhanceConfig.model_validate(doc.enhance),
     )
 
 
@@ -94,11 +101,20 @@ def _latest_jobs(session: Session, doc_ids: list[str], kind: str = "parse") -> d
     return latest
 
 
-def _get_doc(session: Session, org_id: str, doc_id: str) -> Document:
-    """The org's document, unless it is being deleted: from then on every route treats it as unknown."""
-    doc = session.scalar(
-        select(Document).where(Document.id == doc_id, Document.org_id == org_id, Document.lifecycle == "active")
+def _preliminaries(session: Session, job_ids: list[str]) -> dict[str, str]:
+    if not job_ids:
+        return {}
+    rows = session.execute(
+        select(ParseResult.job_id, ParseResult.id)
+        .where(ParseResult.job_id.in_(job_ids), ParseResult.phase == "preliminary")
     )
+    return {job_id: result_id for job_id, result_id in rows}
+
+
+def _get_doc(session: Session, org_id: str, doc_id: str, *, lock: bool = False) -> Document:
+    """The org's document, unless it is being deleted: from then on every route treats it as unknown."""
+    query = select(Document).where(Document.id == doc_id, Document.org_id == org_id, Document.lifecycle == "active")
+    doc = session.scalar(query.with_for_update() if lock else query)
     if doc is None:
         raise ApiError(404, "not_found", f"Document {doc_id} not found.")
     return doc
@@ -109,6 +125,7 @@ async def upload_document(
     file: UploadFile,
     parse: bool = Query(True, description="Start parsing right away. False: upload only; start with POST .../parse."),
     retrieval: str | None = Form(None, description="JSON RetrievalConfig: chunking settings for indexing and search."),
+    enhance: str | None = Form(None, description="JSON EnhanceConfig: figure summaries and low-confidence re-reads."),
     org_id: str = Depends(require_org),
     session: Session = Depends(get_session),
 ) -> UploadOut:
@@ -116,6 +133,10 @@ async def upload_document(
         config = RetrievalConfig.model_validate_json(retrieval) if retrieval else RetrievalConfig()
     except ValidationError as e:
         raise ApiError(422, "invalid_request", f"retrieval: {e.errors()[0]['msg']}") from None
+    try:
+        enhancement = EnhanceConfig.model_validate_json(enhance) if enhance is not None else EnhanceConfig()
+    except ValidationError as e:
+        raise ApiError(422, "invalid_request", f"enhance: {e.errors()[0]['msg']}") from None
     limit = settings.max_upload_mb * 1024 * 1024
     data = await file.read(limit + 1)
     if len(data) > limit:
@@ -127,6 +148,7 @@ async def upload_document(
     doc = Document(
         id=new_id("doc"), org_id=org_id, filename=file.filename or "upload", content_type=content_type,
         size_bytes=len(data), sha256=hashlib.sha256(data).hexdigest(), retrieval=config.model_dump(),
+        enhance=enhancement.model_dump(),
         page_count=page_count(data, content_type),  # for the estimate until parsed; the worker sets the final count
     )
     # The file is durable before the job exists, so a worker never sees a job without its input.
@@ -156,14 +178,15 @@ def start_parse(
     org_id: str = Depends(require_org),
     session: Session = Depends(get_session),
 ) -> JobOut:
-    """Queue a parse of an uploaded document (also re-parses a finished one). `retrieval` replaces the document's
-    chunking settings; without it they are kept."""
-    doc = _get_doc(session, org_id, doc_id)
+    """Queue a parse of an uploaded document. Omitted settings keep their saved values."""
+    doc = _get_doc(session, org_id, doc_id, lock=True)
     latest = _latest_jobs(session, [doc.id]).get(doc.id)
     if latest is not None and latest.status in ("queued", "running"):
         raise ApiError(409, "already_running", "This document is already being parsed.")
     if body is not None and body.retrieval is not None:
         doc.retrieval = body.retrieval.model_dump()
+    if body is not None and body.enhance is not None:
+        doc.enhance = body.enhance.model_dump()
     job = enqueue(session, org_id, doc.id)
     session.commit()
     if RetrievalConfig.model_validate(doc.retrieval).enabled and model_server.managed():
@@ -202,7 +225,8 @@ def list_documents(
     page, more = docs[:limit], len(docs) > limit
     jobs = _latest_jobs(session, [d.id for d in page])
     estimates = eta.estimates(session, jobs.values())
-    documents = [_doc_out(d, jobs.get(d.id), estimates) for d in page]
+    previews = _preliminaries(session, [job.id for job in jobs.values()])
+    documents = [_doc_out(d, jobs.get(d.id), estimates, previews) for d in page]
     return DocumentList(documents=documents, next_cursor=page[-1].id if more else None)
 
 
@@ -210,13 +234,18 @@ def list_documents(
 def get_document(doc_id: str, org_id: str = Depends(require_org), session: Session = Depends(get_session)):
     doc = _get_doc(session, org_id, doc_id)
     job = _latest_jobs(session, [doc.id]).get(doc.id)
-    return _doc_out(doc, job, eta.estimates(session, [job] if job else []))
+    return _doc_out(doc, job, eta.estimates(session, [job] if job else []),
+                    _preliminaries(session, [job.id] if job else []))
 
 
 def _read_result(result: ParseResult) -> ParseResponse:
     response = ParseResponse.model_validate_json(storage.read_bytes(result.result_key))
     response.pdf_url = f"{settings.public_api_url}/v1/parse_results/{result.id}/pdf"
     response.studio_link = f"{settings.studio_url}/documents/{result.document_id}"
+    for chunk in response.result.chunks:
+        for block in chunk.blocks:
+            if block.type == "Figure" and block.vlm is not None:
+                block.image_url = f"{settings.public_api_url}/v1/parse_results/{result.id}/blocks/{block.id}/image"
     return response
 
 
@@ -241,8 +270,7 @@ def _latest_result(session: Session, org_id: str, doc: Document) -> ParseResult:
 def get_parse(doc_id: str, org_id: str = Depends(require_org), session: Session = Depends(get_session)):
     """The document's latest published result. While a re-parse runs, or after one fails, this is still the
     previous result (its job_id says which job made it). Each result stays available by its parse_result_id.
-    During a document's first parse this can be a preliminary result (phase "preliminary": text and layout,
-    tables still being recognized) until the final one replaces it."""
+    During a document's first parse this can be a preliminary base result while VLM enhancement runs."""
     doc = _get_doc(session, org_id, doc_id)
     if doc.latest_parse_result_id is None:
         job = _latest_jobs(session, [doc.id]).get(doc.id)
@@ -275,6 +303,16 @@ def get_result_page_image(
 def get_result_pdf(result_id: str, org_id: str = Depends(require_org), session: Session = Depends(get_session)):
     """The processed PDF (images converted, pages turned upright, scans deskewed) that this result's bboxes refer to."""
     return _serve(f"{_get_result(session, org_id, result_id).storage_prefix}/normalized.pdf", "application/pdf")
+
+
+@app.get("/v1/parse_results/{result_id}/blocks/{block_id}/image")
+def get_result_block_image(
+    result_id: str, block_id: str, org_id: str = Depends(require_org), session: Session = Depends(get_session)
+):
+    result = _get_result(session, org_id, result_id)
+    if result.phase != "final" or not re.fullmatch(r"p[0-9]+-b[0-9]+", block_id):
+        raise ApiError(404, "not_found", "Block image not found.")
+    return _serve(f"{result.storage_prefix}/figures/{block_id}.webp", "image/webp")
 
 
 @app.get("/v1/parse_results/{result_id}/chunks", response_model=ChunkList)
@@ -452,4 +490,4 @@ def get_job(job_id: str, org_id: str = Depends(require_org), session: Session = 
     )
     if job is None:
         raise ApiError(404, "not_found", f"Job {job_id} not found.")
-    return _job_out(job, eta.estimates(session, [job]))
+    return _job_out(job, eta.estimates(session, [job]), _preliminaries(session, [job.id]))

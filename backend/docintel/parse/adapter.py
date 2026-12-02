@@ -4,6 +4,7 @@ import math
 import re
 from collections import defaultdict
 from statistics import mean, median
+from typing import Literal
 
 from docling.datamodel.base_models import Cluster, FailureCategory
 from docling.datamodel.document import ConversionResult
@@ -324,22 +325,31 @@ def _region(candidates: list, box: BoundingBox) -> Cluster | None:
 
 def _parse_confidence(
     res: ConversionResult, page: int, region: Cluster | None, table_check: float | None = None
-) -> float | None:
+) -> GranularConfidence:
     """Weakest of: layout confidence of the region, OCR confidence of its cells, page native-text score, and for a
     table, the share of its text read in reading order and direction. The first three say a region is what it is
     and that its page's text is legible, not that a table's cells were read right: a sideways table read as if
     upright scores 0.98 on them."""
     if region is None:
-        return None
-    parts = [region.confidence] + ([table_check] if table_check is not None else [])
+        return GranularConfidence(parse_confidence=None)
+    parts = {"layout": region.confidence}
+    if table_check is not None:
+        parts["table"] = table_check
     ocr = [c.confidence for c in region.cells if c.from_ocr]
+    text_source = None
     if ocr:
-        parts.append(mean(ocr))
+        parts["text"], text_source = mean(ocr), "ocr"
     elif region.cells:
         native = res.confidence.pages[page].parse_score
         if not math.isnan(native):
-            parts.append(native)
-    return round(min(parts), 3)
+            parts["text"], text_source = native, "native"
+    weakest = min(parts, key=parts.__getitem__)
+    return GranularConfidence(parse_confidence=round(parts[weakest], 3), weakest_source=weakest,
+                              text_source=text_source if weakest == "text" else None)
+
+
+def _confidence_label(score: GranularConfidence) -> Literal["high", "low"]:
+    return "high" if score.parse_confidence is not None and score.parse_confidence >= HIGH_CONFIDENCE else "low"
 
 
 def _font_size(region: Cluster | None) -> float | None:
@@ -393,8 +403,8 @@ def _key_value_area(
             type="Key Value",
             content="\n".join(text for _, text in found if text.strip()),
             bbox=_bbox(box, size.width, size.height, page),
-            confidence="high" if conf is not None and conf >= HIGH_CONFIDENCE else "low",
-            granular_confidence=GranularConfidence(parse_confidence=conf),
+            confidence=_confidence_label(conf),
+            granular_confidence=conf,
             font_size=_font_size(region),
         )))
     return out, taken
@@ -434,6 +444,7 @@ def _blocks(
     table_checks: dict[str, float] | None = None,
     titles: dict[int, list[tuple[BoundingBox, float]]] | None = None,
     levels: dict[int, int] | None = None,
+    figure_regions: dict[str, PictureItem | None] | None = None,
 ) -> list[tuple[int, int, Block, float | None]]:
     """Blocks on the given pages, keyed for sorting by (page, layer rank), each with its title score: the layout
     model's, for a section header on page 1 that it also called a title (see TITLE_OVERLAP), else None."""
@@ -453,6 +464,10 @@ def _blocks(
             continue
         if not isinstance(item, DocItem) or item.self_ref in taken:
             continue
+        if figure_regions and item.self_ref in figure_regions:
+            item = figure_regions[item.self_ref]
+            if item is None:
+                continue
         rank = 1
         if item.content_layer == ContentLayer.FURNITURE:
             rank = 0 if item.label == DocItemLabel.PAGE_HEADER else 2
@@ -462,8 +477,13 @@ def _blocks(
             size = doc.pages[prov.page_no].size
             box = prov.bbox.to_top_left_origin(size.height)
             region = _region(elements[prov.page_no], box)
-            conf = _parse_confidence(res, prov.page_no, region, (table_checks or {}).get(item.self_ref))
+            table_check = (table_checks or {}).get(item.self_ref) if isinstance(item, TableItem) else None
+            conf = _parse_confidence(res, prov.page_no, region, table_check)
             block_type = _block_type(item, doc)
+            classification = (
+                item.meta.classification
+                if isinstance(item, PictureItem) and item.meta is not None else None
+            )
             title = (
                 _title_score((titles or {}).get(1, []), box)
                 if block_type == "Section Header" and prov.page_no == 1
@@ -474,12 +494,13 @@ def _blocks(
                 type=block_type,
                 content=_content(item, res, k, serializers),
                 bbox=_bbox(box, size.width, size.height, prov.page_no),
-                confidence="high" if conf is not None and conf >= HIGH_CONFIDENCE else "low",
-                granular_confidence=GranularConfidence(parse_confidence=conf),
+                confidence=_confidence_label(conf),
+                granular_confidence=conf,
                 level=(levels or {}).get(id(item), getattr(item, "level", None)) if block_type == "Section Header" else None,
                 cells=_cells(item, size.width, size.height, prov.page_no) if isinstance(item, TableItem) else None,
                 table_format=_table_format(item) if isinstance(item, TableItem) else None,
                 font_size=_font_size(region) if block_type not in ("Table", "Figure") else None,
+                figure_class=classification.get_main_prediction().class_name if classification else None,
             ), title))
     return out
 
@@ -587,7 +608,7 @@ def build_response(
     keyed = []
     for run in {id(r): r for r in sources.values()}.values():
         pages_of_run = {p for p, r in sources.items() if r is run}
-        keyed += _blocks(run.result, pages_of_run, run.table_checks, run.titles, levels)
+        keyed += _blocks(run.result, pages_of_run, run.table_checks, run.titles, levels, run.figure_regions)
     keyed.sort(key=lambda k: (k[0], k[1]))  # stable: keeps reading order within a page
     blocks = [b for _, _, b, _ in keyed]
     scored = [(score, b) for _, _, b, score in keyed if score is not None]

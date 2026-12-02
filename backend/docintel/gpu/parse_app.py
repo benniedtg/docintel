@@ -103,6 +103,8 @@ image = (
     .run_commands(f"{PY} -c {shlex.quote(BAKE_OCR)}")
     .run_commands(f"{PY} -c {shlex.quote(BAKE_ORIENTATION)}")
     .run_commands(f"{PY} -c {shlex.quote(BAKE_FORMULA)}")
+    .add_local_file(BACKEND / "docintel/parse/figure_classifier.py", "/tmp/install_figure_classifier.py", copy=True)
+    .run_commands(f"{PY} /tmp/install_figure_classifier.py && rm /tmp/install_figure_classifier.py")
     # Expandable segments: the converter processes' memory, given back between formula batches, fragments less.
     .env({"HF_HUB_OFFLINE": "1", "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
           "PYTHONPATH": "/app", "DOCINTEL_STORAGE_DIR": "/tmp/storage",
@@ -156,7 +158,7 @@ class Parser:
     @modal.method()
     def parse(self, volume: modal.Volume, queue: modal.Queue, content_type: str, document_id: str, job_id: str,
               budget_s: float | None = None, elapsed_s: float = 0.0, chunk_pages: int | None = None,
-              helpers: int = HELPERS, recipe: bool = False) -> dict:
+              helpers: int = HELPERS, recipe: bool = False, classify_figures: bool = False) -> dict:
         """Parse the document the caller put in its ephemeral `volume` (ORIGINAL), and put the archive there
         (RESULT); with recipe, it holds how to make normalized.pdf from the upload instead of it (service.parse).
         The call's arguments and result, which Modal keeps for days, hold ids and numbers only.
@@ -172,7 +174,8 @@ class Parser:
             rid = secrets.token_hex(8)
             self.conn.send({"id": rid, "data": data, "content_type": content_type, "document_id": document_id,
                             "job_id": job_id, "budget_s": budget_s, "elapsed_s": elapsed_s,
-                            "chunk_pages": chunk_pages, "helpers": helpers, "recipe": recipe})
+                            "chunk_pages": chunk_pages, "helpers": helpers, "recipe": recipe,
+                            "classify_figures": classify_figures})
             del data
             while True:
                 reply = self.conn.recv()

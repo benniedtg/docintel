@@ -14,6 +14,9 @@ from docintel.errors import ErrorCode
 from docintel.schema import RetrievalConfig
 
 
+MODEL_RETRY_DELAYS_S = (30, 120)
+
+
 @dataclass(frozen=True)
 class ClaimedJob:
     id: str
@@ -221,6 +224,28 @@ def retry_later(
     return True
 
 
+def publish_preliminary(session: Session, job: ClaimedJob, result: ParseResult, *, page_count: int) -> bool:
+    """Publish one immutable base result per job under the live attempt's lease."""
+    if session.scalar(select(Job.id).where(_owned(job)).with_for_update()) is None:
+        session.rollback()
+        return False
+    existing = session.scalar(
+        select(ParseResult.id).where(ParseResult.job_id == job.id, ParseResult.phase == "preliminary")
+    )
+    if existing is None:
+        session.add(result)
+        session.flush()
+        final_exists = select(ParseResult.id).where(
+            ParseResult.id == Document.latest_parse_result_id, ParseResult.phase == "final",
+        ).exists()
+        session.execute(
+            update(Document).where(Document.id == job.document_id, ~final_exists)
+            .values(latest_parse_result_id=result.id, page_count=page_count)
+        )
+    session.commit()
+    return True
+
+
 def publish(session: Session, job: ClaimedJob, result: ParseResult, *, page_count: int, stats: dict) -> bool:
     """Publish an attempt's already-written artifact: finish the job, record the immutable result and move
     the document's latest-result pointer, in one transaction fenced on ownership. When the document has retrieval
@@ -232,7 +257,8 @@ def publish(session: Session, job: ClaimedJob, result: ParseResult, *, page_coun
     row = session.execute(
         update(Job)
         .where(_owned(job))
-        .values(status=result.status, stats=stats, locked_until=None, finished_at=func.now())
+        .values(status=result.status, stats=stats, locked_until=None, finished_at=func.now(),
+                error_code=None, error_message=None)
         .returning(Job.id)
     ).first()
     if row is None:

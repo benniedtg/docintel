@@ -19,19 +19,20 @@ import sys
 import threading
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from multiprocessing.connection import Connection
 
 from docintel import jobs
 from docintel.config import settings
-from docintel.db import RESULT_FILES, SessionLocal, new_id
+from docintel.db import RESULT_FILES, ParseResult, SessionLocal, new_id
 from docintel.errors import ErrorCode, ProcessingError
 from docintel.gpu import remote
-from docintel.parse import ingest, version
+from docintel.parse import ingest, version, vlm_pass
 from docintel.parse.budget import Deadline
 from docintel.parse.pipeline import parse_document
 from docintel.procs import hold_writer_lock, process_started_at
-from docintel.schema import ParseResponse
+from docintel.schema import EnhanceConfig, ParseResponse
 from docintel.storage import doc_key, storage
 
 log = logging.getLogger(__name__)
@@ -61,11 +62,15 @@ def _deadline_for(job: jobs.ClaimedJob, claimed: float):
     return deadline_for
 
 
-def request(job: jobs.ClaimedJob, claimed: float, content_type: str, prefix: str, reuse: dict | None = None) -> dict:
+def request(
+    job: jobs.ClaimedJob, claimed: float, content_type: str, prefix: str, reuse: dict | None = None, *,
+    enhance: dict | None = None,
+) -> dict:
     """What the converter needs for one attempt. `claimed` is time.monotonic() at the claim (the clock is
     system-wide, so it means the same in the converter process). reuse: {"id", "prefix", "version"} of a published
     result of an identical file, to copy instead of parsing."""
-    return {"job": asdict(job), "claimed": claimed, "content_type": content_type, "prefix": prefix, "reuse": reuse}
+    return {"job": asdict(job), "claimed": claimed, "content_type": content_type, "prefix": prefix, "reuse": reuse,
+            "enhance": enhance}
 
 
 def _write(prefix: str, result: ParseResponse) -> None:
@@ -93,7 +98,8 @@ def _copied(source: str, prefix: str, workdir, job: jobs.ClaimedJob) -> ParseRes
 
 
 def _on_service(
-    data: bytes, content_type: str, workdir, job: jobs.ClaimedJob, deadline_for, notify
+    data: bytes, content_type: str, workdir, job: jobs.ClaimedJob, deadline_for, notify, *,
+    classify_figures: bool, enhance: bool,
 ) -> tuple[ParseResponse | None, dict]:
     """The document parsed on the GPU parse service, its files written into workdir; None if the service couldn't
     take it (the reason is in the stats). Raises ProcessingError if the parser rejected the document."""
@@ -103,9 +109,12 @@ def _on_service(
             data, content_type, document_id=job.document_id, job_id=job.id, budget_s=deadline.budget_s,
             elapsed_s=deadline.elapsed(),
             on_progress=(lambda progress: notify({"progress": progress})) if notify else None,
+            **({"classify_figures": True} if classify_figures else {}),
         )
         if not reply["ok"]:
             raise ProcessingError(ErrorCode(reply["code"]), reply["message"])
+        if enhance and reply["summary"].get("parse_version") != version.parse_version():
+            raise remote.Unavailable("enhancement requires matching parse versions")
         try:
             result = remote.unpack(archive, workdir, data, content_type)
         except Exception as e:
@@ -133,6 +142,12 @@ def convert(req: dict, notify: Callable[[dict], None] | None = None) -> dict:
     job = jobs.ClaimedJob(**req["job"])
     prefix = req["prefix"]
     service = None
+    warm = None
+    identity = req.get("enhance") or {}
+    config = EnhanceConfig.model_validate(identity)
+    enhance = bool(identity.get("model"))
+    classifier = enhance and config.classify_figures
+    progress = (lambda stage, work: notify({"progress": {"stage": stage, "work": work}})) if notify else None
     try:
         data = storage.read_bytes(doc_key(job.org_id, job.document_id, "original"))
         workdir = storage.new_dir(prefix)  # raises if it exists: an attempt never writes over another's files
@@ -143,16 +158,40 @@ def convert(req: dict, notify: Callable[[dict], None] | None = None) -> dict:
             result = _copied(req["reuse"]["prefix"], prefix, workdir, job)
             if result is not None:
                 reused = {"from": req["reuse"]["id"], "seconds": round(time.monotonic() - copying, 3)}
+        if result is None and enhance:
+            warm = ThreadPoolExecutor(max_workers=1)
+            warmed = warm.submit(vlm_pass.probe, min(5.0, settings.vlm_wait_s))
         if result is None and settings.parse_service:
-            result, service = _on_service(data, req["content_type"], workdir, job, deadline_for, notify)
+            result, service = _on_service(data, req["content_type"], workdir, job, deadline_for, notify,
+                                          classify_figures=classifier, enhance=enhance)
         if result is None:
             result = parse_document(
                 data, req["content_type"], workdir, document_id=job.document_id, job_id=job.id,
                 deadline_for=deadline_for,
-                on_progress=(
-                    (lambda stage, work: notify({"progress": {"stage": stage, "work": work}})) if notify else None
-                ),
+                on_progress=progress,
+                **({"classify_figures": True} if classifier else {}),
             )
+        on_service = service is not None and service["path"] == "service"
+        made_by = (
+            req["reuse"]["version"] if reused
+            else service["parse_version"] if on_service
+            else version.parse_version()
+        )
+        if warm is not None:
+            deadline = deadline_for(result.usage.num_pages)
+            if result.processing is not None:
+                result.processing.preliminary_s = round(deadline.elapsed(), 2)
+            preliminary = result.model_copy(update={"phase": "preliminary"})
+            _write(prefix, preliminary)
+            with SessionLocal() as session:
+                published = jobs.publish_preliminary(session, job, ParseResult(
+                    id=preliminary.parse_result_id, org_id=job.org_id, document_id=job.document_id, job_id=job.id,
+                    attempt=job.attempt, status=preliminary.status, phase=preliminary.phase, storage_prefix=prefix,
+                    parse_version=made_by, enhance_identity=identity,
+                ), page_count=result.usage.num_pages)
+            if not published:
+                raise ProcessingError(ErrorCode.WORKER_LOST, "The parse attempt no longer owns the job.")
+            vlm_pass.run(result, workdir / "normalized.pdf", prefix, config, deadline, warmed, progress)
         _write(prefix, result)
     except ProcessingError as e:
         return {"ok": False, "code": e.code, "message": e.message}
@@ -160,6 +199,9 @@ def convert(req: dict, notify: Callable[[dict], None] | None = None) -> dict:
         # The type only: exception messages can quote document content, and logs must not.
         log.error("job %s attempt %d crashed: %s", job.id, job.attempt, type(e).__name__)
         return {"ok": False, "code": ErrorCode.INTERNAL, "message": f"Unexpected error while parsing. Reference: {job.id}"}
+    finally:
+        if warm is not None:
+            warm.shutdown(wait=False, cancel_futures=True)
 
     blocks = result.result.chunks[0].blocks
     stats = {
@@ -168,10 +210,8 @@ def convert(req: dict, notify: Callable[[dict], None] | None = None) -> dict:
         "low_confidence_blocks": sum(b.confidence == "low" for b in blocks),
         "failed_pages": [p.page for p in result.pages if p.error],
     }
-    on_service = service is not None and service["path"] == "service"
     if reused:  # no "processing": the time per page of a copy says nothing about parsing (eta.rates skips it)
         stats |= {"duration_s": reused["seconds"], "reused_from": reused["from"]}
-        made_by = req["reuse"]["version"]
     else:
         stats |= {
             "duration_s": result.duration,
@@ -181,7 +221,14 @@ def convert(req: dict, notify: Callable[[dict], None] | None = None) -> dict:
             "converter_peak_rss_mb": _peak_rss_mb(),
             "parse_service": service,
         }
-        made_by = service["parse_version"] if on_service else version.parse_version()
+        if warm is not None:
+            stats["vlm"] = {
+                "figures_described": sum(b.description is not None for b in blocks),
+                "blocks_reread": sum(b.vlm is not None and b.vlm.scope != "figure" for b in blocks),
+                "tables_replaced": sum(b.vlm is not None and b.vlm.scope == "table" for b in blocks),
+                "seconds": round(sum(p.elapsed_s for p in result.processing.passes if p.stage == "vlm"), 2)
+                if result.processing is not None else None,
+            }
     return {
         "ok": True,
         "parse_result_id": result.parse_result_id,

@@ -61,6 +61,8 @@ class Settings(BaseSettings):
     vlm_model: str = "Qwen/Qwen3.5-4B"
     vlm_revision: str = "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a"
     vlm_timeout_s: float = 30.0
+    vlm_wait_s: float = 900.0
+    vlm_per_page_budget_s: float = 5.0  # provisional until the public benchmark is complete
 
     # Managed model server (docs/model-server.md): with models_managed set, `docintel models-supervisor` keeps the
     # model server's container on Modal while retrieval needs it and releases it after pod_idle_s without demand; the

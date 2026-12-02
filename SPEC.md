@@ -1,6 +1,8 @@
 # docintel v1 — Product & Technical Spec
 
-Status: rev 3.8 · 2026-11-25 · M2a approved 2026-11-03 and built; M2c approved 2026-11-17 and built 2026-11-19, table summaries 2026-12-01 (off by default); M2b approved 2026-11-10, on hold; rev 3.8 (the model server on Modal) approved 2026-11-25, not yet built · `docintel` is the working name.
+Status: rev 3.9 · 2026-12-02 · VLM enhance approved and in implementation. M2a approved 2026-11-03 and built. M2c
+approved 2026-11-17 and built 2026-11-19, with table summaries added 2026-12-01 (off by default). M2b approved
+2026-11-10 and on hold. Rev 3.8 (the model server on Modal) approved 2026-11-25. `docintel` is the working name.
 
 Rev 3: M2 becomes chunking and search (M2a) plus handwriting and VLM reading (M2b), with open-weight
 models on a GPU model server. The former M2–M5 become M3–M6. Research behind it:
@@ -70,6 +72,14 @@ service (`docs/parse-plan.md`), so one GPU vendor serves both.
 
 Sections updated: §3, §6, §9, §10 and §11. Plan: `docs/modal-models-plan.md`.
 
+Rev 3.9 (approved 2026-12-02) brings figure summaries from M2b and low-confidence re-reads from M6 into parsing.
+- The existing Qwen3.5-4B in `docintel-models` handles both. Figure summaries are on by default. The intended
+  default re-reads text, tables and figures, with each scope enabled only after its benchmark shows a gain.
+- A parse with enhancement enabled can expose its preliminary result while waiting for the VLM. Its final result
+  waits for the pass to complete. An outage is handled by job retries.
+- The `enhance` setting, block provenance and result reuse rules are defined in §3–§8. Handwriting remains on hold.
+  See the [VLM enhance plan](docs/vlm-enhance-plan.md) for implementation phases.
+
 **Delivery:** milestone by milestone. Each milestone ends with a demo and a
 checklist report against its Definition of Done; the next milestone starts only
 after approval.
@@ -87,7 +97,8 @@ bounding box in the source document, so a person can check it in one click.
 | M1 | Upload → Parse → Inspect | Layout blocks, text, tables (Markdown or HTML by complexity) with bboxes; Studio viewer with source highlights |
 | M2a | Chunk and search one document | Section-aware chunks; hybrid search (vectors + keywords + reranker) inside a document; every hit cites blocks and boxes |
 | M2c | Grounded answers in one document | Questions answered from the document's own text, each quote checked against it and its blocks highlighted; "not found" when the document doesn't say |
-| M2b | Handwriting and VLM reading | Handwritten lines read whole by an open VLM, scored and flagged for review; figures described and searchable |
+| — | VLM enhance (rev 3.9) | Figures described and searchable, with chart data and measured low-confidence re-reads |
+| M2b | Handwriting and VLM reading | Handwritten lines read whole by an open VLM, scored and flagged for review |
 | M3 | Extract scalar fields with evidence | JSON Schema in → values + evidence (block, quote, bbox) out |
 | M4 | Extract tables and repeated records | Arrays of objects (line items, transactions), multi-page tables |
 | M5 | Split packets, export page groups | Page ranges per document type; per-group PDF / ZIP export |
@@ -103,7 +114,7 @@ on-prem deployment.
 - **Developer (API):** upload → receive `job_id` → poll → fetch JSON result.
 - **Analyst (Studio):** upload → watch status → inspect blocks against the page
   → (M2a) search the document and jump to the cited blocks → (M2c) ask a
-  question and check the answer's quotes on the page → (M2b) check flagged
+  question and check the answer's quotes on the page → (rev 3.9) inspect figure summaries and re-reads → (M2b) check flagged
   handwriting against its crop → (M3+) define a schema, review values
   with highlighted evidence → (M5) export split groups → (M6) work the review
   queue.
@@ -131,7 +142,7 @@ flowchart TB
     Worker -->|"Renew lease; update status, timings and errors"| DB
 
     Worker -->|"Read source; write page PNGs and result.json"| Storage
-    Worker <-->|"Embed chunks; summarize tables (M2c); read handwriting and figures; extract, split, re-check (M3+)"| Models
+    Worker <-->|"Embed chunks; summarize tables (M2c); enhance parses; read handwriting (M2b); extract and split (M3+)"| Models
     API <-->|"Embed and rerank search queries; answer questions (M2c)"| Models
 ```
 
@@ -152,7 +163,7 @@ flowchart TB
   One supervisor per database (`docintel models-supervisor`) starts it when
   something needs the models:
   - an index job queued or running;
-  - a parse queued or running for a document with retrieval or VLM reading (M2b) on;
+  - a parse queued or running for a document with retrieval, VLM enhancement (rev 3.9) or VLM handwriting (M2b) on;
   - a search or a question (M2c), or retrieval turned on in Studio (each wants
     the server for 5 minutes).
 
@@ -162,8 +173,9 @@ flowchart TB
   starts a container when none runs (answered `503` until it's ready), and a
   container stopped by itself 67–73 s after the last request (measured
   2026-11-25). So a supervisor that dies leaves nothing running, with no
-  watchdog. While the server starts, index jobs, and parses of documents with
-  VLM reading on (M2b), wait queued without spending attempts, and search and ask (M2c) answer `503 model_server_starting` with an estimate.
+  watchdog. While the server starts, index jobs and M2b handwriting jobs wait queued without spending attempts.
+  Search and ask answer `503 model_server_starting` with an estimate. Rev 3.9 enhancement jobs start the base
+  parse while the server warms and wait at the `vlm` pass (§5).
   Without managed mode the server is run by hand.
 - **Job queue = Postgres table.** `FOR UPDATE SKIP LOCKED` claim, a lease
   (`locked_until`, 60 s) renewed by a worker heartbeat every 20 s, so crashed
@@ -190,7 +202,8 @@ flowchart TB
   finish on its own fails (`timeout`). A job's cap (`DOCINTEL_MAX_TIMEOUT_S`, 4 h,
   all attempts included) only stops a runaway. Until 2026-11-21, documents of 10
   pages or more were read text first and published a *preliminary* result
-  (`phase = preliminary`: tables as plain text, no cells); parses no longer do.
+  (`phase = preliminary`: tables as plain text, no cells). Rev 3.9 uses that phase
+  for the base result before VLM enhancement, with table structure already present where recognized.
 - **Heading levels over the whole document.** A Section Header's `level` comes
   from the PDF's bookmarks, then the headings' numbering (`PART I` > `1.` > `1.1`),
   compressed to the levels present. Docling ranks them per conversion, so once the
@@ -210,8 +223,9 @@ flowchart TB
   result succeeded on every page and was made by the current parse version (a hash of the
   parse code, its libraries and the settings that change output, `parse_results.parse_version`).
   The copy (result, page images, normalized PDF) is written under the new document's own
-  prefix with its own ids, so deleting either document leaves the other whole. The job's
-  `stats.reused_from` names the source result. An explicit re-parse always parses.
+  prefix with its own ids, so deleting either document leaves the other whole. From rev 3.9 the effective
+  `enhance` settings and the VLM model and revision used for enhancement join the reuse identity (§5).
+  The job's `stats.reused_from` names the source result. An explicit re-parse always parses.
 - **Estimated time left.** A queued or running parse job shows its stage and the
   estimated seconds until its final result. The work left is a list of page
   counts per kind of pass (preparation, a page read whole, a page read without
@@ -270,15 +284,15 @@ returns to the document list. Receipts and the activity list are operator-facing
 | 1. Ingest | Validate by magic bytes; PDF passes through; PNG/JPEG/TIFF (multi-page) → image-only PDF; reject encrypted/corrupt files with a clear error | Pillow, pypdfium2 |
 | 1a. Spreads | A two-page spread is cut into its two pages: a landscape page whose halves are portrait-shaped (height ÷ half-width 1.25–1.7), with native text on both halves, upright at `/Rotate` 0, and none within 18 pt of the centre line (a spread's inner margins leave a wide gutter; a two-column page's column gap does not). Each half becomes a page of its own (its MediaBox and CropBox), before the time budget is set from the page count. With spreads the PDF is rebuilt in one import, sharing fonts and images, and loses its bookmarks. Not yet for scanned spreads. A landscape two-column page with a gap wider than 36 pt and nothing across it is cut too | pypdfium2 |
 | 1b. Orientation | Before layout, each page's `/Rotate` is set so it displays upright: from the direction its native text runs (including text drawn sideways on a page without `/Rotate`, as landscape tables often are), counting only characters in lines of 20 or more (all of them on a page with no such line), so that short labels drawn on end (a chart's axis labels, the words of an attention plot) do not turn an upright page; or for image-only pages scanned at 90/180/270°, from Tesseract OSD. Image-only pages are checked, and straightened when scanned a few degrees off, several at a time (one per worker thread; pages are rendered one at a time, as pdfium requires) | pypdfium2, Tesseract OSD (Apache-2.0) |
-| 2. Render | Page images (WebP) at 2× (144 DPI) for Studio (M2b's VLM crops are rendered from the processed PDF instead), written in a background thread while Docling runs | pypdfium2 |
+| 2. Render | Page images (WebP) at 2× (144 DPI) for Studio, written in a background thread while Docling runs. VLM crops are rendered from the processed PDF | pypdfium2 |
 | 3. Layout | CV detector over page images: title, headers, text, lists, tables, figures, captions, headers/footers, formulas, key-value, checkboxes | Docling layout model `docling-layout-heron` (RT-DETRv2) |
 | 4. Text | Native PDF text preserved; OCR only on bitmap regions and scanned pages, in English (the PP-OCRv6 recognizer also reads other Latin-script languages, Chinese and Japanese; not Cyrillic or Korean). The models ship in the `rapidocr` wheel, pinned by hash, so nothing is downloaded at run time. Pages reach OCR upright (1b), so RapidOCR's per-line direction check is off. With VLM reading on (M2b), OCR keeps lines down to a score of 0.1 instead of 0.5, for the handwriting classifier | docling-parse + RapidOCR (PP-OCRv6 small via ONNX Runtime on the CPU; on the GPU parse service, the same models on PyTorch, weights checked by SHA256 at image build) |
 | 4b. Text quality gate | Docling scores each page's native text (`parse_score`: garbage glyphs, `�`, fragmented words). Pages graded POOR (< 0.5) are re-parsed with full-page OCR; every other page keeps native text. Dot leaders on table-of-contents lines (entry, leaders, page number) are removed before grading: some fonts draw them as glyphs with no Unicode mapping, read as `�`, which would send a contents page to OCR | Docling `ConfidenceReport` + forced-OCR pass on those page ranges |
-| 5. Tables | Localized vision model trained on table structure: rows, columns, row/column spans, multi-level and row headers, borderless grids → cells. Each table's `content` is Markdown when simple (30 cells or fewer and 4 merged cells or fewer; merged cells flattened) and HTML otherwise (spans kept); `table_format` says which, and `cells` always carries the full structure. In its own pass after a preliminary result for long documents (above). Before recognition, a table's box is grown to the whole text lines it cuts through (the layout model's box sometimes ends inside the last row). The layout model labels some tables (ruled and merged-cell ones mostly) as figures: a figure region whose words form a grid (3 or more rows of 2 or more boxes, with 2 columns aligned across them) is recognized as a table when its text covers at least a fifth of the region or the grid has 6 or more rows (a chart's legend and axis labels do neither), unless its text is prose: phrases of 5 words or more hold 80% of it (a boxed note, a bulleted list, a picture of a page) | TableFormer (ACCURATE mode); Docling's Markdown and HTML table export |
+| 5. Tables | Localized vision model trained on table structure: rows, columns, row/column spans, multi-level and row headers, borderless grids → cells. Each table's `content` is Markdown when simple (30 cells or fewer and 4 merged cells or fewer; merged cells flattened) and HTML otherwise (spans kept); `table_format` says which, and `cells` always carries the full structure. Before recognition, a table's box is grown to the whole text lines it cuts through (the layout model's box sometimes ends inside the last row). The layout model labels some tables (ruled and merged-cell ones mostly) as figures: a figure region whose words form a grid (3 or more rows of 2 or more boxes, with 2 columns aligned across them) is recognized as a table when its text covers at least a fifth of the region or the grid has 6 or more rows (a chart's legend and axis labels do neither), unless its text is prose: phrases of 5 words or more hold 80% of it (a boxed note, a bulleted list, a picture of a page) | TableFormer (ACCURATE mode); Docling's Markdown and HTML table export |
 | 5b. Sideways and scrambled tables | A table printed sideways on an upright page (its text runs another way than the page's, as wide tables often do) is recognized again on a copy of the page turned to face it, so the table image, text boxes and reading direction agree, and its cells are mapped back onto the page. Some PDFs store each line as short glyph runs, last run first ("ngiongO" for "Ongoing"); Docling joins them in stored order. A table where most cells read differently from their characters in position order, and every turned table, gets each cell's text rebuilt from the PDF's characters by position (only characters running the way the table was recognized, overprints once; never by reversing strings; not for right-to-left scripts or OCR'd text). Counted in `processing.tables_turned` / `table_text_rebuilt`. Each table checked scores the share of its text read in reading order and direction (cells agreeing with a positional reading; text cells running the way it was recognized), which caps its block's `parse_confidence`: layout and page-text scores alone rated scrambled tables 0.98 | `docintel.parse.sideways`, pdfium characters |
-| 5c. VLM reading (M2b) | Only with VLM reading on: OCR lines classified printed or handwritten, handwritten lines read whole, figures described, as §5 M2b describes. Never replaces text silently; an outage leaves OCR text and a `partial` result | Qwen3.5-4B on the model server |
 | 6. Structure | Reading order, heading hierarchy (PDF bookmarks, numbering, font style), caption linking | Docling reading order + heading hierarchy |
 | 7. Output | Normalize into our own `ParseResult` model (below) — the contract Extract/Split build on; Docling types never leak past the adapter | `docintel.parse` |
+| 8. VLM enhance (rev 3.9) | After the base parse and before final publication, describe eligible figures and re-read weak text and tables as configured (§5). The base result is readable while the pass waits | Qwen3.5-4B on `docintel-models` |
 
 Per-page scores (native text, layout, OCR) and each block's `parse_confidence` are
 kept in the result; M6 uses them to decide what to re-check.
@@ -296,7 +310,7 @@ Extract cites `(parse_result_id, block id)`.
   "job_id": "job_…",
   "document_id": "doc_…",
   "status": "succeeded" | "partial",                    // partial: some pages failed, see pages[].error
-  "phase": "final" | "preliminary",                     // preliminary: only before 2026-11-21 (tables without cells)
+  "phase": "final" | "preliminary",                     // preliminary: base result awaiting enhancement, or legacy text-first result
   "duration": 41.2,                                     // seconds
   "usage": { "num_pages": 12, "credits": null },        // no billing in v1
   "pdf_url": "…/v1/parse_results/pr_…/pdf",             // processed (upright) PDF; set at read time
@@ -310,11 +324,13 @@ Extract cites `(parse_result_id, block id)`.
       "blocks": [                                       // reading order, page by page
         { "id": "p1-b3",                                // page and position; stable within this result
           "type": "Title|Section Header|Header|Footer|Text|Table|Figure|Key Value|List Item|Checkbox",
-          "content": "…",                               // text; Table: Markdown or HTML; Figure: its caption
+          "content": "…",                               // text; Table: Markdown or HTML; Figure: description when present, otherwise caption
           "bbox": { "left": 0.08, "top": 0.12, "width": 0.84, "height": 0.05,   // 0–1, top-left, display frame
                     "page": 1, "original_page": 1 },     // original_page: in the source document
           "confidence": "high" | "low",                 // high: parse_confidence ≥ 0.8
-          "granular_confidence": { "parse_confidence": 0.97, "extract_confidence": null },
+          "granular_confidence": { "parse_confidence": 0.97, "extract_confidence": null,
+                                   "weakest_source": "layout" | "text" | "table" | null,
+                                   "text_source": "native" | "ocr" | null },
           "level": 2,                                   // Section Header only, 1 = top
           "font_size": 10.5,                            // points; text blocks only
           "table_format": "markdown" | "html",          // Table only; null until structure is recognized
@@ -325,9 +341,11 @@ Extract cites `(parse_result_id, block id)`.
           "readings": [ { "bbox": { … }, "source": "vlm" | "ocr", "raw": "…", "ocr_text": "…",   // M2b: one per
                           "logprob": -0.12, "agreement": 0.93, "confidence": 0.89,               // handwritten line
                           "model": "Qwen/Qwen3.5-4B", "revision": "…", "label": "Date of birth" } ],
-          "description": null, "figure_text": null,     // M2b, Figure only: description, text inside it
-          "chart": null, "figure_class": null,          // M2b, Figure only: {columns, rows}; classifier label
-          "image_url": null }                           // M2b, Figure only: its crop, set at read time; else null
+          "vlm": { "scope": "figure" | "text" | "table", "model": "Qwen/Qwen3.5-4B",
+                   "revision": "…", "before": "…", "agreement": 0.93 | null, "mean_logprob": -0.12 | null }, // null on untouched blocks
+          "description": null, "figure_text": null,     // Figure only: description, text inside it
+          "chart": null, "figure_class": null,          // Figure only: {columns, rows}; classifier label
+          "image_url": null }                           // Figure only: its crop, set at read time; else null
       ] } ] },
   "pages": [
     { "page": 1, "original_page": 1,                    // page in this result; page in the source document
@@ -342,7 +360,7 @@ Extract cites `(parse_result_id, block id)`.
   "processing": {                                       // how the time was spent: the job's cap, each chunk
     "budget_s": 14400, "page_count": 248, "elapsed_s": 435, "preparation_s": 6.1,
     "tables_turned": 1, "table_text_rebuilt": 3, "spreads_split": 0,
-    "passes": [ { "stage": "primary", "pages": [1, 16], "full_page_ocr": false, "tables": true,
+    "passes": [ { "stage": "primary" | "tables" | "ocr_fallback" | "vlm", "pages": [1, 16], "full_page_ocr": false, "tables": true,
                   "timeout_s": 480, "elapsed_s": 27, "completed_pages": 16, "timed_out": false }, … ],
     "timeout_stage": null }
 }
@@ -376,7 +394,8 @@ Extract cites `(parse_result_id, block id)`.
   ("Yes ☒ No ☐"); without them it starts `[x] ` or `[ ] ` from the layout model's label.
 - `parse_confidence` is the weakest of the layout region's confidence, its OCR
   confidence (or the page's native-text score), and for a table its table check
-  (stage 5b). It is null when the block has no layout region.
+  (stage 5b). It is null when the block has no layout region. `weakest_source` records the original score's
+  source for enhancement, including when an accepted re-read updates `parse_confidence` (§5).
 - A table continued over several pages is one block per page; M4 stitches them. M2c links the parts in the
   search index only (§5 M2a, chunking rule 6).
 - Pages are the processed PDF's (`pdf_url`): a spread cut in two (stage 1a) is two pages, both with the
@@ -395,7 +414,8 @@ carries `{code, message}`, shown as-is in Studio and the API.
 | `timeout` | a page did not finish within its chunk's guard on its own (a chunk past its guard is converted again in halves, down to single pages; guards: 30 s per page, at least 180 s), or the job's cap (`max_timeout_s`, 4 h, all attempts included) ran out. Per page inside a `partial` result when the engine names the page; pages that finished are kept |
 | `incomplete` | per page, inside a `partial` result: the page did not finish and the engine gave no page-specific cause; the run-level error is in the response's `errors` |
 | `page_failed` | per page, inside a `partial` result |
-| `vlm_incomplete` | per page, inside a `partial` result (M2b): the `vlm` pass did not finish the page (model server unreachable or out of time); its blocks keep their OCR text |
+| `model_server_unavailable` | rev 3.9 enhancement job could not reach a ready model server within `vlm_wait_s`; the job retries and eventually fails if the outage persists (§5) |
+| `vlm_incomplete` | reserved for M2b handwriting: per page inside a `partial` result when its handwriting pass did not finish that page |
 | `worker_lost` | lease expired on every attempt (worker crashed repeatedly) |
 | `internal` | anything unexpected; the message is logged with `job_id` |
 
@@ -467,7 +487,7 @@ Each chunk keeps the ordered ids of all its blocks, its pages and, for a table p
 
 **Index entries.** One per chunk (`kind = chunk`), plus one per table row (`kind = table_row`:
 "Table title — Column: value; Column: value", citing the table block and the row's cells) for exact
-lookups. M2b adds `kind = figure`.
+lookups. VLM enhance adds `kind = figure`.
 
 **Indexing** is a job of kind `index`, enqueued in the transaction that publishes a final parse
 result when retrieval is on and `DOCINTEL_EMBEDDING_URL` is set (and by `docintel reindex` for
@@ -508,7 +528,9 @@ indexes the document). With retrieval off it returns `409 retrieval_disabled`. I
 unreachable or not configured, search returns `503 model_server_unavailable`. In managed mode (§3), a
 search of a document that is indexed, or has indexing pending, asks for the server; while it is not
 ready, search returns `503 model_server_starting` with `eta_s`, the estimated seconds until it is. A
-server that failed to start gives `503 model_server_unavailable` with the reason. In M2a, parsing never depends on the model server; from M2b, only parses with VLM reading on do.
+server that failed to start gives `503 model_server_unavailable` with the reason. From rev 3.9, parsing uses the
+model server by default. A document can turn off both enhancement controls to run the base parse, which also
+runs on its own in deployments without `DOCINTEL_VLM_URL`.
 
 **Studio:** after files are uploaded, a Configuration panel on the right of the documents page holds
 the retrieval switch (off by default) and Chunking (mode; size in characters, with its ±25% range);
@@ -527,7 +549,7 @@ cited blocks, and for a table row its cells.
 | Citations resolve | Automated: every hit's blocks exist in its parse result. Visual check: Studio highlights them for each fixture |
 | Organization isolation | Automated: org B gets `404` searching org A's document, and org A's rows never appear in its results |
 | Deletion removes the index | Automated: the deletion test also checks that chunk sets and chunks are gone |
-| Failures are reported | Automated: model server down → search `503 model_server_unavailable`; the index job fails with that code after its retries; parsing is unaffected |
+| Failures are reported | Automated: search returns `503 model_server_unavailable` and indexing fails with that code after its retries. VLM enhancement has its own retry behavior (§5) |
 | Speed measured | `bench --index` adds chunking and embedding seconds per page; search p95 for a 200-page document against the target model server, under 1 s |
 
 ### M2c — Grounded answers in one document
@@ -668,21 +690,96 @@ judge.
 | Speed measured | Ask p50 and p95 for a 200-page document on the model server's GPU; the §9 target is fixed |
 | Table summaries keep search quality | With summaries on, recall@10 and MRR are not lower than without (moved from M2b) |
 
+### VLM enhance (rev 3.9)
+
+The worker uses the existing pinned Qwen3.5-4B VLM in `docintel-models` for figure summaries and low-confidence
+re-reads. The parse models remain on `docintel-parse` or the local worker. Handwriting is deferred to M2b.
+
+**Settings.** A document's `enhance` configuration has two controls. `summarize_figures` defaults to `true`.
+`correct` selects scopes from `text`, `table` and `figure`. The intended default includes all three, and a scope
+ships only when its benchmark shows a gain. The settings are accepted in the upload and re-parse requests (§7).
+When `summarize_figures` is `false` and `correct` is empty, or `DOCINTEL_VLM_URL` is unset, the base parse runs
+without enhancement requests or an enhancement preliminary result.
+
+**Execution and publication.** On a fresh parse, start warming the server with a cheap request containing no
+document content. Once text, layout and table structure are ready, publish the base result as
+`phase: "preliminary"` and run the `vlm` pass. Each eligible region is cropped from `normalized.pdf` with
+pypdfium2 at 2× scale and 15% padding. Run at most 16 requests concurrently. Include the pass in
+`processing.passes` and the chunk guards. Fix `vlm_per_page_budget_s` from the benchmark.
+
+- If the VLM answers `503` while starting, wait and retry within the same attempt. The wait has its own limit
+  apart from the VLM chunk guard. Unreachable or 5xx responses that prevent completion for `vlm_wait_s`
+  (initially 900 s) trigger `model_server_unavailable` and the job's retry policy. The overall job deadline
+  still applies. The job fails when it exhausts its attempts.
+- The preliminary result is immutable and readable while the pass waits and across retries. A first parse can
+  serve it as the document's latest result. A re-parse keeps the previous final result as latest and exposes
+  its preliminary result by id on the job. The preliminary result is excluded from indexing and reuse.
+- The final result is published only after the VLM pass completes. A VLM outage or pass timeout follows the
+  job's failure path. Existing base-parse page failures can still produce a `partial` result (§4).
+
+**Text re-reads.** Select `Text` blocks marked `low` whose weakest source is `text`, from OCR cells or a low
+page native-text score. A layout-only weakness leaves the PDF text intact. Ask for an exact transcription from
+the crop, with the original text as context. Keep the original string if the reading agrees exactly. Preserve
+existing inline LaTeX runs when replacing content. If the runs cannot be preserved, keep the original block.
+
+**Table re-reads.** Select `Table` blocks marked `low` whose weakest source is `table` (order or direction) or
+`text` from OCR. Request HTML with row and column spans and provide the region's text as context. Accept the
+reply only if it parses to a grid and its text meets `agree_min` against the region's text (initially 0.8).
+Write the accepted grid to `cells` and serialize it with the existing Markdown or HTML size rule (§4). Keep
+TableFormer's table when the reply fails either check or the request and reply cannot fit in the 8,192-token
+context, including the image.
+
+**Confidence and provenance.** For accepted text and table re-reads, agreement is one minus normalized edit
+distance after case and whitespace normalization. Set `parse_confidence` to the lower of
+`exp(mean_logprob)` and agreement. Set `confidence` to `high` only at `HIGH_CONFIDENCE` (0.8) or above. A re-read
+with missing log probabilities stays `low`. Every block changed, rescored or described by the VLM carries a `vlm` record
+with `scope`, `model`, `revision`, its original `content` in `before`, plus `agreement` and `mean_logprob`
+when available. For a figure, `before` is its caption. A figure without comparable baseline text has null
+agreement and keeps its original confidence.
+
+**Figures.** When either figure control is enabled for enhancement, Docling runs the pinned, local
+DocumentFigureClassifier-v2.5 and records `figure_class`. Logos, icons, bar codes, QR codes, signatures and
+stamps get only the class. A linked numbered figure caption can identify a region labeled as a table and
+join nearby panels under the same caption. One JSON-schema request per eligible figure returns `description`
+(one to three sentences), readable labels in `figure_text`, and optional `chart` data (`{columns, rows}`).
+A reply cut off at the token limit can still contribute completed description and text fields.
+Ask for `chart` only for a chart label with the `figure` scope on. A described figure's `content` is its
+description. Its caption remains in its own block. With `summarize_figures` off, `content` stays the caption.
+With summaries off and `figure` enabled, a `low` figure is eligible for figure text and chart data.
+Store enhanced figure crops as `{attempt prefix}/figures/{block_id}.webp`. Fill `image_url` at read time using the
+org-scoped route in §7. Deleting the document purges the crops with its attempt artifacts.
+
+**Reuse, search and Studio.** `worker.reusable` matches the effective `enhance` settings and the VLM model and
+revision used for the candidate result, alongside the base parse version. Compare against that result's
+configuration as published, even if its document settings have since changed. Copy figure crops with reused
+results. When retrieval is enabled, index enriched figures as `kind = figure` citing the figure block, with the
+heading path, caption, description, figure text and chart rows (`Column: value`) in the embedded text. Studio
+shows figure details on demand, identifies re-reads and shows their prior content. The configuration panel exposes
+the two controls next to retrieval. The low-confidence filter includes blocks that remain `low`.
+
+**Benchmark and privacy.** Use public data in `tools/vlm_bench.py`. Compare TEDS and acceptance on weak tables
+from RD-TableBench dev. Rasterize the 12 papers in `docs/symbol-benchmark.md` and compare CER and WER on weak
+OCR blocks against native reference text. On the same papers, count figure descriptions, class skips and
+charts with data. Check figure text and chart data against the source to judge the `figure` scope. Record
+per-scope latency, the text regression rate and cold and warm server cost in `docs/vlm-benchmark.md`. Keep a
+scope off if it fails to show a gain. Crops and region text go only to our own Modal model server. The server
+keeps request logging off, job logs carry ids only, and benchmark output contains only numbers. Real document
+content stays outside the repository.
+
 ### M2b — Handwriting and VLM reading
 
 **One model for every document type:** Qwen3.5-4B (Apache-2.0) on the model server, with thinking
-turned off for reading requests (`chat_template_kwargs: {"enable_thinking": false}`). It reads
-handwriting and describes figures; from M2c it also writes table summaries and answers questions (§5 M2c). Per-document-type profiles, other models
-and adapters come only when the golden set shows a type that this model reads badly.
+turned off for reading requests (`chat_template_kwargs: {"enable_thinking": false}`). M2b uses it for
+handwriting. M2c uses it for table summaries and answers, and rev 3.9 uses it for figures and low-confidence
+re-reads. Per-document-type profiles, other models and adapters come only when the golden set shows a type
+that this model reads badly.
 
 **VLM reading setting:** per document, like retrieval.
 - `documents.reading = {vlm}`, by default `{vlm: false}`.
 - It is set with the upload (`reading` form field, JSON) or the parse request (`{reading}` body). A re-parse
   without a body keeps it.
-- **Off:** a parse is exactly what it was before M2b. It never calls the model server, and OCR, blocks and timings
-  are unchanged.
-- **On:** the parse job runs the `vlm` pass below. Table summaries don't follow this switch: they are a retrieval
-  setting (§5 M2c).
+- When `reading.vlm` is on, the parse job also runs the handwriting steps below. The `enhance` setting controls
+  figure summaries. The retrieval setting controls table summaries (§5 M2c).
 
 **Waiting for the server:** in managed mode (§3), a parse job for a document with VLM reading on waits queued until
 the model server is ready, without spending attempts, exactly as index jobs do.
@@ -749,21 +846,11 @@ summaries.
    - **Calibration:** the formula and both thresholds are calibrated on GNHK's train split and checked on the other
      sets.
    - **Raw kept:** the raw reading is never replaced silently.
-5. **Figures.** Docling's picture classifier labels each figure: DocumentFigureClassifier-v2.5 (MIT), at a pinned
-   revision, loaded from local files, run only with VLM reading on.
-   - Logos, icons, bar codes, QR codes, signatures and stamps get `figure_class` only.
-   - **Crop:** other figures get a stored crop, `{attempt prefix}/figures/{block_id}.webp`, with `image_url` filled
-     at read time.
-   - **One JSON-schema request** gives:
-     - a description of one to three sentences;
-     - the text inside the figure;
-     - for charts, the chart data as a table.
-   - **Index:** these are indexed as `kind = figure` entries citing the figure block. The `embed` text is the heading
-     path, caption, description, figure text, then the chart rows as "Column: value" records.
+5. **Figures** moved to [VLM enhance](#vlm-enhance-rev-39).
 6. **Table summaries** moved to M2c (§5 M2c), under the retrieval setting `retrieval.table_summaries`.
 
-**The `vlm` pass.** Steps 2–5 run as a `vlm` pass inside the parse job, after the tables pass (stages 5 and 5b), only
-with VLM reading on.
+**The handwriting pass.** Steps 2–4 run after the tables pass (stages 5 and 5b) with handwriting reading on.
+The failure rules below apply to M2b handwriting. VLM enhancement follows the publication and retry rules above.
 - **Time:** its chunks get guards like the others (budget.py), with `vlm_per_page_budget_s` added per page; it
   starts at 5 and is fixed after the cost measurement.
 - **Server unreachable or out of time:**
@@ -787,28 +874,16 @@ with VLM reading on.
 - **Content rebuild:** a handwritten block's `content` is rebuilt in reading order. Each handwritten line takes its
   reading's text (`raw` from the VLM, `ocr_text` from OCR); printed lines keep their OCR text.
 - `parse_confidence` takes the minimum with the readings' confidence.
-- **Figures:**
-  - `description`;
-  - `figure_text`;
-  - `chart` (`{columns, rows}`, or null when it isn't a chart);
-  - `figure_class` (the classifier's top label);
-  - `image_url`.
-- **Errors:** `processing.passes[].stage` and `errors[].stage` gain `vlm`, and pages gain the `vlm_incomplete` error
-  code.
+- **Errors.** Handwriting uses stage `vlm` and adds the `vlm_incomplete` page error code.
 
 **Studio:**
-- **Configuration panel:** a "Read handwriting and figures with the VLM" switch next to retrieval. Turning it on
+- **Configuration panel:** a "Read handwriting with the VLM" switch. Turning it on
   warms the model server.
 - **Handwritten blocks:**
   - marked with a badge;
   - each reading shows its crop next to its transcription, and the OCR text as the second reader with the
     agreement;
   - they can be filtered to low confidence.
-- **Figures:** show their crop, description, text and chart table.
-- **Search:** labels figure hits.
-
-**Deletion:** figure crops live under the attempt prefix and are purged with it; summaries live in chunk rows, which
-are already purged.
 
 **M2b Definition of Done**
 
@@ -819,12 +894,11 @@ are already purged.
 | Reading beats OCR | Character and word error rates per source and category, VLM against the OCR-only baseline. The VLM must be better on the private holdout; public-set numbers are reported beside it, since a public set may be in the model's training data. The rate of readings that are real words but wrong is reported: wrong, every word in an English word list, and at least 2 characters from the truth |
 | Flags can be trusted | Error rate among readings marked `high` stays under the agreed target; every disagreement with OCR is `low` |
 | Nothing replaced silently | Automated: raw and OCR readings, model and revision present on every reading |
-| VLM off changes nothing | Automated: with VLM reading off, every fixture's blocks are identical to before M2b and the model server is never called |
+| Handwriting off changes nothing | Automated: with handwriting reading off, each fixture matches its output before M2b with the same enhancement settings |
 | Parses wait for the server | Automated: in managed mode, a parse with VLM reading on stays queued without spending attempts until the server is ready |
-| Figures are searchable | Automated, generated fixtures: crops stored under the attempt prefix and served by the block image route; a search for a chart's content returns its figure block |
 | Model outages degrade cleanly | Automated: model server down → OCR text kept, `vlm` error, `vlm_incomplete` pages, `partial` |
 | Cost measured | Seconds per page with and without handwriting on the 24 GB GPU; fixes `vlm_per_page_budget_s` |
-| Nothing outlives deletion | Crops purged with the attempt prefix (deletion test); model-server request logging off (configuration checked) |
+| Nothing outlives deletion | Any stored handwriting crops are purged with the attempt prefix. Model-server request logging stays off |
 
 **M3 — Scalar extraction with evidence.** Input: JSON Schema (string, number,
 integer, boolean, date, enum) with per-field descriptions. The LLM receives the
@@ -859,8 +933,8 @@ boundary F1), run on every pipeline change. Failure triggers come from what the
 evals show: low page confidence, structurally odd tables (ragged rows, empty
 headers), unverified evidence, schema-invalid values, cross-field rule failures
 (e.g. line items ≠ total). Routes: (a) VLM re-check of the cropped region with
-the current parse as context, (b) Studio human review queue. A route ships only
-when evals show it improves the metric; cost and latency are recorded per route.
+the current parse as context ([VLM enhance](#vlm-enhance-rev-39)), (b) Studio human review queue. A route ships
+only when evals show it improves the metric. Cost and latency are recorded per route.
 
 ## 6. Tech stack
 
@@ -883,9 +957,9 @@ when evals show it improves the metric; cost and latency are recorded per route.
 | Search (M2a) | pgvector (`halfvec(1024)`), Postgres full-text, RRF fusion | PostgreSQL | One database for tenancy, deletion and backups; exact distance inside one document |
 | Embeddings (M2a) | Qwen3-Embedding-0.6B | Apache-2.0 | 1,024 dimensions, 32K context, small enough to share the GPU |
 | Reranker (M2a) | Qwen3-Reranker-0.6B | Apache-2.0 | Released with the embedding model |
-| VLM (M2c, M2b) | Qwen3.5-4B, thinking off for answers and reading, pinned revision; 0.5 of the GPU next to the embedding model and reranker (0.2 each) | Apache-2.0 | One model for every document type: answers, table summaries, handwriting, figures. OCRBench 85.0, OmniDocBench 1.5 86.2 per its card |
-| Figure classifier (M2b) | DocumentFigureClassifier-v2.5 through Docling, pinned revision, loaded from local files | MIT | Labels figures, so logos, signatures and the like are skipped |
-| Quote check (M2c), reading agreement (M2b) | rapidfuzz (`partial_ratio`; normalized edit distance) | MIT | Checks an answer's quotes against their passages; compares the VLM reading with the OCR reading |
+| VLM (M2c, rev 3.9, M2b) | Qwen3.5-4B, thinking off for answers and reading, pinned revision, 0.5 of the GPU next to the embedding model and reranker (0.2 each) | Apache-2.0 | Answers, table summaries, figure summaries, low-confidence re-reads and handwriting. OCRBench 85.0, OmniDocBench 1.5 86.2 per its card |
+| Figure classifier (rev 3.9) | DocumentFigureClassifier-v2.5 through Docling, pinned revision, loaded from local artifacts or baked into the GPU parse image | MIT | Labels figures so enhancement skips logos, signatures and similar classes |
+| Quote check (M2c), reading agreement (rev 3.9, M2b) | rapidfuzz (`partial_ratio`, normalized edit distance) | MIT | Checks quotes against passages and compares VLM readings with base readings |
 | Extraction LLM (M3+) | Qwen3.5-4B on the model server (the M2b model), JSON-schema-constrained output | Apache-2.0 | One model across milestones; a larger open model (Qwen3.5-9B in FP8) only where evals show the 4B falls short |
 | VLM fallback (M6) | Qwen3.5-4B on region crops first; other open-weight candidates TableFormerV2, Granite Vision 4.1 4B (license to confirm) | Apache-2.0 | Chosen by eval results |
 | Deployment | Single VPS with Docker Compose (web, api, worker, janitor, Postgres; Caddy for TLS once there is a domain and Studio login) — Contabo Cloud VPS 6 (§11.4); plus the model server (M2a+) on Modal from rev 3.8: one container on demand with an A10 (24 GB) or an L40S, about $1.55/h with an A10 and its CPU and memory, billed per second (before: a RunPod Secure Cloud RTX A5000, $0.27/h) | — | CPU-only x86_64 workers: CPU-only torch wheels, ONNX layout model to be benchmarked |
@@ -911,19 +985,19 @@ and scoped to the key's organization.
 
 | Method | Path | Milestone | Notes |
 |---|---|---|---|
-| POST | `/documents` | M1 | multipart upload → `202 {document, job}`; parse is enqueued automatically; optional `retrieval` form field (JSON, M2a; `table_summaries`, M2c) and `reading` form field (JSON `{vlm}`, M2b) |
+| POST | `/documents` | M1 | multipart upload → `202 {document, job}` and enqueues a parse. Optional JSON form fields `retrieval` (M2a and M2c), `enhance` (rev 3.9) and `reading` (M2b) |
 | GET | `/documents` | M1 | list, newest first, cursor pagination |
-| GET | `/documents/{id}` | M1 | metadata (with `retrieval`, M2a, and `reading`, M2b) + latest parse job status |
-| GET | `/documents/{id}/parse` | M1 | latest published `ParseResult` (still the previous one while a re-parse runs or after it fails); a result published before 2026-11-21 can be a preliminary one (`phase: "preliminary"`: tables without cells); `409` before the first |
-| POST | `/documents/{id}/parse` | M1 | re-parse: a new job; optional body `{retrieval}` (M2a; `table_summaries`, M2c) and `{reading}` (M2b), each kept when omitted; `409 already_running` |
+| GET | `/documents/{id}` | M1 | metadata with `retrieval` (M2a and M2c), `enhance` (rev 3.9) and `reading` (M2b), plus latest parse job status |
+| GET | `/documents/{id}/parse` | M1 | current published `ParseResult`, which may be a preliminary result on the first parse. An existing final stays current during a re-parse or after it fails. `409` before any publication |
+| POST | `/documents/{id}/parse` | M1 | queues a re-parse. Optional body fields `retrieval` (M2a and M2c), `enhance` (rev 3.9) and `reading` (M2b), each kept when omitted. `409 already_running` |
 | GET | `/documents/{id}/pages/{n}/image` · `/documents/{id}/pdf` | M1 | page image (WebP) and processed PDF of the latest result |
 | GET | `/parse_results/{id}` · `/parse_results/{id}/pages/{n}/image` · `/parse_results/{id}/pdf` | M1 | one result and its files, unchanged by later parses |
-| GET | `/parse_results/{id}/blocks/{block_id}/image` | M2b | a figure block's stored crop (WebP), `Cache-Control: no-store`; `404` when the block has none |
+| GET | `/parse_results/{id}/blocks/{block_id}/image` | rev 3.9 | org-scoped figure crop (WebP) with `Cache-Control: no-store`. `404` when the block has none |
 | DELETE | `/documents/{id}` | M1+ | permanent deletion (scope `documents:delete`); `202` receipt while in progress (repeats return the same one and retry a failed cleanup), `204` once completely deleted, `404` for unknown or other-org ids |
 | GET | `/deletions` · `/deletions/{id}` | M1+ | deletion activity and receipts: ids, status, stage, timestamps, counts; never content |
 | GET | `/me` | M1+ | the calling key's org and scopes |
 | GET | `/documents/{id}/file` | M1 | original upload |
-| GET | `/jobs/{id}` | M1 | `queued · running · succeeded · failed`, error, timings; while a parse is queued or running, `stage` (`queued`, `preparing`, `reading`, `tables`, `ocr`, `finishing`) and `eta_s`, the estimated seconds until its final result (§3); the same in every document's `job` |
+| GET | `/jobs/{id}` | M1 | `queued · running · succeeded · partial · failed`, error and timings. While a parse is queued or running, `stage` (`queued`, `preparing`, `reading`, `tables`, `ocr`, `vlm`, `finishing`) and `eta_s` until final. Rev 3.9 adds `preliminary_parse_result_id` when the job has published a preliminary result. The same fields appear in a document's `job` |
 | POST | `/documents/{id}/search` | M2a | `{query, limit?}` → `{parse_result_id, chunk_set_id, hits}`: each hit's kind, content, score, pages and cited blocks (id, type, page, bbox; a table row's cells); `409 retrieval_disabled`; `409 not_indexed` with the pending `job_id` or null; `503 model_server_unavailable`; managed mode: `503 model_server_starting` with `eta_s` |
 | POST | `/documents/{id}/ask` | M2c | `{question}` (1–1,000 characters) → `{parse_result_id, chunk_set_id, status, answer, confidence, citations, passages, context, model}`: `status` is `verified`, `unverified` or `not_found`; each citation's passage, quote, `match` and cited blocks; synchronous, stores nothing; the same `409` and `503` errors as search (`503 model_server_unavailable` also without a VLM); `502 answer_failed` when the reply is cut off or invalid |
 | GET | `/model-server` | M2a | `{state, phase, eta_s, error}`: `unmanaged` (run by hand), `down`, `starting` (with its `phase`), `ready`, `stopping` or `failed`; no document content |
@@ -938,6 +1012,10 @@ and scoped to the key's organization.
 Limits (configurable): 50 MB per file, 500 pages per document, types PDF / PNG /
 JPEG / TIFF.
 
+The `enhance` object accepts `summarize_figures` (boolean) and `correct` (array of scope names). The default
+while calibration is pending is `{"summarize_figures": true, "correct": []}`. The §5 benchmark determines
+which correction scopes turn on by default. `{"summarize_figures": false, "correct": []}` disables enhancement.
+
 ## 8. Data model (Postgres)
 
 - `organizations(id, name, created_at)`
@@ -946,7 +1024,7 @@ JPEG / TIFF.
 - `documents(id, org_id, filename, content_type, size_bytes, sha256, page_count, created_at)`
 - `documents.latest_parse_result_id` → `parse_results`
 - `jobs(id, org_id, document_id, kind, status, attempts, locked_until, error, created_at, started_at, budget_s, deadline_at, finished_at, stats jsonb)`
-- `parse_results(id, org_id, document_id, job_id, attempt, status, phase, storage_prefix, parse_version, created_at)`: immutable; `phase` is `preliminary` or `final`, unique per job; `parse_version`: what made it (a copy keeps its source's)
+- `parse_results(id, org_id, document_id, job_id, attempt, status, phase, storage_prefix, parse_version, created_at)`: immutable, with at most one result per phase (`preliminary` and `final`) per job. `parse_version` identifies the base parser (a copy keeps its source's). Rev 3.9 also records the settings and VLM identity used for result reuse (§5)
 - `documents.lifecycle` (`active` | `deleting`), `deletion_requested_at`, `providers_used`
 - `jobs.writer_host/pid/started/lock/stopped_at`: the converter process writing the attempt, its writer lock, and when it was confirmed stopped
 - `jobs.stage`, `eta_at`: what a running parse is doing and when its final result is expected (§3, estimated time left)
@@ -954,10 +1032,11 @@ JPEG / TIFF.
 - `deletions(id, org_id, document_id unique, actor_key_id, status, stage, requested/purged/completed_at, next_check_at, retained_until, locked_until, attempts, error_code, providers, objects_deleted, content_rows_deleted)`: no foreign keys, so the document's purge never removes it
 - M2a: `documents.retrieval jsonb` (`{enabled, chunking: {mode, size}}`, retrieval off by default; M2c adds `table_summaries`, false by default)
 - M2a: `chunk_sets(id, org_id, document_id, parse_result_id, mode, chunk_size, embedding_model, created_at)`, immutable, unique per (parse result, mode, size, embedding model, and from M2c chunker and summary model)
-- M2a: `chunks(id, org_id, chunk_set_id, ordinal, kind, content, embed, block_ids text[], pages int[], cites jsonb, tsv tsvector, embedding halfvec(1024))`; `cites` holds ids and boxes, never text; `tsv` is generated from `embed`; `kind` is `chunk`, `table_row` or (M2b) `figure`; btree on `chunk_set_id`, GIN on `tsv`, no approximate vector index until cross-document search
+- M2a: `chunks(id, org_id, chunk_set_id, ordinal, kind, content, embed, block_ids text[], pages int[], cites jsonb, tsv tsvector, embedding halfvec(1024))`. `cites` holds ids and boxes, and `tsv` is generated from `embed`. `kind` is `chunk`, `table_row` or (rev 3.9) `figure`. Btree on `chunk_set_id`, GIN on `tsv`, no approximate vector index until cross-document search
 - M2a: `jobs.kind` adds `index`
 - M2a: `model_servers(id, state, phase, pod_id, ssh_host, ssh_port, started_at, ready_at, last_start_s, demand_at, error)`: one row, the managed model server's state, written by the supervisor; no document content
 - M2c: `chunk_sets.chunker` (`chunking.VERSION`; 1 for sets made before M2c) and `chunk_sets.summary_model` (`model@revision` of the table summaries, or null when none were written). Both join the unique index `uq_chunk_sets_identity` on (parse result, mode, size, embedding model, chunker, summary model), NULLS NOT DISTINCT, which replaces `uq_chunk_sets_setting`
+- Rev 3.9: `documents.enhance jsonb` (`{summarize_figures, correct}`, default in §7)
 - M2b: `documents.reading jsonb` (`{vlm}`, VLM reading off by default)
 - M3+: `extractions`, `splits`, `review_items` (each references a job)
 

@@ -37,3 +37,9 @@ def chunk_timeout(pages: int, deadline: Deadline) -> float:
     left of the job's cap."""
     guard = max(settings.guard_min_s, settings.guard_s_per_page * pages)
     return max(0.0, min(guard, deadline.remaining()))
+
+
+def vlm_chunk_timeout(pages: int, deadline: Deadline) -> float:
+    """Guard for work reading a chunk's crops, separate from the server's startup wait."""
+    guard = max(settings.guard_min_s, settings.vlm_per_page_budget_s * pages)
+    return max(0.0, min(guard, deadline.remaining()))

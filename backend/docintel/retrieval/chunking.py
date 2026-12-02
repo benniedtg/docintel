@@ -42,7 +42,7 @@ PATH_SEP = " › "
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 _TABLE_CAPTION = re.compile(r"^(table|tab\.)\s*[0-9A-Z]", re.IGNORECASE)
 # What `entries` writes for the same input. A chunk set made by another version counts as missing (reindex rebuilds
-# it). 1: M2a. 2: continued tables take the first part's column names and caption.
+# it). 1: M2a. 2: continued tables. Figure entries require new parse fields, so existing indexes remain valid.
 VERSION = 2
 COLUMN_TOLERANCE = 0.02  # of the page width: how far a continued table's column left edges may move
 SUMMARY_ROWS = 20  # data rows a table summary is made from
@@ -68,8 +68,7 @@ Unit = list[Piece]
 
 
 def entries(response: ParseResponse, size: int = 1000, summaries: dict[str, str] | None = None) -> list[ChunkOut]:
-    """The result's chunks, then one entry per table data row, numbered in that order. `summaries`: table block id ->
-    its summary, for the chunks' embed text."""
+    """The result's chunks, table data rows and enhanced figures, numbered in that order."""
     blocks = [b for c in response.result.chunks for b in c.blocks]
     body = [b for b in blocks if b.type not in FURNITURE]
     if not body:
@@ -90,6 +89,24 @@ def entries(response: ParseResponse, size: int = 1000, summaries: dict[str, str]
     out = [ChunkOut(kind="chunk", ordinal=i, **c) for i, c in enumerate(chunks)]
     for row in _table_rows(body, paths, captions, tables):
         out.append(ChunkOut(kind="table_row", ordinal=len(out), **row))
+    for k, figure in enumerate(body):
+        if figure.type != "Figure" or not (figure.description or figure.figure_text or figure.chart):
+            continue
+        caption = next(
+            (neighbor.content for neighbor in body[max(0, k - 1) : k + 2] if _is_caption(neighbor, figure)),
+            _figure_caption(figure),
+        )
+        rows = (
+            ["; ".join(f"{column}: {value}" for column, value in zip(figure.chart.columns, row))
+             for row in figure.chart.rows] if figure.chart else []
+        )
+        content = "\n".join(t for t in [caption, figure.description, figure.figure_text, *rows] if t)
+        path = PATH_SEP.join(paths[figure.id])
+        out.append(ChunkOut(
+            kind="figure", ordinal=len(out), content=content, embed=f"{path}\n{content}" if path else content,
+            block_ids=[figure.id], pages=[figure.bbox.page],
+            cites=[Cite(id=figure.id, type="Figure", page=figure.bbox.page, bbox=figure.bbox)],
+        ))
     return out
 
 
@@ -184,15 +201,19 @@ def _units(
 
 
 def _is_caption(text: Block, figure: Block) -> bool:
-    """The adapter writes a figure's caption as its content, and the caption region as a Text block too."""
-    caption = figure.content.strip()
-    return bool(caption) and text.type == "Text" and text.bbox.page == figure.bbox.page and text.content.strip() == caption
+    caption = _figure_caption(figure)
+    original = text.vlm.before if text.vlm is not None else text.content
+    return bool(caption) and text.type == "Text" and text.bbox.page == figure.bbox.page and original.strip() == caption
+
+
+def _figure_caption(figure: Block) -> str:
+    return (figure.vlm.before if figure.vlm is not None else figure.content).strip()
 
 
 def _piece(b: Block, captioned: bool, attach: str | None, table: "_Table | None") -> Piece:
     if b.type in FURNITURE:
         return Piece(b, "", "", furniture=True)
-    if b.type == "Figure" and captioned:
+    if b.type == "Figure" and captioned and not b.description:
         return Piece(b, "", "")  # its caption block writes the text once
     if b.type == "Table":
         embed = table.text(range(table.header_rows, table.n_rows)) if table else b.content

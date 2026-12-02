@@ -10,6 +10,9 @@ BlockType = Literal[
 ]
 TextSource = Literal["native", "ocr", "mixed", "none"]
 TableFormat = Literal["markdown", "html"]
+EnhanceScope = Literal["text", "table", "figure"]
+PassStage = Literal["primary", "tables", "ocr_fallback", "vlm"]
+ChunkKind = Literal["chunk", "table_row", "figure"]
 
 
 class BBox(BaseModel):
@@ -26,6 +29,8 @@ class BBox(BaseModel):
 class GranularConfidence(BaseModel):
     parse_confidence: float | None
     extract_confidence: float | None = None  # set by Extract (M3+)
+    weakest_source: Literal["layout", "text", "table"] | None = None
+    text_source: Literal["native", "ocr"] | None = None  # which source supplied the original text score
 
 
 class TableCell(BaseModel):
@@ -37,6 +42,20 @@ class TableCell(BaseModel):
     is_column_header: bool
     is_row_header: bool
     bbox: BBox | None
+
+
+class VLMReading(BaseModel):
+    scope: EnhanceScope
+    model: str
+    revision: str
+    before: str
+    agreement: float | None = None
+    mean_logprob: float | None = None
+
+
+class ChartData(BaseModel):
+    columns: list[str]
+    rows: list[list[str]]
 
 
 class Block(BaseModel):
@@ -54,6 +73,11 @@ class Block(BaseModel):
     cells: list[TableCell] | None = None  # Table only; None until its structure is recognized
     table_format: TableFormat | None = None  # Table only: how `content` is written; None until structure is recognized
     font_size: float | None = None  # estimated from text-line heights, points; text blocks only
+    vlm: VLMReading | None = None
+    description: str | None = None
+    figure_text: str | None = None
+    chart: ChartData | None = None
+    figure_class: str | None = None
 
 
 class Chunk(BaseModel):
@@ -84,7 +108,7 @@ class Cite(BaseModel):
 class ChunkOut(BaseModel):
     """One index entry: a chunk of the document, or one table row (for exact lookups)."""
 
-    kind: Literal["chunk", "table_row"]
+    kind: ChunkKind
     ordinal: int
     content: str  # Markdown; Header and Footer blocks are left out
     embed: str  # what is embedded and keyword-searched: heading path, text, tables as row records
@@ -117,8 +141,23 @@ class RetrievalConfig(BaseModel):
     table_summaries: bool = False
 
 
+class EnhanceConfig(BaseModel):
+    summarize_figures: bool = True
+    # Promote scopes to the default only after the benchmark shows a gain.
+    correct: list[EnhanceScope] = Field(default_factory=list)
+
+    @property
+    def enabled(self) -> bool:
+        return self.summarize_figures or bool(self.correct)
+
+    @property
+    def classify_figures(self) -> bool:
+        return self.summarize_figures or "figure" in self.correct
+
+
 class ParseIn(BaseModel):
     retrieval: RetrievalConfig | None = None  # None keeps the document's saved settings
+    enhance: EnhanceConfig | None = None
 
 
 class SearchIn(BaseModel):
@@ -137,7 +176,7 @@ class ModelServerOut(BaseModel):
 
 class SearchHit(BaseModel):
     chunk_id: str
-    kind: Literal["chunk", "table_row"]
+    kind: ChunkKind
     score: float  # reranker relevance, 0-1
     content: str
     pages: list[int]
@@ -216,12 +255,12 @@ class RunError(BaseModel):
 
     code: str
     message: str
-    stage: Literal["primary", "tables", "ocr_fallback"]
+    stage: PassStage
     pages: list[int]  # [first, last] page of that pass
 
 
 class PassInfo(BaseModel):
-    stage: Literal["primary", "tables", "ocr_fallback"]
+    stage: PassStage
     pages: list[int]  # [first, last]
     full_page_ocr: bool
     tables: bool = True  # whether this pass recognized table structure
@@ -257,8 +296,7 @@ class ParseResponse(BaseModel):
     # docintel extensions
     document_id: str
     status: Literal["succeeded", "partial"]
-    # "preliminary": text and layout of every page, published while table structure is still being recognized;
-    # its tables have plain-text content and no cells. A "final" result for the same job replaces it.
+    # "preliminary": the base result before VLM enhancement, or a legacy text-first result without table cells.
     phase: Literal["preliminary", "final"] = "final"
     pages: list[PageInfo]
     errors: list[RunError] = []
@@ -286,6 +324,7 @@ class JobOut(BaseModel):
     # deployment's recent jobs, and a queued job's include the jobs ahead of it.
     stage: str | None = None
     eta_s: int | None = None
+    preliminary_parse_result_id: str | None = None
 
 
 class DocumentOut(BaseModel):
@@ -297,6 +336,7 @@ class DocumentOut(BaseModel):
     created_at: datetime
     job: JobOut | None  # the latest parse job
     retrieval: RetrievalConfig
+    enhance: EnhanceConfig
 
 
 class UploadOut(BaseModel):

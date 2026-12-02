@@ -31,7 +31,7 @@ from docling.datamodel.pipeline_options import (
 from docling.datamodel.vlm_engine_options import TransformersVlmEngineOptions
 from docling.document_converter import DocumentConverter, PdfFormatOption
 from docling.pipeline.standard_pdf_pipeline import StandardPdfPipeline
-from docling_core.types.doc import BoundingBox, DocItemLabel
+from docling_core.types.doc import BoundingBox, DocItemLabel, PictureItem
 from huggingface_hub import snapshot_download
 
 from docintel import eta
@@ -93,6 +93,7 @@ class Run:
     table_text_rebuilt: int = 0
     # Per page: the regions the layout model saw as a title, with its score, before Docling renamed them (_Pipeline)
     titles: dict[int, list[tuple[BoundingBox, float]]] = field(default_factory=dict)
+    figure_regions: dict[str, PictureItem | None] = field(default_factory=dict)
 
     @property
     def pages(self) -> range:
