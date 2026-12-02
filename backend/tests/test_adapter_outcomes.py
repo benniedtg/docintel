@@ -20,7 +20,7 @@ from docling.datamodel.base_models import (
 from docling_core.types.doc import BoundingBox, CoordOrigin, DocItemLabel, DoclingDocument, ProvenanceItem, Size
 
 from docintel.errors import ProcessingError
-from docintel.parse.adapter import build_response, compact_latex
+from docintel.parse.adapter import build_response, compact_latex, well_formed_latex
 from docintel.parse.engine import Run
 
 WIDTH, HEIGHT = 612.0, 792.0
@@ -105,6 +105,26 @@ def test_a_formula_block_holds_its_latex_or_else_the_characters_docling_read():
 ])
 def test_the_formula_models_spaces_between_tokens_are_removed(model, compact):
     assert compact_latex(model) == compact
+
+
+@pytest.mark.parametrize(("model", "fixed"), [
+    # rows the model writes bare: aligned when they align, gathered when they don't
+    (r"PE_{(pos,2i)}&=\sin(x)\\PE_{(pos,2i+1)}&=\cos(x)",
+     r"\begin{aligned}PE_{(pos,2i)}&=\sin(x)\\PE_{(pos,2i+1)}&=\cos(x)\end{aligned}"),
+    (r"a=b\\c=d", r"\begin{gathered}a=b\\c=d\end{gathered}"),
+    # rows already inside an environment or a group are left alone
+    (r"\begin{cases}a&b\\c&d\end{cases}", r"\begin{cases}a&b\\c&d\end{cases}"),
+    (r"\frac{a}{b}\{x\&y\}", r"\frac{a}{b}\{x\&y\}"),
+    # cut short: groups and \left closed at the end; an unmatched } dropped
+    (r"\frac{a}{b", r"\frac{a}{b}"),
+    (r"\left(a+\frac{b}{c", r"\left(a+\frac{b}{c\right.}"),
+    (r"a}+b", r"a+b"),
+    # a delimiter around row breaks cannot stretch: plain delimiter, then rows aligned
+    (r"f(x)=\left\{x&x>0\\0&x\le0\right.", r"\begin{aligned}f(x)=\{x&x>0\\0&x\le0\end{aligned}"),
+    (r"\left(\begin{matrix}a&b\\c&d\end{matrix}\right)", r"\left(\begin{matrix}a&b\\c&d\end{matrix}\right)"),
+])
+def test_the_formula_models_latex_is_made_well_formed(model, fixed):
+    assert well_formed_latex(model) == fixed
 
 
 def test_annual_report_timeout_keeps_118_finished_pages_and_the_ocr_page():

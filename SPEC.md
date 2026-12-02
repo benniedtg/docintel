@@ -351,7 +351,9 @@ Extract cites `(parse_result_id, block id)`.
 - Caption, footnote, formula and code regions are `Text` blocks. Picture and chart regions are `Figure` blocks.
   A display formula block holds its LaTeX as display math (`$$…$$`), read from the formula's image by Docling's
   formula model (CodeFormulaV2), without the space the model writes between tokens (`MultiHead(Q,K,V)=…`, not
-  `M u l t i H e a d ( Q , K , V ) = …`; text groups keep theirs). Studio typesets it with KaTeX. Where the model
+  `M u l t i H e a d ( Q , K , V ) = …`; text groups keep theirs), made well formed by rules (bare rows into
+  `aligned`, open groups closed). Studio typesets it with KaTeX, and shows the few it cannot read (3.6% of 362) as
+  their source. Where the model
   gives nothing, or a formula is split over regions, it holds the characters Docling read instead, in reading order
   and without structure (`docs/symbol-benchmark.md`). Math inside a line of text stays as the PDF's characters.
 - `Title`: at most one per document. Docling renames every title a section header, so the title is the first

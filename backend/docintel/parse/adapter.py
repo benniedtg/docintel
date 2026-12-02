@@ -139,7 +139,7 @@ def _content(
         # nothing, and keeps the characters it read in orig: those then, as for a formula split over regions, whose
         # character spans are orig's (docs/symbol-benchmark.md).
         if text and len(item.prov) == 1:
-            return f"$${compact_latex(text)}$$"
+            return f"$${well_formed_latex(compact_latex(text))}$$"
         text = item.orig
     if text is None:  # key-value / form regions keep their text in a graph
         graph = getattr(item, "graph", None)
@@ -182,6 +182,84 @@ def compact_latex(latex: str) -> str:
             out.append(token)
             space = False
     return "".join(out)
+
+
+_ENVIRONMENT = re.compile(r"\\(begin|end)\{[^{}]*\}")
+
+
+def well_formed_latex(latex: str) -> str:
+    """The formula model's LaTeX made into a formula a renderer takes, by rules that hold for any formula (on 362
+    formulas from 12 arXiv papers, KaTeX rejected 94 as the model wrote them, docs/symbol-benchmark.md):
+    - An unmatched closing brace is dropped; groups and \\left delimiters left open (the model stopped early) are
+      closed at the end, with \\right. (no delimiter).
+    - A \\left ... \\right pair around a row break (the model's cases and piecewise definitions) loses \\left and
+      \\right and keeps its plain delimiters: a delimiter cannot stretch across rows.
+    - Rows (&, \\\\) outside every group and environment, as the model writes a multi-line equation, go into an
+      `aligned` environment (`gathered` when nothing is aligned): bare, they are not a formula."""
+    tokens, depth, lefts = [], 0, 0
+    for token in _LATEX_TOKEN.findall(latex):
+        if token == "}" and depth == 0:
+            continue
+        depth += (token == "{") - (token == "}")
+        lefts += (token == "\\left") - (token == "\\right")
+        tokens.append(token)
+    tokens += ["\\right", "."] * max(lefts, 0) + ["}"] * depth
+    latex = "".join(_unstretched(tokens))
+    rows = _top_level_rows(latex)
+    if rows:
+        env = "aligned" if "&" in rows else "gathered"
+        latex = f"\\begin{{{env}}}{latex}\\end{{{env}}}"
+    return latex
+
+
+def _unstretched(tokens: list[str]) -> list[str]:
+    """Tokens without the \\left/\\right of pairs that hold a row break (& or \\\\) of their own environment level;
+    a "." delimiter (none) goes with them."""
+    opened: list[tuple[int, int, list[bool]]] = []  # each open \left: its token index, environment level, broken
+    plain: set[int] = set()
+    level = 0
+    for k, token in enumerate(tokens):
+        if token in ("\\begin", "\\end"):
+            level += 1 if token == "\\begin" else -1
+        elif token == "\\left":
+            opened.append((k, level, [False]))
+        elif token in ("&", "\\\\"):
+            for _, at, broken in opened:
+                if at == level:
+                    broken[0] = True
+        elif token == "\\right" and opened:
+            start, _, broken = opened.pop()
+            if broken[0]:
+                plain |= {start, k}
+    out = []
+    for k, token in enumerate(tokens):
+        if k in plain or (k - 1 in plain and token == "."):
+            continue
+        out.append(token)
+    return out
+
+
+def _top_level_rows(latex: str) -> set[str]:
+    """Which of & and \\\\ appear outside every brace group and environment."""
+    found: set[str] = set()
+    depth = envs = i = 0
+    while i < len(latex):
+        if m := _ENVIRONMENT.match(latex, i):
+            envs += 1 if m.group(1) == "begin" else -1
+            i = m.end()
+            continue
+        c = latex[i]
+        top = depth == 0 and envs == 0
+        if c == "\\":
+            if top and latex.startswith("\\\\", i):
+                found.add("\\\\")
+            i += 2  # an escaped character (\{, \&, \\) or a control word's first letter
+            continue
+        if c == "&" and top:
+            found.add("&")
+        depth += (c == "{") - (c == "}")
+        i += 1
+    return found
 
 
 def _has_box(text: str) -> bool:

@@ -137,3 +137,9 @@ converter processes, no helpers), against the production service without formula
   score. The defaults read the same formulas identically on two runs (368 of 368).
 - **CPU (the fallback):** about 4 s a formula on a Mac's CPU in float32 (bfloat16, which it has no native support
   for, was 6× slower), so a math-heavy paper is slow there.
+- **Rendering (2026-12-02).** KaTeX 0.19.1 rejected 94 of the 362 formulas of the 12 papers as the model wrote them:
+  74 were multi-line equations with their rows (`&`, `\\`) and no environment, 8 used `\intertext` (not in KaTeX),
+  7 were cut short (a group or `\left` left open), the rest typos (`\sinom`). The parser now makes each formula well
+  formed by rules (`parse/adapter.py`, `well_formed_latex`): bare rows go into `aligned` (`gathered` without `&`),
+  open groups and `\left` are closed, a `\left ... \right` around a row break keeps plain delimiters. Studio
+  defines `\intertext`. 13 still fail (3.6%: typos and broken scripts), and Studio shows those as their source.
