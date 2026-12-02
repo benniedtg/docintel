@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+import { MathText } from "@/components/Formula";
 import { ApiError, askDocument, etaLabel, searchDocument } from "@/lib/api";
 import type { AskOut, DocumentInfo, SearchHit } from "@/lib/types";
 
@@ -426,7 +427,7 @@ function SearchResults({
                     </span>
                   </div>
                   <p className="line-clamp-3 whitespace-pre-line leading-snug text-zinc-700">
-                    {snippet(hit.content, state.query)}
+                    <MathText text={snippet(hit.content, state.query)} />
                   </p>
                 </button>
               </li>

@@ -143,3 +143,40 @@ converter processes, no helpers), against the production service without formula
   formed by rules (`parse/adapter.py`, `well_formed_latex`): bare rows go into `aligned` (`gathered` without `&`),
   open groups and `\left` are closed, a `\left ... \right` around a row break keeps plain delimiters. Studio
   defines `\intertext`. 13 still fail (3.6%: typos and broken scripts), and Studio shows those as their source.
+
+## Inline math to LaTeX (2026-12-02)
+
+Docling read math inside sentences and table cells as plain characters on a line: scripts flattened beside their
+base (`θ2t` for θ_t², `Lx,ty` for 𝓛_{x,t}y), calligraphic and blackboard letters as plain capitals, TeX symbol font
+codes as ASCII (`kWk` for ‖W‖, `0` for a prime), and Libertine's math letters as glyph names (`u1D44Eu1D45B` for
+𝑎𝑛). The parser now rebuilds each run of inline math from the PDF's own characters and writes it as `\(LaTeX\)` in
+place of what Docling read (`parse/inline_math.py`; SPEC §4 says what counts as a run and how it is written).
+No model: fonts, sizes, baselines, and the rules drawn for fraction bars and roots.
+
+Measured with `tools/inline_math_bench.py` on the 12 papers above: every run on their pages, kept when it lies in a
+text block or a table of an earlier parse, against the inline math of each paper's source (4,902 formulas).
+
+| | |
+|---|---|
+| Runs of math found | 5,791 |
+| Matched to a formula of the source | 3,311: 2,369 identical after normalization, 942 similar (≥ 0.5) |
+| Mean token similarity of the matched runs | **0.924**, against **0.615** for the same characters as Docling had them |
+| Located in their block's text (and so replaced) | 4,493 of 4,777 in text blocks (94%), 765 of 1,014 in tables (75%) |
+| Not typeset by KaTeX 0.19.1 (Studio) | 10 of 5,791 (0.2%), all from one paper whose math font maps Greek to Latin-1 |
+| CPU time | about 23 ms a page (Mac) |
+
+- **What a run is.** Anchored on characters in a math font, or on scripts raised from a number or a letter; a word
+  in a text font ends it, and so does a text font's comma or period where the page's math has its own (TeX sets
+  math punctuation in CMMI). Math with no letter and no script (`0.91 ± 0.02`) is left as text: its Unicode already
+  reads right.
+- **Unmatched runs are mostly display math Docling left in text blocks** (algorithm boxes, unnumbered equations):
+  their source is a display equation, which counts for matching. They read better too, but broken into lines.
+- **Not found in the block's text (6% of text runs, 25% of table runs):** docling-parse reads some glyphs as others
+  (ϵ as `∈`, `€` or `e` in one paper) or drops them (fraction numerators, a norm's bars); the parser then looks
+  again with those characters free (the letters and digits around them must match), and leaves the rest as Docling
+  read it. In tables, Docling's cells sometimes lack the scripts (one paper's table reads its superscripts as `♥`).
+- **Known gaps:** multi-line constructs (a display-style sum's limits above and below it, matrices) stay in pieces;
+  an accent over several letters (`\widehat{xy}`) goes on one. 61.6% of the source's inline formulas are matched;
+  in a sample of the others: `$\pm$` alone in tables (left as text on purpose), formulas the PDF runs together with
+  their neighbours, and macros with arguments the benchmark cannot expand.
+

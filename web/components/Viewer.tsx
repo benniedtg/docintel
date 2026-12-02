@@ -6,7 +6,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { ConfigSummary } from "@/components/ConfigPanel";
 import { DeleteDialog } from "@/components/DeleteDialog";
 import { DocumentActions } from "@/components/DocumentActions";
-import { Formula, formulaLatex } from "@/components/Formula";
+import { Formula, formulaLatex, MathText } from "@/components/Formula";
 import { type Box, PageView, sourceLabel } from "@/components/PageView";
 import { SearchPanel } from "@/components/SearchPanel";
 import { SplitPane, type SplitPaneHandle } from "@/components/SplitPane";
@@ -579,7 +579,7 @@ const BlockCard = memo(function BlockCard({
           style={{ fontSize: textPx(block.font_size, bodySize) }}
           title={block.font_size ? `~${block.font_size} pt in the source` : undefined}
         >
-          {block.content || <span className="italic text-zinc-400">(no text)</span>}
+          {block.content ? <MathText text={block.content} /> : <span className="italic text-zinc-400">(no text)</span>}
         </p>
       )}
     </li>

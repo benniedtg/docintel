@@ -36,7 +36,7 @@ from huggingface_hub import snapshot_download
 
 from docintel import eta
 from docintel.config import settings
-from docintel.parse import figures, ocr_gpu, rows
+from docintel.parse import figures, inline_math, ocr_gpu, rows
 from docintel.parse.budget import Deadline, chunk_timeout
 
 if TYPE_CHECKING:
@@ -412,10 +412,16 @@ def convert_pages(
     pdf_path: Path, first: int | None, last: int | None, full_page_ocr: bool, timeout_s: float | None
 ) -> tuple[ConversionResult, dict[int, list[tuple[BoundingBox, float]]]]:
     """One Docling conversion in this process: pages first..last (every page when None), with table structure, within
-    timeout_s (None: no limit). Returns the result, and the regions the layout model called titles (_Pipeline.titles)."""
+    timeout_s (None: no limit), inline math in native text written as LaTeX (inline_math.py). Returns the result,
+    and the regions the layout model called titles (_Pipeline.titles)."""
     _Pipeline.timeout_s = timeout_s
     pages = {} if first is None else {"page_range": (first, last)}
     result = converter(full_page_ocr).convert(pdf_path, raises_on_error=False, **pages)
+    if not full_page_ocr and result.document is not None:
+        try:
+            inline_math.rewrite(result, pdf_path)
+        except Exception as e:  # noqa: BLE001 (the text stays as Docling read it; the message could quote the page)
+            log.warning("Inline math not rewritten on pages %s-%s: %s", first, last, type(e).__name__)
     return result, _Pipeline.titles
 
 

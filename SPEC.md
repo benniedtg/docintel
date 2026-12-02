@@ -355,7 +355,16 @@ Extract cites `(parse_result_id, block id)`.
   `aligned`, open groups closed). Studio typesets it with KaTeX, and shows the few it cannot read (3.6% of 362) as
   their source. Where the model
   gives nothing, or a formula is split over regions, it holds the characters Docling read instead, in reading order
-  and without structure (`docs/symbol-benchmark.md`). Math inside a line of text stays as the PDF's characters.
+  and without structure (`docs/symbol-benchmark.md`).
+- Inline math in a text block or a table cell is written as `\(LaTeX\)` in place of the characters Docling read
+  (`\(\theta_{t}^{2}\)`, not `θ2t`), rebuilt from the PDF's own characters (`parse/inline_math.py`): a run of math
+  is anchored on characters in a math font (TeX's CMMI/CMSY/CMEX and their successors, OpenType math fonts) or on
+  scripts raised from a number or a letter, and grows over digits, operators, brackets and operator names; a word in
+  a text font ends it. Scripts come from each character's size and baseline (nested ones too), fractions and
+  square roots from the rule drawn with them, calligraphic, blackboard and bold letters from the font, TeX symbol
+  font codes from the font's encoding. A run that cannot be read, or whose characters are not found in Docling's
+  text, stays as it was; math with no letter and no script (`0.91 ± 0.02`) too. Native text only: pages read with
+  full-page OCR keep their text. About 23 ms a page of CPU. Studio typesets each run with KaTeX.
 - `Title`: at most one per document. Docling renames every title a section header, so the title is the first
   page's section header that the layout model scored highest as a title, among the regions it called one.
 - `Key Value`: a key-value region is one block. In a form region, a line pairing a label with a value is one
@@ -881,7 +890,7 @@ when evals show it improves the metric; cost and latency are recorded per route.
 | VLM fallback (M6) | Qwen3.5-4B on region crops first; other open-weight candidates TableFormerV2, Granite Vision 4.1 4B (license to confirm) | Apache-2.0 | Chosen by eval results |
 | Deployment | Single VPS with Docker Compose (web, api, worker, janitor, Postgres; Caddy for TLS once there is a domain and Studio login) — Contabo Cloud VPS 6 (§11.4); plus the model server (M2a+) on Modal from rev 3.8: one container on demand with an A10 (24 GB) or an L40S, about $1.55/h with an A10 and its CPU and memory, billed per second (before: a RunPod Secure Cloud RTX A5000, $0.27/h) | — | CPU-only x86_64 workers: CPU-only torch wheels, ONNX layout model to be benchmarked |
 | Studio | Next.js (App Router), React, TypeScript, Tailwind CSS | MIT | Page PNG + absolutely-positioned overlays (no PDF.js in v1) |
-| Formula display (Studio) | KaTeX 0.19 | MIT | Typesets `$$LaTeX$$` blocks; `trust` off, errors shown as written |
+| Formula display (Studio) | KaTeX 0.19 | MIT | Typesets `$$LaTeX$$` blocks and inline `\(LaTeX\)`; `trust` off, errors shown as written |
 | Package mgmt | uv (Python), pnpm (web) | — | — |
 | Tests | pytest + generated PDF fixtures (reportlab, dev only) | — | — |
 

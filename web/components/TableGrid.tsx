@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 
+import { MathText } from "@/components/Formula";
 import type { TableCell } from "@/lib/types";
 
 // A value as financial tables print them: 1,234  (5.6)  -12%  $40  –
@@ -44,7 +45,8 @@ function blanks(cells: TableCell[], rows: number, cols: number): { row: number; 
 }
 
 /**
- * Renders table cells with their row/column spans; text is escaped by React (no HTML injection).
+ * Renders table cells with their row/column spans; text is escaped by React (no HTML injection), its inline math
+ * typeset by KaTeX (MathText).
  *
  * The table keeps the source's layout and never scrolls sideways. Columns share the width in the source's
  * proportions, long text wraps inside its cell, and numbers are right-aligned on one line: a number column is
@@ -93,7 +95,7 @@ export function TableGrid({ cells }: { cells: TableCell[] }) {
               gridRow: `${c.row + 1} / span ${c.row_span}`,
             }}
           >
-            {c.text}
+            <MathText text={c.text} />
           </div>
         );
       })}

@@ -2,9 +2,10 @@
 
 import katex from "katex";
 import "katex/dist/katex.min.css";
-import { useMemo } from "react";
+import { Fragment, useMemo } from "react";
 
 const DISPLAY = /^\$\$([\s\S]+)\$\$$/;
+const INLINE = /\\\(([\s\S]+?)\\\)/g;
 // amsmath's \intertext (a line of text between aligned rows), which KaTeX lacks.
 const MACROS = { "\\intertext": "\\text{#1}\\\\" };
 
@@ -37,5 +38,49 @@ export function Formula({ latex }: { latex: string }) {
       title={latex}
       dangerouslySetInnerHTML={{ __html: typeset.html }}
     />
+  );
+}
+
+type Piece = { text: string } | { latex: string; html: string } | { latex: string; error: string };
+
+/** Text with inline math, which the parser writes as \\(LaTeX\\) (read from the PDF's own characters), typeset by
+ * KaTeX. Math it cannot read is shown as its source. */
+export function MathText({ text }: { text: string }) {
+  const pieces = useMemo(() => {
+    if (!text.includes("\\(")) return null;
+    const out: Piece[] = [];
+    let last = 0;
+    for (const m of text.matchAll(INLINE)) {
+      if (m.index > last) out.push({ text: text.slice(last, m.index) });
+      try {
+        out.push({
+          latex: m[1],
+          html: katex.renderToString(m[1], { displayMode: false, throwOnError: true, strict: "ignore", macros: { ...MACROS } }),
+        });
+      } catch (e) {
+        out.push({ latex: m[1], error: e instanceof Error ? e.message : String(e) });
+      }
+      last = m.index + m[0].length;
+    }
+    if (last < text.length) out.push({ text: text.slice(last) });
+    return out;
+  }, [text]);
+  if (!pieces) return <>{text}</>;
+  return (
+    <>
+      {pieces.map((p, i) =>
+        "text" in p ? (
+          <Fragment key={i}>{p.text}</Fragment>
+        ) : "html" in p ? (
+          // KaTeX sets math at 1.21em (its CSS, outside Tailwind's layers, wins over a utility): beside Studio's sans
+          // text, 1.05em.
+          <span key={i} style={{ fontSize: "0.87em" }} title={p.latex} dangerouslySetInnerHTML={{ __html: p.html }} />
+        ) : (
+          <code key={i} className="font-mono text-[0.9em] text-zinc-600" title={`Not typeset: ${p.error}`}>
+            {p.latex}
+          </code>
+        ),
+      )}
+    </>
   );
 }
