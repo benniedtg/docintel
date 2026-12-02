@@ -32,7 +32,7 @@ def test_numbered_figures_join_panels_and_recover_figure_captioned_tables():
     doc.body.children = [node.get_ref() for node in (left, right, left_caption, strip, attention, attention_caption,
                                                       table, table_caption)]
 
-    changes = figure_classifier.captioned_regions(doc, {1})
+    changes = figure_classifier.captioned_regions(doc, {1}, set())
 
     assert changes[left.self_ref].caption_text(doc) == left_caption.text
     assert changes[left.self_ref].prov[0].bbox == box(100, 50, 500, 170).bbox
@@ -78,7 +78,7 @@ def test_the_pipeline_reads_a_preinstalled_bar_chart_classifier(tmp_path):
     assert [b.figure_class for b in figures] == ["bar_chart"]
 
 
-def test_a_table_with_a_recognized_grid_stays_a_table_whatever_its_caption():
+def test_a_figure_caption_decides_unless_the_table_reads_confidently():
     from docling_core.types.doc import TableCell
 
     from docintel.parse import figure_classifier
@@ -93,6 +93,10 @@ def test_a_table_with_a_recognized_grid_stays_a_table_whatever_its_caption():
     caption = doc.add_text(DocItemLabel.CAPTION, "Figure 4. Revenue by region", prov=box(90, 40, 510, 60))
     cells = [TableCell(text=f"{r}{c}", start_row_offset_idx=r, end_row_offset_idx=r + 1, start_col_offset_idx=c,
                        end_col_offset_idx=c + 1) for r in range(2) for c in range(2)]
-    doc.add_table(TableData(num_rows=2, num_cols=2, table_cells=cells), prov=box(90, 70, 510, 400), caption=caption)
+    table = doc.add_table(TableData(num_rows=2, num_cols=2, table_cells=cells), prov=box(90, 70, 510, 400),
+                          caption=caption)
 
-    assert figure_classifier.captioned_regions(doc, {1}) == {}
+    assert figure_classifier.captioned_regions(doc, {1}, {table.self_ref}) == {}
+    figure = figure_classifier.captioned_regions(doc, {1}, set())[table.self_ref]
+    assert figure.caption_text(doc) == caption.text
+    assert figure.prov[0].bbox == table.prov[0].bbox

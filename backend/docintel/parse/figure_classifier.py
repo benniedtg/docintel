@@ -77,8 +77,30 @@ def _shares_caption(anchor: BoundingBox, panel: BoundingBox, caption: BoundingBo
     )
 
 
-def captioned_regions(doc: DoclingDocument, pages: set[int]) -> dict[str, PictureItem | None]:
-    """Use linked figure captions to join adjacent panels or recover a region the layout called a table.
+def _confident_tables(run, pages: set[int]) -> set[str]:
+    """The tables whose grid reads confidently. The table model finds a grid in a chart or diagram labelled a table
+    too; the ones seen scored low."""
+    from docintel.parse.adapter import _confidence_label, _elements_by_page, _parse_confidence, _region
+
+    doc = run.result.document
+    elements = _elements_by_page(run.result)
+    confident = set()
+    for table in doc.tables:
+        if len(table.prov) != 1 or table.prov[0].page_no not in pages or not table.data.num_rows:
+            continue
+        page = table.prov[0].page_no
+        region = _region(elements[page], table.prov[0].bbox.to_top_left_origin(doc.pages[page].size.height))
+        score = _parse_confidence(run.result, page, region, run.table_checks.get(table.self_ref))
+        if _confidence_label(score) == "high":
+            confident.add(table.self_ref)
+    return confident
+
+
+def captioned_regions(
+    doc: DoclingDocument, pages: set[int], confident_tables: set[str],
+) -> dict[str, PictureItem | None]:
+    """Use linked figure captions to join adjacent panels or recover a region the layout called a table, unless it is
+    one of confident_tables.
 
     Keys are original item references in the adapter. A merged region occupies its first panel's slot.
     """
@@ -90,8 +112,8 @@ def captioned_regions(doc: DoclingDocument, pages: set[int]) -> dict[str, Pictur
     for i, item in enumerate(items):
         if not isinstance(item, (PictureItem, TableItem)) or item.self_ref in regions or len(item.captions) != 1:
             continue
-        if isinstance(item, TableItem) and item.data.num_rows and item.data.num_cols:
-            continue  # a recognized grid stays a table, whatever its caption says
+        if item.self_ref in confident_tables:
+            continue
         caption = item.captions[0].resolve(doc)
         prov = item.prov[0]
         if (caption.label != DocItemLabel.CAPTION or not FIGURE_CAPTION.match(caption.text)
@@ -149,7 +171,7 @@ def enrich(runs, normalized: Path, pages: int) -> None:
             if doc is None:
                 continue
             kept = {page for page, source in sources.items() if source is run}
-            run.figure_regions = captioned_regions(doc, kept)
+            run.figure_regions = captioned_regions(doc, kept, _confident_tables(run, kept))
             pictures = [
                 item for item in doc.pictures
                 if item.prov and item.prov[0].page_no in kept and item.self_ref not in run.figure_regions

@@ -747,8 +747,8 @@ agreement and keeps its original confidence.
 
 **Figures.** When either figure control is enabled for enhancement, Docling runs the pinned, local
 DocumentFigureClassifier-v2.5 and records `figure_class`. Logos, icons, bar codes, QR codes, signatures and
-stamps get only the class. A linked numbered figure caption can identify a region labeled as a table in which no
-grid was recognized, and join nearby panels under the same caption. One JSON-schema request per eligible figure returns `description`
+stamps get only the class. A linked numbered figure caption can identify a region labeled as a table, unless its
+grid is read with `high` confidence, and join nearby panels under the same caption. One JSON-schema request per eligible figure returns `description`
 (one to three sentences), readable labels in `figure_text`, and optional `chart` data (`{columns, rows}`).
 A reply cut off at the token limit can still contribute completed description and text fields.
 Ask for `chart` only for a chart label with the `figure` scope on. A described figure's `content` is its
