@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
@@ -13,7 +12,7 @@ import { SearchPanel } from "@/components/SearchPanel";
 import { SplitPane, type SplitPaneHandle } from "@/components/SplitPane";
 import { StatusBadge } from "@/components/StatusBadge";
 import { TableGrid } from "@/components/TableGrid";
-import { ApiError, api, etaLabel, fileUrl, isActive, jobProgress, resultBlockImageUrl, resultPdfUrl, startParse } from "@/lib/api";
+import { ApiError, api, etaLabel, fileUrl, isActive, jobProgress, resultPdfUrl, startParse } from "@/lib/api";
 import { badgeStyle } from "@/lib/blockStyles";
 import type { Block, BlockType, DocumentInfo, ParseResponse, SearchHit } from "@/lib/types";
 import { restoreAll } from "@/lib/scrollAnchor";
@@ -89,7 +88,9 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
   useEffect(() => {
     parseRef.current = parse;
   }, [parse]);
-  const imageResultId = parse?.parse_result_id ?? null;
+  // Page images come from the first result of the current job: a preliminary result and the final one that
+  // replaces it share the same images, so switching to the final one reloads none.
+  const [imageResultId, setImageResultId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -129,7 +130,11 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
           : null;
         if (ignore) return;
         setDoc(d);
-        if (p) setParse(p);
+        if (p) {
+          setParse(p);
+          const same = current?.job_id === p.job_id && pageFrames(current) === pageFrames(p);
+          setImageResultId((prev) => (same && prev ? prev : p.parse_result_id));
+        }
       })
       .catch((e) => !ignore && setError(e instanceof Error ? e.message : String(e)));
     return () => {
@@ -397,7 +402,7 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
           }
           output={
             <div className="relative flex min-h-0 flex-1 flex-col">
-            {process && <ConfigSummary value={doc.retrieval} enhance={doc.enhance} />}
+            {process && <ConfigSummary value={doc.retrieval} />}
             {process && notice}
             {parse && (
             <>
@@ -454,7 +459,6 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
                     <BlockCard
                       key={`${parse?.parse_result_id}-${b.id}`}
                       block={b}
-                      resultId={parse?.parse_result_id}
                       bodySize={bodySize}
                       selected={b.id === selectedId}
                       hovered={b.id === hoveredId}
@@ -503,9 +507,12 @@ function textPx(fontSize: number | null, bodySize: number) {
 const NO_BLOCKS: Block[] = [];
 const NO_BOXES: Box[] = [];
 
+/** The frames a result's page images are drawn in: equal frames within a job mean the same images. */
+const pageFrames = (p: ParseResponse) =>
+  JSON.stringify(p.pages.map(({ page, width, height, rotation }) => [page, width, height, rotation]));
+
 const BlockCard = memo(function BlockCard({
   block,
-  resultId,
   bodySize,
   selected,
   hovered,
@@ -513,7 +520,6 @@ const BlockCard = memo(function BlockCard({
   onSelect,
 }: {
   block: Block;
-  resultId?: string;
   bodySize: number;
   selected: boolean;
   hovered: boolean;
@@ -524,7 +530,6 @@ const BlockCard = memo(function BlockCard({
   const heading = block.type === "Title" || block.type === "Section Header";
   const furniture = block.type === "Header" || block.type === "Footer";
   const latex = formulaLatex(block.content);
-  const [showFigure, setShowFigure] = useState(false);
   const reread = block.vlm && block.vlm.scope !== "figure" ? block.vlm : null;
   return (
     <li
@@ -593,28 +598,6 @@ const BlockCard = memo(function BlockCard({
         <details className="mt-2 text-xs text-zinc-600">
           <summary className="cursor-pointer">Original reading</summary>
           <div className="mt-1 whitespace-pre-wrap break-words"><MathText text={reread.before} /></div>
-        </details>
-      )}
-      {block.type === "Figure" && (block.image_url || block.figure_text || block.chart) && (
-        <details className="mt-2 text-xs text-zinc-600" onToggle={(event) => setShowFigure(event.currentTarget.open)}>
-          <summary className="cursor-pointer">Figure details</summary>
-          {showFigure && (
-            <div className="mt-2 space-y-2">
-              {resultId && block.image_url && (
-                <Image src={resultBlockImageUrl(resultId, block.id)} alt={block.description || "Figure crop"}
-                  width={640} height={480} className="h-auto w-full rounded border border-zinc-200" unoptimized />
-              )}
-              {block.figure_text && <p className="whitespace-pre-wrap"><MathText text={block.figure_text} /></p>}
-              {block.chart && block.chart.columns.length > 0 && (
-                <TableGrid cells={[block.chart.columns, ...block.chart.rows].flatMap((row, r) =>
-                  row.map((text, c) => ({
-                    row: r, col: c, row_span: 1, col_span: 1, text, bbox: null,
-                    is_column_header: r === 0, is_row_header: false,
-                  })),
-                )} />
-              )}
-            </div>
-          )}
         </details>
       )}
     </li>

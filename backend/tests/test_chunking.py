@@ -574,3 +574,14 @@ def test_haystack_filler_states_no_golden_text(tmp_path):
     assert [s for s in strings if " ".join(s.split()).casefold() in text] == []
     numbers = [int(n) for n in re.findall(r"\btable (\d+)", text)]
     assert numbers and min(numbers) >= 101
+
+
+def test_tables_read_by_the_vlm_have_no_boxes_and_do_not_continue_each_other():
+    parts = [table([["Name", "Qty"], ["North", "9"]], id=f"t{page}", page=page) for page in (1, 2)]
+    for part in parts:
+        for cell in part.cells:
+            cell.bbox = None
+
+    rows = [e for e in entries(response(parts)) if e.kind == "table_row"]
+
+    assert [e.block_ids for e in rows] == [["t1"], ["t2"]]

@@ -8,6 +8,7 @@ from docintel import conversion, deletion
 from docintel.config import settings
 from docintel.db import Job, ParseResult, SessionLocal
 from docintel.gpu import models
+from docintel.parse import vlm_pass
 from docintel.schema import BBox, Block, Chunk, FullResult, GranularConfidence, ParseResponse, Processing, Usage
 from docintel.storage import storage
 from tests.conftest import auth, work_one
@@ -170,3 +171,91 @@ def test_reuse_matches_enhance_settings_and_model_revision(client, orgs, model_s
     disabled = _upload(client, key, {"summarize_figures": False, "correct": []})
     work_one()
     assert _parse(client, key, disabled["id"])["result"]["chunks"][0]["blocks"][0]["vlm"] is None
+
+
+def _base_block(client, key, doc_id):
+    final = _parse(client, key, doc_id)
+    assert final["phase"] == "final"
+    return final, final["result"]["chunks"][0]["blocks"][0]
+
+
+@pytest.mark.parametrize("failure", ["slow", "rejected"])
+def test_a_block_the_vlm_cannot_read_keeps_its_base_reading(client, orgs, model_server, figure_parse, monkeypatch, failure):
+    key, _ = orgs
+
+    def handler(request):
+        if not isinstance(json.loads(request.content)["messages"][0]["content"], list):
+            return model_server.handler(request)  # the probe: the server itself answers
+        if failure == "slow":
+            raise httpx.ReadTimeout("still writing", request=request)
+        return httpx.Response(400, json={"error": {"message": "absolute aspect ratio must be smaller than 200"}})
+
+    model_server.reply = lambda body: "1"
+    monkeypatch.setattr(models, "transport", httpx.MockTransport(handler))
+    doc = _upload(client, key)
+    work_one()
+    _, block = _base_block(client, key, doc["id"])
+    assert (block["content"], block["vlm"]) == ("Figure 1. Annual revenue.", None)
+
+
+def test_a_slow_read_with_the_server_gone_is_still_an_outage(client, orgs, model_server, figure_parse, monkeypatch):
+    key, _ = orgs
+
+    def handler(request):
+        raise httpx.ReadTimeout("no answer", request=request)
+
+    monkeypatch.setattr(models, "transport", httpx.MockTransport(handler))
+    monkeypatch.setattr(settings, "vlm_wait_s", 0.01)
+    _upload(client, key)
+    job = work_one()
+    current = client.get(f"/v1/jobs/{job.id}", headers=auth(key)).json()
+    assert (current["status"], current["error"]["code"]) == ("queued", "model_server_unavailable")
+
+
+def test_a_document_with_nothing_to_read_does_not_need_the_server(client, orgs, model_server, figure_parse, monkeypatch):
+    key, _ = orgs
+    model_server.down = True
+    monkeypatch.setattr(settings, "vlm_wait_s", 0.01)
+    doc = _upload(client, key, {"summarize_figures": False, "correct": ["text"]})
+    job = work_one()
+    assert client.get(f"/v1/jobs/{job.id}", headers=auth(key)).json()["status"] == "succeeded"
+    assert _parse(client, key, doc["id"])["phase"] == "final"
+
+
+def test_a_chunk_past_its_guard_is_published_with_its_base_readings(client, orgs, model_server, figure_parse, monkeypatch):
+    key, _ = orgs
+    model_server.reply = lambda body: "1"
+    monkeypatch.setattr(vlm_pass, "vlm_chunk_timeout", lambda pages, deadline: 0.0)
+    doc = _upload(client, key)
+    work_one()
+    final, block = _base_block(client, key, doc["id"])
+    assert block["vlm"] is None
+    read = final["processing"]["passes"][-1]
+    assert (read["stage"], read["timed_out"], read["completed_pages"]) == ("vlm", True, 0)
+    assert final["processing"]["timeout_stage"] == "vlm pages 1-1"
+
+
+def test_a_gpu_result_of_another_parse_version_is_published_without_enhancement(
+    client, orgs, model_server, figure_parse, monkeypatch
+):
+    key, _ = orgs
+    parse, ids = conversion.parse_document, {}
+
+    def call(data, content_type, **kwargs):
+        ids.update(document_id=kwargs["document_id"], job_id=kwargs["job_id"])
+        return {"ok": True, "summary": {"parse_s": 1, "archive_mb": 1, "parse_version": "older"},
+                "client": {}, "container": {"devices": {}}}, b""
+
+    monkeypatch.setattr(settings, "parse_service", "docintel-parse-test")
+    monkeypatch.setattr(conversion.remote, "call", call)
+    monkeypatch.setattr(conversion.remote, "unpack", lambda archive, workdir, data, content_type: parse(
+        data, content_type, workdir, **ids))
+    monkeypatch.setattr(conversion, "parse_document", None)  # parsing here instead would fail
+    model_server.reply = lambda body: "1"
+    doc = _upload(client, key)
+    job = work_one()
+    _, block = _base_block(client, key, doc["id"])
+    assert block["vlm"] is None
+    with SessionLocal() as session:
+        (published,) = session.scalars(select(ParseResult).where(ParseResult.job_id == job.id)).all()
+        assert (published.parse_version, published.enhance_identity["model"]) == ("older", None)

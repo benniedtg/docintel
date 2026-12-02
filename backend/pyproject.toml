@@ -17,6 +17,7 @@ dependencies = [
     "httpx>=0.28.1",
     "onnxruntime>=1.31.1",
     "rapidfuzz>=3.14.6",
+    "lxml>=6.1.3",
     # Docling's own dependencies, listed here only so tool.uv.sources can pick their Linux build. Same minor
     # version on macOS and Linux, so dev and the VPS run the same torch.
     "torch>=2.14,<2.15",

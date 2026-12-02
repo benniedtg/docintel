@@ -90,6 +90,8 @@ def captioned_regions(doc: DoclingDocument, pages: set[int]) -> dict[str, Pictur
     for i, item in enumerate(items):
         if not isinstance(item, (PictureItem, TableItem)) or item.self_ref in regions or len(item.captions) != 1:
             continue
+        if isinstance(item, TableItem) and item.data.num_rows and item.data.num_cols:
+            continue  # a recognized grid stays a table, whatever its caption says
         caption = item.captions[0].resolve(doc)
         prov = item.prov[0]
         if (caption.label != DocItemLabel.CAPTION or not FIGURE_CAPTION.match(caption.text)

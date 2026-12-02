@@ -278,6 +278,7 @@ class Processing(BaseModel):
     elapsed_s: float
     preparation_s: float  # ingest, orient, deskew (page images are rendered alongside the passes)
     preliminary_s: float | None = None  # when the preliminary result was ready, if there was one
+    server_wait_s: float = 0  # waiting for the model server before the vlm pass, apart from the pass's own time
     tables_turned: int = 0  # tables printed sideways on their page, recognized again with the page turned
     table_text_rebuilt: int = 0  # tables whose text was stored out of reading order, cell text read again by position
     spreads_split: int = 0  # two-page spreads cut into their pages (ingest.split_spreads)

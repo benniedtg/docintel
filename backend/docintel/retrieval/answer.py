@@ -156,12 +156,18 @@ def _passages(
 
 def _budget(hits: list[SearchHit]) -> list[SearchHit]:
     """In score order up to CONTEXT_CHARS, always the top hit. A table row already held by a chunk taken before it
-    (the chunk cites its block whole, or with rows covering it) is skipped."""
+    (the chunk cites its block whole, or with rows covering it) is skipped, and so are the lines of a figure entry
+    that such a chunk holds."""
     taken: list[SearchHit] = []
     size = 0
     for hit in hits:
         if hit.kind == "table_row" and _held(hit.blocks[0], taken):
             continue
+        if hit.kind == "figure" and _held(hit.blocks[0], taken):
+            lines = [x for x in hit.content.split("\n") if not any(x in t.content for t in taken if t.kind == "chunk")]
+            if not lines:
+                continue
+            hit = hit.model_copy(update={"content": "\n".join(lines)})
         if taken and size + len(hit.content) > CONTEXT_CHARS:
             break
         taken.append(hit)
@@ -244,9 +250,16 @@ def _check(
             if blocks is None:
                 blocks = {b.id: b for chunk in parse().result.chunks for b in chunk.blocks}
             cites = _locate(passages[n - 1], normalize(c.quote), kind, blocks)
-            confidences += [blocks[x.id].confidence if x.id in blocks else "low" for x in cites]
+            confidences += [_confidence(blocks.get(x.id)) for x in cites]
         out.append(AskCitation(passage=n, quote=c.quote, match=kind, blocks=cites))
     return out, confidences
+
+
+def _confidence(block: Block | None) -> Literal["high", "low"]:
+    """A cited block's confidence: low for a figure the VLM described, whose text is not the document's own."""
+    if block is None or (block.vlm is not None and block.vlm.scope == "figure"):
+        return "low"
+    return block.confidence
 
 
 def _find(c: _Citation, passages: list[SearchHit]) -> tuple[int, Literal["exact", "fuzzy"] | None]:

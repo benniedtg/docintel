@@ -119,6 +119,7 @@ def process(job: jobs.ClaimedJob, converter: Converter | InlineConverter) -> Non
         content_type = doc.content_type
         reuse = reusable(session, doc)
         enhancement = enhance_identity(EnhanceConfig.model_validate(doc.enhance))
+        pages = doc.page_count or 0
         # End the read transaction before the long conversion: Postgres now() is the transaction's start time,
         # and the lease checks and timestamps in jobs must see the time of the write.
         session.commit()
@@ -131,7 +132,10 @@ def process(job: jobs.ClaimedJob, converter: Converter | InlineConverter) -> Non
             log.info("job %s attempt %d: no longer owned; not started", job.id, job.attempt)
             return
         def on_progress(progress: dict) -> None:
-            jobs.progress(session, job, progress["stage"], rates.seconds(progress["work"]))
+            work = progress["work"]
+            if enhancement["model"] and progress["stage"] != "vlm":  # the parse reports its own work only
+                work = [*work, ("vlm", pages)]
+            jobs.progress(session, job, progress["stage"], rates.seconds(work))
 
         req = conversion_request(job, claimed, content_type, prefix, reuse, enhance=enhancement)
         reply = converter.run(req, heartbeat.lost, on_progress)
@@ -152,7 +156,7 @@ def process(job: jobs.ClaimedJob, converter: Converter | InlineConverter) -> Non
         published = ParseResult(
             id=reply["parse_result_id"], org_id=job.org_id, document_id=job.document_id, job_id=job.id,
             attempt=job.attempt, status=reply["status"], storage_prefix=prefix, parse_version=reply["parse_version"],
-            enhance_identity=enhancement,
+            enhance_identity=reply["enhance_identity"],
         )
         if not jobs.publish(session, job, published, page_count=reply["pages"], stats=reply["stats"]):
             log.warning("job %s attempt %d lost its lease; its result is unreferenced", job.id, job.attempt)

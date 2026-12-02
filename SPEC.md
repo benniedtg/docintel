@@ -359,6 +359,7 @@ Extract cites `(parse_result_id, block id)`.
     { "code": "timeout", "message": "…", "stage": "primary|tables|ocr_fallback|vlm", "pages": [1, 206] } ],
   "processing": {                                       // how the time was spent: the job's cap, each chunk
     "budget_s": 14400, "page_count": 248, "elapsed_s": 435, "preparation_s": 6.1,
+    "server_wait_s": 0,                                 // waiting for the model server before the vlm pass
     "tables_turned": 1, "table_text_rebuilt": 3, "spreads_split": 0,
     "passes": [ { "stage": "primary" | "tables" | "ocr_fallback" | "vlm", "pages": [1, 16], "full_page_ocr": false, "tables": true,
                   "timeout_s": 480, "elapsed_s": 27, "completed_pages": 16, "timed_out": false }, … ],
@@ -615,7 +616,8 @@ It's synchronous, doesn't stream, and stores nothing.
    - **`not_found`:** the model says the passages don't answer. The answer is then null.
    - **`verified`:** there is at least one citation, and every one is verified.
    - **`unverified`:** otherwise. The answer is still returned, marked as such.
-   - **`confidence`:** `high` only for a verified answer whose cited blocks are all `high`; otherwise `low`.
+   - **`confidence`:** `high` only for a verified answer whose cited blocks are all `high`; otherwise `low`. A figure
+     the VLM described counts as `low` (rev 3.9): its text is not the document's own.
 
 **Response:** `{parse_result_id, chunk_set_id, status, answer, confidence, citations, passages, context, model}`.
 - Each citation has its passage number, quote, `match` (`exact`, `fuzzy` or null) and cited blocks (as in a search
@@ -708,19 +710,25 @@ pypdfium2 at 2× scale and 15% padding. Run at most 16 requests concurrently. In
 `processing.passes` and the chunk guards. Fix `vlm_per_page_budget_s` from the benchmark.
 
 - If the VLM answers `503` while starting, wait and retry within the same attempt. The wait has its own limit
-  apart from the VLM chunk guard. Unreachable or 5xx responses that prevent completion for `vlm_wait_s`
+  apart from the VLM chunk guard. A document with no eligible region doesn't wait. Unreachable or 5xx responses that prevent completion for `vlm_wait_s`
   (initially 900 s) trigger `model_server_unavailable` and the job's retry policy. The overall job deadline
   still applies. The job fails when it exhausts its attempts.
 - The preliminary result is immutable and readable while the pass waits and across retries. A first parse can
   serve it as the document's latest result. A re-parse keeps the previous final result as latest and exposes
   its preliminary result by id on the job. The preliminary result is excluded from indexing and reuse.
-- The final result is published only after the VLM pass completes. A VLM outage or pass timeout follows the
+- A read may take its reply limit at 20 tokens/s, within the chunk guard. A block whose reply is slower than that
+  while the server answers, or whose request the server rejects (4xx), keeps its base reading. So do the blocks left
+  when a chunk's guard runs out: its pass is marked `timed_out`.
+- A GPU parse made by another parse version than the worker's is published without enhancement, and its reuse
+  identity says so.
+- The final result is published only after the VLM pass completes. A VLM outage follows the
   job's failure path. Existing base-parse page failures can still produce a `partial` result (§4).
 
 **Text re-reads.** Select `Text` blocks marked `low` whose weakest source is `text`, from OCR cells or a low
 page native-text score. A layout-only weakness leaves the PDF text intact. Ask for an exact transcription from
 the crop, with the original text as context. Keep the original string if the reading agrees exactly. Preserve
-existing inline LaTeX runs when replacing content. If the runs cannot be preserved, keep the original block.
+existing inline LaTeX runs when replacing content. If the runs cannot be preserved, or the reading's agreement with
+the original is under `agree_min` (initially 0.8), keep the original block.
 
 **Table re-reads.** Select `Table` blocks marked `low` whose weakest source is `table` (order or direction) or
 `text` from OCR. Request HTML with row and column spans and provide the region's text as context. Accept the
@@ -739,8 +747,8 @@ agreement and keeps its original confidence.
 
 **Figures.** When either figure control is enabled for enhancement, Docling runs the pinned, local
 DocumentFigureClassifier-v2.5 and records `figure_class`. Logos, icons, bar codes, QR codes, signatures and
-stamps get only the class. A linked numbered figure caption can identify a region labeled as a table and
-join nearby panels under the same caption. One JSON-schema request per eligible figure returns `description`
+stamps get only the class. A linked numbered figure caption can identify a region labeled as a table in which no
+grid was recognized, and join nearby panels under the same caption. One JSON-schema request per eligible figure returns `description`
 (one to three sentences), readable labels in `figure_text`, and optional `chart` data (`{columns, rows}`).
 A reply cut off at the token limit can still contribute completed description and text fields.
 Ask for `chart` only for a chart label with the `figure` scope on. A described figure's `content` is its
@@ -754,8 +762,8 @@ revision used for the candidate result, alongside the base parse version. Compar
 configuration as published, even if its document settings have since changed. Copy figure crops with reused
 results. When retrieval is enabled, index enriched figures as `kind = figure` citing the figure block, with the
 heading path, caption, description, figure text and chart rows (`Column: value`) in the embedded text. Studio
-shows figure details on demand, identifies re-reads and shows their prior content. The configuration panel exposes
-the two controls next to retrieval. The low-confidence filter includes blocks that remain `low`.
+shows a described figure's summary as its block's content, identifies re-reads and shows their prior content. It has
+no enhancement controls: enhancement always runs with its defaults there, and only the API takes `enhance`. The low-confidence filter includes blocks that remain `low`.
 
 **Benchmark and privacy.** Use public data in `tools/vlm_bench.py`. Compare TEDS and acceptance on weak tables
 from RD-TableBench dev. Rasterize the 12 papers in `docs/symbol-benchmark.md` and compare CER and WER on weak

@@ -1,6 +1,6 @@
 // Browser-side calls go through the /api proxy, which adds the API key on the server.
 
-import type { AskOut, DocumentInfo, EnhanceConfig, Job, ModelServer, RetrievalConfig, SearchOut } from "./types";
+import type { AskOut, DocumentInfo, Job, ModelServer, RetrievalConfig, SearchOut } from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -36,8 +36,6 @@ export const pageImageUrl = (docId: string, page: number) => `/api/v1/documents/
 /** Files of one published parse result: they never change, whatever later parses do. */
 export const resultPageImageUrl = (resultId: string, page: number) => `/api/v1/parse_results/${resultId}/pages/${page}/image`;
 export const resultPdfUrl = (resultId: string) => `/api/v1/parse_results/${resultId}/pdf`;
-export const resultBlockImageUrl = (resultId: string, blockId: string) =>
-  `/api/v1/parse_results/${resultId}/blocks/${blockId}/image`;
 
 export const isActive = (status?: string) => status === "queued" || status === "running";
 
@@ -95,9 +93,9 @@ const postJson = (body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 });
 
-/** Start or re-run a parse. Omitted settings keep their saved values. */
-export const startParse = (docId: string, retrieval?: RetrievalConfig, enhance?: EnhanceConfig) =>
-  api<Job>(`/documents/${docId}/parse`, retrieval || enhance ? postJson({ retrieval, enhance }) : { method: "POST" });
+/** Start (or re-run) a parse. With `retrieval`, the document's settings are replaced; without, they are kept. */
+export const startParse = (docId: string, retrieval?: RetrievalConfig) =>
+  api<Job>(`/documents/${docId}/parse`, retrieval ? postJson({ retrieval }) : { method: "POST" });
 
 export const searchDocument = (docId: string, query: string, limit = 10) =>
   api<SearchOut>(`/documents/${docId}/search`, postJson({ query, limit }));
@@ -112,7 +110,6 @@ export const warmModelServer = () => api<ModelServer>("/model-server/warm", { me
 export const etaLabel = (seconds: number) => `about ${Math.max(1, Math.round(seconds / 60))} min`;
 
 export const DEFAULT_RETRIEVAL: RetrievalConfig = { enabled: false, chunking: { mode: "variable", size: 1000 }, table_summaries: false };
-export const DEFAULT_ENHANCE: EnhanceConfig = { summarize_figures: true, correct: [] };
 export const CHUNK_SIZE = { min: 200, max: 8000, step: 50 };
 
 export const SCOPE_DELETE = "documents:delete";
