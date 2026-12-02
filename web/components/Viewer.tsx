@@ -165,11 +165,6 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
     return [...counts.entries()];
   }, [blocks]);
   const lowCount = blocks.filter((b) => b.confidence === "low").length;
-  // The document's body text size (median of Text blocks), the reference for scaling block text.
-  const bodySize = useMemo(() => {
-    const sizes = blocks.filter((b) => b.type === "Text" && b.font_size).map((b) => b.font_size!).sort((a, b) => a - b);
-    return sizes.length ? sizes[Math.floor(sizes.length / 2)] : 10;
-  }, [blocks]);
 
   // Per page, so that a page re-renders only when its own blocks, selection or hover change.
   const visibleByPage = useMemo(() => {
@@ -459,7 +454,6 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
                     <BlockCard
                       key={`${parse?.parse_result_id}-${b.id}`}
                       block={b}
-                      bodySize={bodySize}
                       selected={b.id === selectedId}
                       hovered={b.id === hoveredId}
                       onHover={setHoveredId}
@@ -496,14 +490,6 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
   );
 }
 
-const BODY_PX = 14;
-
-/** Display size that keeps the source's proportions: body text renders at BODY_PX, headings larger. */
-function textPx(fontSize: number | null, bodySize: number) {
-  if (!fontSize) return BODY_PX;
-  return Math.min(30, Math.max(10, Math.round((BODY_PX * fontSize) / bodySize)));
-}
-
 const NO_BLOCKS: Block[] = [];
 const NO_BOXES: Box[] = [];
 
@@ -513,14 +499,12 @@ const pageFrames = (p: ParseResponse) =>
 
 const BlockCard = memo(function BlockCard({
   block,
-  bodySize,
   selected,
   hovered,
   onHover,
   onSelect,
 }: {
   block: Block;
-  bodySize: number;
   selected: boolean;
   hovered: boolean;
   onHover: (id: string | null) => void;
@@ -579,7 +563,7 @@ const BlockCard = memo(function BlockCard({
         </span>
       </div>
       {block.type === "Table" && !block.cells && (
-        <p className="mb-1 text-xs italic text-sky-700">Table structure still processing; its text so far:</p>
+        <p className="mb-1 text-xs text-sky-700">Table structure still processing; its text so far:</p>
       )}
       {block.cells ? (
         <TableGrid cells={block.cells} />
@@ -587,16 +571,15 @@ const BlockCard = memo(function BlockCard({
         <Formula latex={latex} />
       ) : (
         <p
-          className={`leading-snug ${heading ? "font-semibold text-zinc-900" : furniture ? "text-zinc-500" : "text-zinc-700"} ${selected ? "" : "line-clamp-4"}`}
-          style={{ fontSize: textPx(block.font_size, bodySize) }}
+          className={`leading-snug ${heading ? "text-zinc-900" : furniture ? "text-zinc-500" : "text-zinc-700"} ${selected ? "" : "line-clamp-4"}`}
           title={block.font_size ? `~${block.font_size} pt in the source` : undefined}
         >
-          {block.content ? <MathText text={block.content} /> : <span className="italic text-zinc-400">(no text)</span>}
+          {block.content ? <MathText text={block.content} /> : <span className="text-zinc-400">(no text)</span>}
         </p>
       )}
       {reread && (
-        <details className="mt-2 text-xs text-zinc-600">
-          <summary className="cursor-pointer">Original reading</summary>
+        <details className="mt-2 text-zinc-600">
+          <summary className="cursor-pointer text-xs">Original reading</summary>
           <div className="mt-1 whitespace-pre-wrap break-words"><MathText text={reread.before} /></div>
         </details>
       )}
