@@ -3,6 +3,7 @@ pictures, and TableFormer never sees those. A figure region whose text forms a g
 is relabelled a table before table recognition runs; tools/table_bench.py measures the rules (tables found, and false
 tables on charts)."""
 
+import re
 import statistics
 
 import numpy as np
@@ -12,10 +13,13 @@ from PIL import Image
 # A grid: at least this many rows holding this many text boxes or more, and this many columns lined up across them.
 GRID_ROWS = 3
 GRID_COLS = 2
-# A chart's legend or axis labels can form a grid too, but they leave most of the region to graphics and make few
-# rows: a grid is a table when its text covers this share of the region, or when it has this many rows.
+# A chart's legend or axis labels can form a grid too, but they leave most of the region to graphics: a grid is a
+# table when its text covers this share of the region. (A grid of 6 rows or more was one whatever its share, until
+# 2026-12-03: that made 26 figures of the 12 benchmark papers tables, for 8 of 1,000 RD-TableBench tables;
+# docs/label-benchmark.md.)
 TABLE_TEXT_SHARE = 0.2
-TABLE_MANY_ROWS = 6
+# A figure region whose nearest caption is numbered as a figure's stays a figure, whatever its text or ruling.
+FIGURE_CAPTION = re.compile(r"^\s*(?:Figure|Fig\.)\s+\d+\s*[.:]", re.IGNORECASE)
 # Prose in a figure (a boxed note, a bulleted list, a picture of a page in two columns) lines up in rows and columns
 # too, but a table's cells are short: a grid is not a table when phrases of PROSE_WORDS words or more hold
 # PROSE_SHARE of its text. Phrases: text boxes in a row less than PHRASE_GAP line heights apart (as in grid.py).
@@ -103,7 +107,7 @@ def figure_checks(page) -> list[tuple]:
     """Each figure region on the page, with its text and how that text fares against the table rule: (cluster,
     text cells inside it, checks). A PDF's own text comes as lines, which can hold a whole table row, so its words
     are checked; OCR'd text is checked as RapidOCR read it. checks: boxes, grid, share (of the region the text
-    covers), rows (of GRID_COLS boxes or more), prose (prose_share)."""
+    covers), prose (prose_share) and ruled (ruled_grid)."""
     height = page.size.height
     words = page.parsed_page.word_cells if page.parsed_page is not None and page.parsed_page.word_cells else page.cells
     out = []
@@ -117,7 +121,6 @@ def figure_checks(page) -> list[tuple]:
             "boxes": len(boxes),
             "grid": looks_like_grid(boxes),
             "share": sum((r - l) * (b - t) for l, t, r, b in boxes) / ((box.r - box.l) * (box.b - box.t) or 1),
-            "rows": sum(len(r) >= GRID_COLS for r in text_rows(boxes)),
             "prose": prose_share([(b, cell.text.strip()) for cell, b in found]),
             "ruled": ruled_grid(page.get_image(scale=RULED_SCALE, cropbox=box), boxes, box.l, box.t),
         }
@@ -128,10 +131,26 @@ def figure_checks(page) -> list[tuple]:
 def is_table(checks: dict) -> bool:
     """A figure region is a table's: its text is (see TABLE_TEXT_SHARE and PROSE_SHARE), or it is ruled into one."""
     return checks["ruled"] or (
-        checks["grid"]
-        and (checks["share"] >= TABLE_TEXT_SHARE or checks["rows"] >= TABLE_MANY_ROWS)
-        and checks["prose"] < PROSE_SHARE
+        checks["grid"] and checks["share"] >= TABLE_TEXT_SHARE and checks["prose"] < PROSE_SHARE
     )
+
+
+def figure_captioned(cluster, clusters, height: float) -> bool:
+    """The caption nearest above or below the region, across its width, is numbered as a figure's (FIGURE_CAPTION)."""
+    box = cluster.bbox.to_top_left_origin(height)
+    nearest = None
+    for other in clusters:
+        b = other.bbox.to_top_left_origin(height)
+        if other.label != DocItemLabel.CAPTION or min(b.r, box.r) <= max(b.l, box.l):
+            continue
+        gap = max(b.t - box.b, box.t - b.b, 0.0)
+        if nearest is None or gap < nearest[0]:
+            nearest = (gap, other)
+    if nearest is None:
+        return False
+    words = sorted(nearest[1].cells, key=lambda c: (round(c.rect.to_bounding_box().to_top_left_origin(height).t / 2),
+                                                    c.rect.to_bounding_box().l))
+    return bool(FIGURE_CAPTION.match(" ".join(c.text for c in words)))
 
 
 def ruled_grid(image: Image.Image | None, boxes: list[tuple[float, float, float, float]], left: float,
@@ -169,13 +188,13 @@ def _lines(ink: np.ndarray) -> list[float]:
 def relabel_tables(page) -> int:
     """Relabels as tables the figure regions whose text is a table's (is_table), giving each the page's text cells
     inside it: TableFormer reads an OCR'd table's text from its region's cells. A region a table region already
-    covers (TABLE_COVERED) is left alone. Returns how many."""
+    covers (TABLE_COVERED), or captioned as a figure (figure_captioned), is left alone. Returns how many."""
     tables = [c.bbox for c in page.predictions.layout.clusters if c.label == DocItemLabel.TABLE]
     relabelled = 0
     for cluster, cells, checks in figure_checks(page):
         if any(cluster.bbox.intersection_over_self(t) >= TABLE_COVERED for t in tables):
             continue
-        if is_table(checks):
+        if is_table(checks) and not figure_captioned(cluster, page.predictions.layout.clusters, page.size.height):
             cluster.label = DocItemLabel.TABLE
             cluster.cells = [cell for cell, _ in cells]
             relabelled += 1

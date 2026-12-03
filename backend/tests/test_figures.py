@@ -35,6 +35,10 @@ def picture(l, t, r, b) -> Cluster:
     return Cluster(id=1, label=DocItemLabel.PICTURE, bbox=box(l, t, r, b), confidence=0.9, cells=[])
 
 
+def caption(l, t, r, b, text) -> Cluster:
+    return Cluster(id=3, label=DocItemLabel.CAPTION, bbox=box(l, t, r, b), confidence=0.9, cells=[cell(l, t, r, b, text)])
+
+
 def grid_cells(rows=4) -> list[TextCell]:
     # a label column and two number columns, 4 rows, filling a fair share of a 300 x 90 region
     out = []
@@ -83,6 +87,28 @@ def test_a_chart_legend_keeps_its_figure():
     region = picture(50, 100, 500, 400)
     assert relabel_tables(page(legend, region)) == 0
     assert region.label == DocItemLabel.PICTURE
+
+
+def test_a_panelled_charts_axis_labels_keep_its_figure():
+    # two charts side by side: their y-axis ticks line up in 8 rows of 2, but cover little of the region
+    ticks = []
+    for i in range(8):
+        y = 110 + i * 45
+        ticks += [cell(60, y, 80, y + 8, "0.5"), cell(310, y, 330, y + 8, "0.5")]
+    region = picture(50, 100, 550, 480)
+    assert relabel_tables(page(ticks, region)) == 0
+    assert region.label == DocItemLabel.PICTURE
+
+
+def test_a_figure_captioned_as_a_figure_keeps_its_figure():
+    region = picture(50, 100, 360, 190)
+    assert relabel_tables(page(grid_cells(), region, caption(50, 196, 360, 208, "Figure 2. Revenue by year"))) == 0
+    assert region.label == DocItemLabel.PICTURE
+
+
+def test_a_figure_captioned_as_a_table_still_becomes_a_table():
+    region = picture(50, 100, 360, 190)
+    assert relabel_tables(page(grid_cells(), region, caption(50, 84, 360, 96, "Table 2. Revenue by year"))) == 1
 
 
 def test_a_figure_without_text_keeps_its_figure():

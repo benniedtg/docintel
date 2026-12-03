@@ -50,7 +50,7 @@ core count (taskset -c 0-3 on Linux), so OCR subprocesses and the page-image thr
 
 --why adds, per file, what the layout model found on each page (per label: regions and their share of the page)
 and each figure region's checks against figure rescue's table rule (docintel/parse/figures.py: text boxes, grid,
-share of the region its text covers, rows, prose share, and whether it passed), numbers only: to sort the tables
+share of the region its text covers, prose share, ruling, and whether it passed), numbers only: to sort the tables
 that were missed by cause.
 
 DOCINTEL_DEVICE picks the device (auto by default: CUDA, else CPU for tables; Docling never runs TableFormer
