@@ -189,3 +189,26 @@ def test_native_region_uses_printed_reading_order(vlm):
     bbox = schema.BBox(left=0.25, top=0.35, width=0.25, height=0.6, page=1, original_page=1)
     with pdfium.PdfDocument(source.getvalue()) as pdf:
         assert vlm.native_region_text(pdf, bbox) == "Name Count North 9"
+
+
+def test_a_text_reread_that_disagrees_keeps_the_original(vlm, model_server):
+    text = _block("Text", "Total due 4,210.55 by 30 June", "text", "ocr")
+    before = text.model_copy(deep=True)
+    model_server.reply = lambda body: "I cannot read this image."
+    assert not vlm.read_block(text, b"crop", schema.EnhanceConfig(correct=["text"]))
+    assert text == before
+
+
+def test_a_read_may_take_as_long_as_its_reply_needs(vlm, monkeypatch):
+    waits = []
+
+    def chat(*args, timeout_s, max_tokens, **kwargs):
+        waits.append((max_tokens, timeout_s))
+        return models.Reply(text="", mean_logprob=None, finish_reason="stop", prompt_tokens=1, completion_tokens=1)
+
+    monkeypatch.setattr(models, "chat", chat)
+    table = _block("Table", "North 9", "table")
+    config = schema.EnhanceConfig(correct=["table"])
+    vlm.read_block(table, b"crop", config)
+    vlm.read_block(table, b"crop", config, timeout_s=5.0)  # what is left of the chunk's guard
+    assert waits == [(3072, 3072 / vlm.READ_TOKENS_PER_S), (3072, 5.0)]

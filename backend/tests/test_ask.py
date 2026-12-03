@@ -12,6 +12,7 @@ from docintel.config import settings
 from docintel.db import Base, ChunkRow, ChunkSet, Job, ModelServer, ParseResult
 from docintel.retrieval import answer
 from docintel.retrieval.chunking import PATH_SEP
+from docintel.schema import BBox, Cite, SearchHit
 from docintel.storage import storage
 from tests import test_search
 from tests.conftest import auth, upload, work_one
@@ -460,3 +461,31 @@ def test_ask_holds_no_question_in_the_database(client, orgs, session, indexed, m
     for table in Base.metadata.sorted_tables:
         dump = session.execute(text(f'SELECT CAST(t AS text) FROM "{table.name}" t')).scalars().all()
         assert not any("Quokka-marker" in row for row in dump), table.name
+
+
+def test_a_figure_entry_keeps_only_the_lines_a_chunk_before_it_lacks():
+    def hit(kind, content):
+        cite = Cite(id="p1-b1", type="Figure", page=1, bbox=BBox(left=0, top=0, width=1, height=1, page=1, original_page=1))
+        return SearchHit(chunk_id=kind, kind=kind, score=1.0, content=content, pages=[1], blocks=[cite])
+
+    chunk = hit("chunk", "Intro.\n\nSales rise.\n\nFigure 1. Sales.")
+    figure = hit("figure", "Figure 1. Sales.\nSales rise.\nQ1: 4; Q2: 6")
+    assert [h.content for h in answer._budget([chunk, figure])] == [chunk.content, "Q1: 4; Q2: 6"]
+    assert answer._budget([chunk, hit("figure", "Figure 1. Sales.\nSales rise.")]) == [chunk]
+    assert answer._budget([figure, chunk]) == [figure, chunk]
+
+
+def test_a_quote_from_a_figure_the_vlm_described_is_low_confidence(client, orgs, session, indexed, model_server):
+    key, _ = orgs
+    doc_id = indexed(key, "digital.pdf")
+    result = session.scalar(select(ParseResult).where(ParseResult.document_id == doc_id))
+    stored = json.loads(storage.read_bytes(result.result_key))
+    for block in stored["result"]["chunks"][0]["blocks"]:
+        if block["id"] == "p1-b9":
+            block["vlm"] = {"scope": "figure", "model": "m", "revision": "r", "before": "caption"}
+    storage.write_bytes(result.result_key, json.dumps(stored).encode())
+    model_server.reply = quoting(VANS)
+
+    body = _ask(client, key, doc_id).json()
+
+    assert (body["status"], body["confidence"]) == ("verified", "low")

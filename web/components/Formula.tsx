@@ -8,6 +8,9 @@ const DISPLAY = /^\$\$([\s\S]+)\$\$$/;
 const INLINE = /\\\(([\s\S]+?)\\\)/g;
 // amsmath's \intertext (a line of text between aligned rows), which KaTeX lacks.
 const MACROS = { "\\intertext": "\\text{#1}\\\\" };
+// KaTeX sets math at 1.21em (its CSS, outside Tailwind's layers, wins over a utility): this makes it 1.05em, where its
+// letters are as tall as the sans text's beside it.
+const KATEX_SIZE = "0.87em";
 
 /** The LaTeX of a display formula block (its content is "$$LaTeX$$", read by the formula model), else null. */
 export function formulaLatex(content: string): string | null {
@@ -27,7 +30,7 @@ export function Formula({ latex }: { latex: string }) {
   }, [latex]);
   if ("error" in typeset) {
     return (
-      <code className="block whitespace-pre-wrap break-all font-mono text-xs text-zinc-600" title={`Not typeset: ${typeset.error}`}>
+      <code className="block whitespace-pre-wrap break-all font-mono text-zinc-600" title={`Not typeset: ${typeset.error}`}>
         {latex}
       </code>
     );
@@ -35,6 +38,7 @@ export function Formula({ latex }: { latex: string }) {
   return (
     <div
       className="overflow-x-auto overflow-y-hidden text-zinc-800 [&_.katex-display]:my-1"
+      style={{ fontSize: KATEX_SIZE }}
       title={latex}
       dangerouslySetInnerHTML={{ __html: typeset.html }}
     />
@@ -72,11 +76,9 @@ export function MathText({ text }: { text: string }) {
         "text" in p ? (
           <Fragment key={i}>{p.text}</Fragment>
         ) : "html" in p ? (
-          // KaTeX sets math at 1.21em (its CSS, outside Tailwind's layers, wins over a utility): beside Studio's sans
-          // text, 1.05em.
-          <span key={i} style={{ fontSize: "0.87em" }} title={p.latex} dangerouslySetInnerHTML={{ __html: p.html }} />
+          <span key={i} style={{ fontSize: KATEX_SIZE }} title={p.latex} dangerouslySetInnerHTML={{ __html: p.html }} />
         ) : (
-          <code key={i} className="font-mono text-[0.9em] text-zinc-600" title={`Not typeset: ${p.error}`}>
+          <code key={i} className="font-mono text-zinc-600" title={`Not typeset: ${p.error}`}>
             {p.latex}
           </code>
         ),

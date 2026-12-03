@@ -98,6 +98,7 @@ then a proxy token and `~/.config/docintel/models.env`), then start the API and 
 ```bash
 set -a; . ~/.config/docintel/models.env; set +a
 uv run docintel models-check      # the three models answer as search and answers need
+uv run python -m docintel.parse.figure_classifier   # once: installs the model that labels figures for the VLM
 ```
 
 Then turn retrieval on for a document in Studio's Configuration panel (it is off by default), or index documents

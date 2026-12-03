@@ -16,7 +16,9 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from docintel.config import settings
 from docintel.db import Document, Job
+from docintel.schema import EnhanceConfig
 
 # Seconds per page of each kind of work, until this deployment has history: "prep" orientation and deskew; "page" a
 # page with native text, read with its tables; "scan" an image-only page (full-page OCR and tables); "ocr" a page
@@ -37,9 +39,10 @@ def kind(stage: str, full_page_ocr: bool) -> str:
     return "scan" if full_page_ocr else "page"
 
 
-def initial_work(pages: int, image_only: bool) -> list[tuple[str, int]]:
-    """The work of a whole parse, before preparation has found which pages are scans."""
-    return [("prep", pages), ("scan" if image_only else "page", pages), ("finish", pages)]
+def initial_work(pages: int, image_only: bool, vlm: bool = False) -> list[tuple[str, int]]:
+    """The work of a whole parse, before preparation has found which pages are scans; vlm: with enhancement."""
+    work = [("prep", pages), ("scan" if image_only else "page", pages), ("finish", pages)]
+    return [*work, ("vlm", pages)] if vlm else work
 
 
 @dataclass(frozen=True)
@@ -79,6 +82,7 @@ def rates(session: Session) -> Rates:
                 seconds[k] += p["elapsed_s"]
                 pages[k] += done
         if stats.get("duration_s") is not None:
+            passed += proc.get("server_wait_s") or 0  # waiting for the model server is no kind of work
             seconds["finish"] += max(0.0, stats["duration_s"] - proc["preparation_s"] - passed)
             pages["finish"] += n
     return Rates({
@@ -103,7 +107,7 @@ def estimates(session: Session, jobs: Iterable[Job]) -> dict[str, tuple[str, int
         return out
     r = rates(session)
     active = session.execute(
-        select(Job.id, Job.status, Job.eta_at, Document.page_count, Document.content_type)
+        select(Job.id, Job.status, Job.eta_at, Document.page_count, Document.content_type, Document.enhance)
         .join(Document, Document.id == Job.document_id)
         .where(Job.kind == "parse", Job.status.in_(("queued", "running")))
         .order_by(Job.created_at)
@@ -112,7 +116,8 @@ def estimates(session: Session, jobs: Iterable[Job]) -> dict[str, tuple[str, int
     def own(row) -> float | None:
         if not row.page_count:
             return None
-        return r.seconds(initial_work(row.page_count, row.content_type.startswith("image/")))
+        vlm = bool(settings.vlm_url) and EnhanceConfig.model_validate(row.enhance).enabled
+        return r.seconds(initial_work(row.page_count, row.content_type.startswith("image/"), vlm))
 
     running = [row for row in active if row.status == "running"]
     ahead = sum(_seconds_until(row.eta_at, now) or own(row) or 0 for row in running)

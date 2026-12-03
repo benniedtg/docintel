@@ -34,6 +34,7 @@ from docintel.schema import (
 
 AGREE_MIN = 0.8
 CONTEXT_TOKENS = 8192
+READ_TOKENS_PER_S = 20  # the slowest reply speed measured (docs/m2c-eval.md): how long a read may take
 CROP_SCALE = 2
 CROP_PADDING = 0.15
 SKIP_FIGURES = frozenset({"logo", "icon", "bar_code", "barcode", "qr_code", "qrcode", "signature", "stamp"})
@@ -116,14 +117,13 @@ def _chat(
     image_png: bytes, prompt: str, max_tokens: int, timeout_s: float | None, json_schema=None,
     *, allow_truncated: bool = False,
 ) -> models.Reply | None:
+    read_s = max_tokens / READ_TOKENS_PER_S
     try:
-        reply = models.chat(image_png, prompt, json_schema=json_schema, max_tokens=max_tokens, timeout_s=timeout_s)
+        reply = models.chat(image_png, prompt, json_schema=json_schema, max_tokens=max_tokens,
+                            timeout_s=read_s if timeout_s is None else min(read_s, timeout_s))
     except httpx.HTTPStatusError as exc:
-        if exc.response.status_code == 400:
-            # vLLM rejects requests whose prompt and crop exceed the available context with an HTTP 400.
-            reason = exc.response.text.casefold()
-            if "context length" in reason or "context window" in reason or "max_model_len" in reason:
-                return None
+        if exc.response.is_client_error:  # this crop or prompt is rejected (its shape, its length): leave the block
+            return None
         raise
     finish_reasons = ("stop", "length") if allow_truncated else ("stop",)
     if reply.finish_reason not in finish_reasons or reply.prompt_tokens + reply.completion_tokens > CONTEXT_TOKENS:
@@ -280,6 +280,8 @@ def read_block(
         if MATH.findall(before) != MATH.findall(content):
             return False
         agreement = _agreement(before, content)
+        if agreement < AGREE_MIN:
+            return False
         # Keep source whitespace and capitalization when the transcription agrees after normalization.
         block.content = before if agreement == 1 else content
     else:

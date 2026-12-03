@@ -1,9 +1,9 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
 
 import { CHUNK_SIZE } from "@/lib/api";
-import type { EnhanceConfig, RetrievalConfig } from "@/lib/types";
+import type { RetrievalConfig } from "@/lib/types";
 
 const MODES: { value: string; label: string; available: boolean }[] = [
   { value: "variable", label: "Variable", available: true },
@@ -18,7 +18,7 @@ export function retrievalValid(config: RetrievalConfig) {
 }
 
 /** The settings a document was parsed with: one line, expanding to the read-only panel. */
-export function ConfigSummary({ value, enhance }: { value: RetrievalConfig; enhance?: EnhanceConfig }) {
+export function ConfigSummary({ value }: { value: RetrievalConfig }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="shrink-0 border-b border-zinc-200">
@@ -42,32 +42,9 @@ export function ConfigSummary({ value, enhance }: { value: RetrievalConfig; enha
       {open && (
         <div className="max-h-[50vh] overflow-auto border-t border-zinc-100">
           <ConfigPanel value={value} />
-          {enhance && <EnhancementPanel value={enhance} />}
         </div>
       )}
     </div>
-  );
-}
-
-export function EnhancementPanel({ value, onChange }: { value: EnhanceConfig; onChange?: (v: EnhanceConfig) => void }) {
-  const figureLabel = useId();
-  const correctionLabel = useId();
-  return (
-    <section aria-label="VLM enhancement" className="border-b border-zinc-200 px-4 py-3">
-      <h3 className="mb-3 text-sm font-medium">VLM enhancement</h3>
-      <fieldset disabled={!onChange} className="min-w-0 space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          <span id={figureLabel} className="text-sm text-zinc-800">Summarize figures</span>
-          <Switch on={value.summarize_figures} labelledBy={figureLabel}
-            onToggle={() => onChange?.({ ...value, summarize_figures: !value.summarize_figures })} />
-        </div>
-        <div className="flex items-center justify-between gap-3">
-          <span id={correctionLabel} className="text-sm text-zinc-800">Re-read low-confidence blocks</span>
-          <Switch on={value.correct.length > 0} labelledBy={correctionLabel}
-            onToggle={() => onChange?.({ ...value, correct: value.correct.length ? [] : ["text", "table", "figure"] })} />
-        </div>
-      </fieldset>
-    </section>
   );
 }
 

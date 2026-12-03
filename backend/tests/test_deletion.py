@@ -136,8 +136,8 @@ def test_an_indexed_documents_chunk_sets_are_removed(client, orgs, session, mode
 
     done = _receipt(client, key, accepted["deletion_id"])
     assert done["status"] == "completed"
-    # 1 document, 2 jobs (parse, index), 1 result, 1 chunk set and its chunks
-    assert done["summary"]["content_rows_deleted"] == 5 + chunks
+    # 1 document, 2 jobs (parse, index), 2 results (preliminary, final), 1 chunk set and its chunks
+    assert done["summary"]["content_rows_deleted"] == 6 + chunks
     sets = session.scalars(select(ChunkSet.document_id)).all()
     assert sets == [keep] and session.scalar(select(func.count()).select_from(ChunkRow)) == chunks
 

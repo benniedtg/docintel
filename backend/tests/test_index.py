@@ -243,9 +243,10 @@ def _summary(body: dict) -> str:
 def test_table_summaries_go_into_the_embed_text_of_a_set_recording_their_model(client, orgs, session, model_server,
                                                                                 caplog):
     key, _ = orgs
-    model_server.reply = _summary
     doc_id = upload(client, key, "handbook.pdf", SUMMARIES).json()["document"]["id"]
     work_one()
+    model_server.reply = _summary
+    model_server.requests.clear()  # the parse's own VLM requests, for its figures
     with caplog.at_level(logging.DEBUG):
         index_job = work_one()
 

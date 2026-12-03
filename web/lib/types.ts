@@ -126,11 +126,6 @@ export interface RetrievalConfig {
 
 export type EnhanceScope = "text" | "table" | "figure";
 
-export interface EnhanceConfig {
-  summarize_figures: boolean;
-  correct: EnhanceScope[];
-}
-
 /** The model server behind indexing and search. "unmanaged": run by hand, so its state is not known here. */
 export interface ModelServer {
   state: "unmanaged" | "down" | "starting" | "ready" | "stopping" | "failed";
@@ -148,7 +143,6 @@ export interface DocumentInfo {
   created_at: string;
   job: Job | null; // the latest parse job
   retrieval: RetrievalConfig;
-  enhance?: EnhanceConfig;
 }
 
 /** A block a search hit cites, and where to highlight it. Ids and boxes only. */

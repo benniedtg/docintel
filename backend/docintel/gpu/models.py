@@ -28,6 +28,10 @@ class ModelServerUnavailable(Exception):
     """Not configured, unreachable, timed out, or not serving what we expect. Indexing retries; search gives 503."""
 
 
+class ModelServerTimeout(ModelServerUnavailable):
+    """No reply in time: the server is down or starting, or it is still writing a long reply."""
+
+
 @dataclass
 class Embeddings:
     vectors: list[list[float]]
@@ -188,6 +192,8 @@ def _post(base_url: str, path: str, body: dict, timeout: float) -> dict:
             # so the expiry above cannot rule this out. Embedding and reranking change nothing: send again, on a
             # new connection.
             response = _clients[key].post(path, **request)
+    except httpx.ReadTimeout as e:
+        raise ModelServerTimeout(f"{path}: {type(e).__name__}") from e
     except httpx.HTTPError as e:
         raise ModelServerUnavailable(f"{path}: {type(e).__name__}") from e
     # 5xx, overload, or a server that does not serve this model or key: not ours to fix per request.
