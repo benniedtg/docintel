@@ -1,0 +1,402 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "letter_s8.pdf",
+  "kind": "letter",
+  "layout": "standard",
+  "seed": 8,
+  "schema": {
+    "type": "object",
+    "title": "Business letter",
+    "properties": {
+      "sender": {
+        "type": "object",
+        "description": "The writer's organisation.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name of the organisation that sent the letter."
+          },
+          "address": {
+            "type": "string",
+            "description": "Address of the sender."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Telephone number of the sender."
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Email address of the sender."
+          }
+        }
+      },
+      "recipient": {
+        "type": "object",
+        "description": "The person or organisation written to.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name of the addressee."
+          },
+          "address": {
+            "type": "string",
+            "description": "Address of the addressee."
+          }
+        }
+      },
+      "letter_date": {
+        "type": "string",
+        "description": "Date the letter is dated.",
+        "format": "date"
+      },
+      "reference_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Reference the sender quotes for this matter."
+      },
+      "subject": {
+        "type": "string",
+        "description": "What the letter is about, as a short title."
+      },
+      "amount_outstanding": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Amount the letter says is owed, in dollars."
+      },
+      "response_deadline": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Date by which the recipient is asked to reply.",
+        "format": "date"
+      },
+      "enclosure_count": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Number of documents enclosed with the letter."
+      },
+      "signatory_name": {
+        "type": "string",
+        "description": "Name of the person who signed the letter."
+      },
+      "signatory_title": {
+        "type": "string",
+        "description": "Job title of the person who signed the letter."
+      }
+    }
+  },
+  "fields": {
+    "sender.name": {
+      "value": "Marlow Print Co.",
+      "printed": "Marlow Print Co.",
+      "page": 1,
+      "bbox": [
+        0.754,
+        0.0488,
+        0.9216,
+        0.064
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "sender.address": {
+      "value": "114 Tanner Close, Subiaco WA 6008",
+      "printed": "114 Tanner Close\nSubiaco WA 6008",
+      "page": 1,
+      "bbox": [
+        0.7973,
+        0.0722,
+        0.9216,
+        0.0984
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "sender.email": {
+      "value": "accounts@marlow-print-co.example",
+      "printed": "accounts@marlow-print-co.example",
+      "page": 1,
+      "bbox": [
+        0.6738,
+        0.1025,
+        0.9216,
+        0.1136
+      ],
+      "tags": []
+    },
+    "recipient.name": {
+      "value": "Ostrava Glassworks Ltd",
+      "printed": "Ostrava Glassworks Ltd",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.246,
+        0.2655,
+        0.2577
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "recipient.address": {
+      "value": "80 Quarry Road, Glenelg SA 5045",
+      "printed": "80 Quarry Road\nGlenelg SA 5045",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.2624,
+        0.202,
+        0.2892
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "letter_date": {
+      "value": "2026-02-10",
+      "printed": "10/02/2026",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.1829,
+        0.1602,
+        0.1945
+      ],
+      "tags": [
+        "exact-token",
+        "decoy",
+        "ambiguous-date"
+      ]
+    },
+    "reference_number": {
+      "value": "ACC/8919",
+      "printed": "ACC/8919",
+      "page": 1,
+      "bbox": [
+        0.142,
+        0.2018,
+        0.2174,
+        0.2135
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "subject": {
+      "value": "Renewal of the delivery arrangement for the northern depot",
+      "printed": "Renewal of the delivery arrangement for the northern depot",
+      "page": 1,
+      "bbox": [
+        0.1797,
+        0.3461,
+        0.6871,
+        0.3589
+      ],
+      "tags": []
+    },
+    "amount_outstanding": {
+      "value": 38016.39,
+      "printed": "$38,016.39",
+      "page": 1,
+      "bbox": [
+        0.3055,
+        0.4329,
+        0.3872,
+        0.4445
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "response_deadline": {
+      "value": "2026-03-08",
+      "printed": "08/03/2026",
+      "page": 1,
+      "bbox": [
+        0.3581,
+        0.4834,
+        0.4399,
+        0.495
+      ],
+      "tags": [
+        "exact-token",
+        "decoy",
+        "ambiguous-date"
+      ]
+    },
+    "signatory_name": {
+      "value": "Marguerite Lindqvist",
+      "printed": "Marguerite Lindqvist",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.6046,
+        0.2391,
+        0.6162
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "signatory_title": {
+      "value": "Accounts Receivable Officer",
+      "printed": "Accounts Receivable Officer",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.6222,
+        0.2837,
+        0.6339
+      ],
+      "tags": []
+    }
+  },
+  "decoys": {
+    "sender.name": [
+      {
+        "value": "Ostrava Glassworks Ltd",
+        "printed": "Ostrava Glassworks Ltd",
+        "label": "addressee",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.246,
+          0.2655,
+          0.2577
+        ]
+      }
+    ],
+    "sender.address": [
+      {
+        "value": "80 Quarry Road, Glenelg SA 5045",
+        "printed": "80 Quarry Road\nGlenelg SA 5045",
+        "label": "addressee",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.2624,
+          0.202,
+          0.2892
+        ]
+      }
+    ],
+    "recipient.name": [
+      {
+        "value": "Marlow Print Co.",
+        "printed": "Marlow Print Co.",
+        "label": "sender",
+        "page": 1,
+        "bbox": [
+          0.754,
+          0.0488,
+          0.9216,
+          0.064
+        ]
+      }
+    ],
+    "recipient.address": [
+      {
+        "value": "114 Tanner Close, Subiaco WA 6008",
+        "printed": "114 Tanner Close\nSubiaco WA 6008",
+        "label": "sender",
+        "page": 1,
+        "bbox": [
+          0.7973,
+          0.0722,
+          0.9216,
+          0.0984
+        ]
+      }
+    ],
+    "letter_date": [
+      {
+        "value": "2026-01-13",
+        "printed": "13/01/2026",
+        "label": "meeting on",
+        "page": 1,
+        "bbox": [
+          0.3236,
+          0.3823,
+          0.4054,
+          0.394
+        ]
+      },
+      {
+        "value": "2026-03-08",
+        "printed": "08/03/2026",
+        "label": "reply by",
+        "page": 1,
+        "bbox": [
+          0.3581,
+          0.4834,
+          0.4399,
+          0.495
+        ]
+      }
+    ],
+    "response_deadline": [
+      {
+        "value": "2026-02-10",
+        "printed": "10/02/2026",
+        "label": "date of letter",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.1829,
+          0.1602,
+          0.1945
+        ]
+      },
+      {
+        "value": "2026-01-13",
+        "printed": "13/01/2026",
+        "label": "meeting on",
+        "page": 1,
+        "bbox": [
+          0.3236,
+          0.3823,
+          0.4054,
+          0.394
+        ]
+      }
+    ],
+    "signatory_name": [
+      {
+        "value": "Ostrava Glassworks Ltd",
+        "printed": "Ostrava Glassworks Ltd",
+        "label": "addressee",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.246,
+          0.2655,
+          0.2577
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "sender.phone",
+    "enclosure_count"
+  ],
+  "retired": []
+}

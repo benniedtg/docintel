@@ -522,8 +522,8 @@ def _continuations(body: list[Block], captions: dict[str, tuple[str, str]]) -> d
 def _aligned(t: Block, u: Block) -> bool:
     """Both have cells, the same number of grid columns, and each column's left edge (from cells spanning one
     column) within COLUMN_TOLERANCE."""
-    if not t.cells or not u.cells:
-        return False
+    if not t.cells or not u.cells or any(c.bbox is None for c in [*t.cells, *u.cells]):
+        return False  # a table read by the VLM has cells without boxes
 
     def columns(b: Block) -> tuple[int, dict[int, float]]:
         lefts: dict[int, float] = {}

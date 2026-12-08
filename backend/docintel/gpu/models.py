@@ -6,7 +6,7 @@ import base64
 import io
 import math
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import httpx
 
@@ -28,6 +28,10 @@ class ModelServerUnavailable(Exception):
     """Not configured, unreachable, timed out, or not serving what we expect. Indexing retries; search gives 503."""
 
 
+class ModelServerTimeout(ModelServerUnavailable):
+    """No reply in time: the server is down or starting, or it is still writing a long reply."""
+
+
 @dataclass
 class Embeddings:
     vectors: list[list[float]]
@@ -41,6 +45,8 @@ class Reply:
     finish_reason: str  # "length" when max_tokens cut the reply short
     prompt_tokens: int
     completion_tokens: int
+    tokens: list[str] = field(default_factory=list)  # the reply's tokens, as the server sent them
+    token_logprobs: list[float] = field(default_factory=list)  # each token's logprob, in the same order
 
 
 def query_text(query: str) -> str:
@@ -113,12 +119,14 @@ def chat(
     body = _post(settings.vlm_url, "/v1/chat/completions", request,
                  settings.vlm_timeout_s if timeout_s is None else timeout_s)
     first = body["choices"][0]
-    logprobs = [t["logprob"] for t in (first.get("logprobs") or {}).get("content") or []]
+    content_logprobs = (first.get("logprobs") or {}).get("content") or []
+    logprobs = [t["logprob"] for t in content_logprobs]
     usage = body.get("usage") or {}
     return Reply(
         text=first["message"]["content"] or "", mean_logprob=sum(logprobs) / len(logprobs) if logprobs else None,
         finish_reason=first["finish_reason"], prompt_tokens=usage.get("prompt_tokens", 0),
-        completion_tokens=usage.get("completion_tokens", 0),
+        completion_tokens=usage.get("completion_tokens", 0), tokens=[t["token"] for t in content_logprobs],
+        token_logprobs=logprobs,
     )
 
 
@@ -188,6 +196,8 @@ def _post(base_url: str, path: str, body: dict, timeout: float) -> dict:
             # so the expiry above cannot rule this out. Embedding and reranking change nothing: send again, on a
             # new connection.
             response = _clients[key].post(path, **request)
+    except httpx.ReadTimeout as e:
+        raise ModelServerTimeout(f"{path}: {type(e).__name__}") from e
     except httpx.HTTPError as e:
         raise ModelServerUnavailable(f"{path}: {type(e).__name__}") from e
     # 5xx, overload, or a server that does not serve this model or key: not ours to fix per request.

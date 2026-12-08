@@ -1,0 +1,617 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "invoice_split_s7.pdf",
+  "kind": "invoice",
+  "layout": "split",
+  "seed": 7,
+  "schema": {
+    "type": "object",
+    "title": "Invoice",
+    "properties": {
+      "invoice_number": {
+        "type": "string",
+        "description": "Identifier the seller gave this invoice."
+      },
+      "invoice_date": {
+        "type": "string",
+        "description": "Date the invoice was issued.",
+        "format": "date"
+      },
+      "due_date": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Date by which the invoice must be paid.",
+        "format": "date"
+      },
+      "purchase_order_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Purchase order the buyer quoted when ordering, if any."
+      },
+      "payment_terms_days": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Number of days allowed for payment, from the stated payment terms."
+      },
+      "seller": {
+        "type": "object",
+        "description": "The seller.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the seller."
+          },
+          "abn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The seller's Australian Business Number, as printed."
+          },
+          "address": {
+            "type": "string",
+            "description": "Postal or street address of the seller."
+          }
+        }
+      },
+      "buyer": {
+        "type": "object",
+        "description": "The buyer, who is billed.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the buyer."
+          },
+          "address": {
+            "type": "string",
+            "description": "Billing address of the buyer."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Telephone number of the buyer."
+          }
+        }
+      },
+      "currency": {
+        "type": "string",
+        "enum": [
+          "AUD",
+          "NZD",
+          "USD"
+        ],
+        "description": "Currency the amounts are in."
+      },
+      "payment_method": {
+        "type": "string",
+        "enum": [
+          "bank transfer",
+          "credit card",
+          "cheque",
+          "direct debit"
+        ],
+        "description": "How the buyer is asked to pay."
+      },
+      "subtotal": {
+        "type": "number",
+        "description": "Sum of the line items before any discount and tax."
+      },
+      "discount": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Discount given, as a negative amount."
+      },
+      "gst_rate": {
+        "type": "number",
+        "description": "Goods and services tax rate as a percentage figure, for example 10 for 10%."
+      },
+      "gst_amount": {
+        "type": "number",
+        "description": "Goods and services tax charged, in currency units."
+      },
+      "total": {
+        "type": "number",
+        "description": "Total amount payable, tax included."
+      }
+    }
+  },
+  "fields": {
+    "invoice_number": {
+      "value": "K72929",
+      "printed": "K72929",
+      "page": 1,
+      "bbox": [
+        0.8701,
+        0.0878,
+        0.9216,
+        0.0983
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "invoice_date": {
+      "value": "2025-10-20",
+      "printed": "20 Oct 2025",
+      "page": 1,
+      "bbox": [
+        0.8398,
+        0.1055,
+        0.9216,
+        0.116
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "due_date": {
+      "value": "2025-11-19",
+      "printed": "19 Nov 2025",
+      "page": 1,
+      "bbox": [
+        0.8366,
+        0.1232,
+        0.9216,
+        0.1337
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "purchase_order_number": {
+      "value": "PO-87896",
+      "printed": "PO-87896",
+      "page": 1,
+      "bbox": [
+        0.8545,
+        0.1585,
+        0.9216,
+        0.169
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "payment_terms_days": {
+      "value": 30,
+      "printed": "30 days",
+      "page": 1,
+      "bbox": [
+        0.8676,
+        0.1762,
+        0.9216,
+        0.1867
+      ],
+      "tags": []
+    },
+    "seller.name": {
+      "value": "Garnet Cleaning Group Pty Ltd",
+      "printed": "Garnet Cleaning Group Pty Ltd",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.047,
+        0.438,
+        0.0645
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "seller.abn": {
+      "value": "14 729 340 209",
+      "printed": "14 729 340 209",
+      "page": 1,
+      "bbox": [
+        0.1168,
+        0.108,
+        0.219,
+        0.1185
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "seller.address": {
+      "value": "150 Linden Parade, Parap NT 0820",
+      "printed": "150 Linden Parade\nParap NT 0820",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.0726,
+        0.2027,
+        0.097
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "buyer.name": {
+      "value": "Pemberly Glassworks & Sons Pty Ltd",
+      "printed": "Pemberly Glassworks & Sons Pty Ltd",
+      "page": 1,
+      "bbox": [
+        0.0915,
+        0.251,
+        0.3821,
+        0.2627
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "buyer.address": {
+      "value": "38 Marlin Street, Fitzroy VIC 3065",
+      "printed": "38 Marlin Street\nFitzroy VIC 3065",
+      "page": 1,
+      "bbox": [
+        0.0915,
+        0.2696,
+        0.201,
+        0.294
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "buyer.phone": {
+      "value": "(08) 5550 6713",
+      "printed": "(08) 5550 6713",
+      "page": 1,
+      "bbox": [
+        0.1201,
+        0.31,
+        0.2198,
+        0.3205
+      ],
+      "tags": []
+    },
+    "payment_method": {
+      "value": "credit card",
+      "printed": "Credit card",
+      "page": 1,
+      "bbox": [
+        0.1356,
+        0.5221,
+        0.2076,
+        0.5327
+      ],
+      "tags": []
+    },
+    "subtotal": {
+      "value": 3677.49,
+      "printed": "$3,677.49",
+      "page": 1,
+      "bbox": [
+        0.8489,
+        0.5212,
+        0.9216,
+        0.5329
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "discount": {
+      "value": -551.62,
+      "printed": "($551.62)",
+      "page": 1,
+      "bbox": [
+        0.8516,
+        0.5414,
+        0.9216,
+        0.5531
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "gst_rate": {
+      "value": 10.0,
+      "printed": "10%",
+      "page": 1,
+      "bbox": [
+        0.719,
+        0.5616,
+        0.7517,
+        0.5733
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "gst_amount": {
+      "value": 312.59,
+      "printed": "$312.59",
+      "page": 1,
+      "bbox": [
+        0.8625,
+        0.5616,
+        0.9216,
+        0.5733
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "total": {
+      "value": 3438.46,
+      "printed": "$3,438.46",
+      "page": 1,
+      "bbox": [
+        0.8489,
+        0.5818,
+        0.9216,
+        0.5935
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    }
+  },
+  "decoys": {
+    "invoice_number": [
+      {
+        "value": "PO-87896",
+        "printed": "PO-87896",
+        "label": "PO ref",
+        "page": 1,
+        "bbox": [
+          0.8545,
+          0.1585,
+          0.9216,
+          0.169
+        ]
+      }
+    ],
+    "invoice_date": [
+      {
+        "value": "2025-11-19",
+        "printed": "19 Nov 2025",
+        "label": "Due",
+        "page": 1,
+        "bbox": [
+          0.8366,
+          0.1232,
+          0.9216,
+          0.1337
+        ]
+      },
+      {
+        "value": "2025-10-05",
+        "printed": "5 Oct 2025",
+        "label": "Ordered",
+        "page": 1,
+        "bbox": [
+          0.848,
+          0.1408,
+          0.9216,
+          0.1513
+        ]
+      }
+    ],
+    "due_date": [
+      {
+        "value": "2025-10-20",
+        "printed": "20 Oct 2025",
+        "label": "Issued",
+        "page": 1,
+        "bbox": [
+          0.8398,
+          0.1055,
+          0.9216,
+          0.116
+        ]
+      },
+      {
+        "value": "2025-10-05",
+        "printed": "5 Oct 2025",
+        "label": "Ordered",
+        "page": 1,
+        "bbox": [
+          0.848,
+          0.1408,
+          0.9216,
+          0.1513
+        ]
+      }
+    ],
+    "purchase_order_number": [
+      {
+        "value": "K72929",
+        "printed": "K72929",
+        "label": "Invoice #",
+        "page": 1,
+        "bbox": [
+          0.8701,
+          0.0878,
+          0.9216,
+          0.0983
+        ]
+      }
+    ],
+    "seller.name": [
+      {
+        "value": "Pemberly Glassworks & Sons Pty Ltd",
+        "printed": "Pemberly Glassworks & Sons Pty Ltd",
+        "label": "BILL TO",
+        "page": 1,
+        "bbox": [
+          0.0915,
+          0.251,
+          0.3821,
+          0.2627
+        ]
+      }
+    ],
+    "seller.address": [
+      {
+        "value": "38 Marlin Street, Fitzroy VIC 3065",
+        "printed": "38 Marlin Street\nFitzroy VIC 3065",
+        "label": "BILL TO",
+        "page": 1,
+        "bbox": [
+          0.0915,
+          0.2696,
+          0.201,
+          0.294
+        ]
+      }
+    ],
+    "buyer.name": [
+      {
+        "value": "Garnet Cleaning Group Pty Ltd",
+        "printed": "Garnet Cleaning Group Pty Ltd",
+        "label": "seller",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.047,
+          0.438,
+          0.0645
+        ]
+      },
+      {
+        "value": "Anselm Thackeray",
+        "printed": "Anselm Thackeray",
+        "label": "SHIP TO",
+        "page": 1,
+        "bbox": [
+          0.5425,
+          0.251,
+          0.6869,
+          0.2627
+        ]
+      }
+    ],
+    "buyer.address": [
+      {
+        "value": "150 Linden Parade, Parap NT 0820",
+        "printed": "150 Linden Parade\nParap NT 0820",
+        "label": "seller",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.0726,
+          0.2027,
+          0.097
+        ]
+      },
+      {
+        "value": "15 Quarry Road, Carlton VIC 3053",
+        "printed": "15 Quarry Road\nCarlton VIC 3053",
+        "label": "SHIP TO",
+        "page": 1,
+        "bbox": [
+          0.5425,
+          0.2696,
+          0.6553,
+          0.294
+        ]
+      }
+    ],
+    "subtotal": [
+      {
+        "value": 312.59,
+        "printed": "$312.59",
+        "label": "GST",
+        "page": 1,
+        "bbox": [
+          0.8625,
+          0.5616,
+          0.9216,
+          0.5733
+        ]
+      },
+      {
+        "value": 3438.46,
+        "printed": "$3,438.46",
+        "label": "Total",
+        "page": 1,
+        "bbox": [
+          0.8489,
+          0.5818,
+          0.9216,
+          0.5935
+        ]
+      }
+    ],
+    "gst_amount": [
+      {
+        "value": 3677.49,
+        "printed": "$3,677.49",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.8489,
+          0.5212,
+          0.9216,
+          0.5329
+        ]
+      },
+      {
+        "value": 3438.46,
+        "printed": "$3,438.46",
+        "label": "Total",
+        "page": 1,
+        "bbox": [
+          0.8489,
+          0.5818,
+          0.9216,
+          0.5935
+        ]
+      }
+    ],
+    "total": [
+      {
+        "value": 3677.49,
+        "printed": "$3,677.49",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.8489,
+          0.5212,
+          0.9216,
+          0.5329
+        ]
+      },
+      {
+        "value": 312.59,
+        "printed": "$312.59",
+        "label": "GST",
+        "page": 1,
+        "bbox": [
+          0.8625,
+          0.5616,
+          0.9216,
+          0.5733
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "currency"
+  ],
+  "retired": []
+}

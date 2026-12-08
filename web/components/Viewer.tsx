@@ -1,19 +1,20 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { ConfigSummary } from "@/components/ConfigPanel";
 import { DeleteDialog } from "@/components/DeleteDialog";
 import { DocumentActions } from "@/components/DocumentActions";
+import { ExtractPanel } from "@/components/ExtractPanel";
+import type { EvidenceBox } from "@/components/ExtractResults";
 import { Formula, formulaLatex, MathText } from "@/components/Formula";
 import { type Box, PageView, sourceLabel } from "@/components/PageView";
 import { SearchPanel } from "@/components/SearchPanel";
 import { SplitPane, type SplitPaneHandle } from "@/components/SplitPane";
 import { StatusBadge } from "@/components/StatusBadge";
 import { TableGrid } from "@/components/TableGrid";
-import { ApiError, api, etaLabel, fileUrl, isActive, jobProgress, resultBlockImageUrl, resultPdfUrl, startParse } from "@/lib/api";
+import { ApiError, api, etaLabel, fileUrl, isActive, jobProgress, resultPdfUrl, startParse } from "@/lib/api";
 import { badgeStyle } from "@/lib/blockStyles";
 import type { Block, BlockType, DocumentInfo, ParseResponse, SearchHit } from "@/lib/types";
 import { restoreAll } from "@/lib/scrollAnchor";
@@ -23,8 +24,8 @@ import { useModelServer } from "@/lib/useModelServer";
 // Explicit zoom levels, percent of actual size; "fit" fits pages to the source pane's width.
 const ZOOMS = [50, 75, 100, 125, 150, 200];
 
-type Tab = "blocks" | "search" | "markdown" | "json";
-const TABS: Tab[] = ["blocks", "search", "markdown", "json"];
+type Tab = "blocks" | "search" | "extract" | "markdown" | "json";
+const TABS: Tab[] = ["blocks", "search", "extract", "markdown", "json"];
 const FURNITURE = new Set<BlockType>(["Header", "Footer"]);
 
 /** The smallest box around all of them, or null if there are none. */
@@ -89,7 +90,9 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
   useEffect(() => {
     parseRef.current = parse;
   }, [parse]);
-  const imageResultId = parse?.parse_result_id ?? null;
+  // Page images come from the first result of the current job: a preliminary result and the final one that
+  // replaces it share the same images, so switching to the final one reloads none.
+  const [imageResultId, setImageResultId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -98,6 +101,7 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
   const [lowOnly, setLowOnly] = useState(false);
   const [tab, setTab] = useState<Tab>("blocks");
   const [hit, setHit] = useState<SearchHit | null>(null);
+  const [evidence, setEvidence] = useState<EvidenceBox[] | null>(null); // the Extract tab's selected field
   const [deleting, setDeleting] = useState(false);
   const canDelete = useCanDelete();
   const [zoom, setZoom] = useState<number | null>(null); // null: fit to width
@@ -129,7 +133,11 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
           : null;
         if (ignore) return;
         setDoc(d);
-        if (p) setParse(p);
+        if (p) {
+          setParse(p);
+          const same = current?.job_id === p.job_id && pageFrames(current) === pageFrames(p);
+          setImageResultId((prev) => (same && prev ? prev : p.parse_result_id));
+        }
       })
       .catch((e) => !ignore && setError(e instanceof Error ? e.message : String(e)));
     return () => {
@@ -160,11 +168,6 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
     return [...counts.entries()];
   }, [blocks]);
   const lowCount = blocks.filter((b) => b.confidence === "low").length;
-  // The document's body text size (median of Text blocks), the reference for scaling block text.
-  const bodySize = useMemo(() => {
-    const sizes = blocks.filter((b) => b.type === "Text" && b.font_size).map((b) => b.font_size!).sort((a, b) => a - b);
-    return sizes.length ? sizes[Math.floor(sizes.length / 2)] : 10;
-  }, [blocks]);
 
   // Per page, so that a page re-renders only when its own blocks, selection or hover change.
   const visibleByPage = useMemo(() => {
@@ -178,6 +181,10 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
   // cited blocks. Page headers and footers are cited too, but are not what the hit is about.
   const highlightsByPage = useMemo(() => {
     const byPage = new Map<number, Box[]>();
+    if (tab === "extract") {
+      for (const e of evidence ?? []) byPage.set(e.page, [...(byPage.get(e.page) ?? []), e.bbox]);
+      return byPage;
+    }
     if (!hit) return byPage;
     const byId = new Map(blocks.map((b) => [b.id, b]));
     for (const cite of hit.blocks) {
@@ -192,7 +199,7 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
       byPage.set(cite.page, [...(byPage.get(cite.page) ?? []), box ?? cite.bbox]);
     }
     return byPage;
-  }, [hit, blocks]);
+  }, [hit, blocks, tab, evidence]);
 
   // Bring the hit's first highlight into view once it is drawn.
   useEffect(() => {
@@ -202,6 +209,14 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
     );
     return () => cancelAnimationFrame(frame);
   }, [hit]);
+  // Likewise for the first box of the Extract tab's selected field.
+  useEffect(() => {
+    if (!evidence) return;
+    const frame = requestAnimationFrame(() =>
+      document.querySelector("[data-highlight]")?.scrollIntoView({ block: "center", behavior: "smooth" }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [evidence]);
   const selectedPage = selectedId ? pageOf.get(selectedId) : undefined;
   const hoveredPage = hoveredId ? pageOf.get(hoveredId) : undefined;
 
@@ -397,7 +412,7 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
           }
           output={
             <div className="relative flex min-h-0 flex-1 flex-col">
-            {process && <ConfigSummary value={doc.retrieval} enhance={doc.enhance} />}
+            {process && <ConfigSummary value={doc.retrieval} />}
             {process && notice}
             {parse && (
             <>
@@ -410,7 +425,7 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
                     tab === t ? "border-indigo-600 font-medium text-zinc-900" : "border-transparent text-zinc-500"
                   }`}
                 >
-                  {t === "blocks" ? `Blocks (${visible.length})` : t === "search" ? "Explore" : t}
+                  {t === "blocks" ? `Blocks (${visible.length})` : t === "search" ? "Explore" : t === "extract" ? "Extract" : t}
                 </button>
               ))}
             </div>
@@ -454,8 +469,6 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
                     <BlockCard
                       key={`${parse?.parse_result_id}-${b.id}`}
                       block={b}
-                      resultId={parse?.parse_result_id}
-                      bodySize={bodySize}
                       selected={b.id === selectedId}
                       hovered={b.id === hoveredId}
                       onHover={setHoveredId}
@@ -472,6 +485,10 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
                 <SearchPanel doc={doc} selected={hit} onSelect={setHit} />
               </div>
             )}
+            {/* Kept mounted too, so the schema being edited survives a look at the other tabs. */}
+            <div className={tab === "extract" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+              <ExtractPanel key={doc.id} doc={doc} parseResultId={parse.parse_result_id} onEvidence={setEvidence} />
+            </div>
             {tab === "markdown" && (
               <pre data-scroll-anchor className="relative [overflow-anchor:none] min-h-0 flex-1 overflow-auto whitespace-pre-wrap p-4 font-mono text-xs leading-relaxed">
                 {parse.result.chunks.map((c) => c.content).join("\n\n")}
@@ -492,29 +509,21 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
   );
 }
 
-const BODY_PX = 14;
-
-/** Display size that keeps the source's proportions: body text renders at BODY_PX, headings larger. */
-function textPx(fontSize: number | null, bodySize: number) {
-  if (!fontSize) return BODY_PX;
-  return Math.min(30, Math.max(10, Math.round((BODY_PX * fontSize) / bodySize)));
-}
-
 const NO_BLOCKS: Block[] = [];
 const NO_BOXES: Box[] = [];
 
+/** The frames a result's page images are drawn in: equal frames within a job mean the same images. */
+const pageFrames = (p: ParseResponse) =>
+  JSON.stringify(p.pages.map(({ page, width, height, rotation }) => [page, width, height, rotation]));
+
 const BlockCard = memo(function BlockCard({
   block,
-  resultId,
-  bodySize,
   selected,
   hovered,
   onHover,
   onSelect,
 }: {
   block: Block;
-  resultId?: string;
-  bodySize: number;
   selected: boolean;
   hovered: boolean;
   onHover: (id: string | null) => void;
@@ -524,7 +533,6 @@ const BlockCard = memo(function BlockCard({
   const heading = block.type === "Title" || block.type === "Section Header";
   const furniture = block.type === "Header" || block.type === "Footer";
   const latex = formulaLatex(block.content);
-  const [showFigure, setShowFigure] = useState(false);
   const reread = block.vlm && block.vlm.scope !== "figure" ? block.vlm : null;
   return (
     <li
@@ -574,7 +582,7 @@ const BlockCard = memo(function BlockCard({
         </span>
       </div>
       {block.type === "Table" && !block.cells && (
-        <p className="mb-1 text-xs italic text-sky-700">Table structure still processing; its text so far:</p>
+        <p className="mb-1 text-xs text-sky-700">Table structure still processing; its text so far:</p>
       )}
       {block.cells ? (
         <TableGrid cells={block.cells} />
@@ -582,39 +590,16 @@ const BlockCard = memo(function BlockCard({
         <Formula latex={latex} />
       ) : (
         <p
-          className={`leading-snug ${heading ? "font-semibold text-zinc-900" : furniture ? "text-zinc-500" : "text-zinc-700"} ${selected ? "" : "line-clamp-4"}`}
-          style={{ fontSize: textPx(block.font_size, bodySize) }}
+          className={`leading-snug ${heading ? "text-zinc-900" : furniture ? "text-zinc-500" : "text-zinc-700"} ${selected ? "" : "line-clamp-4"}`}
           title={block.font_size ? `~${block.font_size} pt in the source` : undefined}
         >
-          {block.content ? <MathText text={block.content} /> : <span className="italic text-zinc-400">(no text)</span>}
+          {block.content ? <MathText text={block.content} /> : <span className="text-zinc-400">(no text)</span>}
         </p>
       )}
       {reread && (
-        <details className="mt-2 text-xs text-zinc-600">
-          <summary className="cursor-pointer">Original reading</summary>
+        <details className="mt-2 text-zinc-600">
+          <summary className="cursor-pointer text-xs">Original reading</summary>
           <div className="mt-1 whitespace-pre-wrap break-words"><MathText text={reread.before} /></div>
-        </details>
-      )}
-      {block.type === "Figure" && (block.image_url || block.figure_text || block.chart) && (
-        <details className="mt-2 text-xs text-zinc-600" onToggle={(event) => setShowFigure(event.currentTarget.open)}>
-          <summary className="cursor-pointer">Figure details</summary>
-          {showFigure && (
-            <div className="mt-2 space-y-2">
-              {resultId && block.image_url && (
-                <Image src={resultBlockImageUrl(resultId, block.id)} alt={block.description || "Figure crop"}
-                  width={640} height={480} className="h-auto w-full rounded border border-zinc-200" unoptimized />
-              )}
-              {block.figure_text && <p className="whitespace-pre-wrap"><MathText text={block.figure_text} /></p>}
-              {block.chart && block.chart.columns.length > 0 && (
-                <TableGrid cells={[block.chart.columns, ...block.chart.rows].flatMap((row, r) =>
-                  row.map((text, c) => ({
-                    row: r, col: c, row_span: 1, col_span: 1, text, bbox: null,
-                    is_column_header: r === 0, is_row_header: false,
-                  })),
-                )} />
-              )}
-            </div>
-          )}
         </details>
       )}
     </li>

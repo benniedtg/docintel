@@ -5,7 +5,7 @@ from datetime import datetime
 
 from pgvector.sqlalchemy import HALFVEC
 from sqlalchemy import (
-    DDL, BigInteger, Computed, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint,
+    DDL, JSON, BigInteger, Computed, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint,
     create_engine, event, func, text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
@@ -323,3 +323,36 @@ class Deletion(Base):
     providers: Mapped[list[str]] = mapped_column(JSONB, default=list)  # copied from the document before it goes
     objects_deleted: Mapped[int] = mapped_column(Integer, default=0)
     content_rows_deleted: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class Extraction(Base):
+    """One field extraction over a parse result. Values and evidence live in result.json under storage_prefix,
+    never in a column. The schema and instructions are stored because they can describe private matters: they are
+    deleted with the document. parse_result_id is empty until the job resolves the document's first final result."""
+
+    __tablename__ = "extractions"
+    __table_args__ = (Index("ix_extractions_org_document_created", "org_id", "document_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    document_id: Mapped[str] = mapped_column(ForeignKey("documents.id"), index=True)
+    parse_result_id: Mapped[str | None] = mapped_column(ForeignKey("parse_results.id"))
+    job_id: Mapped[str] = mapped_column(ForeignKey("jobs.id"))
+    status: Mapped[str] = mapped_column(String(20))  # queued | running | succeeded | partial | failed
+    identity: Mapped[str] = mapped_column(String(64), index=True)  # the reuse hash
+    # JSON, not JSONB: JSONB reorders keys, and a schema's property order is its fields' order and part of its hash.
+    schema: Mapped[dict] = mapped_column(JSON)
+    schema_hash: Mapped[str] = mapped_column(String(80))
+    normalized_schema: Mapped[dict] = mapped_column(JSON)
+    schema_compiler_version: Mapped[int] = mapped_column(Integer)
+    schema_size: Mapped[dict] = mapped_column(JSONB)
+    instructions: Mapped[str | None] = mapped_column(Text)
+    instructions_hash: Mapped[str | None] = mapped_column(String(80))
+    model: Mapped[str] = mapped_column(String(200))
+    extractor_version: Mapped[int] = mapped_column(Integer)
+    # Fields by status, usage and processing; never values.
+    counts: Mapped[dict | None] = mapped_column(JSONB)
+    error: Mapped[dict | None] = mapped_column(JSONB)  # {code, message}
+    storage_prefix: Mapped[str | None] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

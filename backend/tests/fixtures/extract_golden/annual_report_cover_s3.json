@@ -1,0 +1,360 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "annual_report_cover_s3.pdf",
+  "kind": "annual_report_cover",
+  "layout": "standard",
+  "seed": 3,
+  "schema": {
+    "type": "object",
+    "title": "Annual report cover page",
+    "properties": {
+      "entity_name": {
+        "type": "string",
+        "description": "Legal name of the reporting entity."
+      },
+      "trading_name": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Name the entity trades under, if different."
+      },
+      "report_title": {
+        "type": "string",
+        "description": "Title of the report."
+      },
+      "financial_year_end": {
+        "type": "string",
+        "description": "Last day of the financial year the report covers.",
+        "format": "date"
+      },
+      "publication_date": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Date the report was published.",
+        "format": "date"
+      },
+      "registration_number": {
+        "type": "string",
+        "description": "Company registration number, without its label."
+      },
+      "registered_office": {
+        "type": "string",
+        "description": "Address of the entity's registered office."
+      },
+      "auditor_name": {
+        "type": "string",
+        "description": "Name of the firm that audited the accounts."
+      },
+      "auditor_opinion": {
+        "type": "string",
+        "enum": [
+          "unmodified",
+          "qualified",
+          "adverse",
+          "disclaimer"
+        ],
+        "description": "Kind of audit opinion given."
+      },
+      "chair_name": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Name of the chair of the board."
+      },
+      "ceo_name": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Name of the chief executive officer."
+      },
+      "employee_count": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Number of people the entity employs."
+      },
+      "reporting_currency": {
+        "type": "string",
+        "enum": [
+          "AUD",
+          "NZD",
+          "USD"
+        ],
+        "description": "Currency the figures are reported in."
+      },
+      "is_listed": {
+        "type": "boolean",
+        "description": "Whether the entity is listed on a stock exchange."
+      },
+      "website": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Web address of the entity."
+      }
+    }
+  },
+  "fields": {
+    "entity_name": {
+      "value": "Ostrava Foods Co.",
+      "printed": "Ostrava Foods Co.",
+      "page": 1,
+      "bbox": [
+        0.3257,
+        0.1702,
+        0.6743,
+        0.1982
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "report_title": {
+      "value": "Annual Report 2026",
+      "printed": "Annual Report 2026",
+      "page": 1,
+      "bbox": [
+        0.3466,
+        0.3001,
+        0.6534,
+        0.3234
+      ],
+      "tags": []
+    },
+    "financial_year_end": {
+      "value": "2026-09-28",
+      "printed": "28/09/2026",
+      "page": 1,
+      "bbox": [
+        0.5627,
+        0.347,
+        0.6444,
+        0.3587
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "registration_number": {
+      "value": "954 295 813",
+      "printed": "954 295 813",
+      "page": 1,
+      "bbox": [
+        0.1603,
+        0.5111,
+        0.2512,
+        0.5228
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "registered_office": {
+      "value": "40 Foundry Way, Newtown NSW 2042",
+      "printed": "40 Foundry Way\nNewtown NSW 2042",
+      "page": 1,
+      "bbox": [
+        0.1176,
+        0.5566,
+        0.2684,
+        0.5834
+      ],
+      "tags": [
+        "long-string"
+      ]
+    },
+    "auditor_name": {
+      "value": "Brandt & Okoye Assurance",
+      "printed": "Brandt & Okoye Assurance",
+      "page": 1,
+      "bbox": [
+        0.2451,
+        0.5945,
+        0.4422,
+        0.6061
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "auditor_opinion": {
+      "value": "unmodified",
+      "printed": "Unmodified",
+      "page": 1,
+      "bbox": [
+        0.2451,
+        0.6147,
+        0.3277,
+        0.6264
+      ],
+      "tags": []
+    },
+    "chair_name": {
+      "value": "Ilsa Castellan",
+      "printed": "Ilsa Castellan",
+      "page": 1,
+      "bbox": [
+        0.3105,
+        0.6349,
+        0.4085,
+        0.6466
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "ceo_name": {
+      "value": "Henrik Okafor",
+      "printed": "Henrik Okafor",
+      "page": 1,
+      "bbox": [
+        0.3105,
+        0.6551,
+        0.4112,
+        0.6668
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "employee_count": {
+      "value": 2244,
+      "printed": "2,244",
+      "page": 1,
+      "bbox": [
+        0.2451,
+        0.6753,
+        0.286,
+        0.687
+      ],
+      "tags": []
+    },
+    "reporting_currency": {
+      "value": "NZD",
+      "printed": "NZD",
+      "page": 1,
+      "bbox": [
+        0.2451,
+        0.6955,
+        0.2787,
+        0.7072
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "is_listed": {
+      "value": false,
+      "printed": "☒ No",
+      "page": 1,
+      "bbox": [
+        0.3209,
+        0.7205,
+        0.3632,
+        0.7333
+      ],
+      "tags": [
+        "checkbox"
+      ]
+    },
+    "website": {
+      "value": "www.ostrava-foods-co.example",
+      "printed": "www.ostrava-foods-co.example",
+      "page": 1,
+      "bbox": [
+        0.3747,
+        0.8385,
+        0.6253,
+        0.8514
+      ],
+      "tags": []
+    }
+  },
+  "decoys": {
+    "entity_name": [
+      {
+        "value": "Brandt & Okoye Assurance",
+        "printed": "Brandt & Okoye Assurance",
+        "label": "Auditor",
+        "page": 1,
+        "bbox": [
+          0.2451,
+          0.5945,
+          0.4422,
+          0.6061
+        ]
+      }
+    ],
+    "financial_year_end": [
+      {
+        "value": "2025-09-28",
+        "printed": "28/09/2025",
+        "label": "year ended",
+        "page": 1,
+        "bbox": [
+          0.5719,
+          0.3681,
+          0.6455,
+          0.3786
+        ]
+      }
+    ],
+    "auditor_name": [
+      {
+        "value": "Ostrava Foods Co.",
+        "printed": "Ostrava Foods Co.",
+        "label": "ANNUAL REPORT",
+        "page": 1,
+        "bbox": [
+          0.3257,
+          0.1702,
+          0.6743,
+          0.1982
+        ]
+      }
+    ],
+    "chair_name": [
+      {
+        "value": "Henrik Okafor",
+        "printed": "Henrik Okafor",
+        "label": "Chief Executive Officer",
+        "page": 1,
+        "bbox": [
+          0.3105,
+          0.6551,
+          0.4112,
+          0.6668
+        ]
+      }
+    ],
+    "ceo_name": [
+      {
+        "value": "Ilsa Castellan",
+        "printed": "Ilsa Castellan",
+        "label": "Chair",
+        "page": 1,
+        "bbox": [
+          0.3105,
+          0.6349,
+          0.4085,
+          0.6466
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "trading_name",
+    "publication_date"
+  ],
+  "retired": []
+}

@@ -1,0 +1,346 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "letter_s3.pdf",
+  "kind": "letter",
+  "layout": "standard",
+  "seed": 3,
+  "schema": {
+    "type": "object",
+    "title": "Business letter",
+    "properties": {
+      "sender": {
+        "type": "object",
+        "description": "The writer's organisation.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name of the organisation that sent the letter."
+          },
+          "address": {
+            "type": "string",
+            "description": "Address of the sender."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Telephone number of the sender."
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Email address of the sender."
+          }
+        }
+      },
+      "recipient": {
+        "type": "object",
+        "description": "The person or organisation written to.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name of the addressee."
+          },
+          "address": {
+            "type": "string",
+            "description": "Address of the addressee."
+          }
+        }
+      },
+      "letter_date": {
+        "type": "string",
+        "description": "Date the letter is dated.",
+        "format": "date"
+      },
+      "reference_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Reference the sender quotes for this matter."
+      },
+      "subject": {
+        "type": "string",
+        "description": "What the letter is about, as a short title."
+      },
+      "amount_outstanding": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Amount the letter says is owed, in dollars."
+      },
+      "response_deadline": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Date by which the recipient is asked to reply.",
+        "format": "date"
+      },
+      "enclosure_count": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Number of documents enclosed with the letter."
+      },
+      "signatory_name": {
+        "type": "string",
+        "description": "Name of the person who signed the letter."
+      },
+      "signatory_title": {
+        "type": "string",
+        "description": "Job title of the person who signed the letter."
+      }
+    }
+  },
+  "fields": {
+    "sender.name": {
+      "value": "Ironbark Freight Co.",
+      "printed": "Ironbark Freight Co.",
+      "page": 1,
+      "bbox": [
+        0.7186,
+        0.0488,
+        0.9216,
+        0.064
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "sender.address": {
+      "value": "134 Harbour Drive, Fitzroy VIC 3065",
+      "printed": "134 Harbour Drive\nFitzroy VIC 3065",
+      "page": 1,
+      "bbox": [
+        0.7948,
+        0.0722,
+        0.9216,
+        0.0984
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "sender.phone": {
+      "value": "(02) 5550 4795",
+      "printed": "(02) 5550 4795",
+      "page": 1,
+      "bbox": [
+        0.8163,
+        0.1025,
+        0.9216,
+        0.1136
+      ],
+      "tags": []
+    },
+    "recipient.name": {
+      "value": "Tillerman Foods Pty Ltd",
+      "printed": "Tillerman Foods Pty Ltd",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.246,
+        0.2646,
+        0.2577
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "recipient.address": {
+      "value": "181 Brewer Lane, Carlton VIC 3053",
+      "printed": "181 Brewer Lane\nCarlton VIC 3053",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.2624,
+        0.2038,
+        0.2892
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "letter_date": {
+      "value": "2025-07-02",
+      "printed": "2 Jul 2025",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.1829,
+        0.1538,
+        0.1945
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "reference_number": {
+      "value": "ACC/5226",
+      "printed": "ACC/5226",
+      "page": 1,
+      "bbox": [
+        0.142,
+        0.2018,
+        0.2174,
+        0.2135
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "subject": {
+      "value": "Confirmation of revised service levels following the quarterly review",
+      "printed": "Confirmation of revised service levels following the quarterly review",
+      "page": 1,
+      "bbox": [
+        0.1797,
+        0.3461,
+        0.7621,
+        0.3589
+      ],
+      "tags": []
+    },
+    "enclosure_count": {
+      "value": 3,
+      "printed": "3",
+      "page": 1,
+      "bbox": [
+        0.172,
+        0.6046,
+        0.181,
+        0.6162
+      ],
+      "tags": []
+    },
+    "signatory_name": {
+      "value": "Lucan Thackeray",
+      "printed": "Lucan Thackeray",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.5541,
+        0.2119,
+        0.5657
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "signatory_title": {
+      "value": "Customer Relations Lead",
+      "printed": "Customer Relations Lead",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.5717,
+        0.2628,
+        0.5834
+      ],
+      "tags": []
+    }
+  },
+  "decoys": {
+    "sender.name": [
+      {
+        "value": "Tillerman Foods Pty Ltd",
+        "printed": "Tillerman Foods Pty Ltd",
+        "label": "addressee",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.246,
+          0.2646,
+          0.2577
+        ]
+      }
+    ],
+    "sender.address": [
+      {
+        "value": "181 Brewer Lane, Carlton VIC 3053",
+        "printed": "181 Brewer Lane\nCarlton VIC 3053",
+        "label": "addressee",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.2624,
+          0.2038,
+          0.2892
+        ]
+      }
+    ],
+    "recipient.name": [
+      {
+        "value": "Ironbark Freight Co.",
+        "printed": "Ironbark Freight Co.",
+        "label": "sender",
+        "page": 1,
+        "bbox": [
+          0.7186,
+          0.0488,
+          0.9216,
+          0.064
+        ]
+      }
+    ],
+    "recipient.address": [
+      {
+        "value": "134 Harbour Drive, Fitzroy VIC 3065",
+        "printed": "134 Harbour Drive\nFitzroy VIC 3065",
+        "label": "sender",
+        "page": 1,
+        "bbox": [
+          0.7948,
+          0.0722,
+          0.9216,
+          0.0984
+        ]
+      }
+    ],
+    "letter_date": [
+      {
+        "value": "2025-05-31",
+        "printed": "31 May 2025",
+        "label": "meeting on",
+        "page": 1,
+        "bbox": [
+          0.3236,
+          0.3823,
+          0.4181,
+          0.394
+        ]
+      }
+    ],
+    "signatory_name": [
+      {
+        "value": "Tillerman Foods Pty Ltd",
+        "printed": "Tillerman Foods Pty Ltd",
+        "label": "addressee",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.246,
+          0.2646,
+          0.2577
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "sender.email",
+    "amount_outstanding",
+    "response_deadline"
+  ],
+  "retired": []
+}

@@ -2,6 +2,18 @@ import argparse
 import logging
 
 
+JOB_KINDS = ("parse", "index", "extract")
+
+
+def _kinds(value: str) -> list[str]:
+    kinds = [k.strip() for k in value.split(",") if k.strip()]
+    unknown = [k for k in kinds if k not in JOB_KINDS]
+    if not kinds or unknown:
+        bad = ", ".join(unknown) or repr(value)
+        raise argparse.ArgumentTypeError(f"unknown job kind {bad}: use {', '.join(JOB_KINDS)}")
+    return kinds
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="docintel")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -15,7 +27,11 @@ def main() -> None:
     api = sub.add_parser("api", help="run the HTTP API")
     api.add_argument("--host", default="127.0.0.1")
     api.add_argument("--port", type=int, default=8000)
-    sub.add_parser("worker", help="run a worker (parse and index jobs)")
+    worker = sub.add_parser("worker", help="run a worker (parse, index and extract jobs)")
+    worker.add_argument(
+        "--kinds", type=_kinds, help="comma-separated job kinds to run (parse, index, extract); default all. "
+        "Without parse, no parse models are loaded.",
+    )
     reindex = sub.add_parser("reindex", help="queue indexing for documents with no index for their current settings")
     reindex.add_argument("--document", help="only this document id")
     sub.add_parser("models-check", help="check the model servers (embedding and reranker) answer as search needs")
@@ -53,7 +69,7 @@ def main() -> None:
     elif args.command == "worker":
         from docintel.worker import run
 
-        run()
+        run(kinds=args.kinds)
     elif args.command == "reindex":
         from docintel.config import settings
         from docintel.db import SessionLocal, init_db

@@ -1,0 +1,387 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "letter_s5.pdf",
+  "kind": "letter",
+  "layout": "standard",
+  "seed": 5,
+  "schema": {
+    "type": "object",
+    "title": "Business letter",
+    "properties": {
+      "sender": {
+        "type": "object",
+        "description": "The writer's organisation.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name of the organisation that sent the letter."
+          },
+          "address": {
+            "type": "string",
+            "description": "Address of the sender."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Telephone number of the sender."
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Email address of the sender."
+          }
+        }
+      },
+      "recipient": {
+        "type": "object",
+        "description": "The person or organisation written to.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name of the addressee."
+          },
+          "address": {
+            "type": "string",
+            "description": "Address of the addressee."
+          }
+        }
+      },
+      "letter_date": {
+        "type": "string",
+        "description": "Date the letter is dated.",
+        "format": "date"
+      },
+      "reference_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Reference the sender quotes for this matter."
+      },
+      "subject": {
+        "type": "string",
+        "description": "What the letter is about, as a short title."
+      },
+      "amount_outstanding": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Amount the letter says is owed, in dollars."
+      },
+      "response_deadline": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Date by which the recipient is asked to reply.",
+        "format": "date"
+      },
+      "enclosure_count": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Number of documents enclosed with the letter."
+      },
+      "signatory_name": {
+        "type": "string",
+        "description": "Name of the person who signed the letter."
+      },
+      "signatory_title": {
+        "type": "string",
+        "description": "Job title of the person who signed the letter."
+      }
+    }
+  },
+  "fields": {
+    "sender.name": {
+      "value": "Fenwick Cabling Group Pty Ltd",
+      "printed": "Fenwick Cabling Group Pty Ltd",
+      "page": 1,
+      "bbox": [
+        0.6064,
+        0.0488,
+        0.9216,
+        0.064
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "sender.address": {
+      "value": "185 Wattle Avenue, Glenelg SA 5045",
+      "printed": "185 Wattle Avenue\nGlenelg SA 5045",
+      "page": 1,
+      "bbox": [
+        0.7904,
+        0.0722,
+        0.9216,
+        0.0984
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "sender.phone": {
+      "value": "(07) 5550 7643",
+      "printed": "(07) 5550 7643",
+      "page": 1,
+      "bbox": [
+        0.8163,
+        0.1025,
+        0.9216,
+        0.1136
+      ],
+      "tags": []
+    },
+    "recipient.name": {
+      "value": "Saltbush Stationers Co.",
+      "printed": "Saltbush Stationers Co.",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.246,
+        0.2627,
+        0.2577
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "recipient.address": {
+      "value": "220 Quarry Road, Paddington QLD 4064",
+      "printed": "220 Quarry Road\nPaddington QLD 4064",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.2624,
+        0.2401,
+        0.2892
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "letter_date": {
+      "value": "2025-06-14",
+      "printed": "14 Jun 2025",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.1829,
+        0.1684,
+        0.1945
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "reference_number": {
+      "value": "REF/6841",
+      "printed": "REF/6841",
+      "page": 1,
+      "bbox": [
+        0.142,
+        0.2018,
+        0.2156,
+        0.2135
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "subject": {
+      "value": "Confirmation of revised service levels following the quarterly review",
+      "printed": "Confirmation of revised service levels following the quarterly review",
+      "page": 1,
+      "bbox": [
+        0.1797,
+        0.3461,
+        0.7621,
+        0.3589
+      ],
+      "tags": []
+    },
+    "response_deadline": {
+      "value": "2025-06-23",
+      "printed": "23 Jun 2025",
+      "page": 1,
+      "bbox": [
+        0.3581,
+        0.4581,
+        0.4481,
+        0.4698
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "signatory_name": {
+      "value": "Anselm Okafor",
+      "printed": "Anselm Okafor",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.5793,
+        0.1947,
+        0.591
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "signatory_title": {
+      "value": "Chief Financial Officer",
+      "printed": "Chief Financial Officer",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.597,
+        0.2392,
+        0.6087
+      ],
+      "tags": []
+    }
+  },
+  "decoys": {
+    "sender.name": [
+      {
+        "value": "Saltbush Stationers Co.",
+        "printed": "Saltbush Stationers Co.",
+        "label": "addressee",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.246,
+          0.2627,
+          0.2577
+        ]
+      }
+    ],
+    "sender.address": [
+      {
+        "value": "220 Quarry Road, Paddington QLD 4064",
+        "printed": "220 Quarry Road\nPaddington QLD 4064",
+        "label": "addressee",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.2624,
+          0.2401,
+          0.2892
+        ]
+      }
+    ],
+    "recipient.name": [
+      {
+        "value": "Fenwick Cabling Group Pty Ltd",
+        "printed": "Fenwick Cabling Group Pty Ltd",
+        "label": "sender",
+        "page": 1,
+        "bbox": [
+          0.6064,
+          0.0488,
+          0.9216,
+          0.064
+        ]
+      }
+    ],
+    "recipient.address": [
+      {
+        "value": "185 Wattle Avenue, Glenelg SA 5045",
+        "printed": "185 Wattle Avenue\nGlenelg SA 5045",
+        "label": "sender",
+        "page": 1,
+        "bbox": [
+          0.7904,
+          0.0722,
+          0.9216,
+          0.0984
+        ]
+      }
+    ],
+    "letter_date": [
+      {
+        "value": "2025-05-09",
+        "printed": "9 May 2025",
+        "label": "meeting on",
+        "page": 1,
+        "bbox": [
+          0.3236,
+          0.3823,
+          0.409,
+          0.394
+        ]
+      },
+      {
+        "value": "2025-06-23",
+        "printed": "23 Jun 2025",
+        "label": "reply by",
+        "page": 1,
+        "bbox": [
+          0.3581,
+          0.4581,
+          0.4481,
+          0.4698
+        ]
+      }
+    ],
+    "response_deadline": [
+      {
+        "value": "2025-06-14",
+        "printed": "14 Jun 2025",
+        "label": "date of letter",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.1829,
+          0.1684,
+          0.1945
+        ]
+      },
+      {
+        "value": "2025-05-09",
+        "printed": "9 May 2025",
+        "label": "meeting on",
+        "page": 1,
+        "bbox": [
+          0.3236,
+          0.3823,
+          0.409,
+          0.394
+        ]
+      }
+    ],
+    "signatory_name": [
+      {
+        "value": "Saltbush Stationers Co.",
+        "printed": "Saltbush Stationers Co.",
+        "label": "addressee",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.246,
+          0.2627,
+          0.2577
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "sender.email",
+    "amount_outstanding",
+    "enclosure_count"
+  ],
+  "retired": []
+}

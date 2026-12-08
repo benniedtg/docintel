@@ -37,7 +37,7 @@ def _available(
     while True:
         deadline.check("waiting for VLM enhancement")
         started = time.monotonic()
-        timeout = min(deadline.remaining(), work_s, settings.vlm_timeout_s)
+        timeout = min(deadline.remaining(), work_s)
         if wait_until is not None:
             timeout = min(timeout, wait_until - started)
             if timeout <= 0:
@@ -63,13 +63,14 @@ def run(
     pages = result.usage.num_pages
     if on_progress:
         on_progress("vlm", [("vlm", pages)])
-    try:
-        warmed.result()
-    except models.ModelServerUnavailable:
-        _available(probe, deadline, 5.0)
-    deadline.check("starting VLM enhancement")
-    startup_wait = time.monotonic() - started
     blocks = vlm.candidates(result, config)
+    if blocks:  # nothing to read: the server isn't needed
+        try:
+            warmed.result()
+        except models.ModelServerUnavailable:
+            _available(probe, deadline, 5.0)
+        deadline.check("starting VLM enhancement")
+    startup_wait = time.monotonic() - started
     passes: list[PassInfo] = []
 
     with pdfium.PdfDocument(normalized) as pdf, ThreadPoolExecutor(max_workers=MAX_IN_FLIGHT) as executor:
@@ -78,6 +79,7 @@ def run(
             first, last = span * chunk_pages + 1, min((span + 1) * chunk_pages, pages)
             chunk_started = time.monotonic()
             guard = remaining = vlm_chunk_timeout(last - first + 1, deadline)
+            completed, timed_out = last - first + 1, False
             for batch in batched(group, MAX_IN_FLIGHT):
                 render_started = time.monotonic()
                 crops = []
@@ -91,20 +93,26 @@ def run(
                     )
                     crops.append((block, png, text))
                 remaining -= time.monotonic() - render_started
-                if remaining <= 0:
-                    raise ProcessingError(ErrorCode.TIMEOUT, "The VLM chunk exceeded its time limit.")
+                if remaining <= 0:  # the chunk's other blocks keep their base reading
+                    completed, timed_out = batch[0].bbox.page - first, True
+                    break
 
                 def reread(crop, work_s=remaining):
                     block, png, text = crop
-                    return _available(
-                        lambda timeout: vlm.read_block(block, png, config, region_text=text, timeout_s=timeout),
-                        deadline, work_s,
-                    )
+
+                    def read(timeout: float) -> bool | None:
+                        try:
+                            return vlm.read_block(block, png, config, region_text=text, timeout_s=timeout)
+                        except models.ModelServerTimeout:
+                            return None
+
+                    accepted, seconds = _available(read, deadline, work_s)
+                    if accepted is None:  # a reply too slow for its block, unless the server is gone
+                        _available(probe, deadline, 5.0)
+                    return accepted, seconds
 
                 replies = list(executor.map(reread, crops))
                 remaining -= max(seconds for _, seconds in replies)
-                if remaining <= 0:
-                    raise ProcessingError(ErrorCode.TIMEOUT, "The VLM chunk exceeded its time limit.")
                 deadline.check("reading VLM crops")
                 for (block, png, _), (accepted, _) in zip(crops, replies, strict=True):
                     if accepted and block.type == "Figure":
@@ -114,10 +122,10 @@ def run(
                         storage.write_new(f"{prefix}/figures/{block.id}.webp", output.getvalue())
             passes.append(PassInfo(
                 stage="vlm", pages=[first, last], full_page_ocr=False, timeout_s=round(guard, 2),
-                elapsed_s=round(time.monotonic() - chunk_started + (startup_wait if not passes else 0), 2),
-                completed_pages=last - first + 1,
-                timed_out=False,
+                elapsed_s=round(time.monotonic() - chunk_started, 2), completed_pages=completed, timed_out=timed_out,
             ))
+            if timed_out and result.processing is not None and result.processing.timeout_stage is None:
+                result.processing.timeout_stage = f"vlm pages {first}-{last}"
 
     for chunk in result.result.chunks:
         chunk.content = chunk.embed = markdown(chunk.blocks)
@@ -125,6 +133,7 @@ def run(
     result.duration += elapsed
     if result.processing is not None:
         result.processing.elapsed_s = round(deadline.elapsed(), 2)
+        result.processing.server_wait_s = round(startup_wait, 2)
         result.processing.passes.extend(passes or [PassInfo(
             stage="vlm", pages=[1, pages], full_page_ocr=False, timeout_s=0, elapsed_s=round(elapsed, 2),
             completed_pages=pages, timed_out=False,

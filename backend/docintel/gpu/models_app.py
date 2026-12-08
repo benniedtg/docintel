@@ -15,7 +15,10 @@ container stops a minute after its last request. From backend/:
     .venv/bin/modal deploy -m docintel.gpu.models_app
 
 DOCINTEL_MODELS_APP, _ROUTING_REGION and _COMPUTE_REGION name other apps and regions for measurements (Phase 2 of the
-plan). A routing region is fixed when an app is first deployed.
+plan). A routing region is fixed when an app is first deployed. For M3's measurements (docs/m3-plan.md, Phase 6),
+DOCINTEL_MODELS_GPUS narrows the GPU list (for example "A10") and DOCINTEL_MODELS_VLM_ARGS adds `vllm serve` flags to
+the VLM, a JSON list after its own flags, so a repeated option such as --max-model-len overrides them. An app named
+otherwise keeps its compiled kernels in its own volume.
 """
 
 import json
@@ -47,7 +50,9 @@ PORT = 8000  # nginx; the processes listen on 127.0.0.1 only
 EMBEDDING_PORT, RERANKER_PORT, VLM_PORT = 18001, 18002, 18003
 PORTS = (EMBEDDING_PORT, RERANKER_PORT, VLM_PORT)
 CACHE = "/cache"  # compiled kernels (vLLM, CUDA, Triton), kept for the next container
-GPUS = ["A10", "L40S"]  # 24 GB or more: the three models took 21,078 of 24,564 MiB on a 24 GB card (2026-11-17)
+# 24 GB or more: the three models took 21,078 of 24,564 MiB on a 24 GB card (2026-11-17)
+GPUS = os.environ.get("DOCINTEL_MODELS_GPUS", "A10,L40S").split(",")
+VLM_ARGS: list[str] = json.loads(os.environ.get("DOCINTEL_MODELS_VLM_ARGS") or "[]")
 
 image = (
     modal.Image.debian_slim(python_version="3.12")
@@ -63,7 +68,12 @@ image = (
           "VLLM_SERVER_DEV_MODE": "1",  # the /sleep and /wake_up routes, on 127.0.0.1 only: nginx doesn't pass them
           "TORCHINDUCTOR_COMPILE_THREADS": "1"})  # Modal's vLLM snapshot example: torch.compile fits snapshots
 )
-cache = modal.Volume.from_name("docintel-models-cache", create_if_missing=True)
+# start() reads the VLM flags in the container, and the cache volume follows the app: a measurement app's settings
+# go into its image. Unset, the image is the production one.
+MEASURING = {k: os.environ[k] for k in ("DOCINTEL_MODELS_APP", "DOCINTEL_MODELS_VLM_ARGS") if os.environ.get(k)}
+if MEASURING:
+    image = image.env(MEASURING)
+cache = modal.Volume.from_name(f"{APP}-cache", create_if_missing=True)  # docintel-models-cache in production
 app = modal.App(APP)
 
 NGINX = f"""
@@ -124,7 +134,7 @@ class Models:
         self._serve("vlm", VLM, VLM_PORT, [
             *common, "--gpu-memory-utilization", "0.5", "--max-num-seqs", "16",
             "--limit-mm-per-prompt", '{"image": 1, "video": 0}',
-            "--default-chat-template-kwargs", '{"enable_thinking": false}',
+            "--default-chat-template-kwargs", '{"enable_thinking": false}', *VLM_ARGS,
         ], env={"VLLM_USE_FLASHINFER_SAMPLER": "0"})
         _warm_up()
         for port in PORTS:

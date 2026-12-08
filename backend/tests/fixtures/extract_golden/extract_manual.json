@@ -1,0 +1,141 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "extract_manual.pdf",
+  "kind": "facilities_manual",
+  "layout": "haystack",
+  "seed": 1,
+  "schema": {
+    "type": "object",
+    "title": "Facilities manual",
+    "properties": {
+      "warehouse_lease_reference": {
+        "type": "string",
+        "description": "Reference number of the lease on the warehouse."
+      },
+      "insurance_policy_number": {
+        "type": "string",
+        "description": "Policy number of the site's insurance."
+      },
+      "fire_warden_phone": {
+        "type": "string",
+        "description": "Telephone number of the chief fire warden."
+      },
+      "lease_expiry_date": {
+        "type": "string",
+        "description": "Date the warehouse lease ends.",
+        "format": "date"
+      },
+      "site_manager_name": {
+        "type": "string",
+        "description": "Name of the manager responsible for the site."
+      },
+      "fire_panel_serial_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Serial number of the fire alarm panel."
+      },
+      "generator_service_interval_months": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Months between services of the standby generator."
+      },
+      "cleaning_contractor_abn": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Australian Business Number of the cleaning contractor."
+      }
+    }
+  },
+  "fields": {
+    "warehouse_lease_reference": {
+      "value": "WL-2291-AUS",
+      "printed": "WL-2291-AUS",
+      "page": 37,
+      "bbox": [
+        0.3413,
+        0.1849,
+        0.4519,
+        0.1972
+      ],
+      "tags": [
+        "exact-token",
+        "needle"
+      ]
+    },
+    "insurance_policy_number": {
+      "value": "POL-7741-0382",
+      "printed": "POL-7741-0382",
+      "page": 88,
+      "bbox": [
+        0.3175,
+        0.1849,
+        0.4395,
+        0.1972
+      ],
+      "tags": [
+        "exact-token",
+        "needle"
+      ]
+    },
+    "fire_warden_phone": {
+      "value": "(03) 5550 4172",
+      "printed": "(03) 5550 4172",
+      "page": 143,
+      "bbox": [
+        0.3432,
+        0.2026,
+        0.4596,
+        0.2149
+      ],
+      "tags": [
+        "exact-token",
+        "needle"
+      ]
+    },
+    "lease_expiry_date": {
+      "value": "2029-11-30",
+      "printed": "30 November 2029",
+      "page": 171,
+      "bbox": [
+        0.266,
+        0.1672,
+        0.4119,
+        0.1795
+      ],
+      "tags": [
+        "exact-token",
+        "needle"
+      ]
+    },
+    "site_manager_name": {
+      "value": "Odette Marchetti",
+      "printed": "Odette Marchetti",
+      "page": 196,
+      "bbox": [
+        0.2326,
+        0.1849,
+        0.3594,
+        0.1972
+      ],
+      "tags": [
+        "exact-token",
+        "needle"
+      ]
+    }
+  },
+  "decoys": {},
+  "absent": [
+    "fire_panel_serial_number",
+    "generator_service_interval_months",
+    "cleaning_contractor_abn"
+  ],
+  "retired": []
+}

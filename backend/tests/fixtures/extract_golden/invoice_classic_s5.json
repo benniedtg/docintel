@@ -1,0 +1,600 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "invoice_classic_s5.pdf",
+  "kind": "invoice",
+  "layout": "classic",
+  "seed": 5,
+  "schema": {
+    "type": "object",
+    "title": "Invoice",
+    "properties": {
+      "invoice_number": {
+        "type": "string",
+        "description": "Identifier the seller gave this invoice."
+      },
+      "invoice_date": {
+        "type": "string",
+        "description": "Date the invoice was issued.",
+        "format": "date"
+      },
+      "due_date": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Date by which the invoice must be paid.",
+        "format": "date"
+      },
+      "purchase_order_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Purchase order the buyer quoted when ordering, if any."
+      },
+      "payment_terms_days": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Number of days allowed for payment, from the stated payment terms."
+      },
+      "seller": {
+        "type": "object",
+        "description": "The seller.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the seller."
+          },
+          "abn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The seller's Australian Business Number, as printed."
+          },
+          "address": {
+            "type": "string",
+            "description": "Postal or street address of the seller."
+          }
+        }
+      },
+      "buyer": {
+        "type": "object",
+        "description": "The buyer, who is billed.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the buyer."
+          },
+          "address": {
+            "type": "string",
+            "description": "Billing address of the buyer."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Telephone number of the buyer."
+          }
+        }
+      },
+      "currency": {
+        "type": "string",
+        "enum": [
+          "AUD",
+          "NZD",
+          "USD"
+        ],
+        "description": "Currency the amounts are in."
+      },
+      "payment_method": {
+        "type": "string",
+        "enum": [
+          "bank transfer",
+          "credit card",
+          "cheque",
+          "direct debit"
+        ],
+        "description": "How the buyer is asked to pay."
+      },
+      "subtotal": {
+        "type": "number",
+        "description": "Sum of the line items before any discount and tax."
+      },
+      "discount": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Discount given, as a negative amount."
+      },
+      "gst_rate": {
+        "type": "number",
+        "description": "Goods and services tax rate as a percentage figure, for example 10 for 10%."
+      },
+      "gst_amount": {
+        "type": "number",
+        "description": "Goods and services tax charged, in currency units."
+      },
+      "total": {
+        "type": "number",
+        "description": "Total amount payable, tax included."
+      }
+    }
+  },
+  "fields": {
+    "invoice_number": {
+      "value": "TX98183",
+      "printed": "TX98183",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.0894,
+        0.8212,
+        0.1011
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "invoice_date": {
+      "value": "2026-05-07",
+      "printed": "7 May 2026",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.1084,
+        0.8403,
+        0.12
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "due_date": {
+      "value": "2026-07-06",
+      "printed": "6 July 2026",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.1273,
+        0.8385,
+        0.139
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "purchase_order_number": {
+      "value": "PO-22465",
+      "printed": "PO-22465",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.1652,
+        0.8294,
+        0.1769
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "payment_terms_days": {
+      "value": 60,
+      "printed": "Net 60 days",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.1841,
+        0.8421,
+        0.1958
+      ],
+      "tags": []
+    },
+    "seller.name": {
+      "value": "Ironbark Freight Group Pty Ltd",
+      "printed": "Ironbark Freight Group Pty Ltd",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.0461,
+        0.4605,
+        0.0648
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "seller.abn": {
+      "value": "12 480 724 507",
+      "printed": "12 480 724 507",
+      "page": 1,
+      "bbox": [
+        0.1228,
+        0.1075,
+        0.2307,
+        0.1186
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "seller.address": {
+      "value": "143 Ashby Crescent, Glenelg SA 5045",
+      "printed": "143 Ashby Crescent\nGlenelg SA 5045",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.0735,
+        0.2182,
+        0.0997
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "buyer.name": {
+      "value": "Tarrant Hydraulics Co.",
+      "printed": "Tarrant Hydraulics Co.",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.1996,
+        0.2712,
+        0.2125
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "buyer.address": {
+      "value": "50 Mill Street, Balmain NSW 2041",
+      "printed": "50 Mill Street\nBalmain NSW 2041",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.2182,
+        0.221,
+        0.245
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "currency": {
+      "value": "USD",
+      "printed": "USD",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.1829,
+        0.7894,
+        0.1945
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "payment_method": {
+      "value": "credit card",
+      "printed": "Credit card",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.2018,
+        0.8348,
+        0.2135
+      ],
+      "tags": []
+    },
+    "subtotal": {
+      "value": 13053.33,
+      "printed": "$13,053.33",
+      "page": 1,
+      "bbox": [
+        0.83,
+        0.4808,
+        0.9118,
+        0.4925
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell",
+        "decoy"
+      ]
+    },
+    "discount": {
+      "value": -1305.33,
+      "printed": "($1,305.33)",
+      "page": 1,
+      "bbox": [
+        0.8282,
+        0.5061,
+        0.9118,
+        0.5178
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell"
+      ]
+    },
+    "gst_rate": {
+      "value": 10.0,
+      "printed": "10%",
+      "page": 1,
+      "bbox": [
+        0.6928,
+        0.5313,
+        0.7255,
+        0.543
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell"
+      ]
+    },
+    "gst_amount": {
+      "value": 1174.8,
+      "printed": "$1,174.80",
+      "page": 1,
+      "bbox": [
+        0.8391,
+        0.5313,
+        0.9118,
+        0.543
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell",
+        "decoy"
+      ]
+    },
+    "total": {
+      "value": 12922.8,
+      "printed": "$12,922.80",
+      "page": 1,
+      "bbox": [
+        0.83,
+        0.5566,
+        0.9118,
+        0.5683
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell",
+        "decoy"
+      ]
+    }
+  },
+  "decoys": {
+    "invoice_number": [
+      {
+        "value": "PO-22465",
+        "printed": "PO-22465",
+        "label": "PO Number",
+        "page": 1,
+        "bbox": [
+          0.7549,
+          0.1652,
+          0.8294,
+          0.1769
+        ]
+      }
+    ],
+    "invoice_date": [
+      {
+        "value": "2026-07-06",
+        "printed": "6 July 2026",
+        "label": "Due Date",
+        "page": 1,
+        "bbox": [
+          0.7549,
+          0.1273,
+          0.8385,
+          0.139
+        ]
+      },
+      {
+        "value": "2026-03-31",
+        "printed": "31 March 2026",
+        "label": "Order Date",
+        "page": 1,
+        "bbox": [
+          0.7549,
+          0.1462,
+          0.8639,
+          0.1579
+        ]
+      }
+    ],
+    "due_date": [
+      {
+        "value": "2026-05-07",
+        "printed": "7 May 2026",
+        "label": "Invoice Date",
+        "page": 1,
+        "bbox": [
+          0.7549,
+          0.1084,
+          0.8403,
+          0.12
+        ]
+      },
+      {
+        "value": "2026-03-31",
+        "printed": "31 March 2026",
+        "label": "Order Date",
+        "page": 1,
+        "bbox": [
+          0.7549,
+          0.1462,
+          0.8639,
+          0.1579
+        ]
+      }
+    ],
+    "purchase_order_number": [
+      {
+        "value": "TX98183",
+        "printed": "TX98183",
+        "label": "Invoice No",
+        "page": 1,
+        "bbox": [
+          0.7549,
+          0.0894,
+          0.8212,
+          0.1011
+        ]
+      }
+    ],
+    "seller.name": [
+      {
+        "value": "Tarrant Hydraulics Co.",
+        "printed": "Tarrant Hydraulics Co.",
+        "label": "Bill To",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.1996,
+          0.2712,
+          0.2125
+        ]
+      }
+    ],
+    "seller.address": [
+      {
+        "value": "50 Mill Street, Balmain NSW 2041",
+        "printed": "50 Mill Street\nBalmain NSW 2041",
+        "label": "Bill To",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.2182,
+          0.221,
+          0.245
+        ]
+      }
+    ],
+    "buyer.name": [
+      {
+        "value": "Ironbark Freight Group Pty Ltd",
+        "printed": "Ironbark Freight Group Pty Ltd",
+        "label": "seller",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.0461,
+          0.4605,
+          0.0648
+        ]
+      }
+    ],
+    "buyer.address": [
+      {
+        "value": "143 Ashby Crescent, Glenelg SA 5045",
+        "printed": "143 Ashby Crescent\nGlenelg SA 5045",
+        "label": "seller",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.0735,
+          0.2182,
+          0.0997
+        ]
+      }
+    ],
+    "subtotal": [
+      {
+        "value": 1174.8,
+        "printed": "$1,174.80",
+        "label": "GST",
+        "page": 1,
+        "bbox": [
+          0.8391,
+          0.5313,
+          0.9118,
+          0.543
+        ]
+      },
+      {
+        "value": 12922.8,
+        "printed": "$12,922.80",
+        "label": "Total",
+        "page": 1,
+        "bbox": [
+          0.83,
+          0.5566,
+          0.9118,
+          0.5683
+        ]
+      }
+    ],
+    "gst_amount": [
+      {
+        "value": 13053.33,
+        "printed": "$13,053.33",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.83,
+          0.4808,
+          0.9118,
+          0.4925
+        ]
+      },
+      {
+        "value": 12922.8,
+        "printed": "$12,922.80",
+        "label": "Total",
+        "page": 1,
+        "bbox": [
+          0.83,
+          0.5566,
+          0.9118,
+          0.5683
+        ]
+      }
+    ],
+    "total": [
+      {
+        "value": 13053.33,
+        "printed": "$13,053.33",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.83,
+          0.4808,
+          0.9118,
+          0.4925
+        ]
+      },
+      {
+        "value": 1174.8,
+        "printed": "$1,174.80",
+        "label": "GST",
+        "page": 1,
+        "bbox": [
+          0.8391,
+          0.5313,
+          0.9118,
+          0.543
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "buyer.phone"
+  ],
+  "retired": []
+}

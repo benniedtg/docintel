@@ -1,0 +1,586 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "invoice_classic_s7.pdf",
+  "kind": "invoice",
+  "layout": "classic",
+  "seed": 7,
+  "schema": {
+    "type": "object",
+    "title": "Invoice",
+    "properties": {
+      "invoice_number": {
+        "type": "string",
+        "description": "Identifier the seller gave this invoice."
+      },
+      "invoice_date": {
+        "type": "string",
+        "description": "Date the invoice was issued.",
+        "format": "date"
+      },
+      "due_date": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Date by which the invoice must be paid.",
+        "format": "date"
+      },
+      "purchase_order_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Purchase order the buyer quoted when ordering, if any."
+      },
+      "payment_terms_days": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Number of days allowed for payment, from the stated payment terms."
+      },
+      "seller": {
+        "type": "object",
+        "description": "The seller.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the seller."
+          },
+          "abn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The seller's Australian Business Number, as printed."
+          },
+          "address": {
+            "type": "string",
+            "description": "Postal or street address of the seller."
+          }
+        }
+      },
+      "buyer": {
+        "type": "object",
+        "description": "The buyer, who is billed.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the buyer."
+          },
+          "address": {
+            "type": "string",
+            "description": "Billing address of the buyer."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Telephone number of the buyer."
+          }
+        }
+      },
+      "currency": {
+        "type": "string",
+        "enum": [
+          "AUD",
+          "NZD",
+          "USD"
+        ],
+        "description": "Currency the amounts are in."
+      },
+      "payment_method": {
+        "type": "string",
+        "enum": [
+          "bank transfer",
+          "credit card",
+          "cheque",
+          "direct debit"
+        ],
+        "description": "How the buyer is asked to pay."
+      },
+      "subtotal": {
+        "type": "number",
+        "description": "Sum of the line items before any discount and tax."
+      },
+      "discount": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Discount given, as a negative amount."
+      },
+      "gst_rate": {
+        "type": "number",
+        "description": "Goods and services tax rate as a percentage figure, for example 10 for 10%."
+      },
+      "gst_amount": {
+        "type": "number",
+        "description": "Goods and services tax charged, in currency units."
+      },
+      "total": {
+        "type": "number",
+        "description": "Total amount payable, tax included."
+      }
+    }
+  },
+  "fields": {
+    "invoice_number": {
+      "value": "INV-22537",
+      "printed": "INV-22537",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.0894,
+        0.833,
+        0.1011
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "invoice_date": {
+      "value": "2026-07-28",
+      "printed": "28 July 2026",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.1084,
+        0.8475,
+        0.12
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "due_date": {
+      "value": "2026-09-11",
+      "printed": "11 September 2026",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.1273,
+        0.8984,
+        0.139
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "purchase_order_number": {
+      "value": "PO-77697",
+      "printed": "PO-77697",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.1652,
+        0.8294,
+        0.1769
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "payment_terms_days": {
+      "value": 45,
+      "printed": "Net 45 days",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.1841,
+        0.8421,
+        0.1958
+      ],
+      "tags": []
+    },
+    "seller.name": {
+      "value": "Marlow Foods & Sons Pty Ltd",
+      "printed": "Marlow Foods & Sons Pty Ltd",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.0461,
+        0.4474,
+        0.0648
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "seller.abn": {
+      "value": "73 565 722 903",
+      "printed": "73 565 722 903",
+      "page": 1,
+      "bbox": [
+        0.1228,
+        0.1075,
+        0.2307,
+        0.1186
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "seller.address": {
+      "value": "202 Tanner Close, Paddington QLD 4064",
+      "printed": "202 Tanner Close\nPaddington QLD 4064",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.0735,
+        0.232,
+        0.0997
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "buyer.name": {
+      "value": "Larkin Foods Co.",
+      "printed": "Larkin Foods Co.",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.1996,
+        0.2252,
+        0.2125
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "buyer.address": {
+      "value": "31 Quarry Road, Subiaco WA 6008",
+      "printed": "31 Quarry Road\nSubiaco WA 6008",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.2182,
+        0.2092,
+        0.245
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "currency": {
+      "value": "NZD",
+      "printed": "NZD",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.1829,
+        0.7885,
+        0.1945
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "payment_method": {
+      "value": "cheque",
+      "printed": "Cheque",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.2018,
+        0.8121,
+        0.2135
+      ],
+      "tags": []
+    },
+    "subtotal": {
+      "value": 2082.46,
+      "printed": "$2,082.46",
+      "page": 1,
+      "bbox": [
+        0.8391,
+        0.4808,
+        0.9118,
+        0.4925
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell",
+        "decoy"
+      ]
+    },
+    "gst_rate": {
+      "value": 10.0,
+      "printed": "10%",
+      "page": 1,
+      "bbox": [
+        0.6928,
+        0.5061,
+        0.7255,
+        0.5178
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell"
+      ]
+    },
+    "gst_amount": {
+      "value": 208.25,
+      "printed": "$208.25",
+      "page": 1,
+      "bbox": [
+        0.8527,
+        0.5061,
+        0.9118,
+        0.5178
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell",
+        "decoy"
+      ]
+    },
+    "total": {
+      "value": 2290.71,
+      "printed": "$2,290.71",
+      "page": 1,
+      "bbox": [
+        0.8391,
+        0.5313,
+        0.9118,
+        0.543
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell",
+        "decoy"
+      ]
+    }
+  },
+  "decoys": {
+    "invoice_number": [
+      {
+        "value": "PO-77697",
+        "printed": "PO-77697",
+        "label": "PO Number",
+        "page": 1,
+        "bbox": [
+          0.7549,
+          0.1652,
+          0.8294,
+          0.1769
+        ]
+      }
+    ],
+    "invoice_date": [
+      {
+        "value": "2026-09-11",
+        "printed": "11 September 2026",
+        "label": "Due Date",
+        "page": 1,
+        "bbox": [
+          0.7549,
+          0.1273,
+          0.8984,
+          0.139
+        ]
+      },
+      {
+        "value": "2026-07-12",
+        "printed": "12 July 2026",
+        "label": "Order Date",
+        "page": 1,
+        "bbox": [
+          0.7549,
+          0.1462,
+          0.8475,
+          0.1579
+        ]
+      }
+    ],
+    "due_date": [
+      {
+        "value": "2026-07-28",
+        "printed": "28 July 2026",
+        "label": "Invoice Date",
+        "page": 1,
+        "bbox": [
+          0.7549,
+          0.1084,
+          0.8475,
+          0.12
+        ]
+      },
+      {
+        "value": "2026-07-12",
+        "printed": "12 July 2026",
+        "label": "Order Date",
+        "page": 1,
+        "bbox": [
+          0.7549,
+          0.1462,
+          0.8475,
+          0.1579
+        ]
+      }
+    ],
+    "purchase_order_number": [
+      {
+        "value": "INV-22537",
+        "printed": "INV-22537",
+        "label": "Invoice No",
+        "page": 1,
+        "bbox": [
+          0.7549,
+          0.0894,
+          0.833,
+          0.1011
+        ]
+      }
+    ],
+    "seller.name": [
+      {
+        "value": "Larkin Foods Co.",
+        "printed": "Larkin Foods Co.",
+        "label": "Bill To",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.1996,
+          0.2252,
+          0.2125
+        ]
+      }
+    ],
+    "seller.address": [
+      {
+        "value": "31 Quarry Road, Subiaco WA 6008",
+        "printed": "31 Quarry Road\nSubiaco WA 6008",
+        "label": "Bill To",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.2182,
+          0.2092,
+          0.245
+        ]
+      }
+    ],
+    "buyer.name": [
+      {
+        "value": "Marlow Foods & Sons Pty Ltd",
+        "printed": "Marlow Foods & Sons Pty Ltd",
+        "label": "seller",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.0461,
+          0.4474,
+          0.0648
+        ]
+      }
+    ],
+    "buyer.address": [
+      {
+        "value": "202 Tanner Close, Paddington QLD 4064",
+        "printed": "202 Tanner Close\nPaddington QLD 4064",
+        "label": "seller",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.0735,
+          0.232,
+          0.0997
+        ]
+      }
+    ],
+    "subtotal": [
+      {
+        "value": 208.25,
+        "printed": "$208.25",
+        "label": "GST",
+        "page": 1,
+        "bbox": [
+          0.8527,
+          0.5061,
+          0.9118,
+          0.5178
+        ]
+      },
+      {
+        "value": 2290.71,
+        "printed": "$2,290.71",
+        "label": "Total",
+        "page": 1,
+        "bbox": [
+          0.8391,
+          0.5313,
+          0.9118,
+          0.543
+        ]
+      }
+    ],
+    "gst_amount": [
+      {
+        "value": 2082.46,
+        "printed": "$2,082.46",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.8391,
+          0.4808,
+          0.9118,
+          0.4925
+        ]
+      },
+      {
+        "value": 2290.71,
+        "printed": "$2,290.71",
+        "label": "Total",
+        "page": 1,
+        "bbox": [
+          0.8391,
+          0.5313,
+          0.9118,
+          0.543
+        ]
+      }
+    ],
+    "total": [
+      {
+        "value": 2082.46,
+        "printed": "$2,082.46",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.8391,
+          0.4808,
+          0.9118,
+          0.4925
+        ]
+      },
+      {
+        "value": 208.25,
+        "printed": "$208.25",
+        "label": "GST",
+        "page": 1,
+        "bbox": [
+          0.8527,
+          0.5061,
+          0.9118,
+          0.5178
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "buyer.phone",
+    "discount"
+  ],
+  "retired": []
+}

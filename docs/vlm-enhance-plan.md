@@ -18,7 +18,7 @@ M2b's handwriting steps stay on hold. Each phase below is self-contained, as in 
 | D1 | Which model writes figure descriptions and re-reads blocks | Qwen3.5-4B on the `docintel-models` Modal app, the VLM that already answers questions (M2c). It is separate from the parse models. No new model, GPU memory or licence |
 | D2 | Figure summaries' default | On: `enhance.summarize_figures = true` |
 | D3 | Low-confidence re-reads' default | On, for all three scopes: `enhance.correct = ["text", "table", "figure"]`. SPEC §5 M6 still applies: a scope ships only when its benchmark (Phase 2) shows a gain. A scope that loses stays off until it gains, and the report says so |
-| D4 | Model server down, starting or slow | The parse waits for it. The preliminary result (text and layout) is readable meanwhile; the final result waits for the `vlm` pass. A result is never published partial because of the VLM |
+| D4 | Model server down, starting or slow | The parse waits for it. The preliminary result (text and layout) is readable meanwhile; the final result waits for the `vlm` pass. A result is never published partial because of the VLM. Amended 2026-12-02: when the server answers but a block's reply is too slow, or a chunk's guard runs out, the unread blocks keep their base reading and the result is published |
 
 ## Proposed rules (to confirm in Phase 1)
 
@@ -189,10 +189,10 @@ stays off (D3).
   description, figure text, then chart rows as "Column: value" records (M2b Phase 6, step 5). The caption comes
   from the figure's caption block, now that `content` holds the description.
 - **Studio:**
-  - A figure's block shows its summary (its `content`). Its crop, text and chart table (`TableGrid`) are shown on
-    demand.
+  - A figure's block shows its summary (its `content`), without its crop, text or chart table (the user's decision,
+    2026-12-02).
   - A re-read block shows a "Read by VLM" badge and its `before` text on demand.
-  - The configuration panel gets the two switches, next to retrieval.
+  - The configuration panel has no enhancement switches: it is always on (the user's decision, 2026-12-02).
   - The low-confidence filter shows what stayed `low`.
 
 **Verification:** `pnpm lint` and `pnpm build` pass. In the in-app browser, on generated fixtures and a public

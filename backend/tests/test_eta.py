@@ -151,3 +151,20 @@ def test_the_estimate_never_runs_past_the_jobs_deadline(client, orgs, session):
     eta_s = client.get(f"/v1/jobs/{job_id}", headers=auth(orgs[0])).json()["eta_s"]
     assert 0 < eta_s <= 30
     assert session.scalar(select(Job.eta_at).where(Job.id == job_id)) is not None
+
+
+def test_a_queued_parse_with_enhancement_counts_the_vlm_pass(client, orgs, session, monkeypatch):
+    monkeypatch.setattr(settings, "vlm_url", "http://vlm.test")
+    job = upload(client, orgs[0], "tables.pdf").json()["job"]
+    assert job["eta_s"] == round(eta.rates(session).seconds(eta.initial_work(3, image_only=False, vlm=True)))
+
+
+def test_waiting_for_the_model_server_is_no_kind_of_work(session, org):
+    passes = [_pass("primary", 10, 40.0), _pass("vlm", 10, 20.0)]
+    _finished(session, org[0], "succeeded", {"duration_s": 375.0, "processing": {
+        "page_count": 10, "preparation_s": 10.0, "passes": passes, "server_wait_s": 300.0}})
+
+    r = eta.rates(session)
+
+    assert r.s_per_page["vlm"] == pytest.approx(2.0)
+    assert r.s_per_page["finish"] == pytest.approx(0.5)

@@ -1,0 +1,532 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "invoice_split_s5.pdf",
+  "kind": "invoice",
+  "layout": "split",
+  "seed": 5,
+  "schema": {
+    "type": "object",
+    "title": "Invoice",
+    "properties": {
+      "invoice_number": {
+        "type": "string",
+        "description": "Identifier the seller gave this invoice."
+      },
+      "invoice_date": {
+        "type": "string",
+        "description": "Date the invoice was issued.",
+        "format": "date"
+      },
+      "due_date": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Date by which the invoice must be paid.",
+        "format": "date"
+      },
+      "purchase_order_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Purchase order the buyer quoted when ordering, if any."
+      },
+      "payment_terms_days": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Number of days allowed for payment, from the stated payment terms."
+      },
+      "seller": {
+        "type": "object",
+        "description": "The seller.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the seller."
+          },
+          "abn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The seller's Australian Business Number, as printed."
+          },
+          "address": {
+            "type": "string",
+            "description": "Postal or street address of the seller."
+          }
+        }
+      },
+      "buyer": {
+        "type": "object",
+        "description": "The buyer, who is billed.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the buyer."
+          },
+          "address": {
+            "type": "string",
+            "description": "Billing address of the buyer."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Telephone number of the buyer."
+          }
+        }
+      },
+      "currency": {
+        "type": "string",
+        "enum": [
+          "AUD",
+          "NZD",
+          "USD"
+        ],
+        "description": "Currency the amounts are in."
+      },
+      "payment_method": {
+        "type": "string",
+        "enum": [
+          "bank transfer",
+          "credit card",
+          "cheque",
+          "direct debit"
+        ],
+        "description": "How the buyer is asked to pay."
+      },
+      "subtotal": {
+        "type": "number",
+        "description": "Sum of the line items before any discount and tax."
+      },
+      "discount": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Discount given, as a negative amount."
+      },
+      "gst_rate": {
+        "type": "number",
+        "description": "Goods and services tax rate as a percentage figure, for example 10 for 10%."
+      },
+      "gst_amount": {
+        "type": "number",
+        "description": "Goods and services tax charged, in currency units."
+      },
+      "total": {
+        "type": "number",
+        "description": "Total amount payable, tax included."
+      }
+    }
+  },
+  "fields": {
+    "invoice_number": {
+      "value": "K62534",
+      "printed": "K62534",
+      "page": 1,
+      "bbox": [
+        0.8701,
+        0.0878,
+        0.9216,
+        0.0983
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "invoice_date": {
+      "value": "2026-09-26",
+      "printed": "26 Sep 2026",
+      "page": 1,
+      "bbox": [
+        0.8374,
+        0.1055,
+        0.9216,
+        0.116
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "purchase_order_number": {
+      "value": "PO-39148",
+      "printed": "PO-39148",
+      "page": 1,
+      "bbox": [
+        0.8545,
+        0.1408,
+        0.9216,
+        0.1513
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "seller.name": {
+      "value": "Marlow Freight & Sons Pty Ltd",
+      "printed": "Marlow Freight & Sons Pty Ltd",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.047,
+        0.4339,
+        0.0645
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "seller.abn": {
+      "value": "13 260 711 318",
+      "printed": "13 260 711 318",
+      "page": 1,
+      "bbox": [
+        0.1168,
+        0.108,
+        0.219,
+        0.1185
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "seller.address": {
+      "value": "41 Harbour Drive, Parap NT 0820",
+      "printed": "41 Harbour Drive\nParap NT 0820",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.0726,
+        0.1904,
+        0.097
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "buyer.name": {
+      "value": "Larkin Supply Group Pty Ltd",
+      "printed": "Larkin Supply Group Pty Ltd",
+      "page": 1,
+      "bbox": [
+        0.0915,
+        0.251,
+        0.313,
+        0.2627
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "buyer.address": {
+      "value": "219 Quarry Road, Subiaco WA 6008",
+      "printed": "219 Quarry Road\nSubiaco WA 6008",
+      "page": 1,
+      "bbox": [
+        0.0915,
+        0.2696,
+        0.2092,
+        0.294
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "currency": {
+      "value": "USD",
+      "printed": "USD",
+      "page": 1,
+      "bbox": [
+        0.179,
+        0.5171,
+        0.21,
+        0.5276
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "subtotal": {
+      "value": 3561.8,
+      "printed": "$3,561.80",
+      "page": 1,
+      "bbox": [
+        0.8489,
+        0.4985,
+        0.9216,
+        0.5102
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "gst_rate": {
+      "value": 10.0,
+      "printed": "10%",
+      "page": 1,
+      "bbox": [
+        0.719,
+        0.5187,
+        0.7517,
+        0.5304
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "gst_amount": {
+      "value": 356.18,
+      "printed": "$356.18",
+      "page": 1,
+      "bbox": [
+        0.8625,
+        0.5187,
+        0.9216,
+        0.5304
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "total": {
+      "value": 3917.98,
+      "printed": "$3,917.98",
+      "page": 1,
+      "bbox": [
+        0.8489,
+        0.5389,
+        0.9216,
+        0.5506
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    }
+  },
+  "decoys": {
+    "invoice_number": [
+      {
+        "value": "PO-39148",
+        "printed": "PO-39148",
+        "label": "PO ref",
+        "page": 1,
+        "bbox": [
+          0.8545,
+          0.1408,
+          0.9216,
+          0.1513
+        ]
+      }
+    ],
+    "invoice_date": [
+      {
+        "value": "2026-09-10",
+        "printed": "10 Sep 2026",
+        "label": "Ordered",
+        "page": 1,
+        "bbox": [
+          0.8374,
+          0.1232,
+          0.9216,
+          0.1337
+        ]
+      }
+    ],
+    "purchase_order_number": [
+      {
+        "value": "K62534",
+        "printed": "K62534",
+        "label": "Invoice #",
+        "page": 1,
+        "bbox": [
+          0.8701,
+          0.0878,
+          0.9216,
+          0.0983
+        ]
+      }
+    ],
+    "seller.name": [
+      {
+        "value": "Larkin Supply Group Pty Ltd",
+        "printed": "Larkin Supply Group Pty Ltd",
+        "label": "BILL TO",
+        "page": 1,
+        "bbox": [
+          0.0915,
+          0.251,
+          0.313,
+          0.2627
+        ]
+      }
+    ],
+    "seller.address": [
+      {
+        "value": "219 Quarry Road, Subiaco WA 6008",
+        "printed": "219 Quarry Road\nSubiaco WA 6008",
+        "label": "BILL TO",
+        "page": 1,
+        "bbox": [
+          0.0915,
+          0.2696,
+          0.2092,
+          0.294
+        ]
+      }
+    ],
+    "buyer.name": [
+      {
+        "value": "Marlow Freight & Sons Pty Ltd",
+        "printed": "Marlow Freight & Sons Pty Ltd",
+        "label": "seller",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.047,
+          0.4339,
+          0.0645
+        ]
+      },
+      {
+        "value": "Marguerite Okafor",
+        "printed": "Marguerite Okafor",
+        "label": "SHIP TO",
+        "page": 1,
+        "bbox": [
+          0.5425,
+          0.251,
+          0.6832,
+          0.2627
+        ]
+      }
+    ],
+    "buyer.address": [
+      {
+        "value": "41 Harbour Drive, Parap NT 0820",
+        "printed": "41 Harbour Drive\nParap NT 0820",
+        "label": "seller",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.0726,
+          0.1904,
+          0.097
+        ]
+      },
+      {
+        "value": "35 Tanner Close, Fitzroy VIC 3065",
+        "printed": "35 Tanner Close\nFitzroy VIC 3065",
+        "label": "SHIP TO",
+        "page": 1,
+        "bbox": [
+          0.5425,
+          0.2696,
+          0.652,
+          0.294
+        ]
+      }
+    ],
+    "subtotal": [
+      {
+        "value": 356.18,
+        "printed": "$356.18",
+        "label": "GST",
+        "page": 1,
+        "bbox": [
+          0.8625,
+          0.5187,
+          0.9216,
+          0.5304
+        ]
+      },
+      {
+        "value": 3917.98,
+        "printed": "$3,917.98",
+        "label": "Total",
+        "page": 1,
+        "bbox": [
+          0.8489,
+          0.5389,
+          0.9216,
+          0.5506
+        ]
+      }
+    ],
+    "gst_amount": [
+      {
+        "value": 3561.8,
+        "printed": "$3,561.80",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.8489,
+          0.4985,
+          0.9216,
+          0.5102
+        ]
+      },
+      {
+        "value": 3917.98,
+        "printed": "$3,917.98",
+        "label": "Total",
+        "page": 1,
+        "bbox": [
+          0.8489,
+          0.5389,
+          0.9216,
+          0.5506
+        ]
+      }
+    ],
+    "total": [
+      {
+        "value": 3561.8,
+        "printed": "$3,561.80",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.8489,
+          0.4985,
+          0.9216,
+          0.5102
+        ]
+      },
+      {
+        "value": 356.18,
+        "printed": "$356.18",
+        "label": "GST",
+        "page": 1,
+        "bbox": [
+          0.8625,
+          0.5187,
+          0.9216,
+          0.5304
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "due_date",
+    "payment_terms_days",
+    "buyer.phone",
+    "payment_method",
+    "discount"
+  ],
+  "retired": []
+}

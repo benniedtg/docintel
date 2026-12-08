@@ -99,7 +99,7 @@ def _copied(source: str, prefix: str, workdir, job: jobs.ClaimedJob) -> ParseRes
 
 def _on_service(
     data: bytes, content_type: str, workdir, job: jobs.ClaimedJob, deadline_for, notify, *,
-    classify_figures: bool, enhance: bool,
+    classify_figures: bool,
 ) -> tuple[ParseResponse | None, dict]:
     """The document parsed on the GPU parse service, its files written into workdir; None if the service couldn't
     take it (the reason is in the stats). Raises ProcessingError if the parser rejected the document."""
@@ -113,8 +113,6 @@ def _on_service(
         )
         if not reply["ok"]:
             raise ProcessingError(ErrorCode(reply["code"]), reply["message"])
-        if enhance and reply["summary"].get("parse_version") != version.parse_version():
-            raise remote.Unavailable("enhancement requires matching parse versions")
         try:
             result = remote.unpack(archive, workdir, data, content_type)
         except Exception as e:
@@ -163,7 +161,7 @@ def convert(req: dict, notify: Callable[[dict], None] | None = None) -> dict:
             warmed = warm.submit(vlm_pass.probe, min(5.0, settings.vlm_wait_s))
         if result is None and settings.parse_service:
             result, service = _on_service(data, req["content_type"], workdir, job, deadline_for, notify,
-                                          classify_figures=classifier, enhance=enhance)
+                                          classify_figures=classifier)
         if result is None:
             result = parse_document(
                 data, req["content_type"], workdir, document_id=job.document_id, job_id=job.id,
@@ -177,7 +175,11 @@ def convert(req: dict, notify: Callable[[dict], None] | None = None) -> dict:
             else service["parse_version"] if on_service
             else version.parse_version()
         )
-        if warm is not None:
+        if enhance and on_service and made_by != version.parse_version():
+            log.warning("job %s attempt %d: not enhanced: the GPU service runs another parse version",
+                        job.id, job.attempt)
+            enhance, identity = False, {**identity, "model": None, "revision": None}
+        if warm is not None and enhance:
             deadline = deadline_for(result.usage.num_pages)
             if result.processing is not None:
                 result.processing.preliminary_s = round(deadline.elapsed(), 2)
@@ -221,7 +223,7 @@ def convert(req: dict, notify: Callable[[dict], None] | None = None) -> dict:
             "converter_peak_rss_mb": _peak_rss_mb(),
             "parse_service": service,
         }
-        if warm is not None:
+        if warm is not None and enhance:
             stats["vlm"] = {
                 "figures_described": sum(b.description is not None for b in blocks),
                 "blocks_reread": sum(b.vlm is not None and b.vlm.scope != "figure" for b in blocks),
@@ -235,6 +237,7 @@ def convert(req: dict, notify: Callable[[dict], None] | None = None) -> dict:
         "status": result.status,
         "pages": result.usage.num_pages,
         "parse_version": made_by,
+        "enhance_identity": identity,
         "stats": stats,
     }
 

@@ -233,3 +233,15 @@ def test_a_prompt_over_the_context_limit_is_a_bad_request(monkeypatch):
     monkeypatch.setattr(models, "transport", httpx.MockTransport(lambda request: httpx.Response(400, json={})))
     with pytest.raises(httpx.HTTPStatusError):
         models.chat(None, "q " * 9000)
+
+
+def test_chat_returns_the_tokens_and_their_logprobs(model_server):
+    model_server.reply = lambda body: "Pallet stack"
+    reply = models.chat(None, "q")
+    assert reply.tokens == ["Pallet", "stack"] and reply.token_logprobs == [-0.5, -0.5]
+    assert reply.mean_logprob == -0.5 and reply.text == "Pallet stack"
+
+
+def test_a_reply_built_without_tokens_has_empty_lists():
+    reply = models.Reply("x", None, "stop", 1, 1)
+    assert reply.tokens == [] and reply.token_logprobs == []

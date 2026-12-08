@@ -1,6 +1,18 @@
 // Browser-side calls go through the /api proxy, which adds the API key on the server.
 
-import type { AskOut, DocumentInfo, EnhanceConfig, Job, ModelServer, RetrievalConfig, SearchOut } from "./types";
+import type {
+  AskOut,
+  DocumentInfo,
+  ExtractionList,
+  ExtractionOut,
+  ExtractOut,
+  Job,
+  ModelServer,
+  RetrievalConfig,
+  SchemaIssue,
+  SearchOut,
+  ValidateSchemaOut,
+} from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -11,6 +23,8 @@ export class ApiError extends Error {
     public jobId: string | null = null,
     /** Seconds until the search server is ready, on 503 model_server_starting. */
     public etaS: number | null = null,
+    /** Per-path problems, on 400 invalid_schema and unsupported_schema. */
+    public issues: SchemaIssue[] | null = null,
   ) {
     super(message);
   }
@@ -26,6 +40,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
       body?.error?.message ?? res.statusText,
       body?.error?.job_id ?? null,
       body?.error?.eta_s ?? null,
+      Array.isArray(body?.error?.issues) ? body.error.issues : null,
     );
   }
   return body as T;
@@ -36,8 +51,6 @@ export const pageImageUrl = (docId: string, page: number) => `/api/v1/documents/
 /** Files of one published parse result: they never change, whatever later parses do. */
 export const resultPageImageUrl = (resultId: string, page: number) => `/api/v1/parse_results/${resultId}/pages/${page}/image`;
 export const resultPdfUrl = (resultId: string) => `/api/v1/parse_results/${resultId}/pdf`;
-export const resultBlockImageUrl = (resultId: string, blockId: string) =>
-  `/api/v1/parse_results/${resultId}/blocks/${blockId}/image`;
 
 export const isActive = (status?: string) => status === "queued" || status === "running";
 
@@ -95,15 +108,48 @@ const postJson = (body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 });
 
-/** Start or re-run a parse. Omitted settings keep their saved values. */
-export const startParse = (docId: string, retrieval?: RetrievalConfig, enhance?: EnhanceConfig) =>
-  api<Job>(`/documents/${docId}/parse`, retrieval || enhance ? postJson({ retrieval, enhance }) : { method: "POST" });
+/** Start (or re-run) a parse. With `retrieval`, the document's settings are replaced; without, they are kept. */
+export const startParse = (docId: string, retrieval?: RetrievalConfig) =>
+  api<Job>(`/documents/${docId}/parse`, retrieval ? postJson({ retrieval }) : { method: "POST" });
 
 export const searchDocument = (docId: string, query: string, limit = 10) =>
   api<SearchOut>(`/documents/${docId}/search`, postJson({ query, limit }));
 
 export const askDocument = (docId: string, question: string) =>
   api<AskOut>(`/documents/${docId}/ask`, postJson({ question }));
+
+/**
+ * Check a schema with the server's compiler (no inference). A string is JSON text sent as written, so the server
+ * sees duplicate keys that parsing would hide; an object is sent as is. 400 invalid_schema and unsupported_schema
+ * throw an ApiError whose `issues` list every offending path.
+ */
+export const validateSchema = (schema: object | string) =>
+  api<ValidateSchemaOut>("/extract/validate-schema", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: typeof schema === "string" ? `{"schema":${schema}}` : JSON.stringify({ schema }),
+  });
+
+/**
+ * Start an extraction (202, or 200 with `reused`). `schemaText` is JSON text sent as written, so key order and
+ * duplicate keys reach the server unchanged. 400 carries `issues`; 409 not_final, 422 invalid_request and
+ * 503 model_server_unavailable (no VLM configured) are plain ApiErrors.
+ */
+export const startExtract = (documentId: string, schemaText: string, instructions?: string | null) =>
+  api<ExtractOut>("/extract", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body:
+      `{"document_id":${JSON.stringify(documentId)},"schema":${schemaText}` +
+      (instructions ? `,"instructions":${JSON.stringify(instructions)}` : "") +
+      "}",
+  });
+
+export const getJob = (jobId: string) => api<Job>(`/jobs/${jobId}`);
+/** `expand`: "context" adds each field's context_blocks, "schema" the submitted schema and instructions. */
+export const getExtraction = (id: string, expand?: string) =>
+  api<ExtractionOut>(`/extractions/${id}${expand ? `?expand=${expand}` : ""}`);
+export const listExtractions = (docId: string) => api<ExtractionList>(`/documents/${docId}/extractions`);
 
 /** The model server behind indexing and search. A warm-up starts it (when it is managed) before anything waits. */
 export const getModelServer = () => api<ModelServer>("/model-server");
@@ -112,7 +158,6 @@ export const warmModelServer = () => api<ModelServer>("/model-server/warm", { me
 export const etaLabel = (seconds: number) => `about ${Math.max(1, Math.round(seconds / 60))} min`;
 
 export const DEFAULT_RETRIEVAL: RetrievalConfig = { enabled: false, chunking: { mode: "variable", size: 1000 }, table_summaries: false };
-export const DEFAULT_ENHANCE: EnhanceConfig = { summarize_figures: true, correct: [] };
 export const CHUNK_SIZE = { min: 200, max: 8000, step: 50 };
 
 export const SCOPE_DELETE = "documents:delete";

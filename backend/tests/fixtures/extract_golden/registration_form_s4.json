@@ -1,0 +1,379 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "registration_form_s4.pdf",
+  "kind": "registration_form",
+  "layout": "standard",
+  "seed": 4,
+  "schema": {
+    "type": "object",
+    "title": "Membership registration form",
+    "properties": {
+      "applicant": {
+        "type": "object",
+        "description": "The person registering.",
+        "properties": {
+          "full_name": {
+            "type": "string",
+            "description": "Full name of the applicant."
+          },
+          "date_of_birth": {
+            "type": "string",
+            "description": "Applicant's date of birth.",
+            "format": "date"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Applicant's email address."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Applicant's telephone number."
+          },
+          "address": {
+            "type": "string",
+            "description": "Applicant's home address."
+          }
+        }
+      },
+      "membership_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Membership number of an existing member."
+      },
+      "membership_type": {
+        "type": "string",
+        "enum": [
+          "standard",
+          "family",
+          "concession",
+          "corporate"
+        ],
+        "description": "Kind of membership requested."
+      },
+      "start_date": {
+        "type": "string",
+        "description": "Date the membership is to begin.",
+        "format": "date"
+      },
+      "is_existing_member": {
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "description": "Whether the applicant is already a member."
+      },
+      "receive_newsletter": {
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "description": "Whether the applicant agreed to receive the newsletter."
+      },
+      "has_medical_conditions": {
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "description": "Whether the applicant reported any medical conditions."
+      },
+      "accepts_terms": {
+        "type": "boolean",
+        "description": "Whether the applicant accepted the terms and conditions."
+      },
+      "preferred_contact": {
+        "type": "string",
+        "enum": [
+          "email",
+          "phone",
+          "post"
+        ],
+        "description": "How the applicant wants to be contacted."
+      },
+      "payment_frequency": {
+        "type": "string",
+        "enum": [
+          "monthly",
+          "quarterly",
+          "annual"
+        ],
+        "description": "How often the applicant pays the fee."
+      },
+      "emergency_contact": {
+        "type": "object",
+        "description": "Person to contact in an emergency.",
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Name of the emergency contact."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Telephone number of the emergency contact."
+          }
+        }
+      }
+    }
+  },
+  "fields": {
+    "applicant.full_name": {
+      "value": "Ilsa Verhoeven",
+      "printed": "Ilsa Verhoeven",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.0995,
+        0.4358,
+        0.1112
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "applicant.date_of_birth": {
+      "value": "1957-03-01",
+      "printed": "1 Mar 1957",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.1323,
+        0.4094,
+        0.144
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "applicant.email": {
+      "value": "ilsa.verhoeven@mail-wattle.example",
+      "printed": "ilsa.verhoeven@mail-wattle.example",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.1652,
+        0.5931,
+        0.1769
+      ],
+      "tags": []
+    },
+    "applicant.address": {
+      "value": "80 Tanner Close, Paddington QLD 4064",
+      "printed": "80 Tanner Close\nPaddington QLD 4064",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.198,
+        0.4885,
+        0.2248
+      ],
+      "tags": [
+        "long-string"
+      ]
+    },
+    "membership_type": {
+      "value": "family",
+      "printed": "☒ Family",
+      "page": 1,
+      "bbox": [
+        0.4407,
+        0.2458,
+        0.5103,
+        0.2585
+      ],
+      "tags": [
+        "checkbox"
+      ]
+    },
+    "start_date": {
+      "value": "2026-06-07",
+      "printed": "7 Jun 2026",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.2788,
+        0.4076,
+        0.2905
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "is_existing_member": {
+      "value": true,
+      "printed": "☒ Yes",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.3115,
+        0.3764,
+        0.3242
+      ],
+      "tags": [
+        "checkbox"
+      ]
+    },
+    "has_medical_conditions": {
+      "value": false,
+      "printed": "☒ No",
+      "page": 1,
+      "bbox": [
+        0.4026,
+        0.3443,
+        0.4449,
+        0.357
+      ],
+      "tags": [
+        "checkbox"
+      ]
+    },
+    "accepts_terms": {
+      "value": true,
+      "printed": "☒ Yes",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.3771,
+        0.3764,
+        0.3898
+      ],
+      "tags": [
+        "checkbox"
+      ]
+    },
+    "payment_frequency": {
+      "value": "annual",
+      "printed": "☒ Annual",
+      "page": 1,
+      "bbox": [
+        0.5464,
+        0.4099,
+        0.6187,
+        0.4227
+      ],
+      "tags": [
+        "checkbox"
+      ]
+    },
+    "emergency_contact.name": {
+      "value": "Rafael Nakamura",
+      "printed": "Rafael Nakamura",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.443,
+        0.4539,
+        0.4546
+      ],
+      "tags": [
+        "decoy"
+      ]
+    }
+  },
+  "decoys": {
+    "applicant.full_name": [
+      {
+        "value": "Rafael Nakamura",
+        "printed": "Rafael Nakamura",
+        "label": "Emergency contact",
+        "page": 1,
+        "bbox": [
+          0.3268,
+          0.443,
+          0.4539,
+          0.4546
+        ]
+      }
+    ],
+    "applicant.date_of_birth": [
+      {
+        "value": "2026-06-07",
+        "printed": "7 Jun 2026",
+        "label": "Start date",
+        "page": 1,
+        "bbox": [
+          0.3268,
+          0.2788,
+          0.4076,
+          0.2905
+        ]
+      },
+      {
+        "value": "2026-05-22",
+        "printed": "22 May 2026",
+        "label": "Date signed",
+        "page": 1,
+        "bbox": [
+          0.3268,
+          0.4758,
+          0.4213,
+          0.4875
+        ]
+      }
+    ],
+    "start_date": [
+      {
+        "value": "1957-03-01",
+        "printed": "1 Mar 1957",
+        "label": "Date of birth",
+        "page": 1,
+        "bbox": [
+          0.3268,
+          0.1323,
+          0.4094,
+          0.144
+        ]
+      },
+      {
+        "value": "2026-05-22",
+        "printed": "22 May 2026",
+        "label": "Date signed",
+        "page": 1,
+        "bbox": [
+          0.3268,
+          0.4758,
+          0.4213,
+          0.4875
+        ]
+      }
+    ],
+    "emergency_contact.name": [
+      {
+        "value": "Ilsa Verhoeven",
+        "printed": "Ilsa Verhoeven",
+        "label": "Full name",
+        "page": 1,
+        "bbox": [
+          0.3268,
+          0.0995,
+          0.4358,
+          0.1112
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "applicant.phone",
+    "membership_number",
+    "receive_newsletter",
+    "preferred_contact",
+    "emergency_contact.phone"
+  ],
+  "retired": []
+}

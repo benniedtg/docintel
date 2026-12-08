@@ -1,0 +1,474 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "invoice_compact_s5.pdf",
+  "kind": "invoice",
+  "layout": "compact",
+  "seed": 5,
+  "schema": {
+    "type": "object",
+    "title": "Invoice",
+    "properties": {
+      "invoice_number": {
+        "type": "string",
+        "description": "Identifier the seller gave this invoice."
+      },
+      "invoice_date": {
+        "type": "string",
+        "description": "Date the invoice was issued.",
+        "format": "date"
+      },
+      "due_date": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Date by which the invoice must be paid.",
+        "format": "date"
+      },
+      "purchase_order_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Purchase order the buyer quoted when ordering, if any."
+      },
+      "payment_terms_days": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Number of days allowed for payment, from the stated payment terms."
+      },
+      "seller": {
+        "type": "object",
+        "description": "The seller.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the seller."
+          },
+          "abn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The seller's Australian Business Number, as printed."
+          },
+          "address": {
+            "type": "string",
+            "description": "Postal or street address of the seller."
+          }
+        }
+      },
+      "buyer": {
+        "type": "object",
+        "description": "The buyer, who is billed.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the buyer."
+          },
+          "address": {
+            "type": "string",
+            "description": "Billing address of the buyer."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Telephone number of the buyer."
+          }
+        }
+      },
+      "currency": {
+        "type": "string",
+        "enum": [
+          "AUD",
+          "NZD",
+          "USD"
+        ],
+        "description": "Currency the amounts are in."
+      },
+      "payment_method": {
+        "type": "string",
+        "enum": [
+          "bank transfer",
+          "credit card",
+          "cheque",
+          "direct debit"
+        ],
+        "description": "How the buyer is asked to pay."
+      },
+      "subtotal": {
+        "type": "number",
+        "description": "Sum of the line items before any discount and tax."
+      },
+      "discount": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Discount given, as a negative amount."
+      },
+      "gst_rate": {
+        "type": "number",
+        "description": "Goods and services tax rate as a percentage figure, for example 10 for 10%."
+      },
+      "gst_amount": {
+        "type": "number",
+        "description": "Goods and services tax charged, in currency units."
+      },
+      "total": {
+        "type": "number",
+        "description": "Total amount payable, tax included."
+      }
+    }
+  },
+  "fields": {
+    "invoice_number": {
+      "value": "INV-82187",
+      "printed": "INV-82187",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.1092,
+        0.167,
+        0.1214
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "invoice_date": {
+      "value": "2026-04-15",
+      "printed": "15/04/2026",
+      "page": 1,
+      "bbox": [
+        0.366,
+        0.1092,
+        0.4519,
+        0.1214
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "seller.name": {
+      "value": "Yarrow Timber Group Pty Ltd",
+      "printed": "Yarrow Timber Group Pty Ltd",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.2102,
+        0.3081,
+        0.2224
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "seller.abn": {
+      "value": "83 333 768 840",
+      "printed": "83 333 768 840",
+      "page": 1,
+      "bbox": [
+        0.6471,
+        0.2102,
+        0.7663,
+        0.2224
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "seller.address": {
+      "value": "42 Ashby Crescent, Paddington QLD 4064",
+      "printed": "42 Ashby Crescent, Paddington QLD 4064",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.2607,
+        0.4092,
+        0.2729
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "buyer.name": {
+      "value": "Saltbush Foods Co.",
+      "printed": "Saltbush Foods Co.",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.3112,
+        0.2356,
+        0.3235
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "buyer.address": {
+      "value": "118 Marlin Street, Glenelg SA 5045",
+      "printed": "118 Marlin Street, Glenelg SA 5045",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.3617,
+        0.3548,
+        0.374
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "currency": {
+      "value": "USD",
+      "printed": "USD",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.1597,
+        0.1212,
+        0.1719
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "payment_method": {
+      "value": "cheque",
+      "printed": "Cheque",
+      "page": 1,
+      "bbox": [
+        0.366,
+        0.1597,
+        0.4261,
+        0.1719
+      ],
+      "tags": []
+    },
+    "subtotal": {
+      "value": 5916.41,
+      "printed": "$5,916.41",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.4122,
+        0.1613,
+        0.4245
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "gst_rate": {
+      "value": 10.0,
+      "printed": "10%",
+      "page": 1,
+      "bbox": [
+        0.366,
+        0.4122,
+        0.4003,
+        0.4245
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "gst_amount": {
+      "value": 591.64,
+      "printed": "$591.64",
+      "page": 1,
+      "bbox": [
+        0.6471,
+        0.4122,
+        0.7091,
+        0.4245
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "total": {
+      "value": 6508.05,
+      "printed": "$6,508.05",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.4627,
+        0.1613,
+        0.475
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    }
+  },
+  "decoys": {
+    "invoice_date": [
+      {
+        "value": "2026-03-24",
+        "printed": "24/03/2026",
+        "label": "Order date",
+        "page": 1,
+        "bbox": [
+          0.6471,
+          0.1092,
+          0.7329,
+          0.1214
+        ]
+      }
+    ],
+    "seller.name": [
+      {
+        "value": "Saltbush Foods Co.",
+        "printed": "Saltbush Foods Co.",
+        "label": "Buyer",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.3112,
+          0.2356,
+          0.3235
+        ]
+      }
+    ],
+    "seller.address": [
+      {
+        "value": "118 Marlin Street, Glenelg SA 5045",
+        "printed": "118 Marlin Street, Glenelg SA 5045",
+        "label": "Buyer address",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.3617,
+          0.3548,
+          0.374
+        ]
+      }
+    ],
+    "buyer.name": [
+      {
+        "value": "Yarrow Timber Group Pty Ltd",
+        "printed": "Yarrow Timber Group Pty Ltd",
+        "label": "Seller",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.2102,
+          0.3081,
+          0.2224
+        ]
+      }
+    ],
+    "buyer.address": [
+      {
+        "value": "42 Ashby Crescent, Paddington QLD 4064",
+        "printed": "42 Ashby Crescent, Paddington QLD 4064",
+        "label": "Seller address",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.2607,
+          0.4092,
+          0.2729
+        ]
+      }
+    ],
+    "subtotal": [
+      {
+        "value": 591.64,
+        "printed": "$591.64",
+        "label": "GST amount",
+        "page": 1,
+        "bbox": [
+          0.6471,
+          0.4122,
+          0.7091,
+          0.4245
+        ]
+      },
+      {
+        "value": 6508.05,
+        "printed": "$6,508.05",
+        "label": "Total due",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.4627,
+          0.1613,
+          0.475
+        ]
+      }
+    ],
+    "gst_amount": [
+      {
+        "value": 5916.41,
+        "printed": "$5,916.41",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.4122,
+          0.1613,
+          0.4245
+        ]
+      },
+      {
+        "value": 6508.05,
+        "printed": "$6,508.05",
+        "label": "Total due",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.4627,
+          0.1613,
+          0.475
+        ]
+      }
+    ],
+    "total": [
+      {
+        "value": 5916.41,
+        "printed": "$5,916.41",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.4122,
+          0.1613,
+          0.4245
+        ]
+      },
+      {
+        "value": 591.64,
+        "printed": "$591.64",
+        "label": "GST amount",
+        "page": 1,
+        "bbox": [
+          0.6471,
+          0.4122,
+          0.7091,
+          0.4245
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "due_date",
+    "purchase_order_number",
+    "payment_terms_days",
+    "buyer.phone",
+    "discount"
+  ],
+  "retired": []
+}

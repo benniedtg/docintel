@@ -29,7 +29,7 @@ from docintel.config import settings
 from docintel.errors import ErrorCode
 from docintel.gpu.contract import ORIGINAL, PARSE_CLASS, RESULT
 from docintel.gpu.contract import RESULT_JSON as _RESULT_JSON
-from docintel.parse import ingest, version
+from docintel.parse import ingest
 from docintel.schema import ParseResponse
 
 log = logging.getLogger(__name__)
@@ -91,8 +91,6 @@ def call(
                 fc.cancel(terminate_containers=True)
                 raise
             replied = time.monotonic()
-            if classify_figures and reply["ok"] and reply["summary"].get("parse_version") != version.parse_version():
-                raise Unavailable("figure classifier parse version differs")
             archive = b"".join(volume.read_file(RESULT)) if reply["ok"] else b""
         done = time.monotonic()
     except _Stopped:

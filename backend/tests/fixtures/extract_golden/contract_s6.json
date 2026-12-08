@@ -1,0 +1,453 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "contract_s6.pdf",
+  "kind": "contract",
+  "layout": "standard",
+  "seed": 6,
+  "schema": {
+    "type": "object",
+    "title": "Services agreement",
+    "properties": {
+      "contract_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Identifier of the agreement."
+      },
+      "provider": {
+        "type": "object",
+        "description": "The provider of the services.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the provider of the services."
+          },
+          "abn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The provider of the services's Australian Business Number, as printed."
+          },
+          "address": {
+            "type": "string",
+            "description": "Postal or street address of the provider of the services."
+          }
+        }
+      },
+      "client": {
+        "type": "object",
+        "description": "The party buying the services.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the client."
+          },
+          "abn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The client's Australian Business Number, as printed."
+          },
+          "signatory": {
+            "type": "string",
+            "description": "Name of the person who signs for the client."
+          }
+        }
+      },
+      "effective_date": {
+        "type": "string",
+        "description": "Date the agreement starts to apply.",
+        "format": "date"
+      },
+      "signing_date": {
+        "type": "string",
+        "description": "Date the agreement was signed.",
+        "format": "date"
+      },
+      "term_months": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Length of the initial term, in months."
+      },
+      "notice_period_days": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Days of written notice needed to end the agreement."
+      },
+      "auto_renewal": {
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "description": "Whether the agreement renews by itself when the term ends."
+      },
+      "governing_law": {
+        "type": "string",
+        "enum": [
+          "New South Wales",
+          "Victoria",
+          "Queensland",
+          "Western Australia",
+          "South Australia"
+        ],
+        "description": "State whose law governs the agreement."
+      },
+      "contract_value": {
+        "type": "number",
+        "description": "Total value of the agreement over its initial term."
+      },
+      "currency": {
+        "type": "string",
+        "enum": [
+          "AUD",
+          "NZD"
+        ],
+        "description": "Currency of the contract value."
+      },
+      "payment_frequency": {
+        "type": "string",
+        "enum": [
+          "monthly",
+          "quarterly",
+          "annual"
+        ],
+        "description": "How often the client is invoiced."
+      },
+      "scope_of_services": {
+        "type": "string",
+        "description": "The services the provider agrees to supply, as written in the agreement."
+      }
+    }
+  },
+  "fields": {
+    "provider.name": {
+      "value": "Yarrow Supply Co.",
+      "printed": "Yarrow Supply Co.",
+      "page": 1,
+      "bbox": [
+        0.3245,
+        0.1323,
+        0.4608,
+        0.144
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "provider.address": {
+      "value": "33 Brewer Lane, Carlton VIC 3053",
+      "printed": "33 Brewer Lane, Carlton VIC 3053",
+      "page": 1,
+      "bbox": [
+        0.2668,
+        0.1526,
+        0.5166,
+        0.1642
+      ],
+      "tags": []
+    },
+    "client.name": {
+      "value": "Garnet Print & Sons Pty Ltd",
+      "printed": "Garnet Print & Sons Pty Ltd",
+      "page": 1,
+      "bbox": [
+        0.1102,
+        0.1728,
+        0.3109,
+        0.1844
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "client.signatory": {
+      "value": "Anselm Sorensen",
+      "printed": "Anselm Sorensen",
+      "page": 1,
+      "bbox": [
+        0.2528,
+        0.6033,
+        0.3818,
+        0.615
+      ],
+      "tags": []
+    },
+    "effective_date": {
+      "value": "2026-06-09",
+      "printed": "9 Jun 2026",
+      "page": 1,
+      "bbox": [
+        0.261,
+        0.2207,
+        0.3418,
+        0.2324
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "signing_date": {
+      "value": "2026-06-02",
+      "printed": "2 Jun 2026",
+      "page": 1,
+      "bbox": [
+        0.1566,
+        0.5831,
+        0.2374,
+        0.5948
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "term_months": {
+      "value": 12,
+      "printed": "12 months",
+      "page": 1,
+      "bbox": [
+        0.558,
+        0.2207,
+        0.6343,
+        0.2324
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "notice_period_days": {
+      "value": 60,
+      "printed": "60 days",
+      "page": 1,
+      "bbox": [
+        0.4154,
+        0.3293,
+        0.4726,
+        0.341
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "auto_renewal": {
+      "value": true,
+      "printed": "Yes",
+      "page": 1,
+      "bbox": [
+        0.37,
+        0.2611,
+        0.3981,
+        0.2728
+      ],
+      "tags": []
+    },
+    "governing_law": {
+      "value": "Queensland",
+      "printed": "Queensland",
+      "page": 1,
+      "bbox": [
+        0.3818,
+        0.5503,
+        0.4699,
+        0.562
+      ],
+      "tags": []
+    },
+    "contract_value": {
+      "value": 420543.29,
+      "printed": "$420,543.29",
+      "page": 1,
+      "bbox": [
+        0.2692,
+        0.4619,
+        0.36,
+        0.4736
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "currency": {
+      "value": "NZD",
+      "printed": "NZD",
+      "page": 1,
+      "bbox": [
+        0.3818,
+        0.4619,
+        0.4154,
+        0.4736
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "scope_of_services": {
+      "value": "The Provider will plan and carry out the monthly servicing of the Client's refrigerated trailers and forklifts, supply replacement parts at the prices in the attached schedule, respond to any breakdown within four working hours, and keep a maintenance register that the Client may inspect at any time during the term of this agreement.",
+      "printed": "The Provider will plan and carry out the monthly servicing of the Client's refrigerated trailers and forklifts, supply\nreplacement parts at the prices in the attached schedule, respond to any breakdown within four working hours,\nand keep a maintenance register that the Client may inspect at any time during the term of this agreement.",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.3773,
+        0.8816,
+        0.4218
+      ],
+      "tags": [
+        "long-string"
+      ]
+    }
+  },
+  "decoys": {
+    "provider.name": [
+      {
+        "value": "Garnet Print & Sons Pty Ltd",
+        "printed": "Garnet Print & Sons Pty Ltd",
+        "label": "Client",
+        "page": 1,
+        "bbox": [
+          0.1102,
+          0.1728,
+          0.3109,
+          0.1844
+        ]
+      }
+    ],
+    "client.name": [
+      {
+        "value": "Yarrow Supply Co.",
+        "printed": "Yarrow Supply Co.",
+        "label": "Provider",
+        "page": 1,
+        "bbox": [
+          0.3245,
+          0.1323,
+          0.4608,
+          0.144
+        ]
+      }
+    ],
+    "effective_date": [
+      {
+        "value": "2026-06-02",
+        "printed": "2 Jun 2026",
+        "label": "Signed on",
+        "page": 1,
+        "bbox": [
+          0.1566,
+          0.5831,
+          0.2374,
+          0.5948
+        ]
+      },
+      {
+        "value": "2027-06-09",
+        "printed": "9 Jun 2027",
+        "label": "initial term ends on",
+        "page": 1,
+        "bbox": [
+          0.2528,
+          0.2409,
+          0.3336,
+          0.2526
+        ]
+      }
+    ],
+    "signing_date": [
+      {
+        "value": "2026-06-09",
+        "printed": "9 Jun 2026",
+        "label": "starts on",
+        "page": 1,
+        "bbox": [
+          0.261,
+          0.2207,
+          0.3418,
+          0.2324
+        ]
+      },
+      {
+        "value": "2027-06-09",
+        "printed": "9 Jun 2027",
+        "label": "initial term ends on",
+        "page": 1,
+        "bbox": [
+          0.2528,
+          0.2409,
+          0.3336,
+          0.2526
+        ]
+      }
+    ],
+    "term_months": [
+      {
+        "value": 3,
+        "printed": "3 months",
+        "label": "Each renewal term is",
+        "page": 1,
+        "bbox": [
+          0.2355,
+          0.2813,
+          0.3027,
+          0.293
+        ]
+      }
+    ],
+    "notice_period_days": [
+      {
+        "value": 3,
+        "printed": "3 months",
+        "label": "Each renewal term is",
+        "page": 1,
+        "bbox": [
+          0.2355,
+          0.2813,
+          0.3027,
+          0.293
+        ]
+      }
+    ],
+    "contract_value": [
+      {
+        "value": 60077.61,
+        "printed": "$60,077.61",
+        "label": "Each invoice is for",
+        "page": 1,
+        "bbox": [
+          0.2156,
+          0.4821,
+          0.2973,
+          0.4938
+        ]
+      },
+      {
+        "value": 841086.58,
+        "printed": "$841,086.58",
+        "label": "liability is capped at",
+        "page": 1,
+        "bbox": [
+          0.334,
+          0.5023,
+          0.4249,
+          0.514
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "contract_number",
+    "provider.abn",
+    "client.abn",
+    "payment_frequency"
+  ],
+  "retired": []
+}

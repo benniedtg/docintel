@@ -126,11 +126,6 @@ export interface RetrievalConfig {
 
 export type EnhanceScope = "text" | "table" | "figure";
 
-export interface EnhanceConfig {
-  summarize_figures: boolean;
-  correct: EnhanceScope[];
-}
-
 /** The model server behind indexing and search. "unmanaged": run by hand, so its state is not known here. */
 export interface ModelServer {
   state: "unmanaged" | "down" | "starting" | "ready" | "stopping" | "failed";
@@ -148,7 +143,6 @@ export interface DocumentInfo {
   created_at: string;
   job: Job | null; // the latest parse job
   retrieval: RetrievalConfig;
-  enhance?: EnhanceConfig;
 }
 
 /** A block a search hit cites, and where to highlight it. Ids and boxes only. */
@@ -195,4 +189,128 @@ export interface AskOut {
   passages: SearchHit[]; // what the model read, in prompt order
   context: "document" | "search";
   model: string;
+}
+
+// --- Field extraction (M3). Mirrors the extract models in backend/docintel/schema.py and the field records written
+// by backend/docintel/extract/verify.py.
+
+/** A problem (error) or note (warning) about one place in a submitted schema. */
+export interface SchemaIssue {
+  path: string; // JSON Pointer into the submitted schema; "" is the root
+  keyword: string;
+  code: string; // errors: invalid_schema | unsupported_schema; warnings: default_not_applied
+  message: string;
+}
+
+export interface SchemaSize {
+  leaf_fields: number;
+  properties: number;
+  object_depth: number;
+  string_characters: number;
+  raw_schema_bytes: number;
+}
+
+export interface SchemaField {
+  path: string; // dotted, in schema order
+  type: "string" | "number" | "integer" | "boolean";
+  format: "date" | null;
+  enum: (string | number | boolean | null)[] | null; // holds null when the field is nullable
+  required: boolean;
+  nullable: boolean;
+}
+
+/** POST /v1/extract/validate-schema: the schema's normalized form and what it expands to. */
+export interface ValidateSchemaOut {
+  normalized_schema: Record<string, unknown>;
+  schema_hash: string;
+  compiler_version: number;
+  size: SchemaSize;
+  fields: SchemaField[];
+  warnings: SchemaIssue[];
+}
+
+export type ExtractionStatus = "queued" | "running" | "succeeded" | "partial" | "failed";
+export type FieldStatus = "verified" | "unverified" | "not_found" | "error";
+
+/** One extraction without its values, schema or instructions. */
+export interface ExtractionSummary {
+  extraction_id: string;
+  job_id: string;
+  document_id: string;
+  parse_result_id: string | null; // null until the job resolves the document's first final result
+  status: ExtractionStatus | string;
+  error: { code: string; message: string } | null;
+  stale: boolean; // the document has a final parse result newer than this extraction's
+  schema_hash: string;
+  instructions_hash: string | null;
+  model: string;
+  extractor_version: number;
+  counts: Record<string, unknown> | null;
+  created_at: string;
+  finished_at: string | null;
+}
+
+/** POST /v1/extract: 202. `reused`: an existing extraction answered the request. */
+export interface ExtractOut {
+  extraction: ExtractionSummary;
+  job: Job;
+  warnings: SchemaIssue[];
+  reused: boolean;
+}
+
+export interface ExtractionList {
+  extractions: ExtractionSummary[];
+  next_cursor: string | null;
+}
+
+/** A quote a field's value was read from. `match` null: the quote was not found, so the item has no verified place. */
+export interface ExtractEvidence {
+  block_id: string;
+  row: number | null; // a table row, numbered as in the block's cells
+  type: BlockType | null;
+  quote: string;
+  match: "exact" | "fuzzy" | null;
+  value_check: "match" | "mismatch" | "n/a"; // whether the value is in the quote; n/a: a plain string, not checkable
+  bbox: BBox | null;
+  cell: { row: number; col: number; bbox: BBox | null } | null;
+}
+
+/** One leaf of the schema, by dotted path, in ExtractionOut.fields. */
+export interface ExtractField {
+  value: string | number | boolean | null;
+  status: FieldStatus;
+  confidence: "high" | "low";
+  granular_confidence: {
+    parse_confidence: number | null;
+    extract_confidence: number | null;
+    weakest: "parse" | "extract" | null;
+  };
+  evidence: ExtractEvidence[];
+  context_blocks: string[]; // what the model saw; empty unless the request had ?expand=context
+  repaired: boolean;
+  error: { code: string; message: string } | null; // status "error": truncated | invalid_reply
+  signals: Record<string, number | null> | null;
+}
+
+export interface ExtractionOut {
+  extraction_id: string;
+  job_id: string;
+  document_id: string;
+  parse_result_id: string | null;
+  status: ExtractionStatus | string;
+  error: { code: string; message: string } | null;
+  stale: boolean;
+  schema_hash: string;
+  model: string;
+  extractor_version: number;
+  schema_valid: boolean | null; // null until the job has stored its result
+  schema_issues: SchemaIssue[] | null;
+  result: Record<string, unknown> | null; // verified values only
+  fields: Record<string, ExtractField> | null;
+  usage: Record<string, unknown> | null;
+  processing: Record<string, unknown> | null;
+  job: Job;
+  /** Only with ?expand=schema: the schema as submitted, and the instructions. */
+  schema?: Record<string, unknown> | null;
+  instructions?: string | null;
 }

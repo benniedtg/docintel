@@ -1,0 +1,516 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "invoice_compact_s1_scan.pdf",
+  "kind": "invoice",
+  "layout": "compact",
+  "seed": 1,
+  "schema": {
+    "type": "object",
+    "title": "Invoice",
+    "properties": {
+      "invoice_number": {
+        "type": "string",
+        "description": "Identifier the seller gave this invoice."
+      },
+      "invoice_date": {
+        "type": "string",
+        "description": "Date the invoice was issued.",
+        "format": "date"
+      },
+      "due_date": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Date by which the invoice must be paid.",
+        "format": "date"
+      },
+      "purchase_order_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Purchase order the buyer quoted when ordering, if any."
+      },
+      "payment_terms_days": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Number of days allowed for payment, from the stated payment terms."
+      },
+      "seller": {
+        "type": "object",
+        "description": "The seller.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the seller."
+          },
+          "abn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The seller's Australian Business Number, as printed."
+          },
+          "address": {
+            "type": "string",
+            "description": "Postal or street address of the seller."
+          }
+        }
+      },
+      "buyer": {
+        "type": "object",
+        "description": "The buyer, who is billed.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the buyer."
+          },
+          "address": {
+            "type": "string",
+            "description": "Billing address of the buyer."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Telephone number of the buyer."
+          }
+        }
+      },
+      "currency": {
+        "type": "string",
+        "enum": [
+          "AUD",
+          "NZD",
+          "USD"
+        ],
+        "description": "Currency the amounts are in."
+      },
+      "payment_method": {
+        "type": "string",
+        "enum": [
+          "bank transfer",
+          "credit card",
+          "cheque",
+          "direct debit"
+        ],
+        "description": "How the buyer is asked to pay."
+      },
+      "subtotal": {
+        "type": "number",
+        "description": "Sum of the line items before any discount and tax."
+      },
+      "discount": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Discount given, as a negative amount."
+      },
+      "gst_rate": {
+        "type": "number",
+        "description": "Goods and services tax rate as a percentage figure, for example 10 for 10%."
+      },
+      "gst_amount": {
+        "type": "number",
+        "description": "Goods and services tax charged, in currency units."
+      },
+      "total": {
+        "type": "number",
+        "description": "Total amount payable, tax included."
+      }
+    }
+  },
+  "fields": {
+    "invoice_number": {
+      "value": "K98213",
+      "printed": "K98213",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.1092,
+        0.1441,
+        0.1214
+      ],
+      "tags": [
+        "exact-token",
+        "scan"
+      ]
+    },
+    "invoice_date": {
+      "value": "2026-03-03",
+      "printed": "03/03/2026",
+      "page": 1,
+      "bbox": [
+        0.366,
+        0.1092,
+        0.4519,
+        0.1214
+      ],
+      "tags": [
+        "exact-token",
+        "decoy",
+        "ambiguous-date",
+        "scan"
+      ]
+    },
+    "seller.name": {
+      "value": "Cobalt Ridge Foods & Sons Pty Ltd",
+      "printed": "Cobalt Ridge Foods & Sons Pty Ltd",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.2102,
+        0.3548,
+        0.2224
+      ],
+      "tags": [
+        "decoy",
+        "scan"
+      ]
+    },
+    "seller.abn": {
+      "value": "32 813 833 480",
+      "printed": "32 813 833 480",
+      "page": 1,
+      "bbox": [
+        0.6471,
+        0.2102,
+        0.7663,
+        0.2224
+      ],
+      "tags": [
+        "exact-token",
+        "scan"
+      ]
+    },
+    "seller.address": {
+      "value": "156 Signal Road, Newtown NSW 2042",
+      "printed": "156 Signal Road, Newtown NSW 2042",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.2607,
+        0.3796,
+        0.2729
+      ],
+      "tags": [
+        "decoy",
+        "scan"
+      ]
+    },
+    "buyer.name": {
+      "value": "Ostrava Packaging Pty Ltd",
+      "printed": "Ostrava Packaging Pty Ltd",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.3112,
+        0.2881,
+        0.3235
+      ],
+      "tags": [
+        "decoy",
+        "scan"
+      ]
+    },
+    "buyer.address": {
+      "value": "167 Brewer Lane, Carlton VIC 3053",
+      "printed": "167 Brewer Lane, Carlton VIC 3053",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.3617,
+        0.3567,
+        0.374
+      ],
+      "tags": [
+        "decoy",
+        "scan"
+      ]
+    },
+    "buyer.phone": {
+      "value": "(07) 5550 4168",
+      "printed": "(07) 5550 4168",
+      "page": 1,
+      "bbox": [
+        0.6471,
+        0.3112,
+        0.7634,
+        0.3235
+      ],
+      "tags": [
+        "scan"
+      ]
+    },
+    "currency": {
+      "value": "USD",
+      "printed": "USD",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.1597,
+        0.1212,
+        0.1719
+      ],
+      "tags": [
+        "exact-token",
+        "scan"
+      ]
+    },
+    "payment_method": {
+      "value": "bank transfer",
+      "printed": "Bank transfer",
+      "page": 1,
+      "bbox": [
+        0.366,
+        0.1597,
+        0.468,
+        0.1719
+      ],
+      "tags": [
+        "scan"
+      ]
+    },
+    "subtotal": {
+      "value": 4185.42,
+      "printed": "$4,185.42",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.4122,
+        0.1613,
+        0.4245
+      ],
+      "tags": [
+        "exact-token",
+        "decoy",
+        "scan"
+      ]
+    },
+    "discount": {
+      "value": -627.81,
+      "printed": "($627.81)",
+      "page": 1,
+      "bbox": [
+        0.366,
+        0.4122,
+        0.4394,
+        0.4245
+      ],
+      "tags": [
+        "exact-token",
+        "scan"
+      ]
+    },
+    "gst_rate": {
+      "value": 10.0,
+      "printed": "10%",
+      "page": 1,
+      "bbox": [
+        0.6471,
+        0.4122,
+        0.6814,
+        0.4245
+      ],
+      "tags": [
+        "exact-token",
+        "scan"
+      ]
+    },
+    "gst_amount": {
+      "value": 355.76,
+      "printed": "$355.76",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.4627,
+        0.147,
+        0.475
+      ],
+      "tags": [
+        "exact-token",
+        "decoy",
+        "scan"
+      ]
+    },
+    "total": {
+      "value": 3913.37,
+      "printed": "$3,913.37",
+      "page": 1,
+      "bbox": [
+        0.366,
+        0.4627,
+        0.4423,
+        0.475
+      ],
+      "tags": [
+        "exact-token",
+        "decoy",
+        "scan"
+      ]
+    }
+  },
+  "decoys": {
+    "invoice_date": [
+      {
+        "value": "2026-02-17",
+        "printed": "17/02/2026",
+        "label": "Order date",
+        "page": 1,
+        "bbox": [
+          0.6471,
+          0.1092,
+          0.7329,
+          0.1214
+        ]
+      }
+    ],
+    "seller.name": [
+      {
+        "value": "Ostrava Packaging Pty Ltd",
+        "printed": "Ostrava Packaging Pty Ltd",
+        "label": "Buyer",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.3112,
+          0.2881,
+          0.3235
+        ]
+      }
+    ],
+    "seller.address": [
+      {
+        "value": "167 Brewer Lane, Carlton VIC 3053",
+        "printed": "167 Brewer Lane, Carlton VIC 3053",
+        "label": "Buyer address",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.3617,
+          0.3567,
+          0.374
+        ]
+      }
+    ],
+    "buyer.name": [
+      {
+        "value": "Cobalt Ridge Foods & Sons Pty Ltd",
+        "printed": "Cobalt Ridge Foods & Sons Pty Ltd",
+        "label": "Seller",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.2102,
+          0.3548,
+          0.2224
+        ]
+      }
+    ],
+    "buyer.address": [
+      {
+        "value": "156 Signal Road, Newtown NSW 2042",
+        "printed": "156 Signal Road, Newtown NSW 2042",
+        "label": "Seller address",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.2607,
+          0.3796,
+          0.2729
+        ]
+      }
+    ],
+    "subtotal": [
+      {
+        "value": 355.76,
+        "printed": "$355.76",
+        "label": "GST amount",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.4627,
+          0.147,
+          0.475
+        ]
+      },
+      {
+        "value": 3913.37,
+        "printed": "$3,913.37",
+        "label": "Total due",
+        "page": 1,
+        "bbox": [
+          0.366,
+          0.4627,
+          0.4423,
+          0.475
+        ]
+      }
+    ],
+    "gst_amount": [
+      {
+        "value": 4185.42,
+        "printed": "$4,185.42",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.4122,
+          0.1613,
+          0.4245
+        ]
+      },
+      {
+        "value": 3913.37,
+        "printed": "$3,913.37",
+        "label": "Total due",
+        "page": 1,
+        "bbox": [
+          0.366,
+          0.4627,
+          0.4423,
+          0.475
+        ]
+      }
+    ],
+    "total": [
+      {
+        "value": 4185.42,
+        "printed": "$4,185.42",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.4122,
+          0.1613,
+          0.4245
+        ]
+      },
+      {
+        "value": 355.76,
+        "printed": "$355.76",
+        "label": "GST amount",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.4627,
+          0.147,
+          0.475
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "due_date",
+    "purchase_order_number",
+    "payment_terms_days"
+  ],
+  "retired": []
+}

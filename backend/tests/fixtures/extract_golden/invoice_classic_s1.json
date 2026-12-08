@@ -1,0 +1,589 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "invoice_classic_s1.pdf",
+  "kind": "invoice",
+  "layout": "classic",
+  "seed": 1,
+  "schema": {
+    "type": "object",
+    "title": "Invoice",
+    "properties": {
+      "invoice_number": {
+        "type": "string",
+        "description": "Identifier the seller gave this invoice."
+      },
+      "invoice_date": {
+        "type": "string",
+        "description": "Date the invoice was issued.",
+        "format": "date"
+      },
+      "due_date": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Date by which the invoice must be paid.",
+        "format": "date"
+      },
+      "purchase_order_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Purchase order the buyer quoted when ordering, if any."
+      },
+      "payment_terms_days": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Number of days allowed for payment, from the stated payment terms."
+      },
+      "seller": {
+        "type": "object",
+        "description": "The seller.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the seller."
+          },
+          "abn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The seller's Australian Business Number, as printed."
+          },
+          "address": {
+            "type": "string",
+            "description": "Postal or street address of the seller."
+          }
+        }
+      },
+      "buyer": {
+        "type": "object",
+        "description": "The buyer, who is billed.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the buyer."
+          },
+          "address": {
+            "type": "string",
+            "description": "Billing address of the buyer."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Telephone number of the buyer."
+          }
+        }
+      },
+      "currency": {
+        "type": "string",
+        "enum": [
+          "AUD",
+          "NZD",
+          "USD"
+        ],
+        "description": "Currency the amounts are in."
+      },
+      "payment_method": {
+        "type": "string",
+        "enum": [
+          "bank transfer",
+          "credit card",
+          "cheque",
+          "direct debit"
+        ],
+        "description": "How the buyer is asked to pay."
+      },
+      "subtotal": {
+        "type": "number",
+        "description": "Sum of the line items before any discount and tax."
+      },
+      "discount": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Discount given, as a negative amount."
+      },
+      "gst_rate": {
+        "type": "number",
+        "description": "Goods and services tax rate as a percentage figure, for example 10 for 10%."
+      },
+      "gst_amount": {
+        "type": "number",
+        "description": "Goods and services tax charged, in currency units."
+      },
+      "total": {
+        "type": "number",
+        "description": "Total amount payable, tax included."
+      }
+    }
+  },
+  "fields": {
+    "invoice_number": {
+      "value": "TX41776",
+      "printed": "TX41776",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.0894,
+        0.8212,
+        0.1011
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "invoice_date": {
+      "value": "2025-08-31",
+      "printed": "31 August 2025",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.1084,
+        0.8694,
+        0.12
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "due_date": {
+      "value": "2025-10-30",
+      "printed": "30 October 2025",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.1273,
+        0.8766,
+        0.139
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "purchase_order_number": {
+      "value": "PO-62398",
+      "printed": "PO-62398",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.1652,
+        0.8294,
+        0.1769
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "seller.name": {
+      "value": "Wattle Print Ltd",
+      "printed": "Wattle Print Ltd",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.0461,
+        0.2716,
+        0.0648
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "seller.abn": {
+      "value": "14 252 994 197",
+      "printed": "14 252 994 197",
+      "page": 1,
+      "bbox": [
+        0.1228,
+        0.1075,
+        0.2307,
+        0.1186
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "seller.address": {
+      "value": "56 Marlin Street, Balmain NSW 2041",
+      "printed": "56 Marlin Street\nBalmain NSW 2041",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.0735,
+        0.2139,
+        0.0997
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "buyer.name": {
+      "value": "Brindle Supply Ltd",
+      "printed": "Brindle Supply Ltd",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.1996,
+        0.2382,
+        0.2125
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "buyer.address": {
+      "value": "150 Ashby Crescent, Kingston ACT 2604",
+      "printed": "150 Ashby Crescent\nKingston ACT 2604",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.2182,
+        0.2256,
+        0.245
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "currency": {
+      "value": "USD",
+      "printed": "USD",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.1829,
+        0.7894,
+        0.1945
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "payment_method": {
+      "value": "direct debit",
+      "printed": "Direct debit",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.2018,
+        0.8375,
+        0.2135
+      ],
+      "tags": []
+    },
+    "subtotal": {
+      "value": 6006.76,
+      "printed": "6,006.76",
+      "page": 1,
+      "bbox": [
+        0.8482,
+        0.4303,
+        0.9118,
+        0.442
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell",
+        "decoy"
+      ]
+    },
+    "discount": {
+      "value": -300.34,
+      "printed": "(300.34)",
+      "page": 1,
+      "bbox": [
+        0.8509,
+        0.4556,
+        0.9118,
+        0.4673
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell"
+      ]
+    },
+    "gst_rate": {
+      "value": 10.0,
+      "printed": "10%",
+      "page": 1,
+      "bbox": [
+        0.6928,
+        0.4808,
+        0.7255,
+        0.4925
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell"
+      ]
+    },
+    "gst_amount": {
+      "value": 570.64,
+      "printed": "570.64",
+      "page": 1,
+      "bbox": [
+        0.8618,
+        0.4808,
+        0.9118,
+        0.4925
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell",
+        "decoy"
+      ]
+    },
+    "total": {
+      "value": 6277.06,
+      "printed": "6,277.06",
+      "page": 1,
+      "bbox": [
+        0.8482,
+        0.5061,
+        0.9118,
+        0.5178
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell",
+        "decoy"
+      ]
+    }
+  },
+  "decoys": {
+    "invoice_number": [
+      {
+        "value": "PO-62398",
+        "printed": "PO-62398",
+        "label": "PO Number",
+        "page": 1,
+        "bbox": [
+          0.7549,
+          0.1652,
+          0.8294,
+          0.1769
+        ]
+      }
+    ],
+    "invoice_date": [
+      {
+        "value": "2025-10-30",
+        "printed": "30 October 2025",
+        "label": "Due Date",
+        "page": 1,
+        "bbox": [
+          0.7549,
+          0.1273,
+          0.8766,
+          0.139
+        ]
+      },
+      {
+        "value": "2025-08-07",
+        "printed": "7 August 2025",
+        "label": "Order Date",
+        "page": 1,
+        "bbox": [
+          0.7549,
+          0.1462,
+          0.8603,
+          0.1579
+        ]
+      }
+    ],
+    "due_date": [
+      {
+        "value": "2025-08-31",
+        "printed": "31 August 2025",
+        "label": "Invoice Date",
+        "page": 1,
+        "bbox": [
+          0.7549,
+          0.1084,
+          0.8694,
+          0.12
+        ]
+      },
+      {
+        "value": "2025-08-07",
+        "printed": "7 August 2025",
+        "label": "Order Date",
+        "page": 1,
+        "bbox": [
+          0.7549,
+          0.1462,
+          0.8603,
+          0.1579
+        ]
+      }
+    ],
+    "purchase_order_number": [
+      {
+        "value": "TX41776",
+        "printed": "TX41776",
+        "label": "Invoice No",
+        "page": 1,
+        "bbox": [
+          0.7549,
+          0.0894,
+          0.8212,
+          0.1011
+        ]
+      }
+    ],
+    "seller.name": [
+      {
+        "value": "Brindle Supply Ltd",
+        "printed": "Brindle Supply Ltd",
+        "label": "Bill To",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.1996,
+          0.2382,
+          0.2125
+        ]
+      }
+    ],
+    "seller.address": [
+      {
+        "value": "150 Ashby Crescent, Kingston ACT 2604",
+        "printed": "150 Ashby Crescent\nKingston ACT 2604",
+        "label": "Bill To",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.2182,
+          0.2256,
+          0.245
+        ]
+      }
+    ],
+    "buyer.name": [
+      {
+        "value": "Wattle Print Ltd",
+        "printed": "Wattle Print Ltd",
+        "label": "seller",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.0461,
+          0.2716,
+          0.0648
+        ]
+      }
+    ],
+    "buyer.address": [
+      {
+        "value": "56 Marlin Street, Balmain NSW 2041",
+        "printed": "56 Marlin Street\nBalmain NSW 2041",
+        "label": "seller",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.0735,
+          0.2139,
+          0.0997
+        ]
+      }
+    ],
+    "subtotal": [
+      {
+        "value": 570.64,
+        "printed": "570.64",
+        "label": "GST",
+        "page": 1,
+        "bbox": [
+          0.8618,
+          0.4808,
+          0.9118,
+          0.4925
+        ]
+      },
+      {
+        "value": 6277.06,
+        "printed": "6,277.06",
+        "label": "Total",
+        "page": 1,
+        "bbox": [
+          0.8482,
+          0.5061,
+          0.9118,
+          0.5178
+        ]
+      }
+    ],
+    "gst_amount": [
+      {
+        "value": 6006.76,
+        "printed": "6,006.76",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.8482,
+          0.4303,
+          0.9118,
+          0.442
+        ]
+      },
+      {
+        "value": 6277.06,
+        "printed": "6,277.06",
+        "label": "Total",
+        "page": 1,
+        "bbox": [
+          0.8482,
+          0.5061,
+          0.9118,
+          0.5178
+        ]
+      }
+    ],
+    "total": [
+      {
+        "value": 6006.76,
+        "printed": "6,006.76",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.8482,
+          0.4303,
+          0.9118,
+          0.442
+        ]
+      },
+      {
+        "value": 570.64,
+        "printed": "570.64",
+        "label": "GST",
+        "page": 1,
+        "bbox": [
+          0.8618,
+          0.4808,
+          0.9118,
+          0.4925
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "payment_terms_days",
+    "buyer.phone"
+  ],
+  "retired": []
+}

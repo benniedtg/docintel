@@ -10,6 +10,7 @@ import logging
 import signal
 import threading
 import time
+from collections.abc import Sequence
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -20,6 +21,7 @@ from docintel.conversion import Converter, InlineConverter  # noqa: F401 (Inline
 from docintel.conversion import request as conversion_request
 from docintel.db import Document, ParseResult, SessionLocal, init_db
 from docintel.errors import ErrorCode
+from docintel.extract import job as extract_job
 from docintel.parse import version
 from docintel.procs import HOST
 from docintel.retrieval import indexing
@@ -102,10 +104,14 @@ def enhance_identity(config: EnhanceConfig) -> dict:
     }
 
 
-def process(job: jobs.ClaimedJob, converter: Converter | InlineConverter) -> None:
+def process(job: jobs.ClaimedJob, converter: Converter | InlineConverter | None) -> None:
     if job.kind == "index":  # DB rows only, written in one fenced transaction: no converter, no writer to record
         with Heartbeat(job) as heartbeat:
             indexing.process(job, heartbeat.lost)
+        return
+    if job.kind == "extract":  # DB rows and one storage file, finished in one fenced transaction: no converter
+        with Heartbeat(job) as heartbeat:
+            extract_job.process(job, heartbeat.lost)
         return
     claimed = time.monotonic()
     with SessionLocal() as session, Heartbeat(job) as heartbeat:
@@ -119,6 +125,7 @@ def process(job: jobs.ClaimedJob, converter: Converter | InlineConverter) -> Non
         content_type = doc.content_type
         reuse = reusable(session, doc)
         enhancement = enhance_identity(EnhanceConfig.model_validate(doc.enhance))
+        pages = doc.page_count or 0
         # End the read transaction before the long conversion: Postgres now() is the transaction's start time,
         # and the lease checks and timestamps in jobs must see the time of the write.
         session.commit()
@@ -131,7 +138,10 @@ def process(job: jobs.ClaimedJob, converter: Converter | InlineConverter) -> Non
             log.info("job %s attempt %d: no longer owned; not started", job.id, job.attempt)
             return
         def on_progress(progress: dict) -> None:
-            jobs.progress(session, job, progress["stage"], rates.seconds(progress["work"]))
+            work = progress["work"]
+            if enhancement["model"] and progress["stage"] != "vlm":  # the parse reports its own work only
+                work = [*work, ("vlm", pages)]
+            jobs.progress(session, job, progress["stage"], rates.seconds(work))
 
         req = conversion_request(job, claimed, content_type, prefix, reuse, enhance=enhancement)
         reply = converter.run(req, heartbeat.lost, on_progress)
@@ -152,7 +162,7 @@ def process(job: jobs.ClaimedJob, converter: Converter | InlineConverter) -> Non
         published = ParseResult(
             id=reply["parse_result_id"], org_id=job.org_id, document_id=job.document_id, job_id=job.id,
             attempt=job.attempt, status=reply["status"], storage_prefix=prefix, parse_version=reply["parse_version"],
-            enhance_identity=enhancement,
+            enhance_identity=reply["enhance_identity"],
         )
         if not jobs.publish(session, job, published, page_count=reply["pages"], stats=reply["stats"]):
             log.warning("job %s attempt %d lost its lease; its result is unreferenced", job.id, job.attempt)
@@ -172,7 +182,9 @@ def ran_on(stats: dict) -> str:
     return f"CPU ({service['reason']})" if service else "CPU (no parse service set)"
 
 
-def run() -> None:
+def run(kinds: Sequence[str] | None = None) -> None:
+    """Claim and process jobs. With `kinds` (the main worker passes none: every kind) only those are claimed, and the
+    converter process, which holds the parse models, starts only if parse is one of them."""
     stopping = False
 
     def stop(*_):
@@ -186,19 +198,24 @@ def run() -> None:
     init_db()
     deletion.apply_ledger()
     started = time.monotonic()
-    converter = Converter()
+    converter = Converter() if kinds is None or "parse" in kinds else None
     # Inside the try: a failure after the converter process started must stop it, or exit would wait for it
     # forever and the worker would hang instead of exiting for its process manager to restart.
     try:
-        converter.ensure()
-        log.info("worker ready; models loaded in %.1fs; devices: %s", time.monotonic() - started, converter.devices)
+        if converter is not None:
+            converter.ensure()
+            log.info("worker ready; models loaded in %.1fs; devices: %s", time.monotonic() - started,
+                     converter.devices)
+        else:
+            log.info("worker ready; kinds: %s; no parse models", ", ".join(kinds))
         while not stopping:
             with SessionLocal() as session:
-                job = jobs.claim(session, settings.lease_s, settings.max_attempts)
+                job = jobs.claim(session, settings.lease_s, settings.max_attempts, kinds=kinds)
             if job is None:
                 time.sleep(settings.poll_interval_s)
                 continue
             log.info("job %s attempt %d: %s %s", job.id, job.attempt, job.kind, job.document_id)
             process(job, converter)
     finally:
-        converter.stop()
+        if converter is not None:
+            converter.stop()

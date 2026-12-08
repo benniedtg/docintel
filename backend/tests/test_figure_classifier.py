@@ -76,3 +76,23 @@ def test_the_pipeline_reads_a_preinstalled_bar_chart_classifier(tmp_path):
 
     figures = [b for b in parsed.result.chunks[0].blocks if b.type == "Figure"]
     assert [b.figure_class for b in figures] == ["bar_chart"]
+
+
+def test_a_table_with_a_recognized_grid_stays_a_table_whatever_its_caption():
+    from docling_core.types.doc import TableCell
+
+    from docintel.parse import figure_classifier
+
+    doc = DoclingDocument(name="captioned table")
+    doc.add_page(page_no=1, size=Size(width=600, height=800))
+
+    def box(l, t, r, b):
+        return ProvenanceItem(page_no=1, charspan=(0, 0),
+                              bbox=BoundingBox(l=l, t=t, r=r, b=b, coord_origin=CoordOrigin.TOPLEFT))
+
+    caption = doc.add_text(DocItemLabel.CAPTION, "Figure 4. Revenue by region", prov=box(90, 40, 510, 60))
+    cells = [TableCell(text=f"{r}{c}", start_row_offset_idx=r, end_row_offset_idx=r + 1, start_col_offset_idx=c,
+                       end_col_offset_idx=c + 1) for r in range(2) for c in range(2)]
+    doc.add_table(TableData(num_rows=2, num_cols=2, table_cells=cells), prov=box(90, 70, 510, 400), caption=caption)
+
+    assert figure_classifier.captioned_regions(doc, {1}) == {}

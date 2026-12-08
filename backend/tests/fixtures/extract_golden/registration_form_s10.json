@@ -1,0 +1,416 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "registration_form_s10.pdf",
+  "kind": "registration_form",
+  "layout": "standard",
+  "seed": 10,
+  "schema": {
+    "type": "object",
+    "title": "Membership registration form",
+    "properties": {
+      "applicant": {
+        "type": "object",
+        "description": "The person registering.",
+        "properties": {
+          "full_name": {
+            "type": "string",
+            "description": "Full name of the applicant."
+          },
+          "date_of_birth": {
+            "type": "string",
+            "description": "Applicant's date of birth.",
+            "format": "date"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Applicant's email address."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Applicant's telephone number."
+          },
+          "address": {
+            "type": "string",
+            "description": "Applicant's home address."
+          }
+        }
+      },
+      "membership_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Membership number of an existing member."
+      },
+      "membership_type": {
+        "type": "string",
+        "enum": [
+          "standard",
+          "family",
+          "concession",
+          "corporate"
+        ],
+        "description": "Kind of membership requested."
+      },
+      "start_date": {
+        "type": "string",
+        "description": "Date the membership is to begin.",
+        "format": "date"
+      },
+      "is_existing_member": {
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "description": "Whether the applicant is already a member."
+      },
+      "receive_newsletter": {
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "description": "Whether the applicant agreed to receive the newsletter."
+      },
+      "has_medical_conditions": {
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "description": "Whether the applicant reported any medical conditions."
+      },
+      "accepts_terms": {
+        "type": "boolean",
+        "description": "Whether the applicant accepted the terms and conditions."
+      },
+      "preferred_contact": {
+        "type": "string",
+        "enum": [
+          "email",
+          "phone",
+          "post"
+        ],
+        "description": "How the applicant wants to be contacted."
+      },
+      "payment_frequency": {
+        "type": "string",
+        "enum": [
+          "monthly",
+          "quarterly",
+          "annual"
+        ],
+        "description": "How often the applicant pays the fee."
+      },
+      "emergency_contact": {
+        "type": "object",
+        "description": "Person to contact in an emergency.",
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Name of the emergency contact."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Telephone number of the emergency contact."
+          }
+        }
+      }
+    }
+  },
+  "fields": {
+    "applicant.full_name": {
+      "value": "Cassian Marchetti",
+      "printed": "Cassian Marchetti",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.0995,
+        0.4575,
+        0.1112
+      ],
+      "tags": []
+    },
+    "applicant.date_of_birth": {
+      "value": "1984-03-24",
+      "printed": "24 Mar 1984",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.1323,
+        0.4185,
+        0.144
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "applicant.email": {
+      "value": "cassian.marchetti@mail-kestrel.example",
+      "printed": "cassian.marchetti@mail-kestrel.example",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.1652,
+        0.6203,
+        0.1769
+      ],
+      "tags": []
+    },
+    "applicant.phone": {
+      "value": "(03) 5550 1064",
+      "printed": "(03) 5550 1064",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.198,
+        0.4376,
+        0.2097
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "applicant.address": {
+      "value": "102 Foundry Way, Fitzroy VIC 3065",
+      "printed": "102 Foundry Way\nFitzroy VIC 3065",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.2308,
+        0.4558,
+        0.2577
+      ],
+      "tags": [
+        "long-string"
+      ]
+    },
+    "membership_number": {
+      "value": "MBR-407504",
+      "printed": "MBR-407504",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.2788,
+        0.4231,
+        0.2905
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "membership_type": {
+      "value": "standard",
+      "printed": "☒ Standard",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.3115,
+        0.4146,
+        0.3242
+      ],
+      "tags": [
+        "checkbox"
+      ]
+    },
+    "start_date": {
+      "value": "2026-08-06",
+      "printed": "6 Aug 2026",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.3445,
+        0.4104,
+        0.3561
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "is_existing_member": {
+      "value": true,
+      "printed": "☒ Yes",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.3771,
+        0.3764,
+        0.3898
+      ],
+      "tags": [
+        "checkbox"
+      ]
+    },
+    "has_medical_conditions": {
+      "value": true,
+      "printed": "☒ Yes",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.4099,
+        0.3764,
+        0.4227
+      ],
+      "tags": [
+        "checkbox"
+      ]
+    },
+    "accepts_terms": {
+      "value": true,
+      "printed": "☒ Yes",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.4428,
+        0.3764,
+        0.4555
+      ],
+      "tags": [
+        "checkbox"
+      ]
+    },
+    "preferred_contact": {
+      "value": "phone",
+      "printed": "☒ Phone",
+      "page": 1,
+      "bbox": [
+        0.4152,
+        0.4756,
+        0.4839,
+        0.4883
+      ],
+      "tags": [
+        "checkbox"
+      ]
+    },
+    "payment_frequency": {
+      "value": "quarterly",
+      "printed": "☒ Quarterly",
+      "page": 1,
+      "bbox": [
+        0.4316,
+        0.5084,
+        0.5202,
+        0.5211
+      ],
+      "tags": [
+        "checkbox"
+      ]
+    },
+    "emergency_contact.phone": {
+      "value": "(07) 5550 7455",
+      "printed": "(07) 5550 7455",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.5414,
+        0.4376,
+        0.5531
+      ],
+      "tags": [
+        "decoy"
+      ]
+    }
+  },
+  "decoys": {
+    "applicant.date_of_birth": [
+      {
+        "value": "2026-08-06",
+        "printed": "6 Aug 2026",
+        "label": "Start date",
+        "page": 1,
+        "bbox": [
+          0.3268,
+          0.3445,
+          0.4104,
+          0.3561
+        ]
+      },
+      {
+        "value": "2026-07-14",
+        "printed": "14 Jul 2026",
+        "label": "Date signed",
+        "page": 1,
+        "bbox": [
+          0.3268,
+          0.5743,
+          0.4113,
+          0.5859
+        ]
+      }
+    ],
+    "applicant.phone": [
+      {
+        "value": "(07) 5550 7455",
+        "printed": "(07) 5550 7455",
+        "label": "Emergency phone",
+        "page": 1,
+        "bbox": [
+          0.3268,
+          0.5414,
+          0.4376,
+          0.5531
+        ]
+      }
+    ],
+    "start_date": [
+      {
+        "value": "1984-03-24",
+        "printed": "24 Mar 1984",
+        "label": "Date of birth",
+        "page": 1,
+        "bbox": [
+          0.3268,
+          0.1323,
+          0.4185,
+          0.144
+        ]
+      },
+      {
+        "value": "2026-07-14",
+        "printed": "14 Jul 2026",
+        "label": "Date signed",
+        "page": 1,
+        "bbox": [
+          0.3268,
+          0.5743,
+          0.4113,
+          0.5859
+        ]
+      }
+    ],
+    "emergency_contact.phone": [
+      {
+        "value": "(03) 5550 1064",
+        "printed": "(03) 5550 1064",
+        "label": "Phone",
+        "page": 1,
+        "bbox": [
+          0.3268,
+          0.198,
+          0.4376,
+          0.2097
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "receive_newsletter",
+    "emergency_contact.name"
+  ],
+  "retired": []
+}

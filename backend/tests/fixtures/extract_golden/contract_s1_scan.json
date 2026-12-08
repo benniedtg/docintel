@@ -1,0 +1,468 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "contract_s1_scan.pdf",
+  "kind": "contract",
+  "layout": "standard",
+  "seed": 1,
+  "schema": {
+    "type": "object",
+    "title": "Services agreement",
+    "properties": {
+      "contract_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Identifier of the agreement."
+      },
+      "provider": {
+        "type": "object",
+        "description": "The provider of the services.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the provider of the services."
+          },
+          "abn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The provider of the services's Australian Business Number, as printed."
+          },
+          "address": {
+            "type": "string",
+            "description": "Postal or street address of the provider of the services."
+          }
+        }
+      },
+      "client": {
+        "type": "object",
+        "description": "The party buying the services.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the client."
+          },
+          "abn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The client's Australian Business Number, as printed."
+          },
+          "signatory": {
+            "type": "string",
+            "description": "Name of the person who signs for the client."
+          }
+        }
+      },
+      "effective_date": {
+        "type": "string",
+        "description": "Date the agreement starts to apply.",
+        "format": "date"
+      },
+      "signing_date": {
+        "type": "string",
+        "description": "Date the agreement was signed.",
+        "format": "date"
+      },
+      "term_months": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Length of the initial term, in months."
+      },
+      "notice_period_days": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Days of written notice needed to end the agreement."
+      },
+      "auto_renewal": {
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "description": "Whether the agreement renews by itself when the term ends."
+      },
+      "governing_law": {
+        "type": "string",
+        "enum": [
+          "New South Wales",
+          "Victoria",
+          "Queensland",
+          "Western Australia",
+          "South Australia"
+        ],
+        "description": "State whose law governs the agreement."
+      },
+      "contract_value": {
+        "type": "number",
+        "description": "Total value of the agreement over its initial term."
+      },
+      "currency": {
+        "type": "string",
+        "enum": [
+          "AUD",
+          "NZD"
+        ],
+        "description": "Currency of the contract value."
+      },
+      "payment_frequency": {
+        "type": "string",
+        "enum": [
+          "monthly",
+          "quarterly",
+          "annual"
+        ],
+        "description": "How often the client is invoiced."
+      },
+      "scope_of_services": {
+        "type": "string",
+        "description": "The services the provider agrees to supply, as written in the agreement."
+      }
+    }
+  },
+  "fields": {
+    "provider.name": {
+      "value": "Wattle Logistics Pty Ltd",
+      "printed": "Wattle Logistics Pty Ltd",
+      "page": 1,
+      "bbox": [
+        0.3245,
+        0.1323,
+        0.4944,
+        0.144
+      ],
+      "tags": [
+        "decoy",
+        "scan"
+      ]
+    },
+    "provider.abn": {
+      "value": "20 138 980 550",
+      "printed": "20 138 980 550",
+      "page": 1,
+      "bbox": [
+        0.5425,
+        0.1323,
+        0.656,
+        0.144
+      ],
+      "tags": [
+        "exact-token",
+        "scan"
+      ]
+    },
+    "provider.address": {
+      "value": "198 Brewer Lane, Newtown NSW 2042",
+      "printed": "198 Brewer Lane, Newtown NSW 2042",
+      "page": 1,
+      "bbox": [
+        0.2668,
+        0.1526,
+        0.551,
+        0.1642
+      ],
+      "tags": [
+        "scan"
+      ]
+    },
+    "client.name": {
+      "value": "Brindle Fabrication Ltd",
+      "printed": "Brindle Fabrication Ltd",
+      "page": 1,
+      "bbox": [
+        0.1102,
+        0.1728,
+        0.2737,
+        0.1844
+      ],
+      "tags": [
+        "decoy",
+        "scan"
+      ]
+    },
+    "client.abn": {
+      "value": "82 407 359 642",
+      "printed": "82 407 359 642",
+      "page": 1,
+      "bbox": [
+        0.3218,
+        0.1728,
+        0.4354,
+        0.1844
+      ],
+      "tags": [
+        "exact-token",
+        "scan"
+      ]
+    },
+    "client.signatory": {
+      "value": "Marguerite Castellan",
+      "printed": "Marguerite Castellan",
+      "page": 1,
+      "bbox": [
+        0.2528,
+        0.5995,
+        0.4035,
+        0.6112
+      ],
+      "tags": [
+        "scan"
+      ]
+    },
+    "effective_date": {
+      "value": "2025-09-15",
+      "printed": "15 Sep 2025",
+      "page": 1,
+      "bbox": [
+        0.261,
+        0.2207,
+        0.3536,
+        0.2324
+      ],
+      "tags": [
+        "exact-token",
+        "decoy",
+        "scan"
+      ]
+    },
+    "signing_date": {
+      "value": "2025-08-26",
+      "printed": "26 Aug 2025",
+      "page": 1,
+      "bbox": [
+        0.1566,
+        0.5793,
+        0.2492,
+        0.591
+      ],
+      "tags": [
+        "exact-token",
+        "decoy",
+        "scan"
+      ]
+    },
+    "term_months": {
+      "value": 12,
+      "printed": "12 months",
+      "page": 1,
+      "bbox": [
+        0.5698,
+        0.2207,
+        0.6461,
+        0.2324
+      ],
+      "tags": [
+        "scan"
+      ]
+    },
+    "notice_period_days": {
+      "value": 60,
+      "printed": "60 days",
+      "page": 1,
+      "bbox": [
+        0.4154,
+        0.2889,
+        0.4726,
+        0.3006
+      ],
+      "tags": [
+        "scan"
+      ]
+    },
+    "governing_law": {
+      "value": "Victoria",
+      "printed": "Victoria",
+      "page": 1,
+      "bbox": [
+        0.3818,
+        0.5465,
+        0.4362,
+        0.5582
+      ],
+      "tags": [
+        "scan"
+      ]
+    },
+    "contract_value": {
+      "value": 335093.64,
+      "printed": "$335,093.64",
+      "page": 1,
+      "bbox": [
+        0.2692,
+        0.4379,
+        0.36,
+        0.4496
+      ],
+      "tags": [
+        "exact-token",
+        "decoy",
+        "scan"
+      ]
+    },
+    "currency": {
+      "value": "NZD",
+      "printed": "NZD",
+      "page": 1,
+      "bbox": [
+        0.3818,
+        0.4379,
+        0.4154,
+        0.4496
+      ],
+      "tags": [
+        "exact-token",
+        "scan"
+      ]
+    },
+    "payment_frequency": {
+      "value": "quarterly",
+      "printed": "quarterly",
+      "page": 1,
+      "bbox": [
+        0.3136,
+        0.4783,
+        0.3772,
+        0.49
+      ],
+      "tags": [
+        "scan"
+      ]
+    },
+    "scope_of_services": {
+      "value": "The Provider will supply cleaning, waste removal and minor grounds maintenance at the Client's warehouse and office sites, attend each site on every weekday between 5 am and 7 am, supply all consumables and equipment, keep a written log of every visit, and report any damage or safety hazard to the Client's site manager on the same day it is found.",
+      "printed": "The Provider will supply cleaning, waste removal and minor grounds maintenance at the Client's warehouse and\noffice sites, attend each site on every weekday between 5 am and 7 am, supply all consumables and equipment,\nkeep a written log of every visit, and report any damage or safety hazard to the Client's site manager on the\nsame day it is found.",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.3369,
+        0.8913,
+        0.3978
+      ],
+      "tags": [
+        "long-string",
+        "scan"
+      ]
+    }
+  },
+  "decoys": {
+    "provider.name": [
+      {
+        "value": "Brindle Fabrication Ltd",
+        "printed": "Brindle Fabrication Ltd",
+        "label": "Client",
+        "page": 1,
+        "bbox": [
+          0.1102,
+          0.1728,
+          0.2737,
+          0.1844
+        ]
+      }
+    ],
+    "client.name": [
+      {
+        "value": "Wattle Logistics Pty Ltd",
+        "printed": "Wattle Logistics Pty Ltd",
+        "label": "Provider",
+        "page": 1,
+        "bbox": [
+          0.3245,
+          0.1323,
+          0.4944,
+          0.144
+        ]
+      }
+    ],
+    "effective_date": [
+      {
+        "value": "2025-08-26",
+        "printed": "26 Aug 2025",
+        "label": "Signed on",
+        "page": 1,
+        "bbox": [
+          0.1566,
+          0.5793,
+          0.2492,
+          0.591
+        ]
+      },
+      {
+        "value": "2026-09-15",
+        "printed": "15 Sep 2026",
+        "label": "initial term ends on",
+        "page": 1,
+        "bbox": [
+          0.2528,
+          0.2409,
+          0.3455,
+          0.2526
+        ]
+      }
+    ],
+    "signing_date": [
+      {
+        "value": "2025-09-15",
+        "printed": "15 Sep 2025",
+        "label": "starts on",
+        "page": 1,
+        "bbox": [
+          0.261,
+          0.2207,
+          0.3536,
+          0.2324
+        ]
+      },
+      {
+        "value": "2026-09-15",
+        "printed": "15 Sep 2026",
+        "label": "initial term ends on",
+        "page": 1,
+        "bbox": [
+          0.2528,
+          0.2409,
+          0.3455,
+          0.2526
+        ]
+      }
+    ],
+    "contract_value": [
+      {
+        "value": 47870.52,
+        "printed": "$47,870.52",
+        "label": "Each invoice is for",
+        "page": 1,
+        "bbox": [
+          0.2156,
+          0.4581,
+          0.2973,
+          0.4698
+        ]
+      },
+      {
+        "value": 670187.28,
+        "printed": "$670,187.28",
+        "label": "liability is capped at",
+        "page": 1,
+        "bbox": [
+          0.334,
+          0.4985,
+          0.4249,
+          0.5102
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "contract_number",
+    "auto_renewal"
+  ],
+  "retired": []
+}

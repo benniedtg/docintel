@@ -1,0 +1,592 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "invoice_compact_s9.pdf",
+  "kind": "invoice",
+  "layout": "compact",
+  "seed": 9,
+  "schema": {
+    "type": "object",
+    "title": "Invoice",
+    "properties": {
+      "invoice_number": {
+        "type": "string",
+        "description": "Identifier the seller gave this invoice."
+      },
+      "invoice_date": {
+        "type": "string",
+        "description": "Date the invoice was issued.",
+        "format": "date"
+      },
+      "due_date": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Date by which the invoice must be paid.",
+        "format": "date"
+      },
+      "purchase_order_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Purchase order the buyer quoted when ordering, if any."
+      },
+      "payment_terms_days": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Number of days allowed for payment, from the stated payment terms."
+      },
+      "seller": {
+        "type": "object",
+        "description": "The seller.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the seller."
+          },
+          "abn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The seller's Australian Business Number, as printed."
+          },
+          "address": {
+            "type": "string",
+            "description": "Postal or street address of the seller."
+          }
+        }
+      },
+      "buyer": {
+        "type": "object",
+        "description": "The buyer, who is billed.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the buyer."
+          },
+          "address": {
+            "type": "string",
+            "description": "Billing address of the buyer."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Telephone number of the buyer."
+          }
+        }
+      },
+      "currency": {
+        "type": "string",
+        "enum": [
+          "AUD",
+          "NZD",
+          "USD"
+        ],
+        "description": "Currency the amounts are in."
+      },
+      "payment_method": {
+        "type": "string",
+        "enum": [
+          "bank transfer",
+          "credit card",
+          "cheque",
+          "direct debit"
+        ],
+        "description": "How the buyer is asked to pay."
+      },
+      "subtotal": {
+        "type": "number",
+        "description": "Sum of the line items before any discount and tax."
+      },
+      "discount": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Discount given, as a negative amount."
+      },
+      "gst_rate": {
+        "type": "number",
+        "description": "Goods and services tax rate as a percentage figure, for example 10 for 10%."
+      },
+      "gst_amount": {
+        "type": "number",
+        "description": "Goods and services tax charged, in currency units."
+      },
+      "total": {
+        "type": "number",
+        "description": "Total amount payable, tax included."
+      }
+    }
+  },
+  "fields": {
+    "invoice_number": {
+      "value": "INV-67369",
+      "printed": "INV-67369",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.1092,
+        0.167,
+        0.1214
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "invoice_date": {
+      "value": "2026-08-26",
+      "printed": "26/08/2026",
+      "page": 1,
+      "bbox": [
+        0.366,
+        0.1092,
+        0.4519,
+        0.1214
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "due_date": {
+      "value": "2026-09-09",
+      "printed": "09/09/2026",
+      "page": 1,
+      "bbox": [
+        0.6471,
+        0.1092,
+        0.7329,
+        0.1214
+      ],
+      "tags": [
+        "exact-token",
+        "decoy",
+        "ambiguous-date"
+      ]
+    },
+    "purchase_order_number": {
+      "value": "PO-77374",
+      "printed": "PO-77374",
+      "page": 1,
+      "bbox": [
+        0.366,
+        0.1597,
+        0.4442,
+        0.1719
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "payment_terms_days": {
+      "value": 14,
+      "printed": "14 days",
+      "page": 1,
+      "bbox": [
+        0.6471,
+        0.1597,
+        0.7071,
+        0.1719
+      ],
+      "tags": []
+    },
+    "seller.name": {
+      "value": "Marlow Stationers & Sons Pty Ltd",
+      "printed": "Marlow Stationers & Sons Pty Ltd",
+      "page": 1,
+      "bbox": [
+        0.366,
+        0.2102,
+        0.6216,
+        0.2224
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "seller.abn": {
+      "value": "49 787 198 613",
+      "printed": "49 787 198 613",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.2607,
+        0.2042,
+        0.2729
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "seller.address": {
+      "value": "2 Linden Parade, Balmain NSW 2041",
+      "printed": "2 Linden Parade, Balmain NSW 2041",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.3112,
+        0.3701,
+        0.3235
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "buyer.name": {
+      "value": "Pemberly Print & Sons Pty Ltd",
+      "printed": "Pemberly Print & Sons Pty Ltd",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.3617,
+        0.3157,
+        0.374
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "buyer.address": {
+      "value": "20 Linden Parade, Balmain NSW 2041",
+      "printed": "20 Linden Parade, Balmain NSW 2041",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.4122,
+        0.3796,
+        0.4245
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "buyer.phone": {
+      "value": "(03) 5550 4523",
+      "printed": "(03) 5550 4523",
+      "page": 1,
+      "bbox": [
+        0.6471,
+        0.3617,
+        0.7634,
+        0.374
+      ],
+      "tags": []
+    },
+    "payment_method": {
+      "value": "bank transfer",
+      "printed": "Bank transfer",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.2102,
+        0.187,
+        0.2224
+      ],
+      "tags": []
+    },
+    "subtotal": {
+      "value": 2162.53,
+      "printed": "$2,162.53",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.4627,
+        0.1613,
+        0.475
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "discount": {
+      "value": -216.25,
+      "printed": "($216.25)",
+      "page": 1,
+      "bbox": [
+        0.366,
+        0.4627,
+        0.4394,
+        0.475
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "gst_rate": {
+      "value": 10.0,
+      "printed": "10%",
+      "page": 1,
+      "bbox": [
+        0.6471,
+        0.4627,
+        0.6814,
+        0.475
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "gst_amount": {
+      "value": 194.63,
+      "printed": "$194.63",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.5132,
+        0.147,
+        0.5255
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "total": {
+      "value": 2140.91,
+      "printed": "$2,140.91",
+      "page": 1,
+      "bbox": [
+        0.366,
+        0.5132,
+        0.4423,
+        0.5255
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    }
+  },
+  "decoys": {
+    "invoice_number": [
+      {
+        "value": "PO-77374",
+        "printed": "PO-77374",
+        "label": "PO number",
+        "page": 1,
+        "bbox": [
+          0.366,
+          0.1597,
+          0.4442,
+          0.1719
+        ]
+      }
+    ],
+    "invoice_date": [
+      {
+        "value": "2026-09-09",
+        "printed": "09/09/2026",
+        "label": "Due date",
+        "page": 1,
+        "bbox": [
+          0.6471,
+          0.1092,
+          0.7329,
+          0.1214
+        ]
+      },
+      {
+        "value": "2026-07-31",
+        "printed": "31/07/2026",
+        "label": "Order date",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.1597,
+          0.1708,
+          0.1719
+        ]
+      }
+    ],
+    "due_date": [
+      {
+        "value": "2026-08-26",
+        "printed": "26/08/2026",
+        "label": "Invoice date",
+        "page": 1,
+        "bbox": [
+          0.366,
+          0.1092,
+          0.4519,
+          0.1214
+        ]
+      },
+      {
+        "value": "2026-07-31",
+        "printed": "31/07/2026",
+        "label": "Order date",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.1597,
+          0.1708,
+          0.1719
+        ]
+      }
+    ],
+    "purchase_order_number": [
+      {
+        "value": "INV-67369",
+        "printed": "INV-67369",
+        "label": "Invoice number",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.1092,
+          0.167,
+          0.1214
+        ]
+      }
+    ],
+    "seller.name": [
+      {
+        "value": "Pemberly Print & Sons Pty Ltd",
+        "printed": "Pemberly Print & Sons Pty Ltd",
+        "label": "Buyer",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.3617,
+          0.3157,
+          0.374
+        ]
+      }
+    ],
+    "seller.address": [
+      {
+        "value": "20 Linden Parade, Balmain NSW 2041",
+        "printed": "20 Linden Parade, Balmain NSW 2041",
+        "label": "Buyer address",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.4122,
+          0.3796,
+          0.4245
+        ]
+      }
+    ],
+    "buyer.name": [
+      {
+        "value": "Marlow Stationers & Sons Pty Ltd",
+        "printed": "Marlow Stationers & Sons Pty Ltd",
+        "label": "Seller",
+        "page": 1,
+        "bbox": [
+          0.366,
+          0.2102,
+          0.6216,
+          0.2224
+        ]
+      }
+    ],
+    "buyer.address": [
+      {
+        "value": "2 Linden Parade, Balmain NSW 2041",
+        "printed": "2 Linden Parade, Balmain NSW 2041",
+        "label": "Seller address",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.3112,
+          0.3701,
+          0.3235
+        ]
+      }
+    ],
+    "subtotal": [
+      {
+        "value": 194.63,
+        "printed": "$194.63",
+        "label": "GST amount",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.5132,
+          0.147,
+          0.5255
+        ]
+      },
+      {
+        "value": 2140.91,
+        "printed": "$2,140.91",
+        "label": "Total due",
+        "page": 1,
+        "bbox": [
+          0.366,
+          0.5132,
+          0.4423,
+          0.5255
+        ]
+      }
+    ],
+    "gst_amount": [
+      {
+        "value": 2162.53,
+        "printed": "$2,162.53",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.4627,
+          0.1613,
+          0.475
+        ]
+      },
+      {
+        "value": 2140.91,
+        "printed": "$2,140.91",
+        "label": "Total due",
+        "page": 1,
+        "bbox": [
+          0.366,
+          0.5132,
+          0.4423,
+          0.5255
+        ]
+      }
+    ],
+    "total": [
+      {
+        "value": 2162.53,
+        "printed": "$2,162.53",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.4627,
+          0.1613,
+          0.475
+        ]
+      },
+      {
+        "value": 194.63,
+        "printed": "$194.63",
+        "label": "GST amount",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.5132,
+          0.147,
+          0.5255
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "currency"
+  ],
+  "retired": []
+}

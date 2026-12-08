@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 from docintel.auth import Caller
 from docintel.config import settings
 from docintel.db import Deletion, Document, Job, ParseResult, SessionLocal, init_db, new_id
+from docintel.extract.job import purge_extractions
 from docintel.procs import writer_alive
 from docintel.retrieval.indexing import purge_index
 from docintel.storage import doc_key, storage, trash_key
@@ -43,10 +44,10 @@ ERROR_MESSAGES = {
 # Retention of hosted model providers that received document content, in days (None: not known).
 PROVIDER_RETENTION_DAYS: dict[str, float | None] = {}
 
-# Deleters for content rows beyond parse results (M2a chunk sets; later extractions, splits, review items,
+# Deleters for content rows beyond parse results (M2a chunk sets, M3 extractions; later splits, review items,
 # per-document schema snapshots): (session, org_id, document_id) -> rows deleted. They run before the parse results
 # and jobs go, since their rows may reference them. Shared org-wide schemas are not touched.
-PURGERS: list[Callable[[Session, str, str], int]] = [purge_index]
+PURGERS: list[Callable[[Session, str, str], int]] = [purge_index, purge_extractions]
 
 
 class NotFound(Exception):

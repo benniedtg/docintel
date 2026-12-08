@@ -1,0 +1,413 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "contract_s2.pdf",
+  "kind": "contract",
+  "layout": "standard",
+  "seed": 2,
+  "schema": {
+    "type": "object",
+    "title": "Services agreement",
+    "properties": {
+      "contract_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Identifier of the agreement."
+      },
+      "provider": {
+        "type": "object",
+        "description": "The provider of the services.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the provider of the services."
+          },
+          "abn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The provider of the services's Australian Business Number, as printed."
+          },
+          "address": {
+            "type": "string",
+            "description": "Postal or street address of the provider of the services."
+          }
+        }
+      },
+      "client": {
+        "type": "object",
+        "description": "The party buying the services.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the client."
+          },
+          "abn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The client's Australian Business Number, as printed."
+          },
+          "signatory": {
+            "type": "string",
+            "description": "Name of the person who signs for the client."
+          }
+        }
+      },
+      "effective_date": {
+        "type": "string",
+        "description": "Date the agreement starts to apply.",
+        "format": "date"
+      },
+      "signing_date": {
+        "type": "string",
+        "description": "Date the agreement was signed.",
+        "format": "date"
+      },
+      "term_months": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Length of the initial term, in months."
+      },
+      "notice_period_days": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Days of written notice needed to end the agreement."
+      },
+      "auto_renewal": {
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "description": "Whether the agreement renews by itself when the term ends."
+      },
+      "governing_law": {
+        "type": "string",
+        "enum": [
+          "New South Wales",
+          "Victoria",
+          "Queensland",
+          "Western Australia",
+          "South Australia"
+        ],
+        "description": "State whose law governs the agreement."
+      },
+      "contract_value": {
+        "type": "number",
+        "description": "Total value of the agreement over its initial term."
+      },
+      "currency": {
+        "type": "string",
+        "enum": [
+          "AUD",
+          "NZD"
+        ],
+        "description": "Currency of the contract value."
+      },
+      "payment_frequency": {
+        "type": "string",
+        "enum": [
+          "monthly",
+          "quarterly",
+          "annual"
+        ],
+        "description": "How often the client is invoiced."
+      },
+      "scope_of_services": {
+        "type": "string",
+        "description": "The services the provider agrees to supply, as written in the agreement."
+      }
+    }
+  },
+  "fields": {
+    "contract_number": {
+      "value": "SA-2026-435",
+      "printed": "SA-2026-435",
+      "page": 1,
+      "bbox": [
+        0.1938,
+        0.0768,
+        0.29,
+        0.0885
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "provider.name": {
+      "value": "Quillon Freight Group Pty Ltd",
+      "printed": "Quillon Freight Group Pty Ltd",
+      "page": 1,
+      "bbox": [
+        0.3245,
+        0.1323,
+        0.5361,
+        0.144
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "provider.abn": {
+      "value": "57 652 666 365",
+      "printed": "57 652 666 365",
+      "page": 1,
+      "bbox": [
+        0.5843,
+        0.1323,
+        0.6978,
+        0.144
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "provider.address": {
+      "value": "53 Harbour Drive, Kingston ACT 2604",
+      "printed": "53 Harbour Drive, Kingston ACT 2604",
+      "page": 1,
+      "bbox": [
+        0.2668,
+        0.1526,
+        0.542,
+        0.1642
+      ],
+      "tags": []
+    },
+    "client.name": {
+      "value": "Fenwick Print Co.",
+      "printed": "Fenwick Print Co.",
+      "page": 1,
+      "bbox": [
+        0.1102,
+        0.1728,
+        0.2383,
+        0.1844
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "client.signatory": {
+      "value": "Anselm Verhoeven",
+      "printed": "Anselm Verhoeven",
+      "page": 1,
+      "bbox": [
+        0.2528,
+        0.5629,
+        0.3908,
+        0.5746
+      ],
+      "tags": []
+    },
+    "effective_date": {
+      "value": "2026-08-11",
+      "printed": "11/08/2026",
+      "page": 1,
+      "bbox": [
+        0.261,
+        0.2207,
+        0.3427,
+        0.2324
+      ],
+      "tags": [
+        "exact-token",
+        "decoy",
+        "ambiguous-date"
+      ]
+    },
+    "signing_date": {
+      "value": "2026-07-28",
+      "printed": "28/07/2026",
+      "page": 1,
+      "bbox": [
+        0.1566,
+        0.5427,
+        0.2383,
+        0.5544
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "auto_renewal": {
+      "value": true,
+      "printed": "Yes",
+      "page": 1,
+      "bbox": [
+        0.37,
+        0.2485,
+        0.3981,
+        0.2602
+      ],
+      "tags": []
+    },
+    "governing_law": {
+      "value": "Victoria",
+      "printed": "Victoria",
+      "page": 1,
+      "bbox": [
+        0.3818,
+        0.5099,
+        0.4362,
+        0.5216
+      ],
+      "tags": []
+    },
+    "contract_value": {
+      "value": 306478.43,
+      "printed": "$306,478.43",
+      "page": 1,
+      "bbox": [
+        0.2692,
+        0.4013,
+        0.36,
+        0.413
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "currency": {
+      "value": "AUD",
+      "printed": "AUD",
+      "page": 1,
+      "bbox": [
+        0.3818,
+        0.4013,
+        0.4163,
+        0.413
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "payment_frequency": {
+      "value": "monthly",
+      "printed": "monthly",
+      "page": 1,
+      "bbox": [
+        0.3136,
+        0.4417,
+        0.3708,
+        0.4534
+      ],
+      "tags": []
+    },
+    "scope_of_services": {
+      "value": "The Provider will plan and carry out the monthly servicing of the Client's refrigerated trailers and forklifts, supply replacement parts at the prices in the attached schedule, respond to any breakdown within four working hours, and keep a maintenance register that the Client may inspect at any time during the term of this agreement.",
+      "printed": "The Provider will plan and carry out the monthly servicing of the Client's refrigerated trailers and forklifts, supply\nreplacement parts at the prices in the attached schedule, respond to any breakdown within four working hours,\nand keep a maintenance register that the Client may inspect at any time during the term of this agreement.",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.3167,
+        0.8816,
+        0.3612
+      ],
+      "tags": [
+        "long-string"
+      ]
+    }
+  },
+  "decoys": {
+    "provider.name": [
+      {
+        "value": "Fenwick Print Co.",
+        "printed": "Fenwick Print Co.",
+        "label": "Client",
+        "page": 1,
+        "bbox": [
+          0.1102,
+          0.1728,
+          0.2383,
+          0.1844
+        ]
+      }
+    ],
+    "client.name": [
+      {
+        "value": "Quillon Freight Group Pty Ltd",
+        "printed": "Quillon Freight Group Pty Ltd",
+        "label": "Provider",
+        "page": 1,
+        "bbox": [
+          0.3245,
+          0.1323,
+          0.5361,
+          0.144
+        ]
+      }
+    ],
+    "effective_date": [
+      {
+        "value": "2026-07-28",
+        "printed": "28/07/2026",
+        "label": "Signed on",
+        "page": 1,
+        "bbox": [
+          0.1566,
+          0.5427,
+          0.2383,
+          0.5544
+        ]
+      }
+    ],
+    "signing_date": [
+      {
+        "value": "2026-08-11",
+        "printed": "11/08/2026",
+        "label": "starts on",
+        "page": 1,
+        "bbox": [
+          0.261,
+          0.2207,
+          0.3427,
+          0.2324
+        ]
+      }
+    ],
+    "contract_value": [
+      {
+        "value": 43782.63,
+        "printed": "$43,782.63",
+        "label": "Each invoice is for",
+        "page": 1,
+        "bbox": [
+          0.2156,
+          0.4215,
+          0.2973,
+          0.4332
+        ]
+      },
+      {
+        "value": 612956.86,
+        "printed": "$612,956.86",
+        "label": "liability is capped at",
+        "page": 1,
+        "bbox": [
+          0.334,
+          0.4619,
+          0.4249,
+          0.4736
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "client.abn",
+    "term_months",
+    "notice_period_days"
+  ],
+  "retired": []
+}

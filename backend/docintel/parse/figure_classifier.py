@@ -1,6 +1,5 @@
 """Install the pinned figure classifier ahead of parsing, in the Hugging Face artifacts directory."""
 
-import re
 from functools import cache
 from hashlib import file_digest
 from pathlib import Path
@@ -13,7 +12,6 @@ REVISION = "f859dfbff5c9916cd996942d4b0db7fa25808220"
 WEIGHTS = "model.safetensors"
 WEIGHTS_SHA256 = "6bf1e44d6bce316dcade6eb9929d8f8d23b6e8d9d29062b3b4011cff87c7c3cd"
 FILES = ("config.json", "preprocessor_config.json", WEIGHTS)
-FIGURE_CAPTION = re.compile(r"^\s*(?:Figure|Fig\.)\s+\d+\s*[.:]", re.IGNORECASE)
 
 
 def _path() -> Path:
@@ -82,6 +80,8 @@ def captioned_regions(doc: DoclingDocument, pages: set[int]) -> dict[str, Pictur
 
     Keys are original item references in the adapter. A merged region occupies its first panel's slot.
     """
+    from docintel.parse.figures import FIGURE_CAPTION  # here: the image build runs this file alone (install)
+
     items = [
         item for item, _ in doc.iterate_items()
         if isinstance(item, DocItem) and len(item.prov) == 1 and item.prov[0].page_no in pages
@@ -90,6 +90,8 @@ def captioned_regions(doc: DoclingDocument, pages: set[int]) -> dict[str, Pictur
     for i, item in enumerate(items):
         if not isinstance(item, (PictureItem, TableItem)) or item.self_ref in regions or len(item.captions) != 1:
             continue
+        if isinstance(item, TableItem) and item.data.num_rows and item.data.num_cols:
+            continue  # a recognized grid stays a table, whatever its caption says
         caption = item.captions[0].resolve(doc)
         prov = item.prov[0]
         if (caption.label != DocItemLabel.CAPTION or not FIGURE_CAPTION.match(caption.text)

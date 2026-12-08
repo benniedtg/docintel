@@ -1,0 +1,505 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "invoice_classic_s2.pdf",
+  "kind": "invoice",
+  "layout": "classic",
+  "seed": 2,
+  "schema": {
+    "type": "object",
+    "title": "Invoice",
+    "properties": {
+      "invoice_number": {
+        "type": "string",
+        "description": "Identifier the seller gave this invoice."
+      },
+      "invoice_date": {
+        "type": "string",
+        "description": "Date the invoice was issued.",
+        "format": "date"
+      },
+      "due_date": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Date by which the invoice must be paid.",
+        "format": "date"
+      },
+      "purchase_order_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Purchase order the buyer quoted when ordering, if any."
+      },
+      "payment_terms_days": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Number of days allowed for payment, from the stated payment terms."
+      },
+      "seller": {
+        "type": "object",
+        "description": "The seller.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the seller."
+          },
+          "abn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The seller's Australian Business Number, as printed."
+          },
+          "address": {
+            "type": "string",
+            "description": "Postal or street address of the seller."
+          }
+        }
+      },
+      "buyer": {
+        "type": "object",
+        "description": "The buyer, who is billed.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the buyer."
+          },
+          "address": {
+            "type": "string",
+            "description": "Billing address of the buyer."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Telephone number of the buyer."
+          }
+        }
+      },
+      "currency": {
+        "type": "string",
+        "enum": [
+          "AUD",
+          "NZD",
+          "USD"
+        ],
+        "description": "Currency the amounts are in."
+      },
+      "payment_method": {
+        "type": "string",
+        "enum": [
+          "bank transfer",
+          "credit card",
+          "cheque",
+          "direct debit"
+        ],
+        "description": "How the buyer is asked to pay."
+      },
+      "subtotal": {
+        "type": "number",
+        "description": "Sum of the line items before any discount and tax."
+      },
+      "discount": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Discount given, as a negative amount."
+      },
+      "gst_rate": {
+        "type": "number",
+        "description": "Goods and services tax rate as a percentage figure, for example 10 for 10%."
+      },
+      "gst_amount": {
+        "type": "number",
+        "description": "Goods and services tax charged, in currency units."
+      },
+      "total": {
+        "type": "number",
+        "description": "Total amount payable, tax included."
+      }
+    }
+  },
+  "fields": {
+    "invoice_number": {
+      "value": "INV-75982",
+      "printed": "INV-75982",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.0894,
+        0.833,
+        0.1011
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "invoice_date": {
+      "value": "2025-07-14",
+      "printed": "14 July 2025",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.1084,
+        0.8475,
+        0.12
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "payment_terms_days": {
+      "value": 30,
+      "printed": "Net 30 days",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.1462,
+        0.8421,
+        0.1579
+      ],
+      "tags": []
+    },
+    "seller.name": {
+      "value": "Saltbush Freight Ltd",
+      "printed": "Saltbush Freight Ltd",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.0461,
+        0.3326,
+        0.0648
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "seller.abn": {
+      "value": "71 148 604 375",
+      "printed": "71 148 604 375",
+      "page": 1,
+      "bbox": [
+        0.1228,
+        0.1075,
+        0.2307,
+        0.1186
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "seller.address": {
+      "value": "17 Quarry Road, Newtown NSW 2042",
+      "printed": "17 Quarry Road\nNewtown NSW 2042",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.0735,
+        0.2216,
+        0.0997
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "buyer.name": {
+      "value": "Ostrava Logistics Group Pty Ltd",
+      "printed": "Ostrava Logistics Group Pty Ltd",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.1996,
+        0.3541,
+        0.2125
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "buyer.address": {
+      "value": "184 Wattle Avenue, Paddington QLD 4064",
+      "printed": "184 Wattle Avenue\nPaddington QLD 4064",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.2182,
+        0.2401,
+        0.245
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "currency": {
+      "value": "AUD",
+      "printed": "AUD",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.1829,
+        0.7894,
+        0.1945
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "payment_method": {
+      "value": "bank transfer",
+      "printed": "Bank transfer",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.2018,
+        0.8521,
+        0.2135
+      ],
+      "tags": []
+    },
+    "subtotal": {
+      "value": 4700.31,
+      "printed": "$4,700.31",
+      "page": 1,
+      "bbox": [
+        0.8391,
+        0.4808,
+        0.9118,
+        0.4925
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell",
+        "decoy"
+      ]
+    },
+    "discount": {
+      "value": -705.05,
+      "printed": "($705.05)",
+      "page": 1,
+      "bbox": [
+        0.8418,
+        0.5061,
+        0.9118,
+        0.5178
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell"
+      ]
+    },
+    "gst_rate": {
+      "value": 10.0,
+      "printed": "10%",
+      "page": 1,
+      "bbox": [
+        0.6928,
+        0.5313,
+        0.7255,
+        0.543
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell"
+      ]
+    },
+    "gst_amount": {
+      "value": 399.53,
+      "printed": "$399.53",
+      "page": 1,
+      "bbox": [
+        0.8527,
+        0.5313,
+        0.9118,
+        0.543
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell",
+        "decoy"
+      ]
+    },
+    "total": {
+      "value": 4394.79,
+      "printed": "$4,394.79",
+      "page": 1,
+      "bbox": [
+        0.8391,
+        0.5566,
+        0.9118,
+        0.5683
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell",
+        "decoy"
+      ]
+    }
+  },
+  "decoys": {
+    "invoice_date": [
+      {
+        "value": "2025-07-03",
+        "printed": "3 July 2025",
+        "label": "Order Date",
+        "page": 1,
+        "bbox": [
+          0.7549,
+          0.1273,
+          0.8385,
+          0.139
+        ]
+      }
+    ],
+    "seller.name": [
+      {
+        "value": "Ostrava Logistics Group Pty Ltd",
+        "printed": "Ostrava Logistics Group Pty Ltd",
+        "label": "Bill To",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.1996,
+          0.3541,
+          0.2125
+        ]
+      }
+    ],
+    "seller.address": [
+      {
+        "value": "184 Wattle Avenue, Paddington QLD 4064",
+        "printed": "184 Wattle Avenue\nPaddington QLD 4064",
+        "label": "Bill To",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.2182,
+          0.2401,
+          0.245
+        ]
+      }
+    ],
+    "buyer.name": [
+      {
+        "value": "Saltbush Freight Ltd",
+        "printed": "Saltbush Freight Ltd",
+        "label": "seller",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.0461,
+          0.3326,
+          0.0648
+        ]
+      }
+    ],
+    "buyer.address": [
+      {
+        "value": "17 Quarry Road, Newtown NSW 2042",
+        "printed": "17 Quarry Road\nNewtown NSW 2042",
+        "label": "seller",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.0735,
+          0.2216,
+          0.0997
+        ]
+      }
+    ],
+    "subtotal": [
+      {
+        "value": 399.53,
+        "printed": "$399.53",
+        "label": "GST",
+        "page": 1,
+        "bbox": [
+          0.8527,
+          0.5313,
+          0.9118,
+          0.543
+        ]
+      },
+      {
+        "value": 4394.79,
+        "printed": "$4,394.79",
+        "label": "Total",
+        "page": 1,
+        "bbox": [
+          0.8391,
+          0.5566,
+          0.9118,
+          0.5683
+        ]
+      }
+    ],
+    "gst_amount": [
+      {
+        "value": 4700.31,
+        "printed": "$4,700.31",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.8391,
+          0.4808,
+          0.9118,
+          0.4925
+        ]
+      },
+      {
+        "value": 4394.79,
+        "printed": "$4,394.79",
+        "label": "Total",
+        "page": 1,
+        "bbox": [
+          0.8391,
+          0.5566,
+          0.9118,
+          0.5683
+        ]
+      }
+    ],
+    "total": [
+      {
+        "value": 4700.31,
+        "printed": "$4,700.31",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.8391,
+          0.4808,
+          0.9118,
+          0.4925
+        ]
+      },
+      {
+        "value": 399.53,
+        "printed": "$399.53",
+        "label": "GST",
+        "page": 1,
+        "bbox": [
+          0.8527,
+          0.5313,
+          0.9118,
+          0.543
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "due_date",
+    "purchase_order_number",
+    "buyer.phone"
+  ],
+  "retired": []
+}
