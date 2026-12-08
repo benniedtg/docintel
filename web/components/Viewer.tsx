@@ -6,6 +6,8 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { ConfigSummary } from "@/components/ConfigPanel";
 import { DeleteDialog } from "@/components/DeleteDialog";
 import { DocumentActions } from "@/components/DocumentActions";
+import { ExtractPanel } from "@/components/ExtractPanel";
+import type { EvidenceBox } from "@/components/ExtractResults";
 import { Formula, formulaLatex, MathText } from "@/components/Formula";
 import { type Box, PageView, sourceLabel } from "@/components/PageView";
 import { SearchPanel } from "@/components/SearchPanel";
@@ -22,8 +24,8 @@ import { useModelServer } from "@/lib/useModelServer";
 // Explicit zoom levels, percent of actual size; "fit" fits pages to the source pane's width.
 const ZOOMS = [50, 75, 100, 125, 150, 200];
 
-type Tab = "blocks" | "search" | "markdown" | "json";
-const TABS: Tab[] = ["blocks", "search", "markdown", "json"];
+type Tab = "blocks" | "search" | "extract" | "markdown" | "json";
+const TABS: Tab[] = ["blocks", "search", "extract", "markdown", "json"];
 const FURNITURE = new Set<BlockType>(["Header", "Footer"]);
 
 /** The smallest box around all of them, or null if there are none. */
@@ -99,6 +101,7 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
   const [lowOnly, setLowOnly] = useState(false);
   const [tab, setTab] = useState<Tab>("blocks");
   const [hit, setHit] = useState<SearchHit | null>(null);
+  const [evidence, setEvidence] = useState<EvidenceBox[] | null>(null); // the Extract tab's selected field
   const [deleting, setDeleting] = useState(false);
   const canDelete = useCanDelete();
   const [zoom, setZoom] = useState<number | null>(null); // null: fit to width
@@ -178,6 +181,10 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
   // cited blocks. Page headers and footers are cited too, but are not what the hit is about.
   const highlightsByPage = useMemo(() => {
     const byPage = new Map<number, Box[]>();
+    if (tab === "extract") {
+      for (const e of evidence ?? []) byPage.set(e.page, [...(byPage.get(e.page) ?? []), e.bbox]);
+      return byPage;
+    }
     if (!hit) return byPage;
     const byId = new Map(blocks.map((b) => [b.id, b]));
     for (const cite of hit.blocks) {
@@ -192,7 +199,7 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
       byPage.set(cite.page, [...(byPage.get(cite.page) ?? []), box ?? cite.bbox]);
     }
     return byPage;
-  }, [hit, blocks]);
+  }, [hit, blocks, tab, evidence]);
 
   // Bring the hit's first highlight into view once it is drawn.
   useEffect(() => {
@@ -202,6 +209,14 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
     );
     return () => cancelAnimationFrame(frame);
   }, [hit]);
+  // Likewise for the first box of the Extract tab's selected field.
+  useEffect(() => {
+    if (!evidence) return;
+    const frame = requestAnimationFrame(() =>
+      document.querySelector("[data-highlight]")?.scrollIntoView({ block: "center", behavior: "smooth" }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [evidence]);
   const selectedPage = selectedId ? pageOf.get(selectedId) : undefined;
   const hoveredPage = hoveredId ? pageOf.get(hoveredId) : undefined;
 
@@ -410,7 +425,7 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
                     tab === t ? "border-indigo-600 font-medium text-zinc-900" : "border-transparent text-zinc-500"
                   }`}
                 >
-                  {t === "blocks" ? `Blocks (${visible.length})` : t === "search" ? "Explore" : t}
+                  {t === "blocks" ? `Blocks (${visible.length})` : t === "search" ? "Explore" : t === "extract" ? "Extract" : t}
                 </button>
               ))}
             </div>
@@ -470,6 +485,10 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
                 <SearchPanel doc={doc} selected={hit} onSelect={setHit} />
               </div>
             )}
+            {/* Kept mounted too, so the schema being edited survives a look at the other tabs. */}
+            <div className={tab === "extract" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+              <ExtractPanel key={doc.id} doc={doc} parseResultId={parse.parse_result_id} onEvidence={setEvidence} />
+            </div>
             {tab === "markdown" && (
               <pre data-scroll-anchor className="relative [overflow-anchor:none] min-h-0 flex-1 overflow-auto whitespace-pre-wrap p-4 font-mono text-xs leading-relaxed">
                 {parse.result.chunks.map((c) => c.content).join("\n\n")}

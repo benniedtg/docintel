@@ -1,0 +1,666 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+import { type EvidenceBox, JsonView, ResultsView } from "@/components/ExtractResults";
+import { IssueList, isDone, ResultSummary, RunList, WaitNotice } from "@/components/ExtractRuns";
+import { ApiError, getExtraction, getJob, listExtractions, startExtract, validateSchema } from "@/lib/api";
+import { EXTRACT_EXAMPLES, exampleText } from "@/lib/extractExamples";
+import { pydanticExample } from "@/lib/pydanticExample";
+import type {
+  DocumentInfo,
+  ExtractionOut,
+  ExtractionSummary,
+  Job,
+  SchemaField,
+  SchemaIssue,
+  SchemaSize,
+  ValidateSchemaOut,
+} from "@/lib/types";
+import { useModelServer } from "@/lib/useModelServer";
+
+const DEBOUNCE_MS = 500;
+const POLL_MS = 1500; // a waiting run's job
+const NEAR = 0.8; // a count this far into its limit is flagged
+
+// The compiler's limits (backend/docintel/extract/schema.py); the server stays authoritative.
+const LIMITS: { key: keyof SchemaSize; label: string; limit: number }[] = [
+  { key: "leaf_fields", label: "Leaf fields", limit: 100 },
+  { key: "properties", label: "Properties", limit: 300 },
+  { key: "object_depth", label: "Object depth", limit: 3 },
+  { key: "string_characters", label: "String characters", limit: 24_000 },
+  { key: "raw_schema_bytes", label: "Raw bytes", limit: 32_768 },
+];
+
+type Json = Record<string, unknown>;
+
+type Parsed = { ok: true; value: unknown } | { ok: false; message: string };
+
+/** JSON.parse, with the error's place as "line 3, column 5" whichever way this browser words it. */
+function parseJson(text: string): Parsed {
+  try {
+    return { ok: true, value: JSON.parse(text) };
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    const place = /line (\d+) column (\d+)/.exec(message);
+    if (place) return { ok: false, message: `${message.replace(/\s*\(line.*\)/, "")} (line ${place[1]}, column ${place[2]})` };
+    const at = /position (\d+)/.exec(message);
+    const offset = at ? Number(at[1]) : /end of JSON input/i.test(message) ? text.length : null;
+    if (offset === null) return { ok: false, message };
+    const before = text.slice(0, offset).split("\n");
+    return { ok: false, message: `${message} (line ${before.length}, column ${before[before.length - 1].length + 1})` };
+  }
+}
+
+type Outcome =
+  | { kind: "valid"; out: ValidateSchemaOut }
+  | { kind: "invalid"; code: string; issues: SchemaIssue[] }
+  | { kind: "failed"; message: string };
+
+/** The body-relative pointers the server gives for duplicate keys start with /schema: drop that. */
+const schemaPath = (path: string) => (path === "/schema" ? "" : path.startsWith("/schema/") ? path.slice(7) : path);
+
+function outcomeOf(e: unknown): Outcome {
+  if (e instanceof ApiError && e.issues?.length) {
+    return {
+      kind: "invalid",
+      code: e.code,
+      issues: e.issues.map((i) => ({ ...i, path: schemaPath(i.path) })),
+    };
+  }
+  return { kind: "failed", message: e instanceof Error ? e.message : String(e) };
+}
+
+/**
+ * Dotted paths of the objects whose `required` list is left out, so the compiler makes every property required.
+ * Follows $ref and the object branch of a nullable anyOf, as the compiler does.
+ */
+function requiredByDefault(schema: unknown): Set<string> {
+  const found = new Set<string>();
+  const defs = (schema as Json | null)?.$defs;
+  const walk = (node: unknown, segs: string[], depth: number) => {
+    if (depth > 8 || node === null || typeof node !== "object" || Array.isArray(node)) return;
+    const n = node as Json;
+    const ref = typeof n.$ref === "string" && n.$ref.startsWith("#/$defs/") ? n.$ref.slice(8) : null;
+    if (ref !== null && defs && typeof defs === "object") return walk((defs as Json)[ref], segs, depth + 1);
+    if (Array.isArray(n.anyOf)) return n.anyOf.forEach((b) => walk(b, segs, depth + 1));
+    const props = n.properties;
+    if (props === null || typeof props !== "object" || Array.isArray(props)) return;
+    if (!("required" in n)) found.add(segs.join("."));
+    for (const [name, child] of Object.entries(props as Json)) walk(child, [...segs, name], depth + 1);
+  };
+  walk(schema, [], 0);
+  return found;
+}
+
+const parentOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf(".")));
+
+const rawBytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
+
+/** Sets of a field's type for the list: "string · date", "integer", "string · one of a | b | c". */
+function typeLabel(f: SchemaField) {
+  const parts: string[] = [f.type];
+  if (f.format) parts.push(f.format);
+  if (f.enum) {
+    const members = f.enum.filter((m) => m !== null).map(String);
+    parts.push(`one of ${members.slice(0, 6).join(" | ")}${members.length > 6 ? ` | +${members.length - 6} more` : ""}`);
+  }
+  return parts.join(" · ");
+}
+
+type Watch = { id: string; jobId: string; parseResultId: string | null };
+const watchOf = (e: ExtractionSummary): Watch => ({ id: e.extraction_id, jobId: e.job_id, parseResultId: e.parse_result_id });
+
+type RunError =
+  | { kind: "invalid"; code: string; issues: SchemaIssue[] }
+  | { kind: "failed"; code: string; message: string };
+
+/** The editor and its checks, the run, the wait, and the document's earlier runs. */
+export function ExtractPanel({
+  doc,
+  parseResultId,
+  onEvidence,
+}: {
+  doc: DocumentInfo;
+  /** The parse result the viewer shows: evidence is drawn only when a run read this one. */
+  parseResultId: string | null;
+  /** Boxes to highlight on the page images for the selected field, or null for none. */
+  onEvidence: (boxes: EvidenceBox[] | null) => void;
+}) {
+  const [text, setText] = useState(() => exampleText(EXTRACT_EXAMPLES[0]));
+  const [example, setExample] = useState(EXTRACT_EXAMPLES[0].id);
+  const [baseline, setBaseline] = useState(text); // the text an example last put in the editor
+  const [settled, setSettled] = useState<{ text: string; outcome: Outcome } | null>(null);
+  const [attempt, setAttempt] = useState(0); // bumped to ask the server again
+
+  const parsed = useMemo(() => parseJson(text), [text]);
+  const parsedOk = parsed.ok;
+
+  // Server validation, 500 ms after the last change. A request is dropped once the text changes again, so only the
+  // latest request's answer is kept.
+  useEffect(() => {
+    if (!parsedOk) return;
+    let latest = true;
+    const timer = setTimeout(() => {
+      validateSchema(text).then(
+        (out) => latest && setSettled({ text, outcome: { kind: "valid", out } }),
+        (e) => latest && setSettled({ text, outcome: outcomeOf(e) }),
+      );
+    }, DEBOUNCE_MS);
+    return () => {
+      latest = false;
+      clearTimeout(timer);
+    };
+  }, [text, parsedOk, attempt]);
+
+  const outcome = settled?.text === text ? settled.outcome : null;
+  const pending = parsed.ok && outcome === null;
+  const valid = outcome?.kind === "valid" ? outcome.out : null; // what Run will send, with the schema as typed
+  const defaulted = useMemo(() => (parsed.ok ? requiredByDefault(parsed.value) : new Set<string>()), [parsed]);
+
+  const pick = (id: string) => {
+    const next = EXTRACT_EXAMPLES.find((x) => x.id === id);
+    if (!next) return;
+    if (text !== baseline && !window.confirm("Replace your edited schema with this example?")) return;
+    const t = exampleText(next);
+    setText(t);
+    setBaseline(t);
+    setExample(next.id);
+  };
+
+  // --- runs ---------------------------------------------------------------------------------------------------
+  const docId = doc.id;
+  const [runs, setRuns] = useState<ExtractionSummary[]>([]);
+  const [origin, setOrigin] = useState<Record<string, "new" | "reused">>({}); // how this panel's own requests ended
+  const [sending, setSending] = useState(false);
+  const [runError, setRunError] = useState<RunError | null>(null);
+  const [runNote, setRunNote] = useState<{ reused: boolean; warnings: SchemaIssue[] } | null>(null);
+  const [watched, setWatched] = useState<Watch | null>(null); // the run being waited for
+  const [watchedJob, setWatchedJob] = useState<Job | null>(null);
+  const [selected, setSelected] = useState<ExtractionOut | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [view, setView] = useState<"results" | "json">("results");
+  const [editorOpen, setEditorOpen] = useState(true);
+  const choice = useRef(0); // the latest selection; an older one's answer is dropped
+  const server = useModelServer(watched !== null);
+  const watchedId = watched?.id ?? null;
+  const watchedJobId = watched?.jobId ?? null;
+
+  const refreshRuns = useCallback(
+    () =>
+      listExtractions(docId).then(
+        (l) => setRuns(l.extractions),
+        () => {}, // the list is a convenience: a failed load keeps the last one
+      ),
+    [docId],
+  );
+  useEffect(() => {
+    refreshRuns();
+  }, [refreshRuns]);
+
+  /** Fetch one run in full and show it. */
+  const show = useCallback((id: string) => {
+    const mine = ++choice.current;
+    setSelectedId(id);
+    setLoadError(null);
+    return getExtraction(id, "context,schema").then(
+      (out) => {
+        if (mine !== choice.current) return;
+        setSelected(out);
+        setView("results");
+      },
+      (e) => {
+        if (mine === choice.current) setLoadError(e instanceof Error ? e.message : String(e));
+      },
+    );
+  }, []);
+
+  // Wait for the watched run's job, then show the run. It stops when another run is picked or the panel closes.
+  useEffect(() => {
+    if (watchedId === null || watchedJobId === null) return;
+    let live = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tick = async () => {
+      try {
+        const [job, summary] = await Promise.all([getJob(watchedJobId), getExtraction(watchedId)]);
+        if (!live) return;
+        setWatchedJob(job);
+        setWatched((w) => (w && w.id === watchedId ? { ...w, parseResultId: summary.parse_result_id } : w));
+        if (job.status !== "queued" && job.status !== "running") {
+          setWatched(null);
+          await show(watchedId);
+          refreshRuns();
+          return;
+        }
+      } catch (e) {
+        if (!live) return;
+        if (e instanceof ApiError && e.status === 404) {
+          setWatched(null);
+          setLoadError(e.message);
+          return;
+        }
+      }
+      timer = setTimeout(tick, POLL_MS);
+    };
+    tick();
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [watchedId, watchedJobId, show, refreshRuns]);
+
+  const select = (id: string) => {
+    const summary = runs.find((r) => r.extraction_id === id);
+    setWatched(null);
+    setWatchedJob(null);
+    setRunError(null);
+    setRunNote(null);
+    if (summary && !isDone(summary.status)) {
+      choice.current++;
+      setSelected(null);
+      setSelectedId(id);
+      setWatched(watchOf(summary));
+    } else {
+      show(id);
+    }
+  };
+
+  /** POST the request, then wait for its job. Re-run sends the stale run's own schema text and instructions. */
+  const send = async (schemaText: string, instructions?: string | null) => {
+    setSending(true);
+    setRunError(null);
+    setRunNote(null);
+    setLoadError(null);
+    try {
+      const out = await startExtract(docId, schemaText, instructions);
+      setRunNote({ reused: out.reused, warnings: out.warnings });
+      setOrigin((o) => ({ ...o, [out.extraction.extraction_id]: out.reused ? "reused" : "new" }));
+      choice.current++;
+      setSelected(null);
+      setSelectedId(out.extraction.extraction_id);
+      setWatchedJob(out.job);
+      setWatched(watchOf(out.extraction));
+      refreshRuns();
+    } catch (e) {
+      setRunError(
+        e instanceof ApiError && e.issues?.length
+          ? { kind: "invalid", code: e.code, issues: e.issues.map((i) => ({ ...i, path: schemaPath(i.path) })) }
+          : e instanceof ApiError
+            ? { kind: "failed", code: e.code, message: e.message }
+            : { kind: "failed", code: "error", message: String(e) },
+      );
+    } finally {
+      setSending(false);
+    }
+  };
+  const run = () => send(text);
+  const rerun = () => selected?.schema && send(JSON.stringify(selected.schema), selected.instructions);
+
+  const useSchema = () => {
+    if (!selected?.schema) return;
+    if (text !== baseline && !window.confirm("Replace your edited schema with this run's schema?")) return;
+    setText(JSON.stringify(selected.schema, null, 2));
+    setEditorOpen(true);
+  };
+
+  const busy = sending || watched !== null;
+  const why = busy
+    ? sending
+      ? "Sending…"
+      : "A run is in progress"
+    : !parsed.ok
+    ? "Fix the JSON first"
+    : pending
+      ? "Checking the schema…"
+      : outcome?.kind === "invalid"
+        ? `The schema has ${outcome.issues.length} error${outcome.issues.length === 1 ? "" : "s"}`
+        : outcome?.kind === "failed"
+          ? "The schema could not be checked"
+          : null;
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-zinc-100 p-3">
+        <label className="flex items-center gap-2 text-xs text-zinc-500">
+          Example
+          <select
+            value={example}
+            onChange={(e) => pick(e.target.value)}
+            className="h-8 rounded-md border border-zinc-300 bg-white px-2 text-sm text-zinc-800"
+          >
+            {EXTRACT_EXAMPLES.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        {text !== baseline && <span className="text-xs text-zinc-400">edited</span>}
+        <div className="ml-auto flex items-center gap-2">
+          {why && <span className="text-xs text-zinc-500">{why}</span>}
+          <button
+            type="button"
+            disabled={why !== null}
+            onClick={run}
+            className="h-8 rounded-md bg-indigo-600 px-3 text-sm font-medium text-white hover:bg-indigo-500 disabled:bg-zinc-200 disabled:text-zinc-500"
+          >
+            Run
+          </button>
+        </div>
+      </div>
+
+      <div className="relative min-h-0 flex-1 space-y-4 overflow-auto p-3 text-sm">
+        <div className={editorOpen ? "space-y-4" : "hidden"}>
+        <section className="space-y-1.5">
+          <label htmlFor="extract-schema" className="text-xs font-medium text-zinc-600">
+            Data schema (JSON Schema of single values)
+          </label>
+          <textarea
+            id="extract-schema"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            spellCheck={false}
+            autoCapitalize="off"
+            autoCorrect="off"
+            rows={16}
+            className={`block w-full resize-y rounded-md border bg-white p-2 font-mono text-xs leading-relaxed ${
+              parsed.ok ? "border-zinc-300" : "border-red-300"
+            }`}
+          />
+          <p className="text-xs text-zinc-500">
+            {!parsed.ok ? (
+              <span className="text-red-700">Invalid JSON</span>
+            ) : pending ? (
+              "Checking with the server…"
+            ) : outcome?.kind === "valid" ? (
+              <span className="text-emerald-700">Valid schema</span>
+            ) : null}
+          </p>
+        </section>
+
+        {!parsed.ok && (
+          <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-red-900">
+            <p className="font-medium">This is not valid JSON</p>
+            <p className="mt-0.5 font-mono text-xs">{parsed.message}</p>
+            <p className="mt-1 text-xs text-red-800">The server is not asked until the syntax is fixed.</p>
+          </div>
+        )}
+
+        {outcome?.kind === "invalid" && <IssueList code={outcome.code} issues={outcome.issues} />}
+        {outcome?.kind === "invalid" && parsed.ok && <RawBytesOnly value={parsed.value} />}
+
+        {outcome?.kind === "failed" && (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
+            <p className="font-medium">The schema could not be checked</p>
+            <p className="mt-0.5">{outcome.message}</p>
+            <button
+              type="button"
+              onClick={() => {
+                setSettled(null);
+                setAttempt((n) => n + 1);
+              }}
+              className="mt-2 rounded-md border border-amber-300 bg-white px-2.5 py-1 text-xs font-medium hover:bg-amber-100"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        </div>
+
+        {/* The run: its answer, its wait, earlier runs and the selected one. */}
+        {runError?.kind === "invalid" && <IssueList code={runError.code} issues={runError.issues} />}
+        {runError?.kind === "failed" && (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
+            <p className="font-medium">The run could not start</p>
+            <p className="mt-0.5">{runError.message}</p>
+            <p className="mt-0.5 font-mono text-xs text-amber-800">{runError.code}</p>
+          </div>
+        )}
+        {runNote?.reused && (
+          <p className="rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs text-zinc-700">
+            Same request as an earlier run: showing it.
+          </p>
+        )}
+        {runNote && runNote.warnings.length > 0 && <Notes warnings={runNote.warnings} defaulted={new Set()} />}
+        {watched && <WaitNotice job={watchedJob} parseResultId={watched.parseResultId} server={server} />}
+        {loadError && (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
+            <p className="font-medium">The run could not be loaded</p>
+            <p className="mt-0.5">{loadError}</p>
+          </div>
+        )}
+
+        <RunList runs={runs} selectedId={selectedId} origin={origin} onSelect={select} />
+
+        {selected && selected.extraction_id === selectedId && (
+          <div className="space-y-3">
+            {selected.stale && (
+              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
+                <p className="min-w-0 flex-1">
+                  <span className="font-medium">Out of date.</span> The document was parsed again since this run, so its
+                  evidence points at the older parse.
+                </p>
+                <button
+                  type="button"
+                  disabled={busy || !selected.schema}
+                  onClick={rerun}
+                  className="rounded-md border border-amber-300 bg-white px-2.5 py-1 text-xs font-medium hover:bg-amber-100 disabled:opacity-50"
+                >
+                  Re-run
+                </button>
+              </div>
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={!selected.schema}
+                onClick={useSchema}
+                className="rounded-md border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+              >
+                Use this schema
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditorOpen((o) => !o)}
+                className="rounded-md border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+              >
+                {editorOpen ? "Hide the schema editor" : "Show the schema editor"}
+              </button>
+            </div>
+            {selected.instructions && (
+              <div className="rounded-md border border-zinc-200 bg-zinc-50 p-2.5">
+                <p className="text-xs font-medium text-zinc-600">Instructions of this run</p>
+                <p className="mt-0.5 whitespace-pre-wrap text-xs text-zinc-700">{selected.instructions}</p>
+              </div>
+            )}
+            <ResultSummary
+              out={selected}
+              view={view}
+              onView={setView}
+              json={<JsonView out={selected} />}
+              results={<ResultsView key={selected.extraction_id} out={selected} viewerParseId={parseResultId} onEvidence={onEvidence} />}
+            />
+          </div>
+        )}
+
+        <div className={editorOpen ? "space-y-4" : "hidden"}>
+          {valid && (
+            <>
+              <Notes warnings={valid.warnings} defaulted={defaulted} />
+              <Sizes size={valid.size} />
+              <Fields fields={valid.fields} defaulted={defaulted} />
+              <PydanticBlock schema={valid.normalized_schema} />
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The compiler returns no counts for an invalid schema; its size in bytes is still known here. */
+function RawBytesOnly({ value }: { value: unknown }) {
+  const { limit } = LIMITS[4];
+  const bytes = rawBytes(value);
+  if (bytes <= limit * NEAR) return null;
+  return (
+    <p className={`text-xs ${bytes > limit ? "font-medium text-red-700" : "text-amber-700"}`}>
+      About {bytes.toLocaleString()} of {limit.toLocaleString()} raw bytes as compact JSON.
+    </p>
+  );
+}
+
+/** Warnings from the compiler and the convenience rule it applied to objects without a `required` list. */
+function Notes({ warnings, defaulted }: { warnings: SchemaIssue[]; defaulted: Set<string> }) {
+  if (warnings.length === 0 && defaulted.size === 0) return null;
+  return (
+    <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
+      <p className="font-medium">Notes</p>
+      <ul className="mt-1.5 space-y-1.5">
+        {defaulted.size > 0 && (
+          <li className="leading-snug">
+            <span className="rounded bg-white/70 px-1.5 py-0.5 text-xs font-medium ring-1 ring-amber-200">
+              required omitted
+            </span>{" "}
+            {[...defaulted].map((p, n) => (
+              <span key={p}>
+                {n > 0 && ", "}
+                <code className="rounded bg-white/70 px-1 py-0.5 font-mono text-xs">{p || "(root)"}</code>
+              </span>
+            ))}{" "}
+            {defaulted.size === 1 ? "has" : "have"} no <code className="font-mono text-xs">required</code> list, so every
+            property in {defaulted.size === 1 ? "it is" : "them is"} required. Standard JSON Schema would make them all
+            optional; this is a DocIntel convenience. Write <code className="font-mono text-xs">&quot;required&quot;: []</code>{" "}
+            to make them optional, and prefer an explicit list.
+          </li>
+        )}
+        {warnings.map((w, n) => (
+          <li key={n} className="leading-snug">
+            <span className="rounded bg-white/70 px-1.5 py-0.5 text-xs font-medium ring-1 ring-amber-200">{w.code}</span>{" "}
+            <code className="rounded bg-white/70 px-1 py-0.5 font-mono text-xs">{w.path || "(root)"}</code> {w.message}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Sizes({ size }: { size: SchemaSize }) {
+  return (
+    <section className="space-y-1.5">
+      <h3 className="text-xs font-medium text-zinc-600">Size, after expanding references</h3>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {LIMITS.map(({ key, label, limit }) => {
+          const value = size[key];
+          const ratio = value / limit;
+          const tone =
+            ratio > 1
+              ? "border-red-300 bg-red-50 text-red-800"
+              : ratio >= NEAR
+                ? "border-amber-300 bg-amber-50 text-amber-900"
+                : "border-zinc-200 text-zinc-700";
+          return (
+            <div key={key} className={`rounded-md border px-2.5 py-1.5 ${tone}`}>
+              <p className="text-xs opacity-80">{label}</p>
+              <p className="tabular-nums">
+                <span className="font-medium">{value.toLocaleString()}</span>
+                <span className="text-xs opacity-70"> / {limit.toLocaleString()}</span>
+                {ratio > 1 ? (
+                  <span className="ml-1.5 text-xs font-medium">over the limit</span>
+                ) : ratio >= NEAR ? (
+                  <span className="ml-1.5 text-xs font-medium">{ratio === 1 ? "at the limit" : "near the limit"}</span>
+                ) : null}
+              </p>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function Fields({ fields, defaulted }: { fields: SchemaField[]; defaulted: Set<string> }) {
+  return (
+    <section className="space-y-1.5">
+      <h3 className="text-xs font-medium text-zinc-600">Fields ({fields.length})</h3>
+      <ul className="divide-y divide-zinc-100 rounded-md border border-zinc-200">
+        {fields.map((f) => (
+          <li key={f.path} className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-1.5">
+            <code className="font-mono text-xs text-zinc-900">{f.path}</code>
+            <span className="text-xs text-zinc-500">{typeLabel(f)}</span>
+            <span className="ml-auto flex gap-1">
+              {f.required ? (
+                <span
+                  className="rounded bg-emerald-50 px-1.5 py-0.5 text-xs font-medium text-emerald-800 ring-1 ring-emerald-200"
+                  title={
+                    defaulted.has(parentOf(f.path))
+                      ? "Required because its object has no required list: every property is required"
+                      : "Listed in required: the key is always present"
+                  }
+                >
+                  {defaulted.has(parentOf(f.path)) ? "Required (default)" : "Required"}
+                </span>
+              ) : (
+                <span
+                  className="rounded bg-zinc-100 px-1.5 py-0.5 text-xs text-zinc-600"
+                  title="Not in required: the key may be left out of the result"
+                >
+                  Optional
+                </span>
+              )}
+              {f.nullable && (
+                <span
+                  className="rounded bg-sky-50 px-1.5 py-0.5 text-xs font-medium text-sky-800 ring-1 ring-sky-200"
+                  title="The value may be null"
+                >
+                  Nullable
+                </span>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function PydanticBlock({ schema }: { schema: Json }) {
+  const code = useMemo(() => pydanticExample(schema), [schema]);
+  const [copied, setCopied] = useState<"yes" | "failed" | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied("yes");
+    } catch {
+      setCopied("failed");
+    }
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setCopied(null), 1500);
+  };
+  return (
+    <section className="space-y-1.5">
+      <div className="flex items-center gap-2">
+        <h3 className="text-xs font-medium text-zinc-600">Pydantic example</h3>
+        <button
+          type="button"
+          onClick={copy}
+          className="ml-auto rounded-md border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+        >
+          {copied === "yes" ? "Copied" : copied === "failed" ? "Copy failed" : "Copy"}
+        </button>
+      </div>
+      <pre className="overflow-auto rounded-md border border-zinc-200 bg-zinc-50 p-2.5 font-mono text-xs leading-relaxed">
+        {code}
+      </pre>
+      <p className="text-xs text-zinc-500">
+        For reading and copying only; the editor takes JSON. An optional field that is not nullable may be left out
+        but never null, which Pydantic cannot say, so it is shown as Optional.
+      </p>
+    </section>
+  );
+}
