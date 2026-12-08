@@ -2,9 +2,14 @@
 
 Status: draft 2026-12-03, revised the same day: the review's fixes, a backend trial before Studio (Phase 8),
 measurement moved ahead of the job and API (Phase 6), and a two-tier golden set with real accounting, legal and arXiv
-documents (D12, Phase 2; the user's choice). Phase 0 (research) is done. Nothing is approved and
-no code is written. Phase 1 is the gate: SPEC.md gets the M3 detail (rev 4.0) and the user approves D1–D12 before any
-code is written. Still open from the first discussion: D1, D4, D5 and D11.
+documents (D12, Phase 2; the user's choice). Approved 2026-12-03: D1–D12 as recommended below. Phases 0–5 are
+done: SPEC.md rev 4.0 holds the M3 detail (§5 "M3", and §1, §3, §7–§11), Phase 2 built the golden set and the
+scorer, Phase 3 the schema compiler, groups, reply schemas and results, Phase 4 the document view and context, and
+Phase 5 extraction and verification (2026-12-04, results under each phase). Phase 6 is next.
+
+Data-schema refinement requested 2026-12-04: D4 and the Data schema section below replace the earlier rule that
+ignored `required`. Phase 3 adds the shared schema compiler, Pydantic input, size accounting and validation;
+the completed golden set and scorer remain as recorded in Phase 2. SPEC.md rev 4.1 carries the same contract.
 
 Sources:
 - research of 2026-12-03 on extraction APIs, condensed in §0.1–§0.3: LlamaExtract (LlamaIndex), the reference
@@ -37,7 +42,7 @@ Each phase below is self-contained: a fresh session can run it from this file al
 |---|---|---|
 | Input | a file, or a finished parse job (`pjb-…`), which skips the parse charge | a file, or the id of a finished parse; several parses in one call |
 | Schema | JSON Schema subset; root must be an object; nesting ≤ 7; 5,000 properties; no defaults or format keywords | JSON Schema 2020-12 with keywords sorted into *enforced* (type, enum, required, pattern, bounds, `$ref`…), *best effort* (description, format, const…) and *ignored* (default…); about 50 fields advised |
-| Missing values | nullable through `anyOf` with null; an omitted `required` may make every field required (from a summarized part of the page, not confirmed) | every declared field is returned: null for scalars, `[]` for arrays |
+| Missing values | `required` controls presence, nullability is separate; omitted `required` makes every property required (confirmed by the configuration guide supplied 2026-12-04) | every declared field is returned: null for scalars, `[]` for arrays |
 | Grounding | per field: page, `matching_text`, bounding boxes (`cite_sources`, `advanced_citations`) | per field and per array-item field: block type, text, bbox, page, the parent block; found by a separate citation model |
 | Confidence | per field, 0–1, method not documented (`confidence_scores`) | `high`/`low` plus `parse_confidence` and `extract_confidence` |
 | Long documents | page context window, `target_pages`; v1 had `PER_PAGE` and `PER_TABLE_ROW` targets, now deprecated | old: overlapping page segments for arrays, merged and deduplicated by content; now an agent mode, a loop that checks its result against rules from the prompt ("line items sum to the total") until they pass |
@@ -65,7 +70,8 @@ Shared:
 2. **Parse once, extract many.** Each accepts a finished parse, so several schemas run on one parse.
 3. **Descriptions are the main lever.** Field names act as search hints, descriptions say where a value sits, enums
    force canonical values, nesting stays shallow, and derived values (sums) are computed in code, not by the model.
-4. **Every field comes back**, null when the document doesn't hold it.
+4. **Missing-value behavior is explicit.** Required keys, optional keys and nullable values must be distinguished;
+   the supplied configuration guide documents their separate meanings.
 5. **Arrays need their own strategy** (segments with overlap, then a verify loop).
 
 Where they stop, which is where docintel can go further:
@@ -143,8 +149,9 @@ Where they stop, which is where docintel can go further:
    optional instructions, and returns a job. It can be called right after upload: the job waits for the final parse.
    The result gives each field a value, evidence (block, quote, box), a status and a confidence.
 2. **Parse once, extract many:** an extraction reads one immutable final parse result and never re-parses.
-3. **A schema subset with clear rules:** each keyword is enforced, accepted in the shapes Pydantic and Zod write,
-   descriptive, or rejected with its path. Every field comes back.
+3. **A schema subset with clear rules:** each keyword is enforced, normalized from the shapes Pydantic and Zod
+   write, descriptive, or rejected with its path. Every field has status and evidence metadata; optional result
+   keys and nullable values follow the Data schema contract below.
 4. **Long documents within the 8K context.**
 5. **Studio:** write a schema, run it, click a field to see its evidence on the page.
 
@@ -204,9 +211,11 @@ Each item uses something only the owner of the parse has.
 - Review queue and corrections; a VLM re-check of a low-confidence field on its crop (M6 routes).
 - Extraction without a schema; a saved schema library; webhooks; speed or quality tiers.
 
-## Decisions (for approval)
+## Decisions (approved 2026-12-03)
 
-Open from the first discussion: D1, D4, D5 and D11. The review changed D3, D4, D5, D6, D7, D9 and D12.
+All twelve were approved as recommended. The review changed D3, D4, D5, D6, D7, D9 and D12 before approval.
+D4's presence/nullability contract and the related validation/editor steps are refined by the user's schema-feature
+request of 2026-12-04; completed Phase 2 work is retained.
 
 - **D1. Scope.** M3 takes scalar leaves (string, number, integer, boolean, date, enum) inside objects nested at most
   3 deep. A schema with an array is rejected (`400 unsupported_schema`, naming M4). Field paths are dotted
@@ -218,6 +227,8 @@ Open from the first discussion: D1, D4, D5 and D11. The review changed D3, D4, D
   - `POST /v1/extract` `{document_id | parse_result_id, schema, instructions?, force?}` → `202 {extraction, job}`;
   - `GET /v1/extractions/{id}`: status, result and fields (below);
   - `GET /v1/documents/{id}/extractions`: newest first, cursor pagination, no values.
+  - `POST /v1/extract/validate-schema` `{schema}`: shared compiler, normalized schema, size counts and warnings;
+    no extraction, model-server demand or document read.
 
   It is a job (kind `extract`), not a synchronous call like `ask`: a long document takes several model calls.
 - **D3. Which parse.** The document's latest *final* parse result, or the one pinned by `parse_result_id`
@@ -227,20 +238,23 @@ Open from the first discussion: D1, D4, D5 and D11. The review changed D3, D4, D
   upload and ask for an extraction at once. If the parse fails, the extraction fails with `parse_failed`.
   *Before the review:* `409 not_parsed`. With enhancement on by default, every new upload would hit it, and clients
   would poll twice.
-- **D4. Schema rules.** Root is an object.
-  - Enforced: `type` (including `["string", "null"]`), `properties`, `enum`, `format: "date"` (returned as
-    `YYYY-MM-DD`).
-  - Accepted in the shapes Pydantic's `model_json_schema()` and Zod's `toJSONSchema` write: `anyOf` of one type and
-    `null` (an optional field); `$ref` to `#/$defs/…`, expanded where used (no recursion); `additionalProperties`
-    (objects are closed anyway).
-  - Descriptive (sent to the model, not enforced): `description`, `title`, `examples`.
-  - Ignored: `required` (every field comes back, null when absent), `default`, `$schema`, `$comment`.
-  - Anything else is a `400 invalid_schema` with each offending path, rather than silently ignored.
-  - Limits: 100 leaves, depth 3 (after `$ref` expansion), 1,000 characters per description, 32 KB of schema, 2,000
-    characters of instructions. Phase 6 may lower the leaf limit.
-
-  *Alternatives:* only the enforced keywords (Pydantic schemas then fail until edited by hand), or accept anything and
-  list ignored keywords as warnings (constraints can be skipped without anyone noticing).
+- **D4. Data schema** (refined 2026-12-04). The schema defines the requested output, and descriptions actively steer
+  extraction. Root is a non-null object. `required` controls key presence; a null branch controls allowed null values.
+  An omitted `required` means all properties are required, following the supplied extraction guide rather than
+  standard JSON Schema's default. `required: []` makes all properties optional.
+  - Enforced: `type`, `properties`, `required`, `enum`, `additionalProperties: false`, and `format: "date"`.
+  - Normalized: nullable type pairs or `anyOf` with one concrete branch and null; local non-recursive `$ref`s to
+    `#/$defs/…`; omitted `additionalProperties` becomes false. Explicit true or a schema there is rejected.
+  - Descriptive: field names, `title`, `description`, `examples`; these guide the model, not a validation guarantee.
+  - Metadata only: `default`, `$schema`, `$comment`. Defaults are never inserted into extraction results; a non-null
+    default gets a warning that it is for explicit client post-processing, while `default: null`, which Pydantic
+    writes on every optional field, is silent. Missing numbers and booleans never become 0 or false.
+  - Limits: 100 expanded scalar leaves, 300 expanded properties, 3 object levels (root = 1), 24,000 characters of
+    combined expanded string content, 1,000 characters per description, 32,768 UTF-8 bytes of the schema as compact
+    JSON, 2,000 characters of instructions. These are initial DocIntel limits to measure in Phase 6, not the other
+    vendor's larger limits or a promise that 100 fields fit in one model call.
+  - Unknown keywords and malformed schemas return `400 invalid_schema` with JSON Pointer paths and keyword/reason;
+    arrays return `400 unsupported_schema` until M4. The full rules and examples are in Data schema below.
 - **D5. Long documents.** Strategy `auto`:
   - `document`: the whole document view fits the budget B, and every group reads it.
   - `search`: otherwise, each field gets its own search, with its name and description as the query (one query for a
@@ -276,20 +290,36 @@ Open from the first discussion: D1, D4, D5 and D11. The review changed D3, D4, D
   real doubt sits, and the probability of the value's tokens. The value comes right after the quote, so it is mostly
   copied and scores near 1 even from the wrong line. Both need per-token logprobs from `models.chat`. Phase 6 keeps a
   signal only if it predicts errors on the eval set; otherwise `high` rests on the rules above.
+  Studio may display an available `extract_confidence` as a 0–100% **extraction confidence score**, with the parse
+  score shown separately. Token probabilities do not establish the probability that a field is correct. Only
+  calibration against independently labelled values can support that interpretation; otherwise the UI explains
+  that this is a confidence score. A discarded or unavailable numeric signal is null and displays "Not scored",
+  never an invented percentage. The user's slider sets a display/review threshold, separate from D7's measured
+  per-type rules; it changes neither scores nor verification status.
 - **D8. Storage, deletion and logs.** A row in `extractions` holds ids, status, hashes, model and counts. The values
   and evidence go to `result.json` under the document's prefix (`storage.doc_key(…, "extractions/{id}")`), which
   deletion already fences and purges. The rows are purged with the document. The schema is stored with the row (it
-  can describe private matters, so it is deleted with it). Logs carry ids, counts, tokens and seconds, never a value,
+  can describe private matters, so it is deleted with it), including submitted/normalized versions, compiler version
+  and size summary. Logs carry ids, counts, tokens and seconds, never a value,
   quote, schema text or instruction.
 - **D9. Reuse and staleness** (N8). The identity hash returns an existing extraction that succeeded or is still
   queued or running, so the same request never starts a second job; `force: true` re-runs. `stale` is computed at
-  read time: the document has a newer final parse result.
+  read time: the document has a newer final parse result. Schema identity includes effective required/nullability
+  rules, field descriptions and the compiler version (`COMPILER_VERSION`, Phase 3a), so old contracts cannot satisfy
+  new requests.
 - **D10. Model.** Qwen3.5-4B, thinking off, temperature 0, as SPEC §6 says. Phase 6 measures a longer context
   (16,384 or 32,768 tokens) on the A10's half share; the change goes in only if `ask` doesn't regress. Qwen3.5-9B in
   FP8 only where the eval shows the 4B falls short.
-- **D11. Studio.** An Extract panel per document: a schema editor (JSON, checked as you type by the same rules), Run,
-  a field table (value, status, confidence), click to highlight the evidence, and "what the model saw" for
-  `not_found`. Earlier runs' schemas can be reused; there is no saved schema library in M3.
+- **D11. Studio.** An Extract panel per document: a Data schema editor with editable examples, JSON syntax checks
+  and debounced server validation, required/nullable indicators, size counts and path-specific errors. It also has
+  Run and two result views of the same stored extraction: **Results**, a readable schema-driven field table/form
+  (value, status, confidence), and **JSON**, a formatted preview with copy/download. JSON defaults to the typed
+  `result`; a Full response option includes field confidence, status and evidence. Results also shows values that
+  need review, while `result` retains the verified-only contract. Clicking a field highlights its evidence, and
+  `not_found` exposes "what the model saw". A confidence threshold slider (for example 80%) reports fields below
+  the threshold and unscored fields, with All fields / Below threshold filters; missing, unverified and error fields
+  remain accessible in Needs review regardless of their score. Schema validity issues stay visible with the result.
+  Earlier runs' schemas can be reused; there is no saved schema library in M3.
 - **D12. Golden set and targets** (two tiers, the user's choice of 2026-12-03). The set is built before the
   extractor (Phase 2), so every phase is measured from its first run. It is versioned: runs are compared only on one
   pinned version, and an item is retired with a reason, never rewritten. It grows from failures: every miss found in
@@ -315,6 +345,172 @@ Open from the first discussion: D1, D4, D5 and D11. The review changed D3, D4, D
     US government filings, which are public domain; SPEC §6's rule (CC BY, CC BY-SA, CC0) leaves them out unless the
     user adds public domain. That is decided only if VRDU is wanted.
 
+## Data schema
+
+The `schema` in an extraction request is the output contract: field names become JSON keys, types constrain their
+values, and descriptions tell the model which fact to select. Parse still supplies the content and geometry;
+schema validation never reparses a document. Keep the existing request name `schema`; `data_schema` in the supplied
+guide describes the same concept, not a second DocIntel request parameter.
+
+### Field design and supported subset
+
+- Use stable names such as `invoice_number`, with descriptions that distinguish an invoice from a purchase order,
+  the supplier from the customer, or this year's total from last year's. State the metric, period, units, format
+  or an example when needed. Descriptions, examples and custom titles are included in the extraction prompt; a
+  title that only repeats its key (Pydantic writes one on every field, such as "Invoice Number") is dropped.
+- Root must be `type: "object"`. M3 permits nested objects with string, number, integer, boolean and enum leaves;
+  a date is `type: "string", format: "date"`. Only this format is validated; other formatting instructions belong
+  in descriptions and explicit post-processing. Empty objects with no scalar descendants are rejected.
+- Accept `type: [T, "null"]` or `anyOf: [{...T...}, {"type": "null"}]` as nullable. T may be an M3 scalar or nested
+  object; nullable objects keep `properties`. Root stays non-null. Unions of unrelated types, arbitrary combinators,
+  recursive/external references and other unsupported keywords return an error, not an ignored constraint.
+- Expand local `$ref`s at every use, including repeated uses. Preserve field-level description/title overrides;
+  reject conflicting structural siblings rather than guessing how to merge them. Cycles are errors.
+- Enum members must match their declared scalar type. Include null when a nullable enum should allow it;
+  effective nullability must satisfy both type and enum constraints. When normalizing `anyOf`, preserve whether
+  the enum belongs only to the concrete branch or constrains the whole union.
+  JSON booleans do not satisfy integer/number fields. Reject duplicate property keys, unknown names in `required`,
+  malformed nullable branches and conflicting constraints before any model call.
+- Objects are closed: omit `additionalProperties` or set it to false. Property names remain literal JSON keys;
+  validation errors use escaped JSON Pointers. The compiler must retain path segments internally so dotted aliases
+  cannot collide with nested fields when writing the existing `fields` map; reject colliding output paths.
+- M4 adds variable-length arrays, including arrays of objects, with the same nullable/presence rules. Arrays never
+  form the root. In M3, even an array nested in a supported object gets `400 unsupported_schema` naming its path.
+
+### Required and optional are separate from nullable
+
+At each object, `required` is the list of properties that must be present. Explicit `required: []` makes all of
+that object's properties optional. For this extraction configuration, omitting `required` makes all properties
+required for convenience; the compiler expands that default and the editor explains its difference from standard
+JSON Schema. Prefer explicit lists. Optional means a key may be omitted; nullable means its value may be null.
+
+| Property | May omit the key? | May return null? |
+|---|---|---|
+| Required, non-nullable | No | No |
+| Required, nullable | No | Yes |
+| Optional, non-nullable | Yes | No |
+| Optional, nullable | Yes | Yes |
+
+This example uses all four cases:
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "invoice_number": {
+      "type": "string",
+      "description": "The invoice identifier, not the purchase order number."
+    },
+    "total_amount": {
+      "type": ["number", "null"],
+      "description": "Final payable total including tax, as printed; null when absent."
+    },
+    "purchase_order": {
+      "type": "string",
+      "description": "An explicitly printed purchase order reference."
+    },
+    "start_date": {
+      "anyOf": [{"type": "string", "format": "date"}, {"type": "null"}],
+      "description": "Explicit service start date in YYYY-MM-DD; null when absent."
+    }
+  },
+  "required": ["invoice_number", "total_amount"],
+  "additionalProperties": false
+}
+```
+
+Every leaf always appears in `fields`, including its candidate value, status and evidence. Assemble `result`
+recursively from verified values only:
+
+- Keep verified values, including genuine 0 and false.
+- For a leaf without a verified value, return null when its schema allows null; omit an optional non-nullable key.
+  A required non-nullable leaf gets a null diagnostic placeholder and `missing_required_value`; never invent a value
+  or remove its required key. That result deliberately fails validation (`schema_valid: false`).
+- If an object has verified descendants, assemble it under the same rules. With none, return null if the object is
+  nullable, omit it if optional/non-nullable, or assemble the required non-nullable object. Child requirements are
+  conditional on that parent object being present and non-null.
+- Validate the assembled result against the normalized input schema. Return `schema_valid` and `schema_issues`
+  (JSON Pointer, keyword, code, message) separately from field grounding and the job's execution status. A
+  schema-valid nullable miss is still `not_found`; schema validity does not establish extraction accuracy.
+
+This refines the old all-keys/null result contract without hiding any field's status. Existing golden labels
+remain valid: their `fields`/`absent` targets do not depend on which optional keys are emitted in `result`.
+
+`default` is accepted as Pydantic metadata. A non-null default gets a `default_not_applied` warning; `default: null`,
+which Pydantic writes on every optional field, is silent. A default is never inserted into result values, evidence
+or the model prompt as an answer. A caller may apply defaults after inspecting the extraction,
+outside the cited result. Missing booleans/integers should generally be nullable rather than default false/0.
+
+### Python input through Pydantic
+
+The Python schema entry point accepts a JSON Schema dict or a Pydantic v2 `BaseModel` class, converted with
+`model_json_schema(mode="validation")`. The model adapter materializes every object's required list, including
+`required: []` where Pydantic omits it because all properties are optional; it does this before applying DocIntel's
+raw-JSON required-all convenience rule. HTTP accepts JSON, not Python source or a class. For direct Pydantic/Zod
+JSON exports, callers must likewise make each object's required list explicit. Otherwise an omitted list means
+required-all to Extract, even if the exporting library originally meant optional-all.
+In-process callers (tools, tests) use `schema_from_model(InvoiceFields)` for a safe export when object/definition
+required lists would be omitted; HTTP clients, who don't install docintel, copy the same short adapter from the docs
+or Studio.
+No separate general-purpose SDK is needed for M3. The shared compiler handles emitted `$defs`, local references,
+nullable `anyOf`, field titles, required lists and default metadata; Zod-generated JSON uses the same compiler.
+
+```python
+from datetime import date
+from pydantic import BaseModel, Field
+
+class InvoiceFields(BaseModel):
+    invoice_number: str = Field(description="Invoice identifier, not the purchase order number.")
+    total_amount: float | None = Field(description="Final payable total including tax, or null if absent.")
+    start_date: date | None = Field(default=None, description="Explicit service start date; null if absent.")
+    paid: bool | None = Field(default=None, description="Explicit payment state; null if the document is silent.")
+
+schema = InvoiceFields.model_json_schema(mode="validation")
+```
+
+Here `total_amount` is required and nullable; `start_date` and `paid` are optional and nullable. A union with None
+alone does not make a Pydantic field optional: a default such as None does. The compiler never instantiates this
+model to fill missing evidence with Python defaults. Include this distinction in the Python example and editor help.
+
+### Schema size and validation
+
+Keep submission size separate from output volume and each inference prompt's token budget. Count on the normalized
+schema, after local reference expansion and before grouping:
+
+- `leaf_fields`: scalar leaves only; objects do not count themselves. An address with city and postcode is 2.
+- `properties`: every property occurrence, object or scalar. Three uses of a 10-leaf definition count 30 leaves;
+  definitions do not discount repeated occurrences. Apply expansion limits as the tree is traversed, before it
+  can grow without bound.
+- `object_depth`: root = 1. Nullable wrappers do not add levels. Count the expanded structure, not `$defs` layout.
+- `string_characters`: Unicode characters in all expanded keys and string values, including names, descriptions,
+  titles, examples and enum members. `raw_schema_bytes`: UTF-8 bytes of the submitted schema before expansion,
+  serialized as compact JSON whether it came as a Python dict or over HTTP, so indentation doesn't count. These are
+  distinct units.
+
+| Limit | Supplied guide | Initial DocIntel M3 |
+|---|---|---|
+| Scalar leaf fields | Up to 3,200 in the named tiers/versions | 100 |
+| Total properties | 5,000 | 300 expanded occurrences |
+| Nesting | 7; recommends 3–4 | 3 object levels, root included |
+| Combined string content | 120,000 characters | 24,000 expanded characters |
+| Raw schema | 150,000 characters | 32,768 UTF-8 bytes |
+| Each description | No separate limit stated in the supplied text | 1,000 characters |
+
+The guide's limits are a reference, not DocIntel performance claims. Grouping partitions accepted schemas for the
+8K model but does not waive document-level limits. Include names/descriptions and the reply schema in budgeting.
+Phase 6 measures group size and these initial limits before they are advertised as capacity guarantees.
+
+For M4's future size accounting, an array's item schema counts once, independent of the number of returned rows:
+40 line items × 5 columns count as 5 schema leaves. Thirty top-level scalars plus ten table columns count as 40.
+This counting rule does not enable arrays in M3.
+
+`POST /v1/extract/validate-schema` returns the normalized schema, schema hash, these counts and annotation warnings
+without inference. On failure it returns the existing `400 invalid_schema` or `unsupported_schema` envelope with
+all safely discoverable path/keyword/reason issues; stop expansion at a limit or cycle. The Run route calls the
+same compiler before creating work. Unsupported constraints never become merely descriptive without notice.
+Store the submitted and normalized schema, compiler version and size summary with the extraction. The
+compiler version and required/nullability choices join reuse identity; a changed contract must not reuse an old run.
+
 ## Contract sketch
 
 `GET /v1/extractions/{id}`:
@@ -326,8 +522,9 @@ Open from the first discussion: D1, D4, D5 and D11. The review changed D3, D4, D
   "error": null,                                    // {code, message} when failed: parse_failed, model_server_unavailable, …
   "stale": false,                                   // the document has a newer final parse (D9)
   "schema_hash": "sha256:…", "model": "Qwen/Qwen3.5-4B@…", "extractor_version": 1,
+  "schema_valid": true, "schema_issues": [],        // validates result, independently of grounding and job status
   "result": { "invoice_number": "INV-001", "buyer": { "name": "Acme Pty Ltd" }, "due_date": null },
-                                                    // verified values only: any other field is null here
+                                                    // verified values only; missing keys/nulls follow Data schema
   "fields": {                                       // every leaf, by dotted path
     "invoice_number": {
       "value": "INV-001",
@@ -348,16 +545,16 @@ Open from the first discussion: D1, D4, D5 and D11. The review changed D3, D4, D
 }
 ```
 
-`result` is the plain, schema-shaped object for programs, and it holds verified values only: a program that reads
-nothing else never takes an unverified value for a checked one, which SPEC §5 forbids. `fields` holds every value with
-its status and evidence. The model's reply per group is constrained to:
+`result` is the plain object for programs and holds verified values only. Missing or unchecked fields follow the
+Data schema presence/nullability rules; a required non-nullable diagnostic placeholder sets `schema_valid: false`.
+`fields` always holds every leaf's candidate, status and evidence. The model's reply per group is constrained to:
 
 ```jsonc
 { "invoice_number": { "evidence": [ { "block": <enum of the prompt's block and row ids>, "quote": "<≤ 200 chars>" } ],  // ≤ 3
                       "value": <the field's type, or null> }, … }
 ```
 
-## Phase 1: SPEC rev 4.0 and approval (gate)
+## Phase 1: SPEC rev 4.0 and approval (gate, done 2026-12-03)
 
 1. Write the M3 detail into SPEC.md as rev 4.0:
    - §3: the worker that claims only model-bound jobs (Phase 7);
@@ -369,10 +566,58 @@ its status and evidence. The model's reply per group is constrained to:
    - §11: the resolved decisions.
 2. The user approves D1–D12 or changes them. No code before approval.
 
+Done: D1–D12 approved as recommended, and SPEC.md rev 4.0 written. SPEC also gained two details the plan implied: the
+model-server supervisor counts an extract job whose document has a final parse result as demand (Phase 7), and an
+organization-isolation check joins the Definition of Done.
+
 ## Phase 2: golden set and scorer
 
 The golden set comes first, so every later phase is measured (D12). The scorer is built and tested here; it runs
 extractions once Phases 3–5 exist.
+
+**Done 2026-12-04.** What was built, and where it differs from the steps below:
+- **Tier A** (`tests/fixtures/make_extract_fixtures.py`, files in `tests/fixtures/extract_golden/` and
+  `tests/fixtures/generated/extract/`): 89 documents (8 layouts × 10 seeds, a scanned twin of each layout's seed 1,
+  and `extract_manual.pdf`, the 200-page haystack with 5 needles); 1,226 present fields, 245 absent, 926 decoys, 20
+  ambiguous dates. Rebuilds are byte-identical. `test_extract_golden.py` checks the files.
+- **Scorer** (`tools/eval_extract.py`): the scoring core only, pure functions that import nothing from docintel. The
+  run mode, `main()` and the printed tables come with the extractor. Two conventions later phases must keep: a table
+  row id `p3-b2.r4` numbers rows as `cells` does (0-based), and the run mode takes `context_blocks` from the
+  extraction library's own output (the API omits it unless `?expand=context`), or the context stage can't fail.
+- **Tier B** (`~/datasets/field-eval`): 20 documents, 973 pages, 98 MB downloaded. Licences are in
+  `meta/licences.json`, as each PDF prints them: 15 CC BY 4.0, 3 CC BY 3.0 AU, 2 CC0. Values that need judgment are
+  curated per document in `sources/<id>.json`. `tools/extract_labels.py` checks each one against the structured
+  version (its quote), checks the printed text holds the value, places it through the PDF's text layer as a whole
+  token, and writes `labels/<id>.json` in the golden format.
+  - 143 present fields (dev 72, holdout 71), 146 decoys, 60 absent fields; every document kept, no label dropped.
+  - 9 values are in their documents but can't be labelled (pages printed as images, a name glued to a superscript, a
+    year no structured source holds). They are written as `retired` with the reason, so the scorer skips them;
+    marking them absent would penalize a model that reads them.
+  - Scanned twins: `legal-archives-regs-2018`, `acct-cca-ar-2019-20`, `arxiv-1705.01209`.
+  - The user's spot check passed on 2026-12-04.
+  - Short of the plan: 143 present fields rather than about 200. Tier B has no ambiguous dates, because the Word
+    versions of the legislation omit the cover's "registered dd/mm/yyyy" line. Only one arXiv paper has a single
+    headline score. The arXiv dataset, metric and headline fields are null by the schema's own rule when a paper
+    singles none out; 14 of the 60 absent fields are of that kind, so their absent-given rate measures how well a
+    description is followed, not hallucination.
+- **Tier B invoices** (added 2026-12-05, the user's request: invoices are the feature's main use).
+  - **Documents:** 26 real tax invoices and receipts billed to parliamentarians' offices, from 8 sellers:
+    - Creative Works, 10, in 3 layouts;
+    - Whitestone, 4, and Teller, 2, both Xero-made;
+    - OpenAI, 5, and Anthropic, 1, Stripe-made;
+    - Meta, 2;
+    - Mailchimp, 2.
+  - **Source:** Department of Finance FOI disclosure-log releases, 206 PDFs (48 MiB) in `invoices-raw/`. Only pages with a text layer were picked.
+  - **Licence:** none is stated. The user waived the licence rule for this field (portfolio project), and the documents stay outside the repo.
+  - **Labels:**
+    - There is no structured version, so values are read by hand from the page.
+    - `tools/extract_labels.py` takes a `{"kind": "pdf"}` part, which checks each quote against the PDF's own text layer before placing it.
+    - Schema `schemas/invoices.json`: Tier A's invoice fields minus phone, payment method, discount and GST rate, plus currency (AUD/USD).
+  - **Counts:**
+    - 273 present fields (dev 139, holdout 134), 107 decoys, 85 absent, 6 retired.
+    - Many invoice numbers and references are absent because the FOI release redacted them.
+    - Scanned twins: `inv-tcw-d15`, `inv-whitestone-117-d1`.
+  - **Checks:** labelled by Sonnet agents and reviewed by Opus. Every label file scores perfect against itself. The user's spot check passed on 2026-12-05.
 
 1. **Tier A, generated** (`tests/fixtures/make_fixtures.py` style, reportlab):
    - invoices in three layouts, a purchase order, a registration form with checkboxes, a letter (dates, parties), a
@@ -437,17 +682,104 @@ extractions once Phases 3–5 exist.
 
 ## Phase 3: schema compiler
 
-`docintel/extract/schema.py`:
-1. Validate a schema by D4's rules: `400 invalid_schema` with every offending path and keyword at once.
-2. Expand `$ref`s and turn `anyOf` with null into a nullable type, then compile to leaves: dotted path, type,
-   description, enum, format.
-3. Build groups: a nested object is a group; longer groups are cut into runs of at most G leaves (G from Phase 6,
-   start at 8).
-4. Build each group's reply schema (contract sketch): evidence before value, at most 3 items; block and row ids as an
-   enum of the prompt's ids; dates as `^\d{4}-\d{2}-\d{2}$`; every type nullable.
-5. Schema and instructions hashes (canonical JSON), for D9.
-6. Tests: every keyword class, Pydantic and Zod output for the same model, limits, grouping, and that each reply
-   schema compiles in vLLM's structured outputs (checked against the model server in Phase 6).
+Two tasks, one after the other: 3a compiles and validates a schema; 3b builds the groups, reply schemas and result
+from 3a's output. Each writes its failing tests first, then the code until they pass. Existing Phase 2 labels retain
+their values/absent-field targets. Add schema-semantic regression cases here rather than rewriting the completed
+golden dataset to make the new contract appear to pass.
+
+### 3a. Compile and validate
+
+`docintel/extract/schema.py`, with tests in `tests/test_extract_schema.py`:
+1. Define `CompiledSchema`, `SchemaSize`, `SchemaIssue` and `COMPILER_VERSION`: an integer, bumped whenever
+   normalization, the schema's prompt rendering or the reply schemas change. It joins the schema hash and the reuse
+   identity (D9), and is stored as `extractions.schema_compiler_version`.
+2. `load_schema_json(raw: bytes | str) -> dict` parses JSON with an `object_pairs_hook` that rejects duplicate keys,
+   naming the JSON Pointer of the object that repeats one. The CLI reads schema files with it, and Phase 7's routes
+   parse the whole raw request body with it: FastAPI's own parsing silently keeps the last duplicate.
+3. `schema_from_model(model: type[BaseModel]) -> dict`, then
+   `compile_schema(schema: dict | type[BaseModel]) -> CompiledSchema`. A model class is converted with
+   `model_json_schema(mode="validation")`; its adapter inserts explicit required lists (including empty lists) at
+   every object/definition before raw-JSON required-all normalization. JSON/Pydantic/Zod inputs then use one compiler.
+   `schema_from_model` serves in-process callers (tools, tests); HTTP clients don't install docintel, so the docs and
+   Studio (Phase 9) give them the same adapter as a short copyable snippet. Keep the submitted schema untouched and
+   store a separate normalized schema.
+4. Validate by D4: root object, supported types/keywords, explicit required names, enum types, date format and
+   closed objects. Errors name their JSON Pointer, keyword and reason; arrays are `unsupported_schema`, not a silently
+   accepted M4 feature.
+5. Expand local references with cycle/size guards; normalize only the supported nullable `anyOf` shape; insert
+   required-all when omitted and closed-object defaults. Preserve descriptions, examples and custom titles for the
+   prompt; drop a title that only repeats its key in Pydantic's default title case (`invoice_number` → "Invoice
+   Number") or its definition's name, which Pydantic writes on every field and definition. Keep `default` as metadata:
+   a non-null default warns `default_not_applied`; `default: null`, which Pydantic writes on every optional field, is
+   silent. Compile each leaf with its path segments, output path, type, required flag, nullability, description, enum
+   and format; retain parent-object requirements/nullability too.
+6. Return the five size counts and enforce every D4 limit during traversal. Repeated references count at every use;
+   nullable wrappers add no object depth; `raw_schema_bytes` is measured on the schema as compact JSON, so formatting
+   doesn't count. Hash the normalized extraction contract plus `COMPILER_VERSION` for D9; descriptions and
+   required/nullability changes must invalidate reuse.
+7. Tests: `test_pydantic_required_nullable`, `test_reference_expansion_counts`,
+   `test_rejects_cycles_and_unsupported_keywords`, `test_schema_size_boundaries`, `test_hash_tracks_schema_contract`,
+   `test_duplicate_keys_rejected`, `test_default_warnings`, `test_repeated_titles_dropped`. Cover all-optional
+   Pydantic roots and nested definitions (omitted lists must become empty), explicit-list Pydantic/Zod JSON parity,
+   nullable objects/enums, alias-path collisions, repeat references, every Tier A golden schema (all compile), and
+   each boundary at and one beyond its limit (100/101 leaves, 300/301 properties, depth 3/4, 24,000/24,001
+   characters, 32,768/32,769 bytes, 1,000/1,001 description characters). Tier B's schemas, outside the repo, are
+   compiled once by hand at the end of 3a.
+8. Run `cd backend && uv run pytest tests/test_extract_schema.py -q`.
+
+**Done 2026-12-04.** `docintel/extract/schema.py` (standard library and Pydantic only) and
+`tests/test_extract_schema.py` (109 tests), as the steps say. What they left open was settled so:
+- The normalized schema is the extraction contract only: no `default`, `$schema` or `$comment`, which stay in the
+  submitted schema. The hash covers it with `COMPILER_VERSION`, in property order: reordering fields changes the
+  groups and the prompt, so it changes the hash; formatting, keyword order and `required` order don't.
+- `string_characters` counts property names, titles, descriptions, string enum members and strings in `examples`;
+  keywords and type names don't count.
+- Crossing a count limit stops compilation there, so the error lists that limit and the issues found before it. An
+  issue inside a reused `$defs` entry points at the entry, not at each use. A schema nested too deeply (a long chain
+  of `$ref` aliases) is `invalid_schema`, never a crash.
+- `const` (Pydantic's one-value `Literal`) is rejected, and every node needs a `type`, enums included.
+- Tier B compiled by hand: legal and arXiv as built. Accounting's `currency_unit` enum had no `type`; the user chose
+  to add `"type": "string"` to `schemas/accounting.json` rather than infer types from enums. The rebuilt labels
+  differ only in that line of each accounting file's schema, and the perfect-result check still scores perfectly.
+
+### 3b. Groups, reply schemas and results
+
+`docintel/extract/groups.py` and `docintel/extract/result.py`, with tests in `tests/test_extract_groups.py` and
+`tests/test_extract_result.py`, on 3a's `CompiledSchema`:
+1. Groups. In schema order, each of the root's scalar leaves is a unit of 1, and each top-level object, with
+   everything under it, is a unit of its leaf count. Units are packed into groups of at most G leaves (G from
+   Phase 6, start at 8): a unit joins the current group when it fits, otherwise it starts the next one; a unit larger
+   than G is cut into runs of at most G leaves, in schema order, each its own group. Small objects share a call, and
+   an object's fields stay together. Grouping does not reset size limits or drop field descriptions.
+2. `reply_schema(group, ids) -> dict` (contract sketch): evidence before value, at most 3 items; block and row ids as
+   an enum of `ids`, the prompt's ids, which Phase 4's context builder supplies (tests pass made-up ids); dates as
+   `^\d{4}-\d{2}-\d{2}$`; every transport type nullable so the model can abstain. Enum transport constraints allow
+   null too; every field still appears in the internal group reply. Transport nullability must never overwrite the
+   original result-validation contract.
+3. `assemble_result(compiled: CompiledSchema, fields: dict) -> dict` and
+   `validate_result(compiled: CompiledSchema, result: dict) -> list[SchemaIssue]`, following Data schema above.
+   Missing required non-nullable values become diagnostic placeholders/issues, optional non-nullable keys are
+   omitted, nullable misses stay null, and nested requirements are conditional on the parent. No default filling.
+4. Tests: `test_group_packing`, `test_reply_schema_shape`, `test_required_nullable_matrix`,
+   `test_missing_required_default`, `test_nested_optional_parent`, `test_defaults_never_fill_evidence`. Cover
+   groups at and beyond G, an object larger than G, the Tier A invoice schema's groups, 0/false, nullable
+   objects/enums and invalid dates.
+5. Run `cd backend && uv run pytest tests/test_extract_groups.py tests/test_extract_result.py -q`. Phase 6 separately
+   confirms every generated reply schema works on the pinned vLLM server.
+
+**Done 2026-12-04.** `docintel/extract/groups.py`, `docintel/extract/result.py` and their tests (161), as the steps
+say. What they left open was settled so:
+- The Tier A invoice packs into groups of 8, 8 and 2 leaves. Reply keys are the dotted output paths.
+- The reply schema keeps to keywords the server already handles (`anyOf` with null, `enum`, `maxItems`,
+  `maxLength`), plus `pattern` for dates, which Phase 6 checks. The pattern alone accepts `2024-02-30`, so
+  `validate_result` is the real date check.
+- `validate_result` reports `missing_required_value` (a required key absent, or a required non-nullable value
+  null), `invalid_value` (wrong type, enum miss, invalid date, null in an optional non-nullable key) and
+  `unexpected_key`, with pointers into the result; messages never quote values. A test checks it agrees with a
+  standard Draft 2020-12 validator on `normalized`, over 500 results (skipped if `jsonschema`, installed only
+  transitively, is missing).
+- The review added one compiler rule: an enum with no non-null member is `invalid_schema`, since it gave the reply
+  schema an empty enum.
 
 ## Phase 4: document view and context
 
@@ -467,6 +799,23 @@ extractions once Phases 3–5 exist.
 6. Record each group's blocks (`context_blocks`, N4).
 7. Tests on the generated fixtures: header collapse, row ids, budget respected, needle blocks reached by search.
 
+**Done 2026-12-04.** `docintel/extract/context.py` and `tests/test_extract_context.py` (29 tests), and
+`indexing.build_set`, the chunk-set build split out of the index job, which behaves as before. What the steps left
+open was settled so:
+- A table row reads `[p3-b2.r4] Table row: a | b | c`, header rows first as `Table header`. An empty cell keeps its
+  slot, a cell merged across columns appears once, and one merged across rows appears on each of its rows. A figure
+  a model described is one line, marked "described by a model (not the document's text)".
+- A Header or Footer whose text is on at least half the pages is kept once, where it first appears. No parsed fixture
+  repeats one (their footers carry page numbers), so that rule is tested on synthetic results only.
+- B starts at 5,000 tokens and each field's search at 10 hits (`CONTEXT_TOKENS`, `SEARCH_HITS`), both for Phase 6 to
+  measure. A field's query is its name, title and description, with websearch syntax removed. A group takes its
+  fields' hits round-robin by rank, so no field is crowded out; it skips a hit that would pass B and puts the lines
+  back in reading order. A row hit brings its table's header rows.
+- `find_chunk_set` takes the document's own set when its retrieval is on, otherwise the default setting's.
+  `build_set(..., RetrievalConfig())` makes the default set without writing it; Phase 7 saves it with the job's
+  fencing, and handles an index job building the same set at the same time.
+- The needle test runs on a synthetic 60-page haystack: the 200-page manual takes too long to parse in a test.
+
 ## Phase 5: extraction and verification
 
 `docintel/extract/run.py` and `docintel/extract/verify.py`:
@@ -484,11 +833,52 @@ extractions once Phases 3–5 exist.
 5. Verify (N1) with M2c's `match` and `pieces`: a quote not in its cited block is looked for in the other blocks of
    the prompt, as `_find` does. For a cited row, pick the cell that holds the value (N2; new, since `_rows` stops at
    the row).
-6. Status and confidence (D6, D7); `extract_confidence` from the block or row choice and the value tokens.
+6. Status and confidence (D6, D7); `extract_confidence` from the block or row choice and the value tokens. Assemble
+   verified-only `result` and return `schema_valid`/`schema_issues` through the Phase 3 helpers; job completion,
+   evidence verification and result-schema validity remain separate.
 7. Repair pass (N6), behind a setting that Phase 6 turns on or leaves off; repaired fields are never `high`.
 8. Tests with a stub model: fake quotes, right quote with a wrong value, invented ids, a decoy quoted for the right
    field (it verifies: the documented limit), ambiguous dates, long strings, row ids and cells, truncation, partial
    groups.
+
+**Done 2026-12-04.** `docintel/extract/verify.py` and `docintel/extract/run.py`, with `tests/test_extract_verify.py`
+(88 tests) and `tests/test_extract_run.py` (36 tests). `models.chat` also returns each reply token with its logprob
+(`Reply.tokens`, `Reply.token_logprobs`); its callers are unchanged. What the steps left open was settled so:
+- Placing a quote: M2c's `match` tries the cited line, then the first other line of the prompt that holds the quote
+  exactly, then fuzzily; the evidence names the line where it was found. A fuzzy quote's value is read from the
+  line's matching span, widened to whole words, never from the quote.
+- Strings: every digit run in the value must appear whole in the text, even when the rest matches fuzzily. A value
+  that differs only in punctuation matches, so "56 Marlin Street, Balmain NSW 2041" verifies against an address
+  printed on two lines. A value longer than its quote is checked against the cited block, or the cited row's cells.
+- Other types: numbers read thousands separators (a comma, or a plain, non-breaking or thin space; a space-grouped
+  number also reads as its parts), brackets and a leading minus as negative, currency signs, and a percent both as
+  written and as a fraction. Dates read ISO, numeric in both orders, and month names; a date with two valid readings
+  is ambiguous, never `high`. A boolean needs exactly one checkbox character, else `n/a`; an enum is `match` when its
+  member is in the quote, else `n/a`.
+- A row citation records the row's first cell that holds the value, with the cell's box when it has one.
+- `high` as D7 says. `extract_confidence` is the probability of the first evidence item's block id times that of the
+  value, from the reply's token logprobs, and None when the tokens don't join up to the reply's text. The per-type
+  thresholds (`TYPE_THRESHOLDS`) start empty.
+- The prompt: our instruction, the document fenced as data, the requester's instructions, then the fields, one line
+  each: path, kind, title, the enclosing objects' descriptions, the description and examples.
+- A group's budget is B or what the rest of its prompt leaves of 8,192 tokens after 2,048 for the reply, whichever is
+  smaller. The strategy is chosen once, with the smallest budget, so under `document` every group reads the same
+  text. A group whose field list alone fills the context makes no call; its fields are `error` (`invalid_reply`).
+- Calls run 4 at a time (C), each with a 120 s timeout (`TIMEOUT_S`): the chat default of 30 s is too short for a
+  2,048-token reply. A cut-off reply is `truncated`; a refused prompt (an HTTP 400 or the like) or a reply that isn't
+  the group's JSON is `invalid_reply`; `ModelServerUnavailable` propagates for the job to retry. A group whose
+  context is empty makes no call, and its fields are `not_found`.
+- Repair (`REPAIR`, off until Phase 6) asks each unverified field once more, alone, with the reason and the line it
+  cited. A repair that verifies replaces the field, marked `repaired` and never `high`; one that fails or errors
+  keeps the original.
+- The result holds verified values only, through Phase 3's `assemble_result` and `validate_result`. The extraction is
+  `partial` when any field is `error`.
+- The Tier A invoice runs end to end with a stub model that answers from the golden labels: every field it cites
+  verifies, and the result holds the golden values.
+- For Phase 6: the signals need the reply's tokens to join up to its text exactly, and a character the tokenizer
+  splits into bytes breaks that for the whole reply, so count such replies before judging the signals. A repair
+  prompt can outgrow its group's budget, since the note adds the cited line; the server then refuses it and the
+  original stays.
 
 ## Phase 6: measure on the model server, fix the constants
 
@@ -503,24 +893,59 @@ results shape them. Tier B's holdout runs once, after the constants are fixed. R
    attention may limit it). It only helps when groups read the same context.
 5. The repair pass: the gain against the extra calls, and the precision of repaired fields on their own (N6).
 6. Confidence: do the block-or-row choice and the value tokens separate right from wrong verified values?
-   Thresholds per type (D7).
+   Thresholds per type (D7). Report observed correctness by score band per field type, with sample counts, before
+   interpreting percentages as correctness probabilities. If a numeric signal is rejected, return it as null so
+   Studio shows Not scored and retains the rule-based high/low badge.
 7. Thinking on against off for the groups that fail most.
 8. Time per document by page count, for SPEC §9 and the job's budget.
+9. Result-schema validity, reported apart from accuracy. 31 Tier A documents leave absent an enum their schema marks
+   non-nullable (currency, payment method and others; with no `required` list, every field is required), so their
+   results are `schema_valid: false` by design, not an extraction error. Tier B has none: its absent fields are all
+   nullable.
 
 Each constant is fixed in code with a comment pointing to its measurement, as `answer.py` does.
+
+**Done 2026-12-06.** Results in `docs/m3-eval.md`; every constant's comment points to its measurement. Kept: B
+5,000 tokens, G 8, 2,048 reply tokens, a 120 s call timeout, 10 search hits, the `document` strategy for a document
+that fits B. Changed or set:
+- The first page goes into every search context (`FRONT_TOKENS` 1,000) and text is counted at 0.33 tokens a
+  character (tables 0.47). The `windows` fallback is not built: at most 3 of 87 Tier B dev fields to gain.
+- C is sized by tokens: an extraction's calls in flight hold at most `IN_FLIGHT_TOKENS` (8,192) prompt and reply
+  tokens, so a one-page document runs two calls at once and a search document one, which keeps `ask`'s p95 within
+  0.34 s of its pace alone (two long calls in flight made it 3.4 times slower). D10's larger model length doesn't
+  fit: the VLM's half of the A10 holds 13,777 tokens of KV cache.
+- The instruction (`v1`) describes a document line and asks for a value only when the document states it.
+- The repair pass stays off: its repaired fields were right 7 times in 11, and it shortens addresses printed over
+  two blocks.
+- Thinking stays off: Qwen3.5-4B runs past 8,000 reasoning tokens on a group.
+- `extract_confidence` keeps both signals (AUROC 0.86 on Tier A, 0.82 on Tier B dev); `TYPE_THRESHOLDS` date 0.5,
+  enum 0.9, number 0.9, string 0.95.
+
+Tier B holdout, once: 188 of 230 present fields covered (0.817; 0.891 without 19 fields the parse never held), 61
+fields `high` and none wrong. Two findings for outside M3: one invoice issuer's totals box parses to no text, and
+Modal stops a models container that serves one call for more than about 90 s with no other request arriving
+(`scaledown_window` 60 s, `exit_grace_period` 0). Managed mode's keep-alive covers that in production, as long as
+Phase 7 counts extract jobs in `model_server.busy` (step 2 below); unmanaged measurement runs ping `/health`.
 
 ## Phase 7: job, API, storage, deletion
 
 1. `extractions` table (D8) and `jobs.kind = "extract"`, through `db.py`.
 2. Claiming: an extract job is runnable when the model server is ready (managed mode, as index jobs, `jobs.py:66`)
    and its document has a final parse result, or its parse has failed (the job then fails with `parse_failed`) (D3).
-   Both are conditions in `jobs.claim`, never waits inside a running job.
+   Both are conditions in `jobs.claim`, never waits inside a running job. In managed mode, `model_server.busy`
+   counts an extract job whose document has a final parse result as demand, so the supervisor starts the server for
+   it, as it does for index jobs.
 3. A worker for model-bound jobs: `docintel worker --kinds index,extract` claims only those kinds and starts no
    converter; compose gets a second, light worker service that runs it. The main worker keeps every kind. Extractions
    and indexing no longer wait behind a long parse.
 4. A job budget from Phase 6's times; each call keeps `vlm_timeout_s`.
 5. Routes (D2, D3) and errors: `400 invalid_schema`, `400 unsupported_schema`, `409 not_final`. A model server that
    stays down fails the job with `model_server_unavailable` after its retries.
+   The validation route and Run use the Phase 3 compiler. Validation returns counts/normalized schema/warnings
+   without GPU demand; malformed input queues no job. Store schema versions/counts and surface result-schema issues.
+   Both routes read the raw request body and parse it with `load_schema_json` (Phase 3a), so a duplicate key anywhere
+   in the body is rejected rather than silently kept. `instructions` over 2,000 characters is `422 invalid_request`,
+   as other request errors are.
 6. Reuse, including queued and running extractions, and `stale` (D9).
 7. Deletion: rows purged with the document and counted in the deletion receipt; `result.json` goes with the
    document's fenced prefix.
@@ -528,7 +953,36 @@ Each constant is fixed in code with a comment pointing to its measurement, as `a
 9. Tests: API end to end with a stub model; a request during the first parse that waits and then runs; a failed
    parse; reuse while running; staleness after a re-parse; the light worker claiming nothing else; deletion.
 
-## Phase 8: backend trial (gate before Studio)
+**Done 2026-12-06.** `docintel/extract/job.py` and `docintel/extract/identity.py`, the `extractions` table, extract
+claims, `worker --kinds` and compose's `worker-models`, the four routes in `docintel/api.py`, and the deletion
+purger. New tests: `tests/test_extract_job.py` (13), `tests/test_extract_api.py` (30), `tests/test_extract_e2e.py`
+(12), and claim, worker and model-server cases in their files; the backend suite passes (1,325). What the steps left
+open was settled so:
+- `extractions.schema` and `normalized_schema` are JSON, not JSONB: JSONB reorders keys, and a schema's property
+  order is its fields' order and part of its hash.
+- Claims: an extract job runs once its document has a final parse result (or its extraction pins one), or once the
+  parse failed for good (one failed, none queued or running), which it fails at once with `parse_failed`, even in
+  managed mode with the server down. `model_server.busy` counts an extract job once a final result exists.
+- A request made before the first final result stores no parse result and a pending identity (the document in its
+  place); the job resolves the newest final result and rewrites the identity. An identical request after that
+  final result appears reuses the still-queued row. A pinned `parse_result_id` never matches a pending row.
+- Calls keep `run.TIMEOUT_S` (120 s, Phase 6), not `vlm_timeout_s` (30 s), against step 4. The job's budget is
+  120 s for a chunk set (search only) plus 120 s a group: the bound of a run whose calls all go one at a time.
+- `POST /v1/extract`: `202` when it queues a job, `200` when it returns an identical queued, running or succeeded
+  extraction (a partial or failed one runs again); the document's row lock keeps two identical requests from both
+  creating one. Malformed JSON and duplicate keys anywhere in the body are `400 invalid_schema` with body-relative
+  pointers; other request errors are `422 invalid_request`; no VLM configured is `503 model_server_unavailable`,
+  before anything is created. It records no model-server demand: the job counts as demand once it can run.
+- `GET /v1/extractions/{id}` adds `job` (attempts, status) to the contract sketch; an extract job has no ETA yet
+  (`eta.estimates` covers parses). `expand` is a comma-separated list of `context` and `schema`; `schema` adds
+  `schema` (as submitted, key order kept) and `instructions` (string or null), absent otherwise, for Studio's reuse
+  of earlier schemas (Phase 9).
+- Deletion: `purge_extractions` joins `deletion.PURGERS`; `result.json` goes with the fenced document prefix, and
+  a job that finishes after the fence can write nothing there.
+- The logging test runs the whole flow and finds no value, quote, property name, description or instruction text
+  in any log record.
+
+## Phase 8: backend trial (gate before Studio, approved 2026-12-08)
 
 Extraction is tried end to end on the backend alone. The user approves it before any Studio work starts.
 
@@ -557,11 +1011,58 @@ Extraction is tried end to end on the backend alone. The user approves it before
    gate.
 5. **Gate:** the user reviews the report and the overlays and approves before Phase 9 starts.
 
+Where it stands (2026-12-08), for the gate; the details are in `docs/m3-eval.md`, "Backend trial":
+- Step 1 done: `--try` with `--overlay` and `--json`.
+- Step 2 done: every API check passed. Fixed: the log of a model-server failure's last attempt said "retrying".
+- Step 3: the golden set as measured in Phase 6 (the extraction code is unchanged since, but for the rule below),
+  and the user's 13 invoice photos with a schema written here, not by the user; no forms or letters of the user's,
+  no born-digital twins of the photos. Testing on the photos is paused.
+- Found and fixed: `high` was wrong on 4 of 15 photo fields, so an image upload is never `high` (extractor
+  version 2). Tried and reverted: same-row grouping in the context.
+- Open, outside M3: two photos parse to one empty figure (a fix is on a branch); the parse of photos splits a totals
+  box from its amounts. SPEC still says each extraction call keeps `vlm_timeout_s` and shows `parse_result_id` as
+  always set; the calls keep `run.TIMEOUT_S`, and the id is null on a request made before the first final parse.
+
 ## Phase 9: Studio
 
-The Extract panel (D11): schema editor with live validation, Run (with the model server's warm-up as search does),
-field table, evidence highlight on the page (the cell for a table value), "what the model saw" for `not_found`, the
-`stale` banner with Re-run, and JSON download.
+The Extract panel (D11): a Data schema editor with small editable accounting, legal and research examples. Local
+checks catch JSON syntax; debounced `POST /v1/extract/validate-schema` is authoritative for the subset. Display
+required versus nullable flags, the omitted-required convenience rule, expanded leaf/property counts, object depth,
+string/raw-byte usage and path-specific errors/default warnings. Run is disabled while validation is pending or
+invalid. Show the equivalent Pydantic example as copyable documentation, never executable browser input.
+
+Then Run (with model-server warm-up), evidence highlights (cells for table values), "what the model saw" for
+`not_found`, and the `stale` banner with Re-run. Present two views:
+
+- **Results:** readable field labels and schema groups, typed values, verification status and a confidence badge or
+  gauge per field. Available `extract_confidence` scores appear as percentages, explicitly labelled Extraction
+  confidence; source-reading (`parse_confidence`) is separate in the field details. Unscored fields show Not scored,
+  and absent/error fields retain their status rather than a fabricated zero confidence. Selecting a field opens
+  its source page and highlights the evidence.
+- **JSON:** formatted typed `result`, with a Full response option to inspect `fields`, confidence and evidence;
+  copy and download match the selected JSON view. Unverified candidates appear only in Results / Full response,
+  not as accepted values in `result`.
+
+A confidence threshold slider, illustrated by "Confidence ≥ 80%", is a review/filter control. Show counts of total
+fields, scored fields below the threshold, and unscored fields. Offer All fields and Below threshold; keep a Needs
+review filter for unverified, not-found, error and rule-based low-confidence fields regardless of numeric score.
+Changing the slider never reruns extraction, changes a value/score/status, or truncates the JSON preview/export.
+Explain the score's meaning (D7) beside the control; do not label it predicted accuracy before calibration supports
+that claim. Keep `schema_valid`/`schema_issues` visible in both result views; do not present required placeholders as
+valid values. Editing a schema reuses the same parse.
+
+Built (2026-12-08): the Extract tab (`web/components/ExtractPanel.tsx`, `ExtractRuns.tsx`, `ExtractResults.tsx`,
+`web/lib/extractExamples.ts`, `pydanticExample.ts`) and, for reusing an earlier run's schema, `expand=schema` on
+`GET /v1/extractions/{id}`. Checked in the browser against a local API, a model-bound worker and the dev model
+server, on the API trial's database: a run from queued to its result (through the server's warm-up retries),
+evidence boxes on the page for a table cell, the Needs review filter, the JSON view, "what the model saw" for a
+`not_found` field, the stale banner and its Re-run, and a schema error from the server. Settled while building it:
+- The compiler gives no warning when an object leaves out `required`, so the panel finds those objects itself and
+  marks their fields "Required (default)"; its size limits are the compiler's, copied.
+- Run sends the schema text as typed (not re-serialized), so key order and duplicate-key errors reach the server.
+- Highlights are drawn only when the run's parse result is the one on screen; otherwise the details say to re-run.
+- "new" / "reused" is known only for runs started in the open panel: the list endpoint does not say.
+- Instructions have no input in Studio; a run's instructions are shown read-only and resent by Re-run.
 
 ## Phase 10 (optional, after the Definition of Done)
 
@@ -573,6 +1074,8 @@ field table, evidence highlight on the page (the cell for a table value), "what 
 
 | Item | How it is shown |
 |---|---|
+| Data schema is explicit | Phase 3 tests prove required/optional and nullable are separate; Pydantic/JSON use one compiler; no defaults fill missing evidence; result-schema issues are visible |
+| Schema limits are enforced | Tests at/beyond each D4 limit and repeated-reference expansion; validation and Run return the same pointer-specific issues without model calls |
 | Values come with evidence | Automated: every `verified` field cites a block whose text holds its quote, with the block's box; a table value cites its row and the cell holding the value |
 | Unverified is never passed off as verified | Automated: invented quotes, invented ids and a wrong value with a real quote come back `unverified`; `result` holds verified values only |
 | `not_found` is honest | Absent fields given a value stay under the D12 target |
@@ -582,9 +1085,10 @@ field table, evidence highlight on the page (the cell for a table value), "what 
 | Extractions follow the parse | Automated: a request made during the first parse waits and runs on the final result; the same request returns the stored or running extraction without a new model call; a re-parse makes it `stale` |
 | No waiting behind parses | Automated: with a long parse running, an extraction runs on the model-bound worker |
 | Outages degrade cleanly | Automated: model server down → the job waits (managed) or retries, then fails with `model_server_unavailable` |
+| Organization isolation | Automated: org B gets `404` for org A's documents and extractions |
 | Nothing outlives deletion | Automated: rows and results purged with the document; logs hold no value, quote or schema text |
 | Backend trial | The Phase 8 report on generated and the user's own documents, approved by the user before Studio work starts |
-| Studio | Define a schema, run it, click a field and see its evidence on the page |
+| Studio | Define a schema, run it, inspect Results or JSON and click a field to see its evidence; confidence filtering preserves values/exports and keeps review-needed/unscored fields accessible |
 | Cost is measured | Seconds, calls and tokens per document by page count |
 
 ## Rules that apply throughout
