@@ -1,0 +1,400 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "letter_s10.pdf",
+  "kind": "letter",
+  "layout": "standard",
+  "seed": 10,
+  "schema": {
+    "type": "object",
+    "title": "Business letter",
+    "properties": {
+      "sender": {
+        "type": "object",
+        "description": "The writer's organisation.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name of the organisation that sent the letter."
+          },
+          "address": {
+            "type": "string",
+            "description": "Address of the sender."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Telephone number of the sender."
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Email address of the sender."
+          }
+        }
+      },
+      "recipient": {
+        "type": "object",
+        "description": "The person or organisation written to.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name of the addressee."
+          },
+          "address": {
+            "type": "string",
+            "description": "Address of the addressee."
+          }
+        }
+      },
+      "letter_date": {
+        "type": "string",
+        "description": "Date the letter is dated.",
+        "format": "date"
+      },
+      "reference_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Reference the sender quotes for this matter."
+      },
+      "subject": {
+        "type": "string",
+        "description": "What the letter is about, as a short title."
+      },
+      "amount_outstanding": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Amount the letter says is owed, in dollars."
+      },
+      "response_deadline": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Date by which the recipient is asked to reply.",
+        "format": "date"
+      },
+      "enclosure_count": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Number of documents enclosed with the letter."
+      },
+      "signatory_name": {
+        "type": "string",
+        "description": "Name of the person who signed the letter."
+      },
+      "signatory_title": {
+        "type": "string",
+        "description": "Job title of the person who signed the letter."
+      }
+    }
+  },
+  "fields": {
+    "sender.name": {
+      "value": "Ironbark Logistics & Sons Pty Ltd",
+      "printed": "Ironbark Logistics & Sons Pty Ltd",
+      "page": 1,
+      "bbox": [
+        0.5804,
+        0.0488,
+        0.9216,
+        0.064
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "sender.address": {
+      "value": "43 Tanner Close, Carlton VIC 3053",
+      "printed": "43 Tanner Close\nCarlton VIC 3053",
+      "page": 1,
+      "bbox": [
+        0.8025,
+        0.0722,
+        0.9216,
+        0.0984
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "recipient.name": {
+      "value": "Ironbark Packaging Pty Ltd",
+      "printed": "Ironbark Packaging Pty Ltd",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.246,
+        0.29,
+        0.2577
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "recipient.address": {
+      "value": "80 Marlin Street, Battery Point TAS 7004",
+      "printed": "80 Marlin Street\nBattery Point TAS 7004",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.2624,
+        0.2492,
+        0.2892
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "letter_date": {
+      "value": "2026-08-01",
+      "printed": "1 August 2026",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.1829,
+        0.1838,
+        0.1945
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "reference_number": {
+      "value": "REF/7348",
+      "printed": "REF/7348",
+      "page": 1,
+      "bbox": [
+        0.142,
+        0.2018,
+        0.2156,
+        0.2135
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "subject": {
+      "value": "Renewal of the delivery arrangement for the northern depot",
+      "printed": "Renewal of the delivery arrangement for the northern depot",
+      "page": 1,
+      "bbox": [
+        0.1797,
+        0.3461,
+        0.6871,
+        0.3589
+      ],
+      "tags": []
+    },
+    "amount_outstanding": {
+      "value": 44921.09,
+      "printed": "$44,921.09",
+      "page": 1,
+      "bbox": [
+        0.3055,
+        0.4329,
+        0.3872,
+        0.4445
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "response_deadline": {
+      "value": "2026-08-19",
+      "printed": "19 August 2026",
+      "page": 1,
+      "bbox": [
+        0.3581,
+        0.4834,
+        0.4726,
+        0.495
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "enclosure_count": {
+      "value": 1,
+      "printed": "1",
+      "page": 1,
+      "bbox": [
+        0.172,
+        0.6551,
+        0.181,
+        0.6668
+      ],
+      "tags": []
+    },
+    "signatory_name": {
+      "value": "Ilsa Nakamura",
+      "printed": "Ilsa Nakamura",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.6046,
+        0.1892,
+        0.6162
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "signatory_title": {
+      "value": "Customer Relations Lead",
+      "printed": "Customer Relations Lead",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.6222,
+        0.2628,
+        0.6339
+      ],
+      "tags": []
+    }
+  },
+  "decoys": {
+    "sender.name": [
+      {
+        "value": "Ironbark Packaging Pty Ltd",
+        "printed": "Ironbark Packaging Pty Ltd",
+        "label": "addressee",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.246,
+          0.29,
+          0.2577
+        ]
+      }
+    ],
+    "sender.address": [
+      {
+        "value": "80 Marlin Street, Battery Point TAS 7004",
+        "printed": "80 Marlin Street\nBattery Point TAS 7004",
+        "label": "addressee",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.2624,
+          0.2492,
+          0.2892
+        ]
+      }
+    ],
+    "recipient.name": [
+      {
+        "value": "Ironbark Logistics & Sons Pty Ltd",
+        "printed": "Ironbark Logistics & Sons Pty Ltd",
+        "label": "sender",
+        "page": 1,
+        "bbox": [
+          0.5804,
+          0.0488,
+          0.9216,
+          0.064
+        ]
+      }
+    ],
+    "recipient.address": [
+      {
+        "value": "43 Tanner Close, Carlton VIC 3053",
+        "printed": "43 Tanner Close\nCarlton VIC 3053",
+        "label": "sender",
+        "page": 1,
+        "bbox": [
+          0.8025,
+          0.0722,
+          0.9216,
+          0.0984
+        ]
+      }
+    ],
+    "letter_date": [
+      {
+        "value": "2026-06-10",
+        "printed": "10 June 2026",
+        "label": "meeting on",
+        "page": 1,
+        "bbox": [
+          0.3236,
+          0.3823,
+          0.4227,
+          0.394
+        ]
+      },
+      {
+        "value": "2026-08-19",
+        "printed": "19 August 2026",
+        "label": "reply by",
+        "page": 1,
+        "bbox": [
+          0.3581,
+          0.4834,
+          0.4726,
+          0.495
+        ]
+      }
+    ],
+    "response_deadline": [
+      {
+        "value": "2026-08-01",
+        "printed": "1 August 2026",
+        "label": "date of letter",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.1829,
+          0.1838,
+          0.1945
+        ]
+      },
+      {
+        "value": "2026-06-10",
+        "printed": "10 June 2026",
+        "label": "meeting on",
+        "page": 1,
+        "bbox": [
+          0.3236,
+          0.3823,
+          0.4227,
+          0.394
+        ]
+      }
+    ],
+    "signatory_name": [
+      {
+        "value": "Ironbark Packaging Pty Ltd",
+        "printed": "Ironbark Packaging Pty Ltd",
+        "label": "addressee",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.246,
+          0.29,
+          0.2577
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "sender.phone",
+    "sender.email"
+  ],
+  "retired": []
+}

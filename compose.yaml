@@ -63,6 +63,13 @@ services:
       MODAL_TOKEN_ID: ${MODAL_TOKEN_ID:-}
       MODAL_TOKEN_SECRET: ${MODAL_TOKEN_SECRET:-}
 
+  # Model-bound jobs (indexing, extraction) get their own worker (SPEC §3): it loads no parse models, so a long
+  # parse never holds them up. It parses nothing, so it has no parse service or Modal token.
+  worker-models:
+    <<: *backend
+    command: ["docintel", "worker", "--kinds", "index,extract"]
+    stop_grace_period: 10m # an extraction is minutes at most
+
   janitor:
     <<: *backend
     command: ["docintel", "janitor"]

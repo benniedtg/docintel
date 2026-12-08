@@ -1,0 +1,515 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "invoice_compact_s4.pdf",
+  "kind": "invoice",
+  "layout": "compact",
+  "seed": 4,
+  "schema": {
+    "type": "object",
+    "title": "Invoice",
+    "properties": {
+      "invoice_number": {
+        "type": "string",
+        "description": "Identifier the seller gave this invoice."
+      },
+      "invoice_date": {
+        "type": "string",
+        "description": "Date the invoice was issued.",
+        "format": "date"
+      },
+      "due_date": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Date by which the invoice must be paid.",
+        "format": "date"
+      },
+      "purchase_order_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Purchase order the buyer quoted when ordering, if any."
+      },
+      "payment_terms_days": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Number of days allowed for payment, from the stated payment terms."
+      },
+      "seller": {
+        "type": "object",
+        "description": "The seller.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the seller."
+          },
+          "abn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The seller's Australian Business Number, as printed."
+          },
+          "address": {
+            "type": "string",
+            "description": "Postal or street address of the seller."
+          }
+        }
+      },
+      "buyer": {
+        "type": "object",
+        "description": "The buyer, who is billed.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the buyer."
+          },
+          "address": {
+            "type": "string",
+            "description": "Billing address of the buyer."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Telephone number of the buyer."
+          }
+        }
+      },
+      "currency": {
+        "type": "string",
+        "enum": [
+          "AUD",
+          "NZD",
+          "USD"
+        ],
+        "description": "Currency the amounts are in."
+      },
+      "payment_method": {
+        "type": "string",
+        "enum": [
+          "bank transfer",
+          "credit card",
+          "cheque",
+          "direct debit"
+        ],
+        "description": "How the buyer is asked to pay."
+      },
+      "subtotal": {
+        "type": "number",
+        "description": "Sum of the line items before any discount and tax."
+      },
+      "discount": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Discount given, as a negative amount."
+      },
+      "gst_rate": {
+        "type": "number",
+        "description": "Goods and services tax rate as a percentage figure, for example 10 for 10%."
+      },
+      "gst_amount": {
+        "type": "number",
+        "description": "Goods and services tax charged, in currency units."
+      },
+      "total": {
+        "type": "number",
+        "description": "Total amount payable, tax included."
+      }
+    }
+  },
+  "fields": {
+    "invoice_number": {
+      "value": "TX44691",
+      "printed": "TX44691",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.1092,
+        0.1546,
+        0.1214
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "invoice_date": {
+      "value": "2025-09-16",
+      "printed": "16/09/2025",
+      "page": 1,
+      "bbox": [
+        0.366,
+        0.1092,
+        0.4519,
+        0.1214
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "purchase_order_number": {
+      "value": "PO-58879",
+      "printed": "PO-58879",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.1597,
+        0.1632,
+        0.1719
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "payment_terms_days": {
+      "value": 14,
+      "printed": "14 days",
+      "page": 1,
+      "bbox": [
+        0.366,
+        0.1597,
+        0.4261,
+        0.1719
+      ],
+      "tags": []
+    },
+    "seller.name": {
+      "value": "Saltbush Fabrication Group Pty Ltd",
+      "printed": "Saltbush Fabrication Group Pty Ltd",
+      "page": 1,
+      "bbox": [
+        0.366,
+        0.2102,
+        0.633,
+        0.2224
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "seller.address": {
+      "value": "222 Brewer Lane, Carlton VIC 3053",
+      "printed": "222 Brewer Lane, Carlton VIC 3053",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.2607,
+        0.3567,
+        0.2729
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "buyer.name": {
+      "value": "Halden Glassworks Pty Ltd",
+      "printed": "Halden Glassworks Pty Ltd",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.3112,
+        0.2909,
+        0.3235
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "buyer.address": {
+      "value": "210 Orchard Place, Parap NT 0820",
+      "printed": "210 Orchard Place, Parap NT 0820",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.3617,
+        0.3539,
+        0.374
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "currency": {
+      "value": "AUD",
+      "printed": "AUD",
+      "page": 1,
+      "bbox": [
+        0.6471,
+        0.1597,
+        0.6833,
+        0.1719
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "payment_method": {
+      "value": "bank transfer",
+      "printed": "Bank transfer",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.2102,
+        0.187,
+        0.2224
+      ],
+      "tags": []
+    },
+    "subtotal": {
+      "value": 5400.02,
+      "printed": "$5,400.02",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.4122,
+        0.1613,
+        0.4245
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "gst_rate": {
+      "value": 10.0,
+      "printed": "10%",
+      "page": 1,
+      "bbox": [
+        0.366,
+        0.4122,
+        0.4003,
+        0.4245
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "gst_amount": {
+      "value": 540.0,
+      "printed": "$540.00",
+      "page": 1,
+      "bbox": [
+        0.6471,
+        0.4122,
+        0.7091,
+        0.4245
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "total": {
+      "value": 5940.02,
+      "printed": "$5,940.02",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.4627,
+        0.1613,
+        0.475
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    }
+  },
+  "decoys": {
+    "invoice_number": [
+      {
+        "value": "PO-58879",
+        "printed": "PO-58879",
+        "label": "PO number",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.1597,
+          0.1632,
+          0.1719
+        ]
+      }
+    ],
+    "invoice_date": [
+      {
+        "value": "2025-08-18",
+        "printed": "18/08/2025",
+        "label": "Order date",
+        "page": 1,
+        "bbox": [
+          0.6471,
+          0.1092,
+          0.7329,
+          0.1214
+        ]
+      }
+    ],
+    "purchase_order_number": [
+      {
+        "value": "TX44691",
+        "printed": "TX44691",
+        "label": "Invoice number",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.1092,
+          0.1546,
+          0.1214
+        ]
+      }
+    ],
+    "seller.name": [
+      {
+        "value": "Halden Glassworks Pty Ltd",
+        "printed": "Halden Glassworks Pty Ltd",
+        "label": "Buyer",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.3112,
+          0.2909,
+          0.3235
+        ]
+      }
+    ],
+    "seller.address": [
+      {
+        "value": "210 Orchard Place, Parap NT 0820",
+        "printed": "210 Orchard Place, Parap NT 0820",
+        "label": "Buyer address",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.3617,
+          0.3539,
+          0.374
+        ]
+      }
+    ],
+    "buyer.name": [
+      {
+        "value": "Saltbush Fabrication Group Pty Ltd",
+        "printed": "Saltbush Fabrication Group Pty Ltd",
+        "label": "Seller",
+        "page": 1,
+        "bbox": [
+          0.366,
+          0.2102,
+          0.633,
+          0.2224
+        ]
+      }
+    ],
+    "buyer.address": [
+      {
+        "value": "222 Brewer Lane, Carlton VIC 3053",
+        "printed": "222 Brewer Lane, Carlton VIC 3053",
+        "label": "Seller address",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.2607,
+          0.3567,
+          0.2729
+        ]
+      }
+    ],
+    "subtotal": [
+      {
+        "value": 540.0,
+        "printed": "$540.00",
+        "label": "GST amount",
+        "page": 1,
+        "bbox": [
+          0.6471,
+          0.4122,
+          0.7091,
+          0.4245
+        ]
+      },
+      {
+        "value": 5940.02,
+        "printed": "$5,940.02",
+        "label": "Total due",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.4627,
+          0.1613,
+          0.475
+        ]
+      }
+    ],
+    "gst_amount": [
+      {
+        "value": 5400.02,
+        "printed": "$5,400.02",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.4122,
+          0.1613,
+          0.4245
+        ]
+      },
+      {
+        "value": 5940.02,
+        "printed": "$5,940.02",
+        "label": "Total due",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.4627,
+          0.1613,
+          0.475
+        ]
+      }
+    ],
+    "total": [
+      {
+        "value": 5400.02,
+        "printed": "$5,400.02",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.4122,
+          0.1613,
+          0.4245
+        ]
+      },
+      {
+        "value": 540.0,
+        "printed": "$540.00",
+        "label": "GST amount",
+        "page": 1,
+        "bbox": [
+          0.6471,
+          0.4122,
+          0.7091,
+          0.4245
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "due_date",
+    "seller.abn",
+    "buyer.phone",
+    "discount"
+  ],
+  "retired": []
+}

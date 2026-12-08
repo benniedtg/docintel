@@ -1,0 +1,536 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "purchase_order_s10.pdf",
+  "kind": "purchase_order",
+  "layout": "standard",
+  "seed": 10,
+  "schema": {
+    "type": "object",
+    "title": "Purchase order",
+    "properties": {
+      "po_number": {
+        "type": "string",
+        "description": "Identifier of this purchase order."
+      },
+      "requisition_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Internal requisition the order was raised from."
+      },
+      "order_date": {
+        "type": "string",
+        "description": "Date the order was placed.",
+        "format": "date"
+      },
+      "delivery_date": {
+        "type": "string",
+        "description": "Date the goods are required.",
+        "format": "date"
+      },
+      "buyer": {
+        "type": "object",
+        "description": "The organisation placing the order.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the buyer."
+          },
+          "address": {
+            "type": "string",
+            "description": "Address of the buyer."
+          }
+        }
+      },
+      "supplier": {
+        "type": "object",
+        "description": "The supplier.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the supplier."
+          },
+          "abn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The supplier's Australian Business Number, as printed."
+          },
+          "address": {
+            "type": "string",
+            "description": "Postal or street address of the supplier."
+          }
+        }
+      },
+      "shipping_method": {
+        "type": "string",
+        "enum": [
+          "road",
+          "air",
+          "sea",
+          "courier"
+        ],
+        "description": "How the goods are to be sent."
+      },
+      "payment_terms_days": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Number of days allowed for payment."
+      },
+      "currency": {
+        "type": "string",
+        "enum": [
+          "AUD",
+          "NZD",
+          "USD"
+        ],
+        "description": "Currency the amounts are in."
+      },
+      "gst_amount": {
+        "type": "number",
+        "description": "Goods and services tax on the order, in currency units."
+      },
+      "total_amount": {
+        "type": "number",
+        "description": "Total value of the order, tax included."
+      },
+      "is_urgent": {
+        "type": "boolean",
+        "description": "Whether the order is marked urgent."
+      },
+      "accepts_partial_delivery": {
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "description": "Whether the buyer accepts the goods in more than one delivery."
+      },
+      "approved_by": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Name of the person who approved the order."
+      }
+    }
+  },
+  "fields": {
+    "po_number": {
+      "value": "PO-392076",
+      "printed": "PO-392076",
+      "page": 1,
+      "bbox": [
+        0.2124,
+        0.0919,
+        0.296,
+        0.1036
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "requisition_number": {
+      "value": "REQ-1418",
+      "printed": "REQ-1418",
+      "page": 1,
+      "bbox": [
+        0.2124,
+        0.1728,
+        0.2896,
+        0.1844
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "order_date": {
+      "value": "2026-06-28",
+      "printed": "28 Jun 2026",
+      "page": 1,
+      "bbox": [
+        0.2124,
+        0.1121,
+        0.3024,
+        0.1238
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "delivery_date": {
+      "value": "2026-08-09",
+      "printed": "9 Aug 2026",
+      "page": 1,
+      "bbox": [
+        0.2124,
+        0.1323,
+        0.296,
+        0.144
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "buyer.name": {
+      "value": "Ostrava Timber Co.",
+      "printed": "Ostrava Timber Co.",
+      "page": 1,
+      "bbox": [
+        0.5392,
+        0.1084,
+        0.69,
+        0.12
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "buyer.address": {
+      "value": "13 Marlin Street, Balmain NSW 2041",
+      "printed": "13 Marlin Street\nBalmain NSW 2041",
+      "page": 1,
+      "bbox": [
+        0.5392,
+        0.1252,
+        0.6747,
+        0.1515
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "supplier.name": {
+      "value": "Cobalt Ridge Fabrication Pty Ltd",
+      "printed": "Cobalt Ridge Fabrication Pty Ltd",
+      "page": 1,
+      "bbox": [
+        0.5392,
+        0.1866,
+        0.7925,
+        0.1983
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "supplier.abn": {
+      "value": "68 760 936 226",
+      "printed": "68 760 936 226",
+      "page": 1,
+      "bbox": [
+        0.5793,
+        0.2363,
+        0.6872,
+        0.2474
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "supplier.address": {
+      "value": "190 Mill Street, Newtown NSW 2042",
+      "printed": "190 Mill Street\nNewtown NSW 2042",
+      "page": 1,
+      "bbox": [
+        0.5392,
+        0.2035,
+        0.6824,
+        0.2298
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "shipping_method": {
+      "value": "sea",
+      "printed": "Sea freight",
+      "page": 1,
+      "bbox": [
+        0.2124,
+        0.193,
+        0.2914,
+        0.2046
+      ],
+      "tags": []
+    },
+    "currency": {
+      "value": "AUD",
+      "printed": "AUD",
+      "page": 1,
+      "bbox": [
+        0.2124,
+        0.2132,
+        0.2469,
+        0.2248
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "gst_amount": {
+      "value": 342.09,
+      "printed": "$342.09",
+      "page": 1,
+      "bbox": [
+        0.8527,
+        0.5579,
+        0.9118,
+        0.5695
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell",
+        "decoy"
+      ]
+    },
+    "total_amount": {
+      "value": 3762.98,
+      "printed": "$3,762.98",
+      "page": 1,
+      "bbox": [
+        0.8391,
+        0.5831,
+        0.9118,
+        0.5948
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell",
+        "decoy"
+      ]
+    },
+    "is_urgent": {
+      "value": true,
+      "printed": "☒ Urgent order",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.3089,
+        0.1916,
+        0.3217
+      ],
+      "tags": [
+        "checkbox"
+      ]
+    },
+    "approved_by": {
+      "value": "Henrik Vandermeer",
+      "printed": "Henrik Vandermeer",
+      "page": 1,
+      "bbox": [
+        0.1829,
+        0.6412,
+        0.3245,
+        0.6529
+      ],
+      "tags": []
+    }
+  },
+  "decoys": {
+    "po_number": [
+      {
+        "value": "REQ-1418",
+        "printed": "REQ-1418",
+        "label": "Requisition",
+        "page": 1,
+        "bbox": [
+          0.2124,
+          0.1728,
+          0.2896,
+          0.1844
+        ]
+      }
+    ],
+    "requisition_number": [
+      {
+        "value": "PO-392076",
+        "printed": "PO-392076",
+        "label": "PO number",
+        "page": 1,
+        "bbox": [
+          0.2124,
+          0.0919,
+          0.296,
+          0.1036
+        ]
+      }
+    ],
+    "order_date": [
+      {
+        "value": "2026-08-09",
+        "printed": "9 Aug 2026",
+        "label": "Deliver by",
+        "page": 1,
+        "bbox": [
+          0.2124,
+          0.1323,
+          0.296,
+          0.144
+        ]
+      },
+      {
+        "value": "2026-06-13",
+        "printed": "13 Jun 2026",
+        "label": "Quote date",
+        "page": 1,
+        "bbox": [
+          0.2124,
+          0.1526,
+          0.3024,
+          0.1642
+        ]
+      }
+    ],
+    "delivery_date": [
+      {
+        "value": "2026-06-28",
+        "printed": "28 Jun 2026",
+        "label": "Order date",
+        "page": 1,
+        "bbox": [
+          0.2124,
+          0.1121,
+          0.3024,
+          0.1238
+        ]
+      },
+      {
+        "value": "2026-06-13",
+        "printed": "13 Jun 2026",
+        "label": "Quote date",
+        "page": 1,
+        "bbox": [
+          0.2124,
+          0.1526,
+          0.3024,
+          0.1642
+        ]
+      }
+    ],
+    "buyer.name": [
+      {
+        "value": "Cobalt Ridge Fabrication Pty Ltd",
+        "printed": "Cobalt Ridge Fabrication Pty Ltd",
+        "label": "SUPPLIER",
+        "page": 1,
+        "bbox": [
+          0.5392,
+          0.1866,
+          0.7925,
+          0.1983
+        ]
+      }
+    ],
+    "buyer.address": [
+      {
+        "value": "190 Mill Street, Newtown NSW 2042",
+        "printed": "190 Mill Street\nNewtown NSW 2042",
+        "label": "SUPPLIER",
+        "page": 1,
+        "bbox": [
+          0.5392,
+          0.2035,
+          0.6824,
+          0.2298
+        ]
+      }
+    ],
+    "supplier.name": [
+      {
+        "value": "Ostrava Timber Co.",
+        "printed": "Ostrava Timber Co.",
+        "label": "BUYER",
+        "page": 1,
+        "bbox": [
+          0.5392,
+          0.1084,
+          0.69,
+          0.12
+        ]
+      }
+    ],
+    "supplier.address": [
+      {
+        "value": "13 Marlin Street, Balmain NSW 2041",
+        "printed": "13 Marlin Street\nBalmain NSW 2041",
+        "label": "BUYER",
+        "page": 1,
+        "bbox": [
+          0.5392,
+          0.1252,
+          0.6747,
+          0.1515
+        ]
+      }
+    ],
+    "gst_amount": [
+      {
+        "value": 3420.89,
+        "printed": "$3,420.89",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.8391,
+          0.5326,
+          0.9118,
+          0.5443
+        ]
+      },
+      {
+        "value": 3762.98,
+        "printed": "$3,762.98",
+        "label": "Total",
+        "page": 1,
+        "bbox": [
+          0.8391,
+          0.5831,
+          0.9118,
+          0.5948
+        ]
+      }
+    ],
+    "total_amount": [
+      {
+        "value": 3420.89,
+        "printed": "$3,420.89",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.8391,
+          0.5326,
+          0.9118,
+          0.5443
+        ]
+      },
+      {
+        "value": 342.09,
+        "printed": "$342.09",
+        "label": "GST",
+        "page": 1,
+        "bbox": [
+          0.8527,
+          0.5579,
+          0.9118,
+          0.5695
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "payment_terms_days",
+    "accepts_partial_delivery"
+  ],
+  "retired": []
+}

@@ -6,7 +6,7 @@ import base64
 import io
 import math
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import httpx
 
@@ -45,6 +45,8 @@ class Reply:
     finish_reason: str  # "length" when max_tokens cut the reply short
     prompt_tokens: int
     completion_tokens: int
+    tokens: list[str] = field(default_factory=list)  # the reply's tokens, as the server sent them
+    token_logprobs: list[float] = field(default_factory=list)  # each token's logprob, in the same order
 
 
 def query_text(query: str) -> str:
@@ -117,12 +119,14 @@ def chat(
     body = _post(settings.vlm_url, "/v1/chat/completions", request,
                  settings.vlm_timeout_s if timeout_s is None else timeout_s)
     first = body["choices"][0]
-    logprobs = [t["logprob"] for t in (first.get("logprobs") or {}).get("content") or []]
+    content_logprobs = (first.get("logprobs") or {}).get("content") or []
+    logprobs = [t["logprob"] for t in content_logprobs]
     usage = body.get("usage") or {}
     return Reply(
         text=first["message"]["content"] or "", mean_logprob=sum(logprobs) / len(logprobs) if logprobs else None,
         finish_reason=first["finish_reason"], prompt_tokens=usage.get("prompt_tokens", 0),
-        completion_tokens=usage.get("completion_tokens", 0),
+        completion_tokens=usage.get("completion_tokens", 0), tokens=[t["token"] for t in content_logprobs],
+        token_logprobs=logprobs,
     )
 
 

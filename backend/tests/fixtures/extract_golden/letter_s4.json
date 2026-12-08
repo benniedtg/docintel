@@ -1,0 +1,374 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "letter_s4.pdf",
+  "kind": "letter",
+  "layout": "standard",
+  "seed": 4,
+  "schema": {
+    "type": "object",
+    "title": "Business letter",
+    "properties": {
+      "sender": {
+        "type": "object",
+        "description": "The writer's organisation.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name of the organisation that sent the letter."
+          },
+          "address": {
+            "type": "string",
+            "description": "Address of the sender."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Telephone number of the sender."
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Email address of the sender."
+          }
+        }
+      },
+      "recipient": {
+        "type": "object",
+        "description": "The person or organisation written to.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name of the addressee."
+          },
+          "address": {
+            "type": "string",
+            "description": "Address of the addressee."
+          }
+        }
+      },
+      "letter_date": {
+        "type": "string",
+        "description": "Date the letter is dated.",
+        "format": "date"
+      },
+      "reference_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Reference the sender quotes for this matter."
+      },
+      "subject": {
+        "type": "string",
+        "description": "What the letter is about, as a short title."
+      },
+      "amount_outstanding": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Amount the letter says is owed, in dollars."
+      },
+      "response_deadline": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Date by which the recipient is asked to reply.",
+        "format": "date"
+      },
+      "enclosure_count": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Number of documents enclosed with the letter."
+      },
+      "signatory_name": {
+        "type": "string",
+        "description": "Name of the person who signed the letter."
+      },
+      "signatory_title": {
+        "type": "string",
+        "description": "Job title of the person who signed the letter."
+      }
+    }
+  },
+  "fields": {
+    "sender.name": {
+      "value": "Cobalt Ridge Timber & Sons Pty Ltd",
+      "printed": "Cobalt Ridge Timber & Sons Pty Ltd",
+      "page": 1,
+      "bbox": [
+        0.5569,
+        0.0488,
+        0.9216,
+        0.064
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "sender.address": {
+      "value": "94 Wattle Avenue, Balmain NSW 2041",
+      "printed": "94 Wattle Avenue\nBalmain NSW 2041",
+      "page": 1,
+      "bbox": [
+        0.7861,
+        0.0722,
+        0.9216,
+        0.0984
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "sender.phone": {
+      "value": "(08) 5550 8131",
+      "printed": "(08) 5550 8131",
+      "page": 1,
+      "bbox": [
+        0.8163,
+        0.1025,
+        0.9216,
+        0.1136
+      ],
+      "tags": []
+    },
+    "recipient.name": {
+      "value": "Halden Foods Co.",
+      "printed": "Halden Foods Co.",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.246,
+        0.2173,
+        0.2577
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "recipient.address": {
+      "value": "144 Marlin Street, Fitzroy VIC 3065",
+      "printed": "144 Marlin Street\nFitzroy VIC 3065",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.2624,
+        0.2028,
+        0.2892
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "letter_date": {
+      "value": "2026-10-29",
+      "printed": "29 Oct 2026",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.1829,
+        0.1675,
+        0.1945
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "subject": {
+      "value": "Renewal of the delivery arrangement for the northern depot",
+      "printed": "Renewal of the delivery arrangement for the northern depot",
+      "page": 1,
+      "bbox": [
+        0.1797,
+        0.3461,
+        0.6871,
+        0.3589
+      ],
+      "tags": []
+    },
+    "response_deadline": {
+      "value": "2026-11-21",
+      "printed": "21 Nov 2026",
+      "page": 1,
+      "bbox": [
+        0.3581,
+        0.4581,
+        0.4508,
+        0.4698
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "signatory_name": {
+      "value": "Saoirse Castellan",
+      "printed": "Saoirse Castellan",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.5793,
+        0.2147,
+        0.591
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "signatory_title": {
+      "value": "Operations Director",
+      "printed": "Operations Director",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.597,
+        0.2201,
+        0.6087
+      ],
+      "tags": []
+    }
+  },
+  "decoys": {
+    "sender.name": [
+      {
+        "value": "Halden Foods Co.",
+        "printed": "Halden Foods Co.",
+        "label": "addressee",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.246,
+          0.2173,
+          0.2577
+        ]
+      }
+    ],
+    "sender.address": [
+      {
+        "value": "144 Marlin Street, Fitzroy VIC 3065",
+        "printed": "144 Marlin Street\nFitzroy VIC 3065",
+        "label": "addressee",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.2624,
+          0.2028,
+          0.2892
+        ]
+      }
+    ],
+    "recipient.name": [
+      {
+        "value": "Cobalt Ridge Timber & Sons Pty Ltd",
+        "printed": "Cobalt Ridge Timber & Sons Pty Ltd",
+        "label": "sender",
+        "page": 1,
+        "bbox": [
+          0.5569,
+          0.0488,
+          0.9216,
+          0.064
+        ]
+      }
+    ],
+    "recipient.address": [
+      {
+        "value": "94 Wattle Avenue, Balmain NSW 2041",
+        "printed": "94 Wattle Avenue\nBalmain NSW 2041",
+        "label": "sender",
+        "page": 1,
+        "bbox": [
+          0.7861,
+          0.0722,
+          0.9216,
+          0.0984
+        ]
+      }
+    ],
+    "letter_date": [
+      {
+        "value": "2026-09-12",
+        "printed": "12 Sep 2026",
+        "label": "meeting on",
+        "page": 1,
+        "bbox": [
+          0.3236,
+          0.3823,
+          0.4163,
+          0.394
+        ]
+      },
+      {
+        "value": "2026-11-21",
+        "printed": "21 Nov 2026",
+        "label": "reply by",
+        "page": 1,
+        "bbox": [
+          0.3581,
+          0.4581,
+          0.4508,
+          0.4698
+        ]
+      }
+    ],
+    "response_deadline": [
+      {
+        "value": "2026-10-29",
+        "printed": "29 Oct 2026",
+        "label": "date of letter",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.1829,
+          0.1675,
+          0.1945
+        ]
+      },
+      {
+        "value": "2026-09-12",
+        "printed": "12 Sep 2026",
+        "label": "meeting on",
+        "page": 1,
+        "bbox": [
+          0.3236,
+          0.3823,
+          0.4163,
+          0.394
+        ]
+      }
+    ],
+    "signatory_name": [
+      {
+        "value": "Halden Foods Co.",
+        "printed": "Halden Foods Co.",
+        "label": "addressee",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.246,
+          0.2173,
+          0.2577
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "sender.email",
+    "reference_number",
+    "amount_outstanding",
+    "enclosure_count"
+  ],
+  "retired": []
+}

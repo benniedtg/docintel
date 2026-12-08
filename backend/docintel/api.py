@@ -1,21 +1,26 @@
 import hashlib
+import json
 import logging
 import re
 import time
 from contextlib import asynccontextmanager
+from dataclasses import asdict
 
 from fastapi import Body, Depends, FastAPI, Form, Query, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import ValidationError
-from sqlalchemy import select, tuple_
+from sqlalchemy import and_, func, or_, select, tuple_
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException
 
 from docintel import deletion, eta
 from docintel.auth import SCOPE_DELETE, Caller, require_caller, require_org, require_scope
 from docintel.config import settings
-from docintel.db import ChunkSet, Deletion, Document, Job, ParseResult, get_session, init_db, new_id
+from docintel.db import ChunkSet, Deletion, Document, Extraction, Job, ParseResult, get_session, init_db, new_id
 from docintel.errors import ErrorCode
+from docintel.extract import identity
+from docintel.extract.schema import CompiledSchema, SchemaError, compile_schema, load_schema_json
 from docintel.jobs import enqueue
 from docintel.gpu import model_server
 from docintel.gpu.models import ModelServerUnavailable
@@ -23,8 +28,9 @@ from docintel.parse.ingest import SUPPORTED_TYPES, page_count, sniff
 from docintel.retrieval import answer, indexing, search
 from docintel.retrieval.chunking import entries
 from docintel.schema import (
-    AskIn, AskOut, ChunkList, DocumentList, DocumentOut, EnhanceConfig, ErrorOut, JobOut, ModelServerOut, ParseIn,
-    ParseResponse, RetrievalConfig, SearchIn, SearchOut, UploadOut,
+    AskIn, AskOut, ChunkList, DocumentList, DocumentOut, EnhanceConfig, ErrorOut, ExtractionList, ExtractionOut,
+    ExtractionSummary, ExtractOut, JobOut, ModelServerOut, ParseIn, ParseResponse, RetrievalConfig, SchemaFieldOut,
+    SchemaIssueOut, SchemaSizeOut, SearchIn, SearchOut, UploadOut, ValidateSchemaOut,
 )
 from docintel.storage import doc_key, storage
 
@@ -491,3 +497,261 @@ def get_job(job_id: str, org_id: str = Depends(require_org), session: Session = 
     if job is None:
         raise ApiError(404, "not_found", f"Job {job_id} not found.")
     return _job_out(job, eta.estimates(session, [job]), _preliminaries(session, [job.id]))
+
+
+# --- field extraction (M3) ------------------------------------------------------------------------------------------
+
+MAX_INSTRUCTIONS = 2000
+REUSABLE = ("queued", "running", "succeeded")  # a partial or failed extraction is run again, not returned
+
+
+def _schema_error(e: SchemaError) -> ApiError:
+    """400 with every issue: paths and keywords, never schema text."""
+    what = "unsupported" if e.code == "unsupported_schema" else "invalid"
+    return ApiError(400, e.code, f"The schema is {what}: see issues.", issues=[asdict(i) for i in e.issues])
+
+
+def _bad_request(message: str) -> ApiError:
+    return ApiError(422, "invalid_request", message)
+
+
+async def _json_body(request: Request, allowed: set[str]) -> dict:
+    """The raw body as a JSON object, parsed so that a duplicate key anywhere is rejected, not silently kept.
+    Malformed JSON and duplicate keys are 400 invalid_schema (the same error the schema compiler gives, with
+    body-relative pointers); a body that is not an object, or has unknown keys, is 422."""
+    try:
+        body = load_schema_json(await request.body())
+    except SchemaError as e:
+        if e.issues[0].path == "" and e.issues[0].keyword == "type":
+            raise _bad_request("The request body must be a JSON object.") from None
+        raise _schema_error(e) from None
+    unknown = sorted(set(body) - allowed)
+    if unknown:
+        raise _bad_request(f"Unknown fields: {', '.join(unknown)}.")
+    return body
+
+
+def _compile(schema) -> CompiledSchema:
+    try:
+        return compile_schema(schema)
+    except SchemaError as e:
+        raise _schema_error(e) from None
+
+
+@app.post("/v1/extract/validate-schema", response_model=ValidateSchemaOut)
+async def validate_schema(request: Request, org_id: str = Depends(require_org)) -> ValidateSchemaOut:
+    """The shared compiler on a schema, nothing else: no row, no model server, no document."""
+    body = await _json_body(request, {"schema"})
+    if "schema" not in body:
+        raise _bad_request("schema is required.")
+    compiled = _compile(body["schema"])
+    return ValidateSchemaOut(
+        normalized_schema=compiled.normalized, schema_hash=compiled.schema_hash,
+        compiler_version=compiled.compiler_version, size=SchemaSizeOut(**asdict(compiled.size)),
+        fields=[
+            SchemaFieldOut(
+                path=leaf.path, type=leaf.type, format=leaf.format,
+                enum=None if leaf.enum is None else list(leaf.enum), required=leaf.required, nullable=leaf.nullable,
+            )
+            for leaf in compiled.leaves
+        ],
+        warnings=[SchemaIssueOut(**asdict(w)) for w in compiled.warnings],
+    )
+
+
+def _newest_final(session: Session, doc_id: str) -> ParseResult | None:
+    return session.scalar(
+        select(ParseResult).where(ParseResult.document_id == doc_id, ParseResult.phase == "final")
+        .order_by(ParseResult.created_at.desc(), ParseResult.id.desc()).limit(1)
+    )
+
+
+def _stale_flags(session: Session, doc_id: str, rows: list[Extraction]) -> dict[str, bool]:
+    """D9: an extraction is stale when its document has a final parse result created after the one it read."""
+    ids = {r.parse_result_id for r in rows if r.parse_result_id}
+    if not ids:
+        return {}
+    newest = session.scalar(
+        select(func.max(ParseResult.created_at)).where(ParseResult.document_id == doc_id, ParseResult.phase == "final")
+    )
+    made = dict(
+        session.execute(select(ParseResult.id, ParseResult.created_at).where(ParseResult.id.in_(ids))).all()
+    )
+    return {
+        r.id: newest is not None and r.parse_result_id in made and made[r.parse_result_id] < newest for r in rows
+    }
+
+
+def _summary(row: Extraction, stale: bool) -> ExtractionSummary:
+    return ExtractionSummary(
+        extraction_id=row.id, job_id=row.job_id, document_id=row.document_id, parse_result_id=row.parse_result_id,
+        status=row.status, error=None if row.error is None else ErrorOut(**row.error), stale=stale,
+        schema_hash=row.schema_hash, instructions_hash=row.instructions_hash, model=row.model,
+        extractor_version=row.extractor_version, counts=row.counts, created_at=row.created_at,
+        finished_at=row.finished_at,
+    )
+
+
+def _extract_request(body: dict) -> tuple[str | None, str | None, str | None, bool]:
+    """(document_id, parse_result_id, instructions, force) from a body whose keys are known."""
+    ids = {k: body.get(k) for k in ("document_id", "parse_result_id")}
+    for name, value in ids.items():
+        if value is not None and not isinstance(value, str):
+            raise _bad_request(f"{name} must be a string.")
+    if (ids["document_id"] is None) == (ids["parse_result_id"] is None):
+        raise _bad_request("Give exactly one of document_id and parse_result_id.")
+    if "schema" not in body:
+        raise _bad_request("schema is required.")
+    instructions = body.get("instructions")
+    if instructions is not None and not isinstance(instructions, str):
+        raise _bad_request("instructions must be a string.")
+    if instructions is not None and len(instructions) > MAX_INSTRUCTIONS:
+        raise _bad_request(f"instructions are limited to {MAX_INSTRUCTIONS} characters.")
+    force = body.get("force", False)
+    if not isinstance(force, bool):
+        raise _bad_request("force must be a boolean.")
+    return ids["document_id"], ids["parse_result_id"], instructions or None, force
+
+
+@app.post("/v1/extract", status_code=202, response_model=ExtractOut)
+async def start_extract(
+    request: Request, response: Response, org_id: str = Depends(require_org),
+    session: Session = Depends(get_session),
+) -> ExtractOut:
+    """Queue an extraction of the schema's fields, or return the identical one already queued, running or done
+    (200, `reused`). A document with no final parse result yet is accepted: the job waits for one."""
+    body = await _json_body(request, {"document_id", "parse_result_id", "schema", "instructions", "force"})
+    # Everything after the body is blocking database work (and a row lock wait): off the event loop.
+    status, out = await run_in_threadpool(_start_extract, session, org_id, body)
+    response.status_code = status
+    return out
+
+
+def _start_extract(session: Session, org_id: str, body: dict) -> tuple[int, ExtractOut]:
+    document_id, parse_result_id, instructions, force = _extract_request(body)
+
+    pinned = None
+    if parse_result_id is not None:
+        pinned = _get_result(session, org_id, parse_result_id)
+        if pinned.phase != "final":
+            raise ApiError(409, "not_final", f"Parse result {pinned.id} is preliminary: pin a final result.")
+        document_id = pinned.document_id
+    _get_doc(session, org_id, document_id)
+    compiled = _compile(body["schema"])
+    if not settings.vlm_url:
+        raise ApiError(
+            503, ErrorCode.MODEL_SERVER_UNAVAILABLE, "Extraction is unavailable: no model server is configured."
+        )
+
+    doc = _get_doc(session, org_id, document_id, lock=True)  # two identical requests must not both create
+    result = pinned or _newest_final(session, doc.id)
+    model = identity.model_id()
+
+    def identity_for(result_id: str | None) -> str:
+        return identity.identity(
+            result_id, doc.id, compiled.schema_hash, compiled.compiler_version, instructions, model,
+            identity.EXTRACTOR_VERSION,
+        )
+
+    row = None
+    if not force:
+        same = Extraction.identity == identity_for(result.id if result else None)
+        if result is not None and pinned is None:
+            # A queued row that has not resolved its result yet will run on this newest final one.
+            same = or_(same, and_(
+                Extraction.identity == identity_for(None), Extraction.document_id == doc.id,
+                Extraction.parse_result_id.is_(None), Extraction.status == "queued",
+            ))
+        row = session.scalar(
+            select(Extraction).where(Extraction.org_id == org_id, Extraction.status.in_(REUSABLE), same)
+            .order_by(Extraction.created_at.desc()).limit(1)
+        )
+    reused = row is not None
+    if row is None:
+        job = enqueue(session, org_id, doc.id, kind="extract")
+        session.flush()
+        row = Extraction(
+            id=new_id("ex"), org_id=org_id, document_id=doc.id, parse_result_id=result.id if result else None,
+            job_id=job.id, status="queued", identity=identity_for(result.id if result else None),
+            schema=compiled.submitted, schema_hash=compiled.schema_hash, normalized_schema=compiled.normalized,
+            schema_compiler_version=compiled.compiler_version, schema_size=asdict(compiled.size),
+            instructions=instructions, instructions_hash=identity.instructions_hash(instructions), model=model,
+            extractor_version=identity.EXTRACTOR_VERSION,
+        )
+        session.add(row)
+        session.commit()
+    else:
+        session.rollback()  # release the document lock
+        job = session.get(Job, row.job_id)
+    session.refresh(row)
+    session.refresh(job)
+    log.info(
+        "extract %s: document %s, job %s, %d fields, %s", row.id, doc.id, job.id, len(compiled.leaves),
+        "reused" if reused else "queued",
+    )
+    return (200 if reused else 202), ExtractOut(
+        extraction=_summary(row, _stale_flags(session, doc.id, [row]).get(row.id, False)), job=_job_out(job),
+        warnings=[SchemaIssueOut(**asdict(w)) for w in compiled.warnings], reused=reused,
+    )
+
+
+def _get_extraction(session: Session, org_id: str, extraction_id: str) -> Extraction:
+    row = session.scalar(
+        select(Extraction).join(Document, Document.id == Extraction.document_id)
+        .where(Extraction.id == extraction_id, Extraction.org_id == org_id, Document.lifecycle == "active")
+    )
+    if row is None:
+        raise ApiError(404, "not_found", f"Extraction {extraction_id} not found.")
+    return row
+
+
+@app.get("/v1/extractions/{extraction_id}", response_model=ExtractionOut, response_model_exclude_unset=True)
+def get_extraction(
+    extraction_id: str, expand: str | None = Query(None, pattern="^(context|schema)(,(context|schema))*$"),
+    org_id: str = Depends(require_org), session: Session = Depends(get_session),
+) -> ExtractionOut:
+    """The extraction's status and, once the job has stored it, its result, fields with evidence and usage. A
+    field's `context_blocks` (what the model saw) is left out unless `expand` has `context`; `schema` adds the
+    schema as submitted and the instructions (which are otherwise absent, not null)."""
+    expanded = set((expand or "").split(","))
+    row = _get_extraction(session, org_id, extraction_id)
+    stored = json.loads(storage.read_bytes(f"{row.storage_prefix}/result.json")) if row.storage_prefix else {}
+    fields = stored.get("fields")
+    if fields is not None and "context" not in expanded:
+        fields = {path: {k: v for k, v in f.items() if k != "context_blocks"} for path, f in fields.items()}
+    job = session.get(Job, row.job_id)
+    submitted = {"schema": row.schema, "instructions": row.instructions} if "schema" in expanded else {}
+    return ExtractionOut(
+        extraction_id=row.id, job_id=row.job_id, document_id=row.document_id, parse_result_id=row.parse_result_id,
+        status=row.status, error=None if row.error is None else ErrorOut(**row.error),
+        stale=_stale_flags(session, row.document_id, [row]).get(row.id, False), schema_hash=row.schema_hash,
+        model=row.model, extractor_version=row.extractor_version, schema_valid=stored.get("schema_valid"),
+        schema_issues=stored.get("schema_issues"), result=stored.get("result"), fields=fields,
+        usage=stored.get("usage"), processing=stored.get("processing"), job=_job_out(job),
+        **submitted,
+    )
+
+
+@app.get("/v1/documents/{doc_id}/extractions", response_model=ExtractionList)
+def list_extractions(
+    doc_id: str,
+    limit: int = Query(50, ge=1, le=200),
+    cursor: str | None = None,
+    org_id: str = Depends(require_org),
+    session: Session = Depends(get_session),
+) -> ExtractionList:
+    """The document's extractions, newest first: ids, status, hashes and counts, never values."""
+    doc = _get_doc(session, org_id, doc_id)
+    query = select(Extraction).where(Extraction.org_id == org_id, Extraction.document_id == doc.id)
+    if cursor:
+        after = session.scalar(select(Extraction).where(Extraction.id == cursor, Extraction.document_id == doc.id,
+                                                         Extraction.org_id == org_id))
+        if after is None:
+            raise ApiError(404, "not_found", f"Extraction {cursor} not found.")
+        query = query.where(tuple_(Extraction.created_at, Extraction.id) < tuple_(after.created_at, after.id))
+    rows = list(session.scalars(query.order_by(Extraction.created_at.desc(), Extraction.id.desc()).limit(limit + 1)))
+    page, more = rows[:limit], len(rows) > limit
+    stale = _stale_flags(session, doc.id, page)
+    return ExtractionList(
+        extractions=[_summary(r, stale.get(r.id, False)) for r in page], next_cursor=page[-1].id if more else None
+    )

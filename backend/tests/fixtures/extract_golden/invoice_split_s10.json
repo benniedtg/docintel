@@ -1,0 +1,545 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "invoice_split_s10.pdf",
+  "kind": "invoice",
+  "layout": "split",
+  "seed": 10,
+  "schema": {
+    "type": "object",
+    "title": "Invoice",
+    "properties": {
+      "invoice_number": {
+        "type": "string",
+        "description": "Identifier the seller gave this invoice."
+      },
+      "invoice_date": {
+        "type": "string",
+        "description": "Date the invoice was issued.",
+        "format": "date"
+      },
+      "due_date": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Date by which the invoice must be paid.",
+        "format": "date"
+      },
+      "purchase_order_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Purchase order the buyer quoted when ordering, if any."
+      },
+      "payment_terms_days": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Number of days allowed for payment, from the stated payment terms."
+      },
+      "seller": {
+        "type": "object",
+        "description": "The seller.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the seller."
+          },
+          "abn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The seller's Australian Business Number, as printed."
+          },
+          "address": {
+            "type": "string",
+            "description": "Postal or street address of the seller."
+          }
+        }
+      },
+      "buyer": {
+        "type": "object",
+        "description": "The buyer, who is billed.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the buyer."
+          },
+          "address": {
+            "type": "string",
+            "description": "Billing address of the buyer."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Telephone number of the buyer."
+          }
+        }
+      },
+      "currency": {
+        "type": "string",
+        "enum": [
+          "AUD",
+          "NZD",
+          "USD"
+        ],
+        "description": "Currency the amounts are in."
+      },
+      "payment_method": {
+        "type": "string",
+        "enum": [
+          "bank transfer",
+          "credit card",
+          "cheque",
+          "direct debit"
+        ],
+        "description": "How the buyer is asked to pay."
+      },
+      "subtotal": {
+        "type": "number",
+        "description": "Sum of the line items before any discount and tax."
+      },
+      "discount": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Discount given, as a negative amount."
+      },
+      "gst_rate": {
+        "type": "number",
+        "description": "Goods and services tax rate as a percentage figure, for example 10 for 10%."
+      },
+      "gst_amount": {
+        "type": "number",
+        "description": "Goods and services tax charged, in currency units."
+      },
+      "total": {
+        "type": "number",
+        "description": "Total amount payable, tax included."
+      }
+    }
+  },
+  "fields": {
+    "invoice_number": {
+      "value": "TX87027",
+      "printed": "TX87027",
+      "page": 1,
+      "bbox": [
+        0.8619,
+        0.0878,
+        0.9216,
+        0.0983
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "invoice_date": {
+      "value": "2026-06-10",
+      "printed": "10 Jun 2026",
+      "page": 1,
+      "bbox": [
+        0.8382,
+        0.1055,
+        0.9216,
+        0.116
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "purchase_order_number": {
+      "value": "PO-90492",
+      "printed": "PO-90492",
+      "page": 1,
+      "bbox": [
+        0.8545,
+        0.1408,
+        0.9216,
+        0.1513
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "seller.name": {
+      "value": "Fenwick Cabling Ltd",
+      "printed": "Fenwick Cabling Ltd",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.047,
+        0.3168,
+        0.0645
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "seller.abn": {
+      "value": "74 958 412 116",
+      "printed": "74 958 412 116",
+      "page": 1,
+      "bbox": [
+        0.1168,
+        0.108,
+        0.219,
+        0.1185
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "seller.address": {
+      "value": "9 Wattle Avenue, Carlton VIC 3053",
+      "printed": "9 Wattle Avenue\nCarlton VIC 3053",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.0726,
+        0.1912,
+        0.097
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "buyer.name": {
+      "value": "Ironbark Timber Ltd",
+      "printed": "Ironbark Timber Ltd",
+      "page": 1,
+      "bbox": [
+        0.0915,
+        0.251,
+        0.2458,
+        0.2627
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "buyer.address": {
+      "value": "24 Wattle Avenue, Balmain NSW 2041",
+      "printed": "24 Wattle Avenue\nBalmain NSW 2041",
+      "page": 1,
+      "bbox": [
+        0.0915,
+        0.2696,
+        0.2198,
+        0.294
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "currency": {
+      "value": "USD",
+      "printed": "USD",
+      "page": 1,
+      "bbox": [
+        0.179,
+        0.5398,
+        0.21,
+        0.5503
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "subtotal": {
+      "value": 3689.32,
+      "printed": "3,689.32",
+      "page": 1,
+      "bbox": [
+        0.858,
+        0.5212,
+        0.9216,
+        0.5329
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "discount": {
+      "value": -184.47,
+      "printed": "(184.47)",
+      "page": 1,
+      "bbox": [
+        0.8607,
+        0.5414,
+        0.9216,
+        0.5531
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "gst_rate": {
+      "value": 10.0,
+      "printed": "10%",
+      "page": 1,
+      "bbox": [
+        0.719,
+        0.5616,
+        0.7517,
+        0.5733
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "gst_amount": {
+      "value": 350.49,
+      "printed": "350.49",
+      "page": 1,
+      "bbox": [
+        0.8716,
+        0.5616,
+        0.9216,
+        0.5733
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "total": {
+      "value": 3855.34,
+      "printed": "3,855.34",
+      "page": 1,
+      "bbox": [
+        0.858,
+        0.5818,
+        0.9216,
+        0.5935
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    }
+  },
+  "decoys": {
+    "invoice_number": [
+      {
+        "value": "PO-90492",
+        "printed": "PO-90492",
+        "label": "PO ref",
+        "page": 1,
+        "bbox": [
+          0.8545,
+          0.1408,
+          0.9216,
+          0.1513
+        ]
+      }
+    ],
+    "invoice_date": [
+      {
+        "value": "2026-05-13",
+        "printed": "13 May 2026",
+        "label": "Ordered",
+        "page": 1,
+        "bbox": [
+          0.8357,
+          0.1232,
+          0.9216,
+          0.1337
+        ]
+      }
+    ],
+    "purchase_order_number": [
+      {
+        "value": "TX87027",
+        "printed": "TX87027",
+        "label": "Invoice #",
+        "page": 1,
+        "bbox": [
+          0.8619,
+          0.0878,
+          0.9216,
+          0.0983
+        ]
+      }
+    ],
+    "seller.name": [
+      {
+        "value": "Ironbark Timber Ltd",
+        "printed": "Ironbark Timber Ltd",
+        "label": "BILL TO",
+        "page": 1,
+        "bbox": [
+          0.0915,
+          0.251,
+          0.2458,
+          0.2627
+        ]
+      }
+    ],
+    "seller.address": [
+      {
+        "value": "24 Wattle Avenue, Balmain NSW 2041",
+        "printed": "24 Wattle Avenue\nBalmain NSW 2041",
+        "label": "BILL TO",
+        "page": 1,
+        "bbox": [
+          0.0915,
+          0.2696,
+          0.2198,
+          0.294
+        ]
+      }
+    ],
+    "buyer.name": [
+      {
+        "value": "Fenwick Cabling Ltd",
+        "printed": "Fenwick Cabling Ltd",
+        "label": "seller",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.047,
+          0.3168,
+          0.0645
+        ]
+      },
+      {
+        "value": "Marguerite Nakamura",
+        "printed": "Marguerite Nakamura",
+        "label": "SHIP TO",
+        "page": 1,
+        "bbox": [
+          0.5425,
+          0.251,
+          0.7096,
+          0.2627
+        ]
+      }
+    ],
+    "buyer.address": [
+      {
+        "value": "9 Wattle Avenue, Carlton VIC 3053",
+        "printed": "9 Wattle Avenue\nCarlton VIC 3053",
+        "label": "seller",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.0726,
+          0.1912,
+          0.097
+        ]
+      },
+      {
+        "value": "83 Harbour Drive, Newtown NSW 2042",
+        "printed": "83 Harbour Drive\nNewtown NSW 2042",
+        "label": "SHIP TO",
+        "page": 1,
+        "bbox": [
+          0.5425,
+          0.2696,
+          0.6781,
+          0.294
+        ]
+      }
+    ],
+    "subtotal": [
+      {
+        "value": 350.49,
+        "printed": "350.49",
+        "label": "GST",
+        "page": 1,
+        "bbox": [
+          0.8716,
+          0.5616,
+          0.9216,
+          0.5733
+        ]
+      },
+      {
+        "value": 3855.34,
+        "printed": "3,855.34",
+        "label": "Total",
+        "page": 1,
+        "bbox": [
+          0.858,
+          0.5818,
+          0.9216,
+          0.5935
+        ]
+      }
+    ],
+    "gst_amount": [
+      {
+        "value": 3689.32,
+        "printed": "3,689.32",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.858,
+          0.5212,
+          0.9216,
+          0.5329
+        ]
+      },
+      {
+        "value": 3855.34,
+        "printed": "3,855.34",
+        "label": "Total",
+        "page": 1,
+        "bbox": [
+          0.858,
+          0.5818,
+          0.9216,
+          0.5935
+        ]
+      }
+    ],
+    "total": [
+      {
+        "value": 3689.32,
+        "printed": "3,689.32",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.858,
+          0.5212,
+          0.9216,
+          0.5329
+        ]
+      },
+      {
+        "value": 350.49,
+        "printed": "350.49",
+        "label": "GST",
+        "page": 1,
+        "bbox": [
+          0.8716,
+          0.5616,
+          0.9216,
+          0.5733
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "due_date",
+    "payment_terms_days",
+    "buyer.phone",
+    "payment_method"
+  ],
+  "retired": []
+}

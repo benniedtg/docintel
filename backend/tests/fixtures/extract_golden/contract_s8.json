@@ -1,0 +1,402 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "contract_s8.pdf",
+  "kind": "contract",
+  "layout": "standard",
+  "seed": 8,
+  "schema": {
+    "type": "object",
+    "title": "Services agreement",
+    "properties": {
+      "contract_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Identifier of the agreement."
+      },
+      "provider": {
+        "type": "object",
+        "description": "The provider of the services.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the provider of the services."
+          },
+          "abn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The provider of the services's Australian Business Number, as printed."
+          },
+          "address": {
+            "type": "string",
+            "description": "Postal or street address of the provider of the services."
+          }
+        }
+      },
+      "client": {
+        "type": "object",
+        "description": "The party buying the services.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the client."
+          },
+          "abn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The client's Australian Business Number, as printed."
+          },
+          "signatory": {
+            "type": "string",
+            "description": "Name of the person who signs for the client."
+          }
+        }
+      },
+      "effective_date": {
+        "type": "string",
+        "description": "Date the agreement starts to apply.",
+        "format": "date"
+      },
+      "signing_date": {
+        "type": "string",
+        "description": "Date the agreement was signed.",
+        "format": "date"
+      },
+      "term_months": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Length of the initial term, in months."
+      },
+      "notice_period_days": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Days of written notice needed to end the agreement."
+      },
+      "auto_renewal": {
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "description": "Whether the agreement renews by itself when the term ends."
+      },
+      "governing_law": {
+        "type": "string",
+        "enum": [
+          "New South Wales",
+          "Victoria",
+          "Queensland",
+          "Western Australia",
+          "South Australia"
+        ],
+        "description": "State whose law governs the agreement."
+      },
+      "contract_value": {
+        "type": "number",
+        "description": "Total value of the agreement over its initial term."
+      },
+      "currency": {
+        "type": "string",
+        "enum": [
+          "AUD",
+          "NZD"
+        ],
+        "description": "Currency of the contract value."
+      },
+      "payment_frequency": {
+        "type": "string",
+        "enum": [
+          "monthly",
+          "quarterly",
+          "annual"
+        ],
+        "description": "How often the client is invoiced."
+      },
+      "scope_of_services": {
+        "type": "string",
+        "description": "The services the provider agrees to supply, as written in the agreement."
+      }
+    }
+  },
+  "fields": {
+    "contract_number": {
+      "value": "SA-2025-577",
+      "printed": "SA-2025-577",
+      "page": 1,
+      "bbox": [
+        0.1938,
+        0.0768,
+        0.29,
+        0.0885
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "provider.name": {
+      "value": "Halden Freight Ltd",
+      "printed": "Halden Freight Ltd",
+      "page": 1,
+      "bbox": [
+        0.3245,
+        0.1323,
+        0.459,
+        0.144
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "provider.abn": {
+      "value": "59 468 580 561",
+      "printed": "59 468 580 561",
+      "page": 1,
+      "bbox": [
+        0.5071,
+        0.1323,
+        0.6206,
+        0.144
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "provider.address": {
+      "value": "158 Marlin Street, Subiaco WA 6008",
+      "printed": "158 Marlin Street, Subiaco WA 6008",
+      "page": 1,
+      "bbox": [
+        0.2668,
+        0.1526,
+        0.5311,
+        0.1642
+      ],
+      "tags": []
+    },
+    "client.name": {
+      "value": "Fenwick Timber Co.",
+      "printed": "Fenwick Timber Co.",
+      "page": 1,
+      "bbox": [
+        0.1102,
+        0.1728,
+        0.2555,
+        0.1844
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "client.signatory": {
+      "value": "Marguerite Vandermeer",
+      "printed": "Marguerite Vandermeer",
+      "page": 1,
+      "bbox": [
+        0.2528,
+        0.5427,
+        0.4253,
+        0.5544
+      ],
+      "tags": []
+    },
+    "effective_date": {
+      "value": "2025-09-18",
+      "printed": "18/09/2025",
+      "page": 1,
+      "bbox": [
+        0.261,
+        0.2207,
+        0.3427,
+        0.2324
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "signing_date": {
+      "value": "2025-09-04",
+      "printed": "04/09/2025",
+      "page": 1,
+      "bbox": [
+        0.1566,
+        0.5225,
+        0.2383,
+        0.5342
+      ],
+      "tags": [
+        "exact-token",
+        "decoy",
+        "ambiguous-date"
+      ]
+    },
+    "auto_renewal": {
+      "value": true,
+      "printed": "Yes",
+      "page": 1,
+      "bbox": [
+        0.37,
+        0.2485,
+        0.3981,
+        0.2602
+      ],
+      "tags": []
+    },
+    "governing_law": {
+      "value": "South Australia",
+      "printed": "South Australia",
+      "page": 1,
+      "bbox": [
+        0.3818,
+        0.4897,
+        0.4926,
+        0.5014
+      ],
+      "tags": []
+    },
+    "contract_value": {
+      "value": 97657.72,
+      "printed": "$97,657.72",
+      "page": 1,
+      "bbox": [
+        0.2692,
+        0.4013,
+        0.3509,
+        0.413
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "currency": {
+      "value": "AUD",
+      "printed": "AUD",
+      "page": 1,
+      "bbox": [
+        0.3727,
+        0.4013,
+        0.4072,
+        0.413
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "scope_of_services": {
+      "value": "The Provider will plan and carry out the monthly servicing of the Client's refrigerated trailers and forklifts, supply replacement parts at the prices in the attached schedule, respond to any breakdown within four working hours, and keep a maintenance register that the Client may inspect at any time during the term of this agreement.",
+      "printed": "The Provider will plan and carry out the monthly servicing of the Client's refrigerated trailers and forklifts, supply\nreplacement parts at the prices in the attached schedule, respond to any breakdown within four working hours,\nand keep a maintenance register that the Client may inspect at any time during the term of this agreement.",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.3167,
+        0.8816,
+        0.3612
+      ],
+      "tags": [
+        "long-string"
+      ]
+    }
+  },
+  "decoys": {
+    "provider.name": [
+      {
+        "value": "Fenwick Timber Co.",
+        "printed": "Fenwick Timber Co.",
+        "label": "Client",
+        "page": 1,
+        "bbox": [
+          0.1102,
+          0.1728,
+          0.2555,
+          0.1844
+        ]
+      }
+    ],
+    "client.name": [
+      {
+        "value": "Halden Freight Ltd",
+        "printed": "Halden Freight Ltd",
+        "label": "Provider",
+        "page": 1,
+        "bbox": [
+          0.3245,
+          0.1323,
+          0.459,
+          0.144
+        ]
+      }
+    ],
+    "effective_date": [
+      {
+        "value": "2025-09-04",
+        "printed": "04/09/2025",
+        "label": "Signed on",
+        "page": 1,
+        "bbox": [
+          0.1566,
+          0.5225,
+          0.2383,
+          0.5342
+        ]
+      }
+    ],
+    "signing_date": [
+      {
+        "value": "2025-09-18",
+        "printed": "18/09/2025",
+        "label": "starts on",
+        "page": 1,
+        "bbox": [
+          0.261,
+          0.2207,
+          0.3427,
+          0.2324
+        ]
+      }
+    ],
+    "contract_value": [
+      {
+        "value": 13951.1,
+        "printed": "$13,951.10",
+        "label": "Each invoice is for",
+        "page": 1,
+        "bbox": [
+          0.2156,
+          0.4215,
+          0.2973,
+          0.4332
+        ]
+      },
+      {
+        "value": 195315.44,
+        "printed": "$195,315.44",
+        "label": "liability is capped at",
+        "page": 1,
+        "bbox": [
+          0.334,
+          0.4417,
+          0.4249,
+          0.4534
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "client.abn",
+    "term_months",
+    "notice_period_days",
+    "payment_frequency"
+  ],
+  "retired": []
+}

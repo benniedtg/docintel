@@ -1,0 +1,549 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "purchase_order_s6.pdf",
+  "kind": "purchase_order",
+  "layout": "standard",
+  "seed": 6,
+  "schema": {
+    "type": "object",
+    "title": "Purchase order",
+    "properties": {
+      "po_number": {
+        "type": "string",
+        "description": "Identifier of this purchase order."
+      },
+      "requisition_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Internal requisition the order was raised from."
+      },
+      "order_date": {
+        "type": "string",
+        "description": "Date the order was placed.",
+        "format": "date"
+      },
+      "delivery_date": {
+        "type": "string",
+        "description": "Date the goods are required.",
+        "format": "date"
+      },
+      "buyer": {
+        "type": "object",
+        "description": "The organisation placing the order.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the buyer."
+          },
+          "address": {
+            "type": "string",
+            "description": "Address of the buyer."
+          }
+        }
+      },
+      "supplier": {
+        "type": "object",
+        "description": "The supplier.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the supplier."
+          },
+          "abn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The supplier's Australian Business Number, as printed."
+          },
+          "address": {
+            "type": "string",
+            "description": "Postal or street address of the supplier."
+          }
+        }
+      },
+      "shipping_method": {
+        "type": "string",
+        "enum": [
+          "road",
+          "air",
+          "sea",
+          "courier"
+        ],
+        "description": "How the goods are to be sent."
+      },
+      "payment_terms_days": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Number of days allowed for payment."
+      },
+      "currency": {
+        "type": "string",
+        "enum": [
+          "AUD",
+          "NZD",
+          "USD"
+        ],
+        "description": "Currency the amounts are in."
+      },
+      "gst_amount": {
+        "type": "number",
+        "description": "Goods and services tax on the order, in currency units."
+      },
+      "total_amount": {
+        "type": "number",
+        "description": "Total value of the order, tax included."
+      },
+      "is_urgent": {
+        "type": "boolean",
+        "description": "Whether the order is marked urgent."
+      },
+      "accepts_partial_delivery": {
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "description": "Whether the buyer accepts the goods in more than one delivery."
+      },
+      "approved_by": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Name of the person who approved the order."
+      }
+    }
+  },
+  "fields": {
+    "po_number": {
+      "value": "PO-856093",
+      "printed": "PO-856093",
+      "page": 1,
+      "bbox": [
+        0.2124,
+        0.0919,
+        0.296,
+        0.1036
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "requisition_number": {
+      "value": "REQ-1422",
+      "printed": "REQ-1422",
+      "page": 1,
+      "bbox": [
+        0.2124,
+        0.1728,
+        0.2896,
+        0.1844
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "order_date": {
+      "value": "2025-09-21",
+      "printed": "21 Sep 2025",
+      "page": 1,
+      "bbox": [
+        0.2124,
+        0.1121,
+        0.3051,
+        0.1238
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "delivery_date": {
+      "value": "2025-10-02",
+      "printed": "2 Oct 2025",
+      "page": 1,
+      "bbox": [
+        0.2124,
+        0.1323,
+        0.2924,
+        0.144
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "buyer.name": {
+      "value": "Cobalt Ridge Cabling & Sons Pty Ltd",
+      "printed": "Cobalt Ridge Cabling & Sons Pty Ltd",
+      "page": 1,
+      "bbox": [
+        0.5392,
+        0.1084,
+        0.8252,
+        0.12
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "buyer.address": {
+      "value": "195 Harbour Drive, Carlton VIC 3053",
+      "printed": "195 Harbour Drive\nCarlton VIC 3053",
+      "page": 1,
+      "bbox": [
+        0.5392,
+        0.1252,
+        0.666,
+        0.1515
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "supplier.name": {
+      "value": "Saltbush Logistics Pty Ltd",
+      "printed": "Saltbush Logistics Pty Ltd",
+      "page": 1,
+      "bbox": [
+        0.5392,
+        0.1866,
+        0.7444,
+        0.1983
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "supplier.abn": {
+      "value": "36 435 967 877",
+      "printed": "36 435 967 877",
+      "page": 1,
+      "bbox": [
+        0.5793,
+        0.2363,
+        0.6872,
+        0.2474
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "supplier.address": {
+      "value": "74 Ashby Crescent, Battery Point TAS 7004",
+      "printed": "74 Ashby Crescent\nBattery Point TAS 7004",
+      "page": 1,
+      "bbox": [
+        0.5392,
+        0.2035,
+        0.7014,
+        0.2298
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "shipping_method": {
+      "value": "sea",
+      "printed": "Sea freight",
+      "page": 1,
+      "bbox": [
+        0.2124,
+        0.193,
+        0.2914,
+        0.2046
+      ],
+      "tags": []
+    },
+    "currency": {
+      "value": "NZD",
+      "printed": "NZD",
+      "page": 1,
+      "bbox": [
+        0.2124,
+        0.2132,
+        0.246,
+        0.2248
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "gst_amount": {
+      "value": 888.49,
+      "printed": "$888.49",
+      "page": 1,
+      "bbox": [
+        0.8527,
+        0.5073,
+        0.9118,
+        0.519
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell",
+        "decoy"
+      ]
+    },
+    "total_amount": {
+      "value": 9773.38,
+      "printed": "$9,773.38",
+      "page": 1,
+      "bbox": [
+        0.8391,
+        0.5326,
+        0.9118,
+        0.5443
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell",
+        "decoy"
+      ]
+    },
+    "is_urgent": {
+      "value": false,
+      "printed": "☐ Urgent order",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.3089,
+        0.1916,
+        0.3217
+      ],
+      "tags": [
+        "checkbox"
+      ]
+    },
+    "accepts_partial_delivery": {
+      "value": true,
+      "printed": "☒ Partial delivery accepted",
+      "page": 1,
+      "bbox": [
+        0.2406,
+        0.3089,
+        0.4401,
+        0.3217
+      ],
+      "tags": [
+        "checkbox"
+      ]
+    },
+    "approved_by": {
+      "value": "Dev Vandermeer",
+      "printed": "Dev Vandermeer",
+      "page": 1,
+      "bbox": [
+        0.1829,
+        0.5907,
+        0.3064,
+        0.6024
+      ],
+      "tags": []
+    }
+  },
+  "decoys": {
+    "po_number": [
+      {
+        "value": "REQ-1422",
+        "printed": "REQ-1422",
+        "label": "Requisition",
+        "page": 1,
+        "bbox": [
+          0.2124,
+          0.1728,
+          0.2896,
+          0.1844
+        ]
+      }
+    ],
+    "requisition_number": [
+      {
+        "value": "PO-856093",
+        "printed": "PO-856093",
+        "label": "PO number",
+        "page": 1,
+        "bbox": [
+          0.2124,
+          0.0919,
+          0.296,
+          0.1036
+        ]
+      }
+    ],
+    "order_date": [
+      {
+        "value": "2025-10-02",
+        "printed": "2 Oct 2025",
+        "label": "Deliver by",
+        "page": 1,
+        "bbox": [
+          0.2124,
+          0.1323,
+          0.2924,
+          0.144
+        ]
+      },
+      {
+        "value": "2025-09-15",
+        "printed": "15 Sep 2025",
+        "label": "Quote date",
+        "page": 1,
+        "bbox": [
+          0.2124,
+          0.1526,
+          0.3051,
+          0.1642
+        ]
+      }
+    ],
+    "delivery_date": [
+      {
+        "value": "2025-09-21",
+        "printed": "21 Sep 2025",
+        "label": "Order date",
+        "page": 1,
+        "bbox": [
+          0.2124,
+          0.1121,
+          0.3051,
+          0.1238
+        ]
+      },
+      {
+        "value": "2025-09-15",
+        "printed": "15 Sep 2025",
+        "label": "Quote date",
+        "page": 1,
+        "bbox": [
+          0.2124,
+          0.1526,
+          0.3051,
+          0.1642
+        ]
+      }
+    ],
+    "buyer.name": [
+      {
+        "value": "Saltbush Logistics Pty Ltd",
+        "printed": "Saltbush Logistics Pty Ltd",
+        "label": "SUPPLIER",
+        "page": 1,
+        "bbox": [
+          0.5392,
+          0.1866,
+          0.7444,
+          0.1983
+        ]
+      }
+    ],
+    "buyer.address": [
+      {
+        "value": "74 Ashby Crescent, Battery Point TAS 7004",
+        "printed": "74 Ashby Crescent\nBattery Point TAS 7004",
+        "label": "SUPPLIER",
+        "page": 1,
+        "bbox": [
+          0.5392,
+          0.2035,
+          0.7014,
+          0.2298
+        ]
+      }
+    ],
+    "supplier.name": [
+      {
+        "value": "Cobalt Ridge Cabling & Sons Pty Ltd",
+        "printed": "Cobalt Ridge Cabling & Sons Pty Ltd",
+        "label": "BUYER",
+        "page": 1,
+        "bbox": [
+          0.5392,
+          0.1084,
+          0.8252,
+          0.12
+        ]
+      }
+    ],
+    "supplier.address": [
+      {
+        "value": "195 Harbour Drive, Carlton VIC 3053",
+        "printed": "195 Harbour Drive\nCarlton VIC 3053",
+        "label": "BUYER",
+        "page": 1,
+        "bbox": [
+          0.5392,
+          0.1252,
+          0.666,
+          0.1515
+        ]
+      }
+    ],
+    "gst_amount": [
+      {
+        "value": 8884.89,
+        "printed": "$8,884.89",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.8391,
+          0.4821,
+          0.9118,
+          0.4938
+        ]
+      },
+      {
+        "value": 9773.38,
+        "printed": "$9,773.38",
+        "label": "Total",
+        "page": 1,
+        "bbox": [
+          0.8391,
+          0.5326,
+          0.9118,
+          0.5443
+        ]
+      }
+    ],
+    "total_amount": [
+      {
+        "value": 8884.89,
+        "printed": "$8,884.89",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.8391,
+          0.4821,
+          0.9118,
+          0.4938
+        ]
+      },
+      {
+        "value": 888.49,
+        "printed": "$888.49",
+        "label": "GST",
+        "page": 1,
+        "bbox": [
+          0.8527,
+          0.5073,
+          0.9118,
+          0.519
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "payment_terms_days"
+  ],
+  "retired": []
+}

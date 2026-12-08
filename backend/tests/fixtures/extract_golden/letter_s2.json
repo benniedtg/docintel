@@ -1,0 +1,412 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "letter_s2.pdf",
+  "kind": "letter",
+  "layout": "standard",
+  "seed": 2,
+  "schema": {
+    "type": "object",
+    "title": "Business letter",
+    "properties": {
+      "sender": {
+        "type": "object",
+        "description": "The writer's organisation.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name of the organisation that sent the letter."
+          },
+          "address": {
+            "type": "string",
+            "description": "Address of the sender."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Telephone number of the sender."
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Email address of the sender."
+          }
+        }
+      },
+      "recipient": {
+        "type": "object",
+        "description": "The person or organisation written to.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name of the addressee."
+          },
+          "address": {
+            "type": "string",
+            "description": "Address of the addressee."
+          }
+        }
+      },
+      "letter_date": {
+        "type": "string",
+        "description": "Date the letter is dated.",
+        "format": "date"
+      },
+      "reference_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Reference the sender quotes for this matter."
+      },
+      "subject": {
+        "type": "string",
+        "description": "What the letter is about, as a short title."
+      },
+      "amount_outstanding": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Amount the letter says is owed, in dollars."
+      },
+      "response_deadline": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Date by which the recipient is asked to reply.",
+        "format": "date"
+      },
+      "enclosure_count": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Number of documents enclosed with the letter."
+      },
+      "signatory_name": {
+        "type": "string",
+        "description": "Name of the person who signed the letter."
+      },
+      "signatory_title": {
+        "type": "string",
+        "description": "Job title of the person who signed the letter."
+      }
+    }
+  },
+  "fields": {
+    "sender.name": {
+      "value": "Brindle Timber & Sons Pty Ltd",
+      "printed": "Brindle Timber & Sons Pty Ltd",
+      "page": 1,
+      "bbox": [
+        0.6147,
+        0.0488,
+        0.9216,
+        0.064
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "sender.address": {
+      "value": "219 Quarry Road, Newtown NSW 2042",
+      "printed": "219 Quarry Road\nNewtown NSW 2042",
+      "page": 1,
+      "bbox": [
+        0.7784,
+        0.0722,
+        0.9216,
+        0.0984
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "sender.phone": {
+      "value": "(02) 5550 4030",
+      "printed": "(02) 5550 4030",
+      "page": 1,
+      "bbox": [
+        0.8163,
+        0.1025,
+        0.9216,
+        0.1136
+      ],
+      "tags": []
+    },
+    "sender.email": {
+      "value": "accounts@brindle-timber--sons.example",
+      "printed": "accounts@brindle-timber--sons.example",
+      "page": 1,
+      "bbox": [
+        0.6427,
+        0.1189,
+        0.9216,
+        0.13
+      ],
+      "tags": []
+    },
+    "recipient.name": {
+      "value": "Tillerman Cleaning Co.",
+      "printed": "Tillerman Cleaning Co.",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.246,
+        0.2555,
+        0.2577
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "recipient.address": {
+      "value": "100 Mill Street, Balmain NSW 2041",
+      "printed": "100 Mill Street\nBalmain NSW 2041",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.2624,
+        0.221,
+        0.2892
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "letter_date": {
+      "value": "2025-09-15",
+      "printed": "15/09/2025",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.1829,
+        0.1602,
+        0.1945
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "reference_number": {
+      "value": "ACC/1972",
+      "printed": "ACC/1972",
+      "page": 1,
+      "bbox": [
+        0.142,
+        0.2018,
+        0.2174,
+        0.2135
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "subject": {
+      "value": "Confirmation of revised service levels following the quarterly review",
+      "printed": "Confirmation of revised service levels following the quarterly review",
+      "page": 1,
+      "bbox": [
+        0.1797,
+        0.3461,
+        0.7621,
+        0.3589
+      ],
+      "tags": []
+    },
+    "amount_outstanding": {
+      "value": 25892.1,
+      "printed": "$25,892.10",
+      "page": 1,
+      "bbox": [
+        0.3055,
+        0.4329,
+        0.3872,
+        0.4445
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "response_deadline": {
+      "value": "2025-10-03",
+      "printed": "03/10/2025",
+      "page": 1,
+      "bbox": [
+        0.3581,
+        0.4834,
+        0.4399,
+        0.495
+      ],
+      "tags": [
+        "exact-token",
+        "decoy",
+        "ambiguous-date"
+      ]
+    },
+    "signatory_name": {
+      "value": "Noor Delacroix",
+      "printed": "Noor Delacroix",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.6046,
+        0.1947,
+        0.6162
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "signatory_title": {
+      "value": "Accounts Receivable Officer",
+      "printed": "Accounts Receivable Officer",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.6222,
+        0.2837,
+        0.6339
+      ],
+      "tags": []
+    }
+  },
+  "decoys": {
+    "sender.name": [
+      {
+        "value": "Tillerman Cleaning Co.",
+        "printed": "Tillerman Cleaning Co.",
+        "label": "addressee",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.246,
+          0.2555,
+          0.2577
+        ]
+      }
+    ],
+    "sender.address": [
+      {
+        "value": "100 Mill Street, Balmain NSW 2041",
+        "printed": "100 Mill Street\nBalmain NSW 2041",
+        "label": "addressee",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.2624,
+          0.221,
+          0.2892
+        ]
+      }
+    ],
+    "recipient.name": [
+      {
+        "value": "Brindle Timber & Sons Pty Ltd",
+        "printed": "Brindle Timber & Sons Pty Ltd",
+        "label": "sender",
+        "page": 1,
+        "bbox": [
+          0.6147,
+          0.0488,
+          0.9216,
+          0.064
+        ]
+      }
+    ],
+    "recipient.address": [
+      {
+        "value": "219 Quarry Road, Newtown NSW 2042",
+        "printed": "219 Quarry Road\nNewtown NSW 2042",
+        "label": "sender",
+        "page": 1,
+        "bbox": [
+          0.7784,
+          0.0722,
+          0.9216,
+          0.0984
+        ]
+      }
+    ],
+    "letter_date": [
+      {
+        "value": "2025-08-26",
+        "printed": "26/08/2025",
+        "label": "meeting on",
+        "page": 1,
+        "bbox": [
+          0.3236,
+          0.3823,
+          0.4054,
+          0.394
+        ]
+      },
+      {
+        "value": "2025-10-03",
+        "printed": "03/10/2025",
+        "label": "reply by",
+        "page": 1,
+        "bbox": [
+          0.3581,
+          0.4834,
+          0.4399,
+          0.495
+        ]
+      }
+    ],
+    "response_deadline": [
+      {
+        "value": "2025-09-15",
+        "printed": "15/09/2025",
+        "label": "date of letter",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.1829,
+          0.1602,
+          0.1945
+        ]
+      },
+      {
+        "value": "2025-08-26",
+        "printed": "26/08/2025",
+        "label": "meeting on",
+        "page": 1,
+        "bbox": [
+          0.3236,
+          0.3823,
+          0.4054,
+          0.394
+        ]
+      }
+    ],
+    "signatory_name": [
+      {
+        "value": "Tillerman Cleaning Co.",
+        "printed": "Tillerman Cleaning Co.",
+        "label": "addressee",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.246,
+          0.2555,
+          0.2577
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "enclosure_count"
+  ],
+  "retired": []
+}

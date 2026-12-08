@@ -1,0 +1,491 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "invoice_classic_s10.pdf",
+  "kind": "invoice",
+  "layout": "classic",
+  "seed": 10,
+  "schema": {
+    "type": "object",
+    "title": "Invoice",
+    "properties": {
+      "invoice_number": {
+        "type": "string",
+        "description": "Identifier the seller gave this invoice."
+      },
+      "invoice_date": {
+        "type": "string",
+        "description": "Date the invoice was issued.",
+        "format": "date"
+      },
+      "due_date": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Date by which the invoice must be paid.",
+        "format": "date"
+      },
+      "purchase_order_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Purchase order the buyer quoted when ordering, if any."
+      },
+      "payment_terms_days": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Number of days allowed for payment, from the stated payment terms."
+      },
+      "seller": {
+        "type": "object",
+        "description": "The seller.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the seller."
+          },
+          "abn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The seller's Australian Business Number, as printed."
+          },
+          "address": {
+            "type": "string",
+            "description": "Postal or street address of the seller."
+          }
+        }
+      },
+      "buyer": {
+        "type": "object",
+        "description": "The buyer, who is billed.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the buyer."
+          },
+          "address": {
+            "type": "string",
+            "description": "Billing address of the buyer."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Telephone number of the buyer."
+          }
+        }
+      },
+      "currency": {
+        "type": "string",
+        "enum": [
+          "AUD",
+          "NZD",
+          "USD"
+        ],
+        "description": "Currency the amounts are in."
+      },
+      "payment_method": {
+        "type": "string",
+        "enum": [
+          "bank transfer",
+          "credit card",
+          "cheque",
+          "direct debit"
+        ],
+        "description": "How the buyer is asked to pay."
+      },
+      "subtotal": {
+        "type": "number",
+        "description": "Sum of the line items before any discount and tax."
+      },
+      "discount": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Discount given, as a negative amount."
+      },
+      "gst_rate": {
+        "type": "number",
+        "description": "Goods and services tax rate as a percentage figure, for example 10 for 10%."
+      },
+      "gst_amount": {
+        "type": "number",
+        "description": "Goods and services tax charged, in currency units."
+      },
+      "total": {
+        "type": "number",
+        "description": "Total amount payable, tax included."
+      }
+    }
+  },
+  "fields": {
+    "invoice_number": {
+      "value": "INV-99208",
+      "printed": "INV-99208",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.0894,
+        0.833,
+        0.1011
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "invoice_date": {
+      "value": "2025-08-04",
+      "printed": "4 August 2025",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.1084,
+        0.8603,
+        0.12
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "seller.name": {
+      "value": "Tillerman Print Ltd",
+      "printed": "Tillerman Print Ltd",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.0461,
+        0.3094,
+        0.0648
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "seller.abn": {
+      "value": "84 153 388 989",
+      "printed": "84 153 388 989",
+      "page": 1,
+      "bbox": [
+        0.1228,
+        0.1075,
+        0.2307,
+        0.1186
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "seller.address": {
+      "value": "60 Wattle Avenue, Subiaco WA 6008",
+      "printed": "60 Wattle Avenue\nSubiaco WA 6008",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.0735,
+        0.2027,
+        0.0997
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "buyer.name": {
+      "value": "Larkin Fabrication Co.",
+      "printed": "Larkin Fabrication Co.",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.1996,
+        0.2682,
+        0.2125
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "buyer.address": {
+      "value": "176 Foundry Way, Subiaco WA 6008",
+      "printed": "176 Foundry Way\nSubiaco WA 6008",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.2182,
+        0.2092,
+        0.245
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "buyer.phone": {
+      "value": "(07) 5550 4901",
+      "printed": "(07) 5550 4901",
+      "page": 1,
+      "bbox": [
+        0.1384,
+        0.251,
+        0.2492,
+        0.2627
+      ],
+      "tags": []
+    },
+    "currency": {
+      "value": "USD",
+      "printed": "USD",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.1829,
+        0.7894,
+        0.1945
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "payment_method": {
+      "value": "credit card",
+      "printed": "Credit card",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.2018,
+        0.8348,
+        0.2135
+      ],
+      "tags": []
+    },
+    "subtotal": {
+      "value": 5216.17,
+      "printed": "$5,216.17",
+      "page": 1,
+      "bbox": [
+        0.8391,
+        0.4303,
+        0.9118,
+        0.442
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell",
+        "decoy"
+      ]
+    },
+    "gst_rate": {
+      "value": 10.0,
+      "printed": "10%",
+      "page": 1,
+      "bbox": [
+        0.6928,
+        0.4556,
+        0.7255,
+        0.4673
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell"
+      ]
+    },
+    "gst_amount": {
+      "value": 521.62,
+      "printed": "$521.62",
+      "page": 1,
+      "bbox": [
+        0.8527,
+        0.4556,
+        0.9118,
+        0.4673
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell",
+        "decoy"
+      ]
+    },
+    "total": {
+      "value": 5737.79,
+      "printed": "$5,737.79",
+      "page": 1,
+      "bbox": [
+        0.8391,
+        0.4808,
+        0.9118,
+        0.4925
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell",
+        "decoy"
+      ]
+    }
+  },
+  "decoys": {
+    "invoice_date": [
+      {
+        "value": "2025-06-26",
+        "printed": "26 June 2025",
+        "label": "Order Date",
+        "page": 1,
+        "bbox": [
+          0.7549,
+          0.1273,
+          0.8539,
+          0.139
+        ]
+      }
+    ],
+    "seller.name": [
+      {
+        "value": "Larkin Fabrication Co.",
+        "printed": "Larkin Fabrication Co.",
+        "label": "Bill To",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.1996,
+          0.2682,
+          0.2125
+        ]
+      }
+    ],
+    "seller.address": [
+      {
+        "value": "176 Foundry Way, Subiaco WA 6008",
+        "printed": "176 Foundry Way\nSubiaco WA 6008",
+        "label": "Bill To",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.2182,
+          0.2092,
+          0.245
+        ]
+      }
+    ],
+    "buyer.name": [
+      {
+        "value": "Tillerman Print Ltd",
+        "printed": "Tillerman Print Ltd",
+        "label": "seller",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.0461,
+          0.3094,
+          0.0648
+        ]
+      }
+    ],
+    "buyer.address": [
+      {
+        "value": "60 Wattle Avenue, Subiaco WA 6008",
+        "printed": "60 Wattle Avenue\nSubiaco WA 6008",
+        "label": "seller",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.0735,
+          0.2027,
+          0.0997
+        ]
+      }
+    ],
+    "subtotal": [
+      {
+        "value": 521.62,
+        "printed": "$521.62",
+        "label": "GST",
+        "page": 1,
+        "bbox": [
+          0.8527,
+          0.4556,
+          0.9118,
+          0.4673
+        ]
+      },
+      {
+        "value": 5737.79,
+        "printed": "$5,737.79",
+        "label": "Total",
+        "page": 1,
+        "bbox": [
+          0.8391,
+          0.4808,
+          0.9118,
+          0.4925
+        ]
+      }
+    ],
+    "gst_amount": [
+      {
+        "value": 5216.17,
+        "printed": "$5,216.17",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.8391,
+          0.4303,
+          0.9118,
+          0.442
+        ]
+      },
+      {
+        "value": 5737.79,
+        "printed": "$5,737.79",
+        "label": "Total",
+        "page": 1,
+        "bbox": [
+          0.8391,
+          0.4808,
+          0.9118,
+          0.4925
+        ]
+      }
+    ],
+    "total": [
+      {
+        "value": 5216.17,
+        "printed": "$5,216.17",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.8391,
+          0.4303,
+          0.9118,
+          0.442
+        ]
+      },
+      {
+        "value": 521.62,
+        "printed": "$521.62",
+        "label": "GST",
+        "page": 1,
+        "bbox": [
+          0.8527,
+          0.4556,
+          0.9118,
+          0.4673
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "due_date",
+    "purchase_order_number",
+    "payment_terms_days",
+    "discount"
+  ],
+  "retired": []
+}

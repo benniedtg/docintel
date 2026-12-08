@@ -5,16 +5,17 @@ from dataclasses import dataclass
 from datetime import timedelta
 
 from sqlalchemy import and_, extract, func, or_, select, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from docintel.gpu import model_server
 from docintel.config import settings
-from docintel.db import Document, Job, ParseResult, new_id
+from docintel.db import Document, Extraction, Job, ParseResult, new_id
 from docintel.errors import ErrorCode
 from docintel.schema import RetrievalConfig
 
 
 MODEL_RETRY_DELAYS_S = (30, 120)
+MODEL_BOUND_KINDS = ("index", "extract")  # jobs that call the model server: they wait for it in managed mode
 
 
 @dataclass(frozen=True)
@@ -42,9 +43,34 @@ def _document_active():
     )
 
 
-def claim(session: Session, lease_s: float, max_attempts: int) -> ClaimedJob | None:
+def _parse_failed():
+    """The document's parse failed for good: one failed, none queued or running. An extract job is then runnable so
+    it can fail with parse_failed instead of waiting forever."""
+    parse = aliased(Job)
+    mine = and_(parse.kind == "parse", parse.document_id == Job.document_id)
+    failed = select(parse.id).where(mine, parse.status == "failed").exists()
+    pending = select(parse.id).where(mine, parse.status.in_(("queued", "running"))).exists()
+    return and_(failed, ~pending)
+
+
+def _extract_ready():
+    """An extract job's document has a final parse result, or the extraction pins one."""
+    final = select(ParseResult.id).where(
+        ParseResult.document_id == Job.document_id, ParseResult.phase == "final"
+    ).exists()
+    pinned = select(Extraction.id).where(Extraction.job_id == Job.id, Extraction.parse_result_id.is_not(None)).exists()
+    return or_(final, pinned)
+
+
+def claim(
+    session: Session, lease_s: float, max_attempts: int, *, kinds: Sequence[str] | None = None
+) -> ClaimedJob | None:
     """Claim the oldest runnable job: queued (and not waiting to retry), or running with an expired lease and
-    attempts left."""
+    attempts left. With `kinds`, only jobs of those kinds (a worker that loads no parse models claims no parse job).
+
+    An extract job runs only once its document has a final parse result, or its parse failed (the runner then fails
+    it with parse_failed); until then it stays queued with no attempt spent. Spent-attempt failures below cover every
+    kind: it is bookkeeping any claimer can do."""
     now = func.now()
     expired = and_(Job.status == "running", Job.locked_until < now)
     ready = and_(Job.status == "queued", or_(Job.locked_until.is_(None), Job.locked_until <= now))
@@ -62,8 +88,17 @@ def claim(session: Session, lease_s: float, max_attempts: int) -> ClaimedJob | N
     )
 
     runnable = or_(ready, and_(expired, Job.attempts < max_attempts))
-    if model_server.managed():  # an index job waits, attempts unspent, until the supervisor has the server ready
-        runnable = and_(runnable, or_(Job.kind != "index", model_server.ready_clause()))
+    if kinds is not None:
+        runnable = and_(runnable, Job.kind.in_(kinds))
+    parse_failed = _parse_failed()
+    runnable = and_(runnable, or_(Job.kind != "extract", _extract_ready(), parse_failed))
+    if model_server.managed():  # a model-bound job waits, attempts unspent, until the supervisor has the server ready
+        # An extract job to fail with parse_failed needs no model, so it does not wait.
+        runnable = and_(
+            runnable,
+            or_(Job.kind.not_in(MODEL_BOUND_KINDS), model_server.ready_clause(),
+                and_(Job.kind == "extract", parse_failed)),
+        )
     next_id = (
         select(Job.id)
         .where(runnable, _document_active())

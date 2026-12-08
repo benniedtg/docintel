@@ -1,0 +1,360 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "registration_form_s6.pdf",
+  "kind": "registration_form",
+  "layout": "standard",
+  "seed": 6,
+  "schema": {
+    "type": "object",
+    "title": "Membership registration form",
+    "properties": {
+      "applicant": {
+        "type": "object",
+        "description": "The person registering.",
+        "properties": {
+          "full_name": {
+            "type": "string",
+            "description": "Full name of the applicant."
+          },
+          "date_of_birth": {
+            "type": "string",
+            "description": "Applicant's date of birth.",
+            "format": "date"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Applicant's email address."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Applicant's telephone number."
+          },
+          "address": {
+            "type": "string",
+            "description": "Applicant's home address."
+          }
+        }
+      },
+      "membership_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Membership number of an existing member."
+      },
+      "membership_type": {
+        "type": "string",
+        "enum": [
+          "standard",
+          "family",
+          "concession",
+          "corporate"
+        ],
+        "description": "Kind of membership requested."
+      },
+      "start_date": {
+        "type": "string",
+        "description": "Date the membership is to begin.",
+        "format": "date"
+      },
+      "is_existing_member": {
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "description": "Whether the applicant is already a member."
+      },
+      "receive_newsletter": {
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "description": "Whether the applicant agreed to receive the newsletter."
+      },
+      "has_medical_conditions": {
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "description": "Whether the applicant reported any medical conditions."
+      },
+      "accepts_terms": {
+        "type": "boolean",
+        "description": "Whether the applicant accepted the terms and conditions."
+      },
+      "preferred_contact": {
+        "type": "string",
+        "enum": [
+          "email",
+          "phone",
+          "post"
+        ],
+        "description": "How the applicant wants to be contacted."
+      },
+      "payment_frequency": {
+        "type": "string",
+        "enum": [
+          "monthly",
+          "quarterly",
+          "annual"
+        ],
+        "description": "How often the applicant pays the fee."
+      },
+      "emergency_contact": {
+        "type": "object",
+        "description": "Person to contact in an emergency.",
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Name of the emergency contact."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Telephone number of the emergency contact."
+          }
+        }
+      }
+    }
+  },
+  "fields": {
+    "applicant.full_name": {
+      "value": "Henrik Verhoeven",
+      "printed": "Henrik Verhoeven",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.0995,
+        0.4576,
+        0.1112
+      ],
+      "tags": []
+    },
+    "applicant.date_of_birth": {
+      "value": "2004-04-16",
+      "printed": "16 Apr 2004",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.1323,
+        0.4158,
+        0.144
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "applicant.email": {
+      "value": "henrik.verhoeven@mail-kestrel.example",
+      "printed": "henrik.verhoeven@mail-kestrel.example",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.1652,
+        0.6185,
+        0.1769
+      ],
+      "tags": []
+    },
+    "applicant.address": {
+      "value": "47 Mill Street, Battery Point TAS 7004",
+      "printed": "47 Mill Street\nBattery Point TAS 7004",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.198,
+        0.4975,
+        0.2248
+      ],
+      "tags": [
+        "long-string"
+      ]
+    },
+    "membership_number": {
+      "value": "MBR-579296",
+      "printed": "MBR-579296",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.246,
+        0.4231,
+        0.2577
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "membership_type": {
+      "value": "corporate",
+      "printed": "☒ Corporate",
+      "page": 1,
+      "bbox": [
+        0.6694,
+        0.2786,
+        0.7635,
+        0.2914
+      ],
+      "tags": [
+        "checkbox"
+      ]
+    },
+    "start_date": {
+      "value": "2026-02-17",
+      "printed": "17 Feb 2026",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.3116,
+        0.4185,
+        0.3233
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "is_existing_member": {
+      "value": false,
+      "printed": "☒ No",
+      "page": 1,
+      "bbox": [
+        0.4026,
+        0.3443,
+        0.4449,
+        0.357
+      ],
+      "tags": [
+        "checkbox"
+      ]
+    },
+    "receive_newsletter": {
+      "value": true,
+      "printed": "☒ Yes",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.3771,
+        0.3764,
+        0.3898
+      ],
+      "tags": [
+        "checkbox"
+      ]
+    },
+    "accepts_terms": {
+      "value": true,
+      "printed": "☒ Yes",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.4099,
+        0.3764,
+        0.4227
+      ],
+      "tags": [
+        "checkbox"
+      ]
+    },
+    "preferred_contact": {
+      "value": "post",
+      "printed": "☒ Post",
+      "page": 1,
+      "bbox": [
+        0.5101,
+        0.4428,
+        0.5642,
+        0.4555
+      ],
+      "tags": [
+        "checkbox"
+      ]
+    },
+    "emergency_contact.phone": {
+      "value": "(08) 5550 3214",
+      "printed": "(08) 5550 3214",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.4758,
+        0.4376,
+        0.4875
+      ],
+      "tags": []
+    }
+  },
+  "decoys": {
+    "applicant.date_of_birth": [
+      {
+        "value": "2026-02-17",
+        "printed": "17 Feb 2026",
+        "label": "Start date",
+        "page": 1,
+        "bbox": [
+          0.3268,
+          0.3116,
+          0.4185,
+          0.3233
+        ]
+      },
+      {
+        "value": "2026-02-07",
+        "printed": "7 Feb 2026",
+        "label": "Date signed",
+        "page": 1,
+        "bbox": [
+          0.3268,
+          0.5086,
+          0.4095,
+          0.5203
+        ]
+      }
+    ],
+    "start_date": [
+      {
+        "value": "2004-04-16",
+        "printed": "16 Apr 2004",
+        "label": "Date of birth",
+        "page": 1,
+        "bbox": [
+          0.3268,
+          0.1323,
+          0.4158,
+          0.144
+        ]
+      },
+      {
+        "value": "2026-02-07",
+        "printed": "7 Feb 2026",
+        "label": "Date signed",
+        "page": 1,
+        "bbox": [
+          0.3268,
+          0.5086,
+          0.4095,
+          0.5203
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "applicant.phone",
+    "has_medical_conditions",
+    "payment_frequency",
+    "emergency_contact.name"
+  ],
+  "retired": []
+}

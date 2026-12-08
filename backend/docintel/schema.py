@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 BlockType = Literal[
     "Title", "Section Header", "Header", "Footer", "Text", "Table", "Figure", "Key Value", "List Item", "Checkbox"
@@ -348,3 +348,94 @@ class UploadOut(BaseModel):
 class DocumentList(BaseModel):
     documents: list[DocumentOut]
     next_cursor: str | None
+
+
+class SchemaIssueOut(BaseModel):
+    path: str  # JSON Pointer into the submitted schema
+    keyword: str
+    code: str
+    message: str
+
+
+class SchemaSizeOut(BaseModel):
+    leaf_fields: int
+    properties: int
+    object_depth: int
+    string_characters: int
+    raw_schema_bytes: int
+
+
+class SchemaFieldOut(BaseModel):
+    path: str  # dotted, in schema order
+    type: str
+    format: str | None
+    enum: list | None
+    required: bool
+    nullable: bool
+
+
+class ValidateSchemaOut(BaseModel):
+    normalized_schema: dict
+    schema_hash: str
+    compiler_version: int
+    size: SchemaSizeOut
+    fields: list[SchemaFieldOut]
+    warnings: list[SchemaIssueOut]
+
+
+class ExtractionSummary(BaseModel):
+    """One extraction without its values, schema or instructions: ids, status, hashes and counts."""
+
+    extraction_id: str
+    job_id: str
+    document_id: str
+    parse_result_id: str | None  # null until the job resolves the document's first final result
+    status: str
+    error: ErrorOut | None
+    stale: bool  # the document has a final parse result newer than this extraction's
+    schema_hash: str
+    instructions_hash: str | None
+    model: str
+    extractor_version: int
+    counts: dict | None
+    created_at: datetime
+    finished_at: datetime | None
+
+
+class ExtractOut(BaseModel):
+    extraction: ExtractionSummary
+    job: JobOut
+    warnings: list[SchemaIssueOut]
+    reused: bool  # an existing extraction answered the request
+
+
+class ExtractionList(BaseModel):
+    extractions: list[ExtractionSummary]
+    next_cursor: str | None
+
+
+class ExtractionOut(BaseModel):
+    extraction_id: str
+    job_id: str
+    document_id: str
+    parse_result_id: str | None
+    status: str
+    error: ErrorOut | None
+    stale: bool
+    schema_hash: str
+    model: str
+    extractor_version: int
+    # Null until the job has stored its result.
+    schema_valid: bool | None
+    schema_issues: list[SchemaIssueOut] | None
+    result: dict | None  # verified values only
+    fields: dict[str, dict] | None  # every leaf by dotted path; context_blocks only with ?expand=context
+    usage: dict | None
+    processing: dict | None
+    job: JobOut
+    # Only with ?expand=schema (left out of the JSON otherwise): the schema as submitted, key order kept, and the
+    # instructions. Aliased because `schema` shadows a BaseModel attribute.
+    submitted_schema: dict | None = Field(None, alias="schema")
+    instructions: str | None = None
+
+    model_config = ConfigDict(populate_by_name=True)

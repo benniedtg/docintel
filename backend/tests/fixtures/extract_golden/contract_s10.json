@@ -1,0 +1,449 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "contract_s10.pdf",
+  "kind": "contract",
+  "layout": "standard",
+  "seed": 10,
+  "schema": {
+    "type": "object",
+    "title": "Services agreement",
+    "properties": {
+      "contract_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Identifier of the agreement."
+      },
+      "provider": {
+        "type": "object",
+        "description": "The provider of the services.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the provider of the services."
+          },
+          "abn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The provider of the services's Australian Business Number, as printed."
+          },
+          "address": {
+            "type": "string",
+            "description": "Postal or street address of the provider of the services."
+          }
+        }
+      },
+      "client": {
+        "type": "object",
+        "description": "The party buying the services.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the client."
+          },
+          "abn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The client's Australian Business Number, as printed."
+          },
+          "signatory": {
+            "type": "string",
+            "description": "Name of the person who signs for the client."
+          }
+        }
+      },
+      "effective_date": {
+        "type": "string",
+        "description": "Date the agreement starts to apply.",
+        "format": "date"
+      },
+      "signing_date": {
+        "type": "string",
+        "description": "Date the agreement was signed.",
+        "format": "date"
+      },
+      "term_months": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Length of the initial term, in months."
+      },
+      "notice_period_days": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Days of written notice needed to end the agreement."
+      },
+      "auto_renewal": {
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "description": "Whether the agreement renews by itself when the term ends."
+      },
+      "governing_law": {
+        "type": "string",
+        "enum": [
+          "New South Wales",
+          "Victoria",
+          "Queensland",
+          "Western Australia",
+          "South Australia"
+        ],
+        "description": "State whose law governs the agreement."
+      },
+      "contract_value": {
+        "type": "number",
+        "description": "Total value of the agreement over its initial term."
+      },
+      "currency": {
+        "type": "string",
+        "enum": [
+          "AUD",
+          "NZD"
+        ],
+        "description": "Currency of the contract value."
+      },
+      "payment_frequency": {
+        "type": "string",
+        "enum": [
+          "monthly",
+          "quarterly",
+          "annual"
+        ],
+        "description": "How often the client is invoiced."
+      },
+      "scope_of_services": {
+        "type": "string",
+        "description": "The services the provider agrees to supply, as written in the agreement."
+      }
+    }
+  },
+  "fields": {
+    "contract_number": {
+      "value": "SA-2025-327",
+      "printed": "SA-2025-327",
+      "page": 1,
+      "bbox": [
+        0.1938,
+        0.0768,
+        0.29,
+        0.0885
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "provider.name": {
+      "value": "Halden Glassworks Ltd",
+      "printed": "Halden Glassworks Ltd",
+      "page": 1,
+      "bbox": [
+        0.3245,
+        0.1323,
+        0.4925,
+        0.144
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "provider.abn": {
+      "value": "87 924 879 331",
+      "printed": "87 924 879 331",
+      "page": 1,
+      "bbox": [
+        0.5407,
+        0.1323,
+        0.6542,
+        0.144
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "provider.address": {
+      "value": "39 Linden Parade, Kingston ACT 2604",
+      "printed": "39 Linden Parade, Kingston ACT 2604",
+      "page": 1,
+      "bbox": [
+        0.2668,
+        0.1526,
+        0.5466,
+        0.1642
+      ],
+      "tags": []
+    },
+    "client.name": {
+      "value": "Yarrow Supply Co.",
+      "printed": "Yarrow Supply Co.",
+      "page": 1,
+      "bbox": [
+        0.1102,
+        0.1728,
+        0.2464,
+        0.1844
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "client.abn": {
+      "value": "15 471 783 804",
+      "printed": "15 471 783 804",
+      "page": 1,
+      "bbox": [
+        0.2946,
+        0.1728,
+        0.4081,
+        0.1844
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "client.signatory": {
+      "value": "Cassian Quiroga",
+      "printed": "Cassian Quiroga",
+      "page": 1,
+      "bbox": [
+        0.2528,
+        0.5515,
+        0.3745,
+        0.5632
+      ],
+      "tags": []
+    },
+    "effective_date": {
+      "value": "2026-05-22",
+      "printed": "22/05/2026",
+      "page": 1,
+      "bbox": [
+        0.261,
+        0.2207,
+        0.3427,
+        0.2324
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "signing_date": {
+      "value": "2026-04-22",
+      "printed": "22/04/2026",
+      "page": 1,
+      "bbox": [
+        0.1566,
+        0.5313,
+        0.2383,
+        0.543
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "term_months": {
+      "value": 36,
+      "printed": "36 months",
+      "page": 1,
+      "bbox": [
+        0.5589,
+        0.2207,
+        0.6352,
+        0.2324
+      ],
+      "tags": []
+    },
+    "governing_law": {
+      "value": "Victoria",
+      "printed": "Victoria",
+      "page": 1,
+      "bbox": [
+        0.3818,
+        0.4985,
+        0.4362,
+        0.5102
+      ],
+      "tags": []
+    },
+    "contract_value": {
+      "value": 237813.48,
+      "printed": "$237,813.48",
+      "page": 1,
+      "bbox": [
+        0.2692,
+        0.3899,
+        0.36,
+        0.4016
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "currency": {
+      "value": "AUD",
+      "printed": "AUD",
+      "page": 1,
+      "bbox": [
+        0.3818,
+        0.3899,
+        0.4163,
+        0.4016
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "payment_frequency": {
+      "value": "monthly",
+      "printed": "monthly",
+      "page": 1,
+      "bbox": [
+        0.3136,
+        0.4303,
+        0.3708,
+        0.442
+      ],
+      "tags": []
+    },
+    "scope_of_services": {
+      "value": "The Provider will design, install and maintain a barcode tracking system for the Client's inbound and outbound goods, train up to twenty of the Client's staff, provide telephone support during business hours, and deliver a written report each quarter that sets out scan volumes, error rates and any recommended changes to the system's settings.",
+      "printed": "The Provider will design, install and maintain a barcode tracking system for the Client's inbound and outbound\ngoods, train up to twenty of the Client's staff, provide telephone support during business hours, and deliver a\nwritten report each quarter that sets out scan volumes, error rates and any recommended changes to the\nsystem's settings.",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.2889,
+        0.8717,
+        0.3498
+      ],
+      "tags": [
+        "long-string"
+      ]
+    }
+  },
+  "decoys": {
+    "provider.name": [
+      {
+        "value": "Yarrow Supply Co.",
+        "printed": "Yarrow Supply Co.",
+        "label": "Client",
+        "page": 1,
+        "bbox": [
+          0.1102,
+          0.1728,
+          0.2464,
+          0.1844
+        ]
+      }
+    ],
+    "client.name": [
+      {
+        "value": "Halden Glassworks Ltd",
+        "printed": "Halden Glassworks Ltd",
+        "label": "Provider",
+        "page": 1,
+        "bbox": [
+          0.3245,
+          0.1323,
+          0.4925,
+          0.144
+        ]
+      }
+    ],
+    "effective_date": [
+      {
+        "value": "2026-04-22",
+        "printed": "22/04/2026",
+        "label": "Signed on",
+        "page": 1,
+        "bbox": [
+          0.1566,
+          0.5313,
+          0.2383,
+          0.543
+        ]
+      },
+      {
+        "value": "2029-05-22",
+        "printed": "22/05/2029",
+        "label": "initial term ends on",
+        "page": 1,
+        "bbox": [
+          0.2528,
+          0.2409,
+          0.3346,
+          0.2526
+        ]
+      }
+    ],
+    "signing_date": [
+      {
+        "value": "2026-05-22",
+        "printed": "22/05/2026",
+        "label": "starts on",
+        "page": 1,
+        "bbox": [
+          0.261,
+          0.2207,
+          0.3427,
+          0.2324
+        ]
+      },
+      {
+        "value": "2029-05-22",
+        "printed": "22/05/2029",
+        "label": "initial term ends on",
+        "page": 1,
+        "bbox": [
+          0.2528,
+          0.2409,
+          0.3346,
+          0.2526
+        ]
+      }
+    ],
+    "contract_value": [
+      {
+        "value": 33973.35,
+        "printed": "$33,973.35",
+        "label": "Each invoice is for",
+        "page": 1,
+        "bbox": [
+          0.2156,
+          0.4101,
+          0.2973,
+          0.4218
+        ]
+      },
+      {
+        "value": 475626.96,
+        "printed": "$475,626.96",
+        "label": "liability is capped at",
+        "page": 1,
+        "bbox": [
+          0.334,
+          0.4505,
+          0.4249,
+          0.4622
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "notice_period_days",
+    "auto_renewal"
+  ],
+  "retired": []
+}

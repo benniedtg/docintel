@@ -197,3 +197,17 @@ def add_document(session, org_id: str, filename: str = "doc.pdf") -> Document:
     session.add(doc)
     session.commit()
     return doc
+
+
+def add_parse(session, org_id: str, doc_id: str, status: str, phase: str | None = None):
+    """A parse job in the given status; with `phase`, it also published a result of that phase."""
+    from docintel.db import Job, ParseResult
+
+    job = Job(id=new_id("job"), org_id=org_id, document_id=doc_id, kind="parse", status=status, attempts=1)
+    session.add(job)
+    session.flush()
+    if phase:
+        session.add(ParseResult(id=new_id("pr"), org_id=org_id, document_id=doc_id, job_id=job.id, attempt=1,
+                                status="succeeded", phase=phase, storage_prefix="x"))
+    session.commit()
+    return job

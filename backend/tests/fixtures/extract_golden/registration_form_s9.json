@@ -1,0 +1,403 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "registration_form_s9.pdf",
+  "kind": "registration_form",
+  "layout": "standard",
+  "seed": 9,
+  "schema": {
+    "type": "object",
+    "title": "Membership registration form",
+    "properties": {
+      "applicant": {
+        "type": "object",
+        "description": "The person registering.",
+        "properties": {
+          "full_name": {
+            "type": "string",
+            "description": "Full name of the applicant."
+          },
+          "date_of_birth": {
+            "type": "string",
+            "description": "Applicant's date of birth.",
+            "format": "date"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Applicant's email address."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Applicant's telephone number."
+          },
+          "address": {
+            "type": "string",
+            "description": "Applicant's home address."
+          }
+        }
+      },
+      "membership_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Membership number of an existing member."
+      },
+      "membership_type": {
+        "type": "string",
+        "enum": [
+          "standard",
+          "family",
+          "concession",
+          "corporate"
+        ],
+        "description": "Kind of membership requested."
+      },
+      "start_date": {
+        "type": "string",
+        "description": "Date the membership is to begin.",
+        "format": "date"
+      },
+      "is_existing_member": {
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "description": "Whether the applicant is already a member."
+      },
+      "receive_newsletter": {
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "description": "Whether the applicant agreed to receive the newsletter."
+      },
+      "has_medical_conditions": {
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "description": "Whether the applicant reported any medical conditions."
+      },
+      "accepts_terms": {
+        "type": "boolean",
+        "description": "Whether the applicant accepted the terms and conditions."
+      },
+      "preferred_contact": {
+        "type": "string",
+        "enum": [
+          "email",
+          "phone",
+          "post"
+        ],
+        "description": "How the applicant wants to be contacted."
+      },
+      "payment_frequency": {
+        "type": "string",
+        "enum": [
+          "monthly",
+          "quarterly",
+          "annual"
+        ],
+        "description": "How often the applicant pays the fee."
+      },
+      "emergency_contact": {
+        "type": "object",
+        "description": "Person to contact in an emergency.",
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Name of the emergency contact."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Telephone number of the emergency contact."
+          }
+        }
+      }
+    }
+  },
+  "fields": {
+    "applicant.full_name": {
+      "value": "Saoirse Delacroix",
+      "printed": "Saoirse Delacroix",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.0995,
+        0.4548,
+        0.1112
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "applicant.date_of_birth": {
+      "value": "2005-08-18",
+      "printed": "18 Aug 2005",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.1323,
+        0.4195,
+        0.144
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "applicant.email": {
+      "value": "saoirse.delacroix@mail-kestrel.example",
+      "printed": "saoirse.delacroix@mail-kestrel.example",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.1652,
+        0.6158,
+        0.1769
+      ],
+      "tags": []
+    },
+    "applicant.phone": {
+      "value": "(08) 5550 4569",
+      "printed": "(08) 5550 4569",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.198,
+        0.4376,
+        0.2097
+      ],
+      "tags": []
+    },
+    "applicant.address": {
+      "value": "96 Ashby Crescent, Carlton VIC 3053",
+      "printed": "96 Ashby Crescent\nCarlton VIC 3053",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.2308,
+        0.4648,
+        0.2577
+      ],
+      "tags": [
+        "long-string"
+      ]
+    },
+    "membership_number": {
+      "value": "MBR-241000",
+      "printed": "MBR-241000",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.2788,
+        0.4231,
+        0.2905
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "membership_type": {
+      "value": "standard",
+      "printed": "☒ Standard",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.3115,
+        0.4146,
+        0.3242
+      ],
+      "tags": [
+        "checkbox"
+      ]
+    },
+    "start_date": {
+      "value": "2026-08-22",
+      "printed": "22 Aug 2026",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.3445,
+        0.4195,
+        0.3561
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "has_medical_conditions": {
+      "value": true,
+      "printed": "☒ Yes",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.3771,
+        0.3764,
+        0.3898
+      ],
+      "tags": [
+        "checkbox"
+      ]
+    },
+    "accepts_terms": {
+      "value": true,
+      "printed": "☒ Yes",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.4099,
+        0.3764,
+        0.4227
+      ],
+      "tags": [
+        "checkbox"
+      ]
+    },
+    "preferred_contact": {
+      "value": "post",
+      "printed": "☒ Post",
+      "page": 1,
+      "bbox": [
+        0.5101,
+        0.4428,
+        0.5642,
+        0.4555
+      ],
+      "tags": [
+        "checkbox"
+      ]
+    },
+    "payment_frequency": {
+      "value": "annual",
+      "printed": "☒ Annual",
+      "page": 1,
+      "bbox": [
+        0.5464,
+        0.4756,
+        0.6187,
+        0.4883
+      ],
+      "tags": [
+        "checkbox"
+      ]
+    },
+    "emergency_contact.name": {
+      "value": "Maren Okafor",
+      "printed": "Maren Okafor",
+      "page": 1,
+      "bbox": [
+        0.3268,
+        0.5086,
+        0.4267,
+        0.5203
+      ],
+      "tags": [
+        "decoy"
+      ]
+    }
+  },
+  "decoys": {
+    "applicant.full_name": [
+      {
+        "value": "Maren Okafor",
+        "printed": "Maren Okafor",
+        "label": "Emergency contact",
+        "page": 1,
+        "bbox": [
+          0.3268,
+          0.5086,
+          0.4267,
+          0.5203
+        ]
+      }
+    ],
+    "applicant.date_of_birth": [
+      {
+        "value": "2026-08-22",
+        "printed": "22 Aug 2026",
+        "label": "Start date",
+        "page": 1,
+        "bbox": [
+          0.3268,
+          0.3445,
+          0.4195,
+          0.3561
+        ]
+      },
+      {
+        "value": "2026-07-29",
+        "printed": "29 Jul 2026",
+        "label": "Date signed",
+        "page": 1,
+        "bbox": [
+          0.3268,
+          0.5414,
+          0.4113,
+          0.5531
+        ]
+      }
+    ],
+    "start_date": [
+      {
+        "value": "2005-08-18",
+        "printed": "18 Aug 2005",
+        "label": "Date of birth",
+        "page": 1,
+        "bbox": [
+          0.3268,
+          0.1323,
+          0.4195,
+          0.144
+        ]
+      },
+      {
+        "value": "2026-07-29",
+        "printed": "29 Jul 2026",
+        "label": "Date signed",
+        "page": 1,
+        "bbox": [
+          0.3268,
+          0.5414,
+          0.4113,
+          0.5531
+        ]
+      }
+    ],
+    "emergency_contact.name": [
+      {
+        "value": "Saoirse Delacroix",
+        "printed": "Saoirse Delacroix",
+        "label": "Full name",
+        "page": 1,
+        "bbox": [
+          0.3268,
+          0.0995,
+          0.4548,
+          0.1112
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "is_existing_member",
+    "receive_newsletter",
+    "emergency_contact.phone"
+  ],
+  "retired": []
+}

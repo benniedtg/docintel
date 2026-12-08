@@ -3,8 +3,8 @@ from sqlalchemy import update
 from docintel import jobs
 from docintel.gpu import model_server
 from docintel.config import settings
-from docintel.db import Job, ModelServer
-from tests.conftest import add_document, auth, upload
+from docintel.db import Job, ModelServer, ParseResult, new_id
+from tests.conftest import add_document, add_parse, auth, upload
 from tests.fixtures.make_fixtures import OUT
 
 RETRIEVAL_ON = {"enabled": True, "chunking": {"mode": "variable", "size": 1000}}
@@ -128,3 +128,47 @@ def test_warm_and_parses_with_retrieval_on_ask_for_the_server(client, orgs, sess
     )
     assert client.get("/v1/model-server", headers=auth(key)).json()["state"] == "down"
     assert client.get("/v1/model-server").status_code == 401
+
+
+def test_managed_extract_jobs_wait_for_the_server_like_index_jobs(session, org, monkeypatch):
+    monkeypatch.setattr(settings, "models_managed", True)
+    doc = add_document(session, org[0])
+    add_parse(session, org[0], doc.id, "succeeded", phase="final")
+    extract = jobs.enqueue(session, org[0], doc.id, kind="extract")
+    session.commit()
+
+    for state in ("down", "starting", "failed"):
+        _set_state(session, state)
+        assert _claim(session) is None
+    session.refresh(extract)
+    assert (extract.status, extract.attempts) == ("queued", 0)
+    _set_state(session, "ready")
+    assert _claim(session).id == extract.id
+
+
+def test_managed_extract_of_a_failed_parse_does_not_wait_for_the_server(session, org, monkeypatch):
+    monkeypatch.setattr(settings, "models_managed", True)
+    doc = add_document(session, org[0])
+    add_parse(session, org[0], doc.id, "failed")
+    extract = jobs.enqueue(session, org[0], doc.id, kind="extract")
+    session.commit()
+
+    _set_state(session, "down")
+    assert _claim(session).id == extract.id
+
+
+def test_busy_counts_an_extract_job_only_once_its_document_has_a_final_result(session, org):
+    doc = add_document(session, org[0])
+    parse = add_parse(session, org[0], doc.id, "running", phase="preliminary")
+    extract = jobs.enqueue(session, org[0], doc.id, kind="extract")
+    session.commit()
+    assert not model_server.busy(session)
+
+    session.add(ParseResult(id=new_id("pr"), org_id=org[0], document_id=doc.id, job_id=parse.id, attempt=2,
+                            status="succeeded", phase="final", storage_prefix="x"))
+    session.commit()
+    assert model_server.busy(session)
+
+    session.execute(update(Job).where(Job.id == extract.id).values(status="succeeded"))
+    session.commit()
+    assert not model_server.busy(session)

@@ -6,6 +6,7 @@ import logging
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import dataclass
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -16,7 +17,7 @@ from docintel.config import settings
 from docintel.db import ChunkRow, ChunkSet, Document, Job, ParseResult, SessionLocal, new_id
 from docintel.errors import ErrorCode
 from docintel.retrieval.chunking import VERSION, entries, table_texts
-from docintel.schema import ParseResponse, RetrievalConfig
+from docintel.schema import ChunkOut, ParseResponse, RetrievalConfig
 from docintel.storage import storage
 
 log = logging.getLogger(__name__)
@@ -90,6 +91,53 @@ def summarize(response: ParseResponse, lost: threading.Event | None = None) -> d
     return out
 
 
+@dataclass
+class Built:
+    """An unsaved chunk set, with what the index job's stats need."""
+
+    chunk_set: ChunkSet
+    entries: list[ChunkOut]
+    tokens: int  # embedding tokens
+    summaries: int  # table summaries made
+
+
+def build_set(
+    org_id: str, document_id: str, result: ParseResult, retrieval: RetrievalConfig,
+    lost: threading.Event | None = None,
+) -> Built | None:
+    """Chunk a result with `retrieval`'s settings, summarize its tables when asked and embed the entries: the unsaved
+    chunk set. None when `lost` is set first. Raises models.ModelServerUnavailable. Never writes to the database or
+    queues a job, so an extract job can build the default set for a document whose retrieval is off."""
+    chunking, summarizer = retrieval.chunking, summary_model(retrieval)
+    response = ParseResponse.model_validate_json(storage.read_bytes(result.result_key))
+    summaries = summarize(response, lost) if summarizer else {}
+    if summaries is None:
+        return None
+    out = entries(response, chunking.size, summaries)
+    vectors: list[list[float]] = []
+    tokens = 0
+    for start in range(0, len(out), models.BATCH):
+        if lost is not None and lost.is_set():
+            return None
+        embedded = models.embed([e.embed for e in out[start : start + models.BATCH]])
+        vectors += embedded.vectors
+        tokens += embedded.tokens
+    chunk_set = ChunkSet(
+        id=new_id("cs"), org_id=org_id, document_id=document_id, parse_result_id=result.id,
+        mode=chunking.mode, chunk_size=chunking.size, embedding_model=embedding_model(), chunker=VERSION,
+        summary_model=summarizer,
+        chunks=[
+            ChunkRow(
+                id=new_id("ch"), org_id=org_id, ordinal=e.ordinal, kind=e.kind, content=e.content,
+                embed=e.embed, block_ids=e.block_ids, pages=e.pages,
+                cites=[c.model_dump(exclude_none=True) for c in e.cites], embedding=v,
+            )
+            for e, v in zip(out, vectors, strict=True)
+        ],
+    )
+    return Built(chunk_set, out, tokens, len(summaries))
+
+
 def process(job: jobs.ClaimedJob, lost: threading.Event) -> None:
     started = time.monotonic()
     with SessionLocal() as session:
@@ -112,23 +160,8 @@ def _index(session: Session, job: jobs.ClaimedJob, lost: threading.Event, starte
     # End the read transaction before the long work: the fenced writes below must see the time of the write.
     session.commit()
 
-    chunking, summarizer = retrieval.chunking, summary_model(retrieval)
-    response = ParseResponse.model_validate_json(storage.read_bytes(result.result_key))
-    vectors: list[list[float]] = []
-    tokens = 0
     try:
-        summaries = summarize(response, lost) if summarizer else {}
-        if summaries is None:
-            log.info("job %s attempt %d: canceled; nothing indexed", job.id, job.attempt)
-            return
-        out = entries(response, chunking.size, summaries)
-        for start in range(0, len(out), models.BATCH):
-            if lost.is_set():
-                log.info("job %s attempt %d: canceled; nothing indexed", job.id, job.attempt)
-                return
-            embedded = models.embed([e.embed for e in out[start : start + models.BATCH]])
-            vectors += embedded.vectors
-            tokens += embedded.tokens
+        built = build_set(job.org_id, job.document_id, result, retrieval, lost)
     except models.ModelServerUnavailable as e:
         delay = RETRY_DELAYS_S[min(job.attempt, len(RETRY_DELAYS_S)) - 1]
         log.warning("job %s attempt %d: %s; retrying in %ds", job.id, job.attempt, e, delay)
@@ -137,27 +170,19 @@ def _index(session: Session, job: jobs.ClaimedJob, lost: threading.Event, starte
             error_code=ErrorCode.MODEL_SERVER_UNAVAILABLE, error_message=f"The model server is unavailable: {e}",
         )
         return
+    if built is None:
+        log.info("job %s attempt %d: canceled; nothing indexed", job.id, job.attempt)
+        return
 
-    chunk_set = ChunkSet(
-        id=new_id("cs"), org_id=job.org_id, document_id=job.document_id, parse_result_id=result.id,
-        mode=chunking.mode, chunk_size=chunking.size, embedding_model=embedding_model(), chunker=VERSION,
-        summary_model=summarizer,
-        chunks=[
-            ChunkRow(
-                id=new_id("ch"), org_id=job.org_id, ordinal=e.ordinal, kind=e.kind, content=e.content,
-                embed=e.embed, block_ids=e.block_ids, pages=e.pages,
-                cites=[c.model_dump(exclude_none=True) for c in e.cites], embedding=v,
-            )
-            for e, v in zip(out, vectors, strict=True)
-        ],
-    )
+    chunk_set, out, chunking = built.chunk_set, built.entries, retrieval.chunking
+    summarizer = chunk_set.summary_model
     stats = {
         "chunk_set_id": chunk_set.id, "mode": chunking.mode, "size": chunking.size,
         "chunks": sum(e.kind == "chunk" for e in out), "table_rows": sum(e.kind == "table_row" for e in out),
-        "tokens": tokens, "seconds": round(time.monotonic() - started, 2), "embedding_model": embedding_model(),
+        "tokens": built.tokens, "seconds": round(time.monotonic() - started, 2), "embedding_model": embedding_model(),
     }
     if summarizer:
-        stats |= {"summary_model": summarizer, "table_summaries": len(summaries)}
+        stats |= {"summary_model": summarizer, "table_summaries": built.summaries}
     if not jobs.finish(session, job, "succeeded", stats=stats, rows=[chunk_set]):
         log.info("job %s attempt %d: no longer owned; nothing indexed", job.id, job.attempt)
 

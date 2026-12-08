@@ -1,5 +1,6 @@
 """Worker: publishing (timestamps and the lease check use the time of the write) and the job deadline across attempts."""
 
+import signal
 import time
 from datetime import timedelta
 
@@ -95,3 +96,39 @@ def test_explicit_reparse_is_a_new_job_with_a_new_budget(client, orgs, session):
     assert b.started_at > a.finished_at
     assert a.budget_s == b.budget_s == settings.max_timeout_s
     assert b.deadline_at == b.started_at + timedelta(seconds=b.budget_s)
+
+
+def test_a_light_worker_starts_no_converter_and_runs_index_jobs(session, org, monkeypatch):
+    class NoConverter:
+        def __init__(self, *_, **__):
+            raise AssertionError("a worker without parse must not create a converter")
+
+    seen = []
+    polls = iter([True, False])
+
+    def claim(s, lease_s, max_attempts, *, kinds=None):
+        seen.append(kinds)
+        if next(polls):
+            return jobs.ClaimedJob(id="job_x", org_id=org[0], document_id="doc_x", kind="index", attempt=1)
+        worker_stop()
+        return None
+
+    def worker_stop():
+        signal.raise_signal(signal.SIGTERM)
+
+    processed = []
+    monkeypatch.setattr(worker, "Converter", NoConverter)
+    monkeypatch.setattr(jobs, "claim", claim)
+    monkeypatch.setattr(worker, "process", lambda job, converter: processed.append((job.kind, converter)))
+    monkeypatch.setattr(worker.time, "sleep", lambda s: None)
+    monkeypatch.setattr(worker, "init_db", lambda: None)
+    monkeypatch.setattr(worker.deletion, "apply_ledger", lambda: None)
+    old = (signal.getsignal(signal.SIGTERM), signal.getsignal(signal.SIGINT))
+    try:
+        worker.run(kinds=["index", "extract"])
+    finally:
+        signal.signal(signal.SIGTERM, old[0])
+        signal.signal(signal.SIGINT, old[1])
+
+    assert seen == [["index", "extract"]] * 2
+    assert processed == [("index", None)]

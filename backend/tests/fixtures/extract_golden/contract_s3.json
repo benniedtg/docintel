@@ -1,0 +1,460 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "contract_s3.pdf",
+  "kind": "contract",
+  "layout": "standard",
+  "seed": 3,
+  "schema": {
+    "type": "object",
+    "title": "Services agreement",
+    "properties": {
+      "contract_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Identifier of the agreement."
+      },
+      "provider": {
+        "type": "object",
+        "description": "The provider of the services.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the provider of the services."
+          },
+          "abn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The provider of the services's Australian Business Number, as printed."
+          },
+          "address": {
+            "type": "string",
+            "description": "Postal or street address of the provider of the services."
+          }
+        }
+      },
+      "client": {
+        "type": "object",
+        "description": "The party buying the services.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the client."
+          },
+          "abn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The client's Australian Business Number, as printed."
+          },
+          "signatory": {
+            "type": "string",
+            "description": "Name of the person who signs for the client."
+          }
+        }
+      },
+      "effective_date": {
+        "type": "string",
+        "description": "Date the agreement starts to apply.",
+        "format": "date"
+      },
+      "signing_date": {
+        "type": "string",
+        "description": "Date the agreement was signed.",
+        "format": "date"
+      },
+      "term_months": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Length of the initial term, in months."
+      },
+      "notice_period_days": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Days of written notice needed to end the agreement."
+      },
+      "auto_renewal": {
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "description": "Whether the agreement renews by itself when the term ends."
+      },
+      "governing_law": {
+        "type": "string",
+        "enum": [
+          "New South Wales",
+          "Victoria",
+          "Queensland",
+          "Western Australia",
+          "South Australia"
+        ],
+        "description": "State whose law governs the agreement."
+      },
+      "contract_value": {
+        "type": "number",
+        "description": "Total value of the agreement over its initial term."
+      },
+      "currency": {
+        "type": "string",
+        "enum": [
+          "AUD",
+          "NZD"
+        ],
+        "description": "Currency of the contract value."
+      },
+      "payment_frequency": {
+        "type": "string",
+        "enum": [
+          "monthly",
+          "quarterly",
+          "annual"
+        ],
+        "description": "How often the client is invoiced."
+      },
+      "scope_of_services": {
+        "type": "string",
+        "description": "The services the provider agrees to supply, as written in the agreement."
+      }
+    }
+  },
+  "fields": {
+    "contract_number": {
+      "value": "SA-2025-206",
+      "printed": "SA-2025-206",
+      "page": 1,
+      "bbox": [
+        0.1938,
+        0.0768,
+        0.29,
+        0.0885
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "provider.name": {
+      "value": "Halden Logistics Co.",
+      "printed": "Halden Logistics Co.",
+      "page": 1,
+      "bbox": [
+        0.3245,
+        0.1323,
+        0.4744,
+        0.144
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "provider.abn": {
+      "value": "49 349 106 580",
+      "printed": "49 349 106 580",
+      "page": 1,
+      "bbox": [
+        0.5225,
+        0.1323,
+        0.6361,
+        0.144
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "provider.address": {
+      "value": "19 Wattle Avenue, Battery Point TAS 7004",
+      "printed": "19 Wattle Avenue, Battery Point TAS 7004",
+      "page": 1,
+      "bbox": [
+        0.2668,
+        0.1526,
+        0.5756,
+        0.1642
+      ],
+      "tags": []
+    },
+    "client.name": {
+      "value": "Cobalt Ridge Hydraulics & Sons Pty Ltd",
+      "printed": "Cobalt Ridge Hydraulics & Sons Pty Ltd",
+      "page": 1,
+      "bbox": [
+        0.1102,
+        0.1728,
+        0.3981,
+        0.1844
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "client.abn": {
+      "value": "27 449 804 420",
+      "printed": "27 449 804 420",
+      "page": 1,
+      "bbox": [
+        0.4462,
+        0.1728,
+        0.5598,
+        0.1844
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "client.signatory": {
+      "value": "Maren Abernethy",
+      "printed": "Maren Abernethy",
+      "page": 1,
+      "bbox": [
+        0.2528,
+        0.5553,
+        0.3781,
+        0.567
+      ],
+      "tags": []
+    },
+    "effective_date": {
+      "value": "2025-09-13",
+      "printed": "13 September 2025",
+      "page": 1,
+      "bbox": [
+        0.261,
+        0.2207,
+        0.4045,
+        0.2324
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "signing_date": {
+      "value": "2025-08-18",
+      "printed": "18 August 2025",
+      "page": 1,
+      "bbox": [
+        0.1566,
+        0.5351,
+        0.271,
+        0.5468
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "term_months": {
+      "value": 12,
+      "printed": "12 months",
+      "page": 1,
+      "bbox": [
+        0.6206,
+        0.2207,
+        0.6969,
+        0.2324
+      ],
+      "tags": []
+    },
+    "auto_renewal": {
+      "value": false,
+      "printed": "No",
+      "page": 1,
+      "bbox": [
+        0.37,
+        0.2611,
+        0.3908,
+        0.2728
+      ],
+      "tags": []
+    },
+    "governing_law": {
+      "value": "Western Australia",
+      "printed": "Western Australia",
+      "page": 1,
+      "bbox": [
+        0.3818,
+        0.5023,
+        0.5107,
+        0.514
+      ],
+      "tags": []
+    },
+    "contract_value": {
+      "value": 49226.36,
+      "printed": "$49,226.36",
+      "page": 1,
+      "bbox": [
+        0.2692,
+        0.3937,
+        0.3509,
+        0.4054
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "currency": {
+      "value": "AUD",
+      "printed": "AUD",
+      "page": 1,
+      "bbox": [
+        0.3727,
+        0.3937,
+        0.4072,
+        0.4054
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "payment_frequency": {
+      "value": "annual",
+      "printed": "annual",
+      "page": 1,
+      "bbox": [
+        0.3136,
+        0.4341,
+        0.3627,
+        0.4458
+      ],
+      "tags": []
+    },
+    "scope_of_services": {
+      "value": "The Provider will plan and carry out the monthly servicing of the Client's refrigerated trailers and forklifts, supply replacement parts at the prices in the attached schedule, respond to any breakdown within four working hours, and keep a maintenance register that the Client may inspect at any time during the term of this agreement.",
+      "printed": "The Provider will plan and carry out the monthly servicing of the Client's refrigerated trailers and forklifts, supply\nreplacement parts at the prices in the attached schedule, respond to any breakdown within four working hours,\nand keep a maintenance register that the Client may inspect at any time during the term of this agreement.",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.3091,
+        0.8816,
+        0.3536
+      ],
+      "tags": [
+        "long-string"
+      ]
+    }
+  },
+  "decoys": {
+    "provider.name": [
+      {
+        "value": "Cobalt Ridge Hydraulics & Sons Pty Ltd",
+        "printed": "Cobalt Ridge Hydraulics & Sons Pty Ltd",
+        "label": "Client",
+        "page": 1,
+        "bbox": [
+          0.1102,
+          0.1728,
+          0.3981,
+          0.1844
+        ]
+      }
+    ],
+    "client.name": [
+      {
+        "value": "Halden Logistics Co.",
+        "printed": "Halden Logistics Co.",
+        "label": "Provider",
+        "page": 1,
+        "bbox": [
+          0.3245,
+          0.1323,
+          0.4744,
+          0.144
+        ]
+      }
+    ],
+    "effective_date": [
+      {
+        "value": "2025-08-18",
+        "printed": "18 August 2025",
+        "label": "Signed on",
+        "page": 1,
+        "bbox": [
+          0.1566,
+          0.5351,
+          0.271,
+          0.5468
+        ]
+      },
+      {
+        "value": "2026-09-13",
+        "printed": "13 September 2026",
+        "label": "initial term ends on",
+        "page": 1,
+        "bbox": [
+          0.2528,
+          0.2409,
+          0.3963,
+          0.2526
+        ]
+      }
+    ],
+    "signing_date": [
+      {
+        "value": "2025-09-13",
+        "printed": "13 September 2025",
+        "label": "starts on",
+        "page": 1,
+        "bbox": [
+          0.261,
+          0.2207,
+          0.4045,
+          0.2324
+        ]
+      },
+      {
+        "value": "2026-09-13",
+        "printed": "13 September 2026",
+        "label": "initial term ends on",
+        "page": 1,
+        "bbox": [
+          0.2528,
+          0.2409,
+          0.3963,
+          0.2526
+        ]
+      }
+    ],
+    "contract_value": [
+      {
+        "value": 7032.34,
+        "printed": "$7,032.34",
+        "label": "Each invoice is for",
+        "page": 1,
+        "bbox": [
+          0.2156,
+          0.4139,
+          0.2882,
+          0.4256
+        ]
+      },
+      {
+        "value": 98452.72,
+        "printed": "$98,452.72",
+        "label": "liability is capped at",
+        "page": 1,
+        "bbox": [
+          0.334,
+          0.4543,
+          0.4158,
+          0.466
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "notice_period_days"
+  ],
+  "retired": []
+}

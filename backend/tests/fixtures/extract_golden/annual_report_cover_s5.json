@@ -1,0 +1,350 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "annual_report_cover_s5.pdf",
+  "kind": "annual_report_cover",
+  "layout": "standard",
+  "seed": 5,
+  "schema": {
+    "type": "object",
+    "title": "Annual report cover page",
+    "properties": {
+      "entity_name": {
+        "type": "string",
+        "description": "Legal name of the reporting entity."
+      },
+      "trading_name": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Name the entity trades under, if different."
+      },
+      "report_title": {
+        "type": "string",
+        "description": "Title of the report."
+      },
+      "financial_year_end": {
+        "type": "string",
+        "description": "Last day of the financial year the report covers.",
+        "format": "date"
+      },
+      "publication_date": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Date the report was published.",
+        "format": "date"
+      },
+      "registration_number": {
+        "type": "string",
+        "description": "Company registration number, without its label."
+      },
+      "registered_office": {
+        "type": "string",
+        "description": "Address of the entity's registered office."
+      },
+      "auditor_name": {
+        "type": "string",
+        "description": "Name of the firm that audited the accounts."
+      },
+      "auditor_opinion": {
+        "type": "string",
+        "enum": [
+          "unmodified",
+          "qualified",
+          "adverse",
+          "disclaimer"
+        ],
+        "description": "Kind of audit opinion given."
+      },
+      "chair_name": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Name of the chair of the board."
+      },
+      "ceo_name": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Name of the chief executive officer."
+      },
+      "employee_count": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Number of people the entity employs."
+      },
+      "reporting_currency": {
+        "type": "string",
+        "enum": [
+          "AUD",
+          "NZD",
+          "USD"
+        ],
+        "description": "Currency the figures are reported in."
+      },
+      "is_listed": {
+        "type": "boolean",
+        "description": "Whether the entity is listed on a stock exchange."
+      },
+      "website": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Web address of the entity."
+      }
+    }
+  },
+  "fields": {
+    "entity_name": {
+      "value": "Wattle Textiles Group Pty Ltd",
+      "printed": "Wattle Textiles Group Pty Ltd",
+      "page": 1,
+      "bbox": [
+        0.2265,
+        0.1702,
+        0.7735,
+        0.1982
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "trading_name": {
+      "value": "Yarrow Stationers",
+      "printed": "Yarrow Stationers",
+      "page": 1,
+      "bbox": [
+        0.4156,
+        0.2269,
+        0.5844,
+        0.242
+      ],
+      "tags": []
+    },
+    "report_title": {
+      "value": "Annual Report 2026",
+      "printed": "Annual Report 2026",
+      "page": 1,
+      "bbox": [
+        0.3466,
+        0.3001,
+        0.6534,
+        0.3234
+      ],
+      "tags": []
+    },
+    "financial_year_end": {
+      "value": "2026-09-28",
+      "printed": "28 Sep 2026",
+      "page": 1,
+      "bbox": [
+        0.5572,
+        0.347,
+        0.6499,
+        0.3587
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "registration_number": {
+      "value": "394 298 424",
+      "printed": "394 298 424",
+      "page": 1,
+      "bbox": [
+        0.1603,
+        0.5111,
+        0.2512,
+        0.5228
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "registered_office": {
+      "value": "38 Brewer Lane, Glenelg SA 5045",
+      "printed": "38 Brewer Lane\nGlenelg SA 5045",
+      "page": 1,
+      "bbox": [
+        0.1176,
+        0.5566,
+        0.2412,
+        0.5834
+      ],
+      "tags": [
+        "long-string"
+      ]
+    },
+    "auditor_name": {
+      "value": "Halloran Quigg Chartered Accountants",
+      "printed": "Halloran Quigg Chartered Accountants",
+      "page": 1,
+      "bbox": [
+        0.2451,
+        0.5945,
+        0.5257,
+        0.6061
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "chair_name": {
+      "value": "Yuki Sorensen",
+      "printed": "Yuki Sorensen",
+      "page": 1,
+      "bbox": [
+        0.3105,
+        0.6147,
+        0.4167,
+        0.6264
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "ceo_name": {
+      "value": "Odette Delacroix",
+      "printed": "Odette Delacroix",
+      "page": 1,
+      "bbox": [
+        0.3105,
+        0.6349,
+        0.4321,
+        0.6466
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "reporting_currency": {
+      "value": "NZD",
+      "printed": "NZD",
+      "page": 1,
+      "bbox": [
+        0.2451,
+        0.6551,
+        0.2787,
+        0.6668
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "is_listed": {
+      "value": true,
+      "printed": "☒ Yes",
+      "page": 1,
+      "bbox": [
+        0.2451,
+        0.6801,
+        0.2947,
+        0.6929
+      ],
+      "tags": [
+        "checkbox"
+      ]
+    }
+  },
+  "decoys": {
+    "entity_name": [
+      {
+        "value": "Yarrow Stationers",
+        "printed": "Yarrow Stationers",
+        "label": "trading as",
+        "page": 1,
+        "bbox": [
+          0.4156,
+          0.2269,
+          0.5844,
+          0.242
+        ]
+      },
+      {
+        "value": "Halloran Quigg Chartered Accountants",
+        "printed": "Halloran Quigg Chartered Accountants",
+        "label": "Auditor",
+        "page": 1,
+        "bbox": [
+          0.2451,
+          0.5945,
+          0.5257,
+          0.6061
+        ]
+      }
+    ],
+    "financial_year_end": [
+      {
+        "value": "2025-09-28",
+        "printed": "28 Sep 2025",
+        "label": "year ended",
+        "page": 1,
+        "bbox": [
+          0.567,
+          0.3681,
+          0.6504,
+          0.3786
+        ]
+      }
+    ],
+    "auditor_name": [
+      {
+        "value": "Wattle Textiles Group Pty Ltd",
+        "printed": "Wattle Textiles Group Pty Ltd",
+        "label": "ANNUAL REPORT",
+        "page": 1,
+        "bbox": [
+          0.2265,
+          0.1702,
+          0.7735,
+          0.1982
+        ]
+      }
+    ],
+    "chair_name": [
+      {
+        "value": "Odette Delacroix",
+        "printed": "Odette Delacroix",
+        "label": "Chief Executive Officer",
+        "page": 1,
+        "bbox": [
+          0.3105,
+          0.6349,
+          0.4321,
+          0.6466
+        ]
+      }
+    ],
+    "ceo_name": [
+      {
+        "value": "Yuki Sorensen",
+        "printed": "Yuki Sorensen",
+        "label": "Chair",
+        "page": 1,
+        "bbox": [
+          0.3105,
+          0.6147,
+          0.4167,
+          0.6264
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "publication_date",
+    "auditor_opinion",
+    "employee_count",
+    "website"
+  ],
+  "retired": []
+}

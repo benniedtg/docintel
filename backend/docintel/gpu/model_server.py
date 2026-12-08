@@ -1,13 +1,13 @@
 """The managed model server's shared state (docs/model-server.md). The supervisor (model_supervisor.py) keeps the
-server's container while it is wanted and writes the state; the API records demand; workers claim index jobs only
-while the server is ready. Without DOCINTEL_MODELS_MANAGED the server is run by hand and none of this applies."""
+server's container while it is wanted and writes the state; the API records demand; workers claim index and extract jobs
+only while the server is ready. Without DOCINTEL_MODELS_MANAGED the server is run by hand and none of this applies."""
 
 from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from docintel.config import settings
-from docintel.db import Document, Job, ModelServer
+from docintel.db import Document, Job, ModelServer, ParseResult
 
 ID = "default"
 FIRST_START_S = 720.0  # ETA before any start was measured: a start that saves a snapshot (docs/model-server.md §4)
@@ -35,7 +35,8 @@ def ready_clause():
 
 
 def busy(session: Session) -> bool:
-    """Queued or running work that needs the server for indexing, retrieval or VLM enhancement."""
+    """Queued or running work that needs the server for indexing, retrieval, VLM enhancement or extraction.
+    An extract job counts once its document has a final parse result: before that it waits for the parse."""
     pending = Job.status.in_(("queued", "running"))
     active = Document.lifecycle == "active"
     enhancement = and_(
@@ -43,11 +44,15 @@ def busy(session: Session) -> bool:
         or_(Document.enhance["summarize_figures"].as_boolean().is_(True),
             func.jsonb_array_length(Document.enhance["correct"]) > 0),
     )
+    extraction = and_(
+        Job.kind == "extract",
+        select(ParseResult.id).where(ParseResult.document_id == Job.document_id, ParseResult.phase == "final").exists(),
+    )
     work = (
         select(Job.id)
         .join(Document, Document.id == Job.document_id)
-        .where(pending, active, or_(Job.kind == "index", Document.retrieval["enabled"].as_boolean().is_(True),
-                                   enhancement))
+        .where(pending, active, or_(Job.kind == "index", extraction,
+                                   Document.retrieval["enabled"].as_boolean().is_(True), enhancement))
         .exists()
     )
     return bool(session.scalar(select(work)))

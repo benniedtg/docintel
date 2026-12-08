@@ -6,11 +6,11 @@ from sqlalchemy import func, update
 
 from docintel import jobs
 from docintel.config import settings
-from docintel.db import Document, Job
+from docintel.db import Document, Job, ParseResult, new_id
 from docintel.errors import ErrorCode
 from docintel.parse.budget import Deadline
 from docintel.worker import Heartbeat
-from tests.conftest import add_document
+from tests.conftest import add_document, add_parse
 
 LEASE = 60
 MAX = 3
@@ -193,3 +193,75 @@ def test_job_fails_as_worker_lost_after_max_attempts(session, org):
     assert jobs.claim(session, LEASE, MAX) is None
     row = session.get(Job, job.id, populate_existing=True)
     assert (row.status, row.error_code, row.attempts) == ("failed", "worker_lost", MAX)
+
+
+def _claim_kinds(session, kinds=None):
+    return jobs.claim(session, LEASE, MAX, kinds=kinds)
+
+
+def test_claim_with_kinds_takes_only_those_kinds(session, org):
+    doc = add_document(session, org[0])
+    parse = jobs.enqueue(session, org[0], doc.id)
+    index = jobs.enqueue(session, org[0], doc.id, kind="index")
+    session.commit()
+
+    assert _claim_kinds(session, ["index", "extract"]).id == index.id
+    assert _claim_kinds(session, ["index", "extract"]) is None  # a light worker never claims a parse job
+    assert _claim_kinds(session).id == parse.id
+
+
+def test_kinds_also_limit_reclaiming_an_expired_lease(session, org):
+    doc = add_document(session, org[0])
+    jobs.enqueue(session, org[0], doc.id)
+    session.commit()
+    jobs.claim(session, LEASE, MAX)
+    _expire_leases(session)
+
+    assert _claim_kinds(session, ["index"]) is None
+    assert _claim_kinds(session, ["parse"]).attempt == 2
+
+
+def _extract(session, org_id, doc_id):
+    job = jobs.enqueue(session, org_id, doc_id, kind="extract")
+    session.commit()
+    return job
+
+
+def test_extract_waits_for_the_first_final_parse_result(session, org):
+    doc = add_document(session, org[0])
+    job = _extract(session, org[0], doc.id)
+    assert _claim_kinds(session) is None  # no parse job at all yet: nothing to run on
+
+    parse = add_parse(session, org[0], doc.id, "running", phase="preliminary")
+    assert _claim_kinds(session) is None
+    session.refresh(job)
+    assert (job.status, job.attempts) == ("queued", 0)
+
+    session.add(ParseResult(id=new_id("pr"), org_id=org[0], document_id=doc.id, job_id=parse.id, attempt=2,
+                            status="succeeded", phase="final", storage_prefix="x"))
+    session.commit()
+    assert _claim_kinds(session).id == job.id
+
+
+def test_extract_is_claimable_once_the_parse_failed(session, org):
+    doc = add_document(session, org[0])
+    job = _extract(session, org[0], doc.id)
+    add_parse(session, org[0], doc.id, "failed")
+    queued = add_parse(session, org[0], doc.id, "queued")  # a re-parse is coming: keep waiting
+    assert _claim_kinds(session, ["extract"]) is None
+
+    session.execute(update(Job).where(Job.id == queued.id).values(status="failed"))
+    session.commit()
+    assert _claim_kinds(session, ["extract"]).id == job.id
+
+
+def test_extract_follows_its_own_documents_parse(session, org):
+    waiting = add_document(session, org[0])
+    ready = add_document(session, org[0])
+    _extract(session, org[0], waiting.id)
+    add_parse(session, org[0], waiting.id, "running")
+    other = _extract(session, org[0], ready.id)
+    add_parse(session, org[0], ready.id, "succeeded", phase="final")
+
+    assert _claim_kinds(session).id == other.id
+    assert _claim_kinds(session) is None

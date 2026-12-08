@@ -1,0 +1,401 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "letter_s1_scan.pdf",
+  "kind": "letter",
+  "layout": "standard",
+  "seed": 1,
+  "schema": {
+    "type": "object",
+    "title": "Business letter",
+    "properties": {
+      "sender": {
+        "type": "object",
+        "description": "The writer's organisation.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name of the organisation that sent the letter."
+          },
+          "address": {
+            "type": "string",
+            "description": "Address of the sender."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Telephone number of the sender."
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Email address of the sender."
+          }
+        }
+      },
+      "recipient": {
+        "type": "object",
+        "description": "The person or organisation written to.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name of the addressee."
+          },
+          "address": {
+            "type": "string",
+            "description": "Address of the addressee."
+          }
+        }
+      },
+      "letter_date": {
+        "type": "string",
+        "description": "Date the letter is dated.",
+        "format": "date"
+      },
+      "reference_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Reference the sender quotes for this matter."
+      },
+      "subject": {
+        "type": "string",
+        "description": "What the letter is about, as a short title."
+      },
+      "amount_outstanding": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Amount the letter says is owed, in dollars."
+      },
+      "response_deadline": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Date by which the recipient is asked to reply.",
+        "format": "date"
+      },
+      "enclosure_count": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Number of documents enclosed with the letter."
+      },
+      "signatory_name": {
+        "type": "string",
+        "description": "Name of the person who signed the letter."
+      },
+      "signatory_title": {
+        "type": "string",
+        "description": "Job title of the person who signed the letter."
+      }
+    }
+  },
+  "fields": {
+    "sender.name": {
+      "value": "Garnet Cleaning Co.",
+      "printed": "Garnet Cleaning Co.",
+      "page": 1,
+      "bbox": [
+        0.7174,
+        0.0488,
+        0.9216,
+        0.064
+      ],
+      "tags": [
+        "decoy",
+        "scan"
+      ]
+    },
+    "sender.address": {
+      "value": "117 Mill Street, Glenelg SA 5045",
+      "printed": "117 Mill Street\nGlenelg SA 5045",
+      "page": 1,
+      "bbox": [
+        0.8042,
+        0.0722,
+        0.9216,
+        0.0984
+      ],
+      "tags": [
+        "decoy",
+        "long-string",
+        "scan"
+      ]
+    },
+    "sender.phone": {
+      "value": "(02) 5550 1538",
+      "printed": "(02) 5550 1538",
+      "page": 1,
+      "bbox": [
+        0.8163,
+        0.1025,
+        0.9216,
+        0.1136
+      ],
+      "tags": [
+        "scan"
+      ]
+    },
+    "recipient.name": {
+      "value": "Yarrow Supply Ltd",
+      "printed": "Yarrow Supply Ltd",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.246,
+        0.2228,
+        0.2577
+      ],
+      "tags": [
+        "decoy",
+        "scan"
+      ]
+    },
+    "recipient.address": {
+      "value": "240 Wattle Avenue, Paddington QLD 4064",
+      "printed": "240 Wattle Avenue\nPaddington QLD 4064",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.2624,
+        0.2401,
+        0.2892
+      ],
+      "tags": [
+        "decoy",
+        "long-string",
+        "scan"
+      ]
+    },
+    "letter_date": {
+      "value": "2026-07-28",
+      "printed": "28 Jul 2026",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.1829,
+        0.1629,
+        0.1945
+      ],
+      "tags": [
+        "exact-token",
+        "decoy",
+        "scan"
+      ]
+    },
+    "reference_number": {
+      "value": "CR/6405",
+      "printed": "CR/6405",
+      "page": 1,
+      "bbox": [
+        0.142,
+        0.2018,
+        0.2065,
+        0.2135
+      ],
+      "tags": [
+        "exact-token",
+        "scan"
+      ]
+    },
+    "subject": {
+      "value": "Overdue account for supplied goods",
+      "printed": "Overdue account for supplied goods",
+      "page": 1,
+      "bbox": [
+        0.1797,
+        0.3461,
+        0.4933,
+        0.3589
+      ],
+      "tags": [
+        "scan"
+      ]
+    },
+    "response_deadline": {
+      "value": "2026-08-24",
+      "printed": "24 Aug 2026",
+      "page": 1,
+      "bbox": [
+        0.3581,
+        0.4581,
+        0.4508,
+        0.4698
+      ],
+      "tags": [
+        "exact-token",
+        "decoy",
+        "scan"
+      ]
+    },
+    "signatory_name": {
+      "value": "Yuki Quiroga",
+      "printed": "Yuki Quiroga",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.5793,
+        0.1801,
+        0.591
+      ],
+      "tags": [
+        "decoy",
+        "scan"
+      ]
+    },
+    "signatory_title": {
+      "value": "Finance Manager",
+      "printed": "Finance Manager",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.597,
+        0.2056,
+        0.6087
+      ],
+      "tags": [
+        "scan"
+      ]
+    }
+  },
+  "decoys": {
+    "sender.name": [
+      {
+        "value": "Yarrow Supply Ltd",
+        "printed": "Yarrow Supply Ltd",
+        "label": "addressee",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.246,
+          0.2228,
+          0.2577
+        ]
+      }
+    ],
+    "sender.address": [
+      {
+        "value": "240 Wattle Avenue, Paddington QLD 4064",
+        "printed": "240 Wattle Avenue\nPaddington QLD 4064",
+        "label": "addressee",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.2624,
+          0.2401,
+          0.2892
+        ]
+      }
+    ],
+    "recipient.name": [
+      {
+        "value": "Garnet Cleaning Co.",
+        "printed": "Garnet Cleaning Co.",
+        "label": "sender",
+        "page": 1,
+        "bbox": [
+          0.7174,
+          0.0488,
+          0.9216,
+          0.064
+        ]
+      }
+    ],
+    "recipient.address": [
+      {
+        "value": "117 Mill Street, Glenelg SA 5045",
+        "printed": "117 Mill Street\nGlenelg SA 5045",
+        "label": "sender",
+        "page": 1,
+        "bbox": [
+          0.8042,
+          0.0722,
+          0.9216,
+          0.0984
+        ]
+      }
+    ],
+    "letter_date": [
+      {
+        "value": "2026-06-20",
+        "printed": "20 Jun 2026",
+        "label": "meeting on",
+        "page": 1,
+        "bbox": [
+          0.3236,
+          0.3823,
+          0.4136,
+          0.394
+        ]
+      },
+      {
+        "value": "2026-08-24",
+        "printed": "24 Aug 2026",
+        "label": "reply by",
+        "page": 1,
+        "bbox": [
+          0.3581,
+          0.4581,
+          0.4508,
+          0.4698
+        ]
+      }
+    ],
+    "response_deadline": [
+      {
+        "value": "2026-07-28",
+        "printed": "28 Jul 2026",
+        "label": "date of letter",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.1829,
+          0.1629,
+          0.1945
+        ]
+      },
+      {
+        "value": "2026-06-20",
+        "printed": "20 Jun 2026",
+        "label": "meeting on",
+        "page": 1,
+        "bbox": [
+          0.3236,
+          0.3823,
+          0.4136,
+          0.394
+        ]
+      }
+    ],
+    "signatory_name": [
+      {
+        "value": "Yarrow Supply Ltd",
+        "printed": "Yarrow Supply Ltd",
+        "label": "addressee",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.246,
+          0.2228,
+          0.2577
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "sender.email",
+    "amount_outstanding",
+    "enclosure_count"
+  ],
+  "retired": []
+}

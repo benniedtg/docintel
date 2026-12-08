@@ -1,0 +1,521 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "invoice_classic_s9.pdf",
+  "kind": "invoice",
+  "layout": "classic",
+  "seed": 9,
+  "schema": {
+    "type": "object",
+    "title": "Invoice",
+    "properties": {
+      "invoice_number": {
+        "type": "string",
+        "description": "Identifier the seller gave this invoice."
+      },
+      "invoice_date": {
+        "type": "string",
+        "description": "Date the invoice was issued.",
+        "format": "date"
+      },
+      "due_date": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Date by which the invoice must be paid.",
+        "format": "date"
+      },
+      "purchase_order_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Purchase order the buyer quoted when ordering, if any."
+      },
+      "payment_terms_days": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Number of days allowed for payment, from the stated payment terms."
+      },
+      "seller": {
+        "type": "object",
+        "description": "The seller.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the seller."
+          },
+          "abn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The seller's Australian Business Number, as printed."
+          },
+          "address": {
+            "type": "string",
+            "description": "Postal or street address of the seller."
+          }
+        }
+      },
+      "buyer": {
+        "type": "object",
+        "description": "The buyer, who is billed.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the buyer."
+          },
+          "address": {
+            "type": "string",
+            "description": "Billing address of the buyer."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Telephone number of the buyer."
+          }
+        }
+      },
+      "currency": {
+        "type": "string",
+        "enum": [
+          "AUD",
+          "NZD",
+          "USD"
+        ],
+        "description": "Currency the amounts are in."
+      },
+      "payment_method": {
+        "type": "string",
+        "enum": [
+          "bank transfer",
+          "credit card",
+          "cheque",
+          "direct debit"
+        ],
+        "description": "How the buyer is asked to pay."
+      },
+      "subtotal": {
+        "type": "number",
+        "description": "Sum of the line items before any discount and tax."
+      },
+      "discount": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Discount given, as a negative amount."
+      },
+      "gst_rate": {
+        "type": "number",
+        "description": "Goods and services tax rate as a percentage figure, for example 10 for 10%."
+      },
+      "gst_amount": {
+        "type": "number",
+        "description": "Goods and services tax charged, in currency units."
+      },
+      "total": {
+        "type": "number",
+        "description": "Total amount payable, tax included."
+      }
+    }
+  },
+  "fields": {
+    "invoice_number": {
+      "value": "TX64497",
+      "printed": "TX64497",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.0894,
+        0.8212,
+        0.1011
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "invoice_date": {
+      "value": "2026-01-07",
+      "printed": "7 January 2026",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.1084,
+        0.8675,
+        0.12
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "purchase_order_number": {
+      "value": "PO-54432",
+      "printed": "PO-54432",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.1462,
+        0.8294,
+        0.1579
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "payment_terms_days": {
+      "value": 45,
+      "printed": "Net 45 days",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.1652,
+        0.8421,
+        0.1769
+      ],
+      "tags": []
+    },
+    "seller.name": {
+      "value": "Brindle Glassworks Ltd",
+      "printed": "Brindle Glassworks Ltd",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.0461,
+        0.3705,
+        0.0648
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "seller.abn": {
+      "value": "14 554 646 372",
+      "printed": "14 554 646 372",
+      "page": 1,
+      "bbox": [
+        0.1228,
+        0.1075,
+        0.2307,
+        0.1186
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "seller.address": {
+      "value": "50 Orchard Place, Battery Point TAS 7004",
+      "printed": "50 Orchard Place\nBattery Point TAS 7004",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.0735,
+        0.2406,
+        0.0997
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "buyer.name": {
+      "value": "Pemberly Cleaning Co.",
+      "printed": "Pemberly Cleaning Co.",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.1996,
+        0.2742,
+        0.2125
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "buyer.address": {
+      "value": "35 Harbour Drive, Paddington QLD 4064",
+      "printed": "35 Harbour Drive\nPaddington QLD 4064",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.2182,
+        0.2401,
+        0.245
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "payment_method": {
+      "value": "bank transfer",
+      "printed": "Bank transfer",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.2018,
+        0.8521,
+        0.2135
+      ],
+      "tags": []
+    },
+    "subtotal": {
+      "value": 5231.03,
+      "printed": "$5,231.03",
+      "page": 1,
+      "bbox": [
+        0.8391,
+        0.4303,
+        0.9118,
+        0.442
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell",
+        "decoy"
+      ]
+    },
+    "gst_rate": {
+      "value": 10.0,
+      "printed": "10%",
+      "page": 1,
+      "bbox": [
+        0.6928,
+        0.4556,
+        0.7255,
+        0.4673
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell"
+      ]
+    },
+    "gst_amount": {
+      "value": 523.1,
+      "printed": "$523.10",
+      "page": 1,
+      "bbox": [
+        0.8527,
+        0.4556,
+        0.9118,
+        0.4673
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell",
+        "decoy"
+      ]
+    },
+    "total": {
+      "value": 5754.13,
+      "printed": "$5,754.13",
+      "page": 1,
+      "bbox": [
+        0.8391,
+        0.4808,
+        0.9118,
+        0.4925
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell",
+        "decoy"
+      ]
+    }
+  },
+  "decoys": {
+    "invoice_number": [
+      {
+        "value": "PO-54432",
+        "printed": "PO-54432",
+        "label": "PO Number",
+        "page": 1,
+        "bbox": [
+          0.7549,
+          0.1462,
+          0.8294,
+          0.1579
+        ]
+      }
+    ],
+    "invoice_date": [
+      {
+        "value": "2025-12-07",
+        "printed": "7 December 2025",
+        "label": "Order Date",
+        "page": 1,
+        "bbox": [
+          0.7549,
+          0.1273,
+          0.8848,
+          0.139
+        ]
+      }
+    ],
+    "purchase_order_number": [
+      {
+        "value": "TX64497",
+        "printed": "TX64497",
+        "label": "Invoice No",
+        "page": 1,
+        "bbox": [
+          0.7549,
+          0.0894,
+          0.8212,
+          0.1011
+        ]
+      }
+    ],
+    "seller.name": [
+      {
+        "value": "Pemberly Cleaning Co.",
+        "printed": "Pemberly Cleaning Co.",
+        "label": "Bill To",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.1996,
+          0.2742,
+          0.2125
+        ]
+      }
+    ],
+    "seller.address": [
+      {
+        "value": "35 Harbour Drive, Paddington QLD 4064",
+        "printed": "35 Harbour Drive\nPaddington QLD 4064",
+        "label": "Bill To",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.2182,
+          0.2401,
+          0.245
+        ]
+      }
+    ],
+    "buyer.name": [
+      {
+        "value": "Brindle Glassworks Ltd",
+        "printed": "Brindle Glassworks Ltd",
+        "label": "seller",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.0461,
+          0.3705,
+          0.0648
+        ]
+      }
+    ],
+    "buyer.address": [
+      {
+        "value": "50 Orchard Place, Battery Point TAS 7004",
+        "printed": "50 Orchard Place\nBattery Point TAS 7004",
+        "label": "seller",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.0735,
+          0.2406,
+          0.0997
+        ]
+      }
+    ],
+    "subtotal": [
+      {
+        "value": 523.1,
+        "printed": "$523.10",
+        "label": "GST",
+        "page": 1,
+        "bbox": [
+          0.8527,
+          0.4556,
+          0.9118,
+          0.4673
+        ]
+      },
+      {
+        "value": 5754.13,
+        "printed": "$5,754.13",
+        "label": "Total",
+        "page": 1,
+        "bbox": [
+          0.8391,
+          0.4808,
+          0.9118,
+          0.4925
+        ]
+      }
+    ],
+    "gst_amount": [
+      {
+        "value": 5231.03,
+        "printed": "$5,231.03",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.8391,
+          0.4303,
+          0.9118,
+          0.442
+        ]
+      },
+      {
+        "value": 5754.13,
+        "printed": "$5,754.13",
+        "label": "Total",
+        "page": 1,
+        "bbox": [
+          0.8391,
+          0.4808,
+          0.9118,
+          0.4925
+        ]
+      }
+    ],
+    "total": [
+      {
+        "value": 5231.03,
+        "printed": "$5,231.03",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.8391,
+          0.4303,
+          0.9118,
+          0.442
+        ]
+      },
+      {
+        "value": 523.1,
+        "printed": "$523.10",
+        "label": "GST",
+        "page": 1,
+        "bbox": [
+          0.8527,
+          0.4556,
+          0.9118,
+          0.4673
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "due_date",
+    "buyer.phone",
+    "currency",
+    "discount"
+  ],
+  "retired": []
+}

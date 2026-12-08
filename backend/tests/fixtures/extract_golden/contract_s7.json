@@ -1,0 +1,448 @@
+{
+  "version": 1,
+  "about": "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "contract_s7.pdf",
+  "kind": "contract",
+  "layout": "standard",
+  "seed": 7,
+  "schema": {
+    "type": "object",
+    "title": "Services agreement",
+    "properties": {
+      "contract_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Identifier of the agreement."
+      },
+      "provider": {
+        "type": "object",
+        "description": "The provider of the services.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the provider of the services."
+          },
+          "abn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The provider of the services's Australian Business Number, as printed."
+          },
+          "address": {
+            "type": "string",
+            "description": "Postal or street address of the provider of the services."
+          }
+        }
+      },
+      "client": {
+        "type": "object",
+        "description": "The party buying the services.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the client."
+          },
+          "abn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The client's Australian Business Number, as printed."
+          },
+          "signatory": {
+            "type": "string",
+            "description": "Name of the person who signs for the client."
+          }
+        }
+      },
+      "effective_date": {
+        "type": "string",
+        "description": "Date the agreement starts to apply.",
+        "format": "date"
+      },
+      "signing_date": {
+        "type": "string",
+        "description": "Date the agreement was signed.",
+        "format": "date"
+      },
+      "term_months": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Length of the initial term, in months."
+      },
+      "notice_period_days": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Days of written notice needed to end the agreement."
+      },
+      "auto_renewal": {
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "description": "Whether the agreement renews by itself when the term ends."
+      },
+      "governing_law": {
+        "type": "string",
+        "enum": [
+          "New South Wales",
+          "Victoria",
+          "Queensland",
+          "Western Australia",
+          "South Australia"
+        ],
+        "description": "State whose law governs the agreement."
+      },
+      "contract_value": {
+        "type": "number",
+        "description": "Total value of the agreement over its initial term."
+      },
+      "currency": {
+        "type": "string",
+        "enum": [
+          "AUD",
+          "NZD"
+        ],
+        "description": "Currency of the contract value."
+      },
+      "payment_frequency": {
+        "type": "string",
+        "enum": [
+          "monthly",
+          "quarterly",
+          "annual"
+        ],
+        "description": "How often the client is invoiced."
+      },
+      "scope_of_services": {
+        "type": "string",
+        "description": "The services the provider agrees to supply, as written in the agreement."
+      }
+    }
+  },
+  "fields": {
+    "contract_number": {
+      "value": "SA-2026-736",
+      "printed": "SA-2026-736",
+      "page": 1,
+      "bbox": [
+        0.1938,
+        0.0768,
+        0.29,
+        0.0885
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "provider.name": {
+      "value": "Wattle Fabrication Group Pty Ltd",
+      "printed": "Wattle Fabrication Group Pty Ltd",
+      "page": 1,
+      "bbox": [
+        0.3245,
+        0.1323,
+        0.5616,
+        0.144
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "provider.abn": {
+      "value": "74 170 470 393",
+      "printed": "74 170 470 393",
+      "page": 1,
+      "bbox": [
+        0.6097,
+        0.1323,
+        0.7233,
+        0.144
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "provider.address": {
+      "value": "41 Orchard Place, Parap NT 0820",
+      "printed": "41 Orchard Place, Parap NT 0820",
+      "page": 1,
+      "bbox": [
+        0.2668,
+        0.1526,
+        0.5138,
+        0.1642
+      ],
+      "tags": []
+    },
+    "client.name": {
+      "value": "Dunmore Foods Co.",
+      "printed": "Dunmore Foods Co.",
+      "page": 1,
+      "bbox": [
+        0.1102,
+        0.1728,
+        0.2573,
+        0.1844
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "client.signatory": {
+      "value": "Emeka Ibrahim",
+      "printed": "Emeka Ibrahim",
+      "page": 1,
+      "bbox": [
+        0.2528,
+        0.5995,
+        0.3627,
+        0.6112
+      ],
+      "tags": []
+    },
+    "effective_date": {
+      "value": "2026-07-02",
+      "printed": "02/07/2026",
+      "page": 1,
+      "bbox": [
+        0.261,
+        0.2207,
+        0.3427,
+        0.2324
+      ],
+      "tags": [
+        "exact-token",
+        "decoy",
+        "ambiguous-date"
+      ]
+    },
+    "signing_date": {
+      "value": "2026-06-24",
+      "printed": "24/06/2026",
+      "page": 1,
+      "bbox": [
+        0.1566,
+        0.5793,
+        0.2383,
+        0.591
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "term_months": {
+      "value": 36,
+      "printed": "36 months",
+      "page": 1,
+      "bbox": [
+        0.5589,
+        0.2207,
+        0.6352,
+        0.2324
+      ],
+      "tags": []
+    },
+    "notice_period_days": {
+      "value": 60,
+      "printed": "60 days",
+      "page": 1,
+      "bbox": [
+        0.4154,
+        0.3091,
+        0.4726,
+        0.3208
+      ],
+      "tags": []
+    },
+    "auto_renewal": {
+      "value": false,
+      "printed": "No",
+      "page": 1,
+      "bbox": [
+        0.37,
+        0.2611,
+        0.3908,
+        0.2728
+      ],
+      "tags": []
+    },
+    "governing_law": {
+      "value": "New South Wales",
+      "printed": "New South Wales",
+      "page": 1,
+      "bbox": [
+        0.3818,
+        0.5465,
+        0.5116,
+        0.5582
+      ],
+      "tags": []
+    },
+    "contract_value": {
+      "value": 364951.58,
+      "printed": "$364,951.58",
+      "page": 1,
+      "bbox": [
+        0.2692,
+        0.4581,
+        0.36,
+        0.4698
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "currency": {
+      "value": "AUD",
+      "printed": "AUD",
+      "page": 1,
+      "bbox": [
+        0.3818,
+        0.4581,
+        0.4163,
+        0.4698
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "scope_of_services": {
+      "value": "The Provider will design, install and maintain a barcode tracking system for the Client's inbound and outbound goods, train up to twenty of the Client's staff, provide telephone support during business hours, and deliver a written report each quarter that sets out scan volumes, error rates and any recommended changes to the system's settings.",
+      "printed": "The Provider will design, install and maintain a barcode tracking system for the Client's inbound and outbound\ngoods, train up to twenty of the Client's staff, provide telephone support during business hours, and deliver a\nwritten report each quarter that sets out scan volumes, error rates and any recommended changes to the\nsystem's settings.",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.3571,
+        0.8717,
+        0.418
+      ],
+      "tags": [
+        "long-string"
+      ]
+    }
+  },
+  "decoys": {
+    "provider.name": [
+      {
+        "value": "Dunmore Foods Co.",
+        "printed": "Dunmore Foods Co.",
+        "label": "Client",
+        "page": 1,
+        "bbox": [
+          0.1102,
+          0.1728,
+          0.2573,
+          0.1844
+        ]
+      }
+    ],
+    "client.name": [
+      {
+        "value": "Wattle Fabrication Group Pty Ltd",
+        "printed": "Wattle Fabrication Group Pty Ltd",
+        "label": "Provider",
+        "page": 1,
+        "bbox": [
+          0.3245,
+          0.1323,
+          0.5616,
+          0.144
+        ]
+      }
+    ],
+    "effective_date": [
+      {
+        "value": "2026-06-24",
+        "printed": "24/06/2026",
+        "label": "Signed on",
+        "page": 1,
+        "bbox": [
+          0.1566,
+          0.5793,
+          0.2383,
+          0.591
+        ]
+      },
+      {
+        "value": "2029-07-02",
+        "printed": "02/07/2029",
+        "label": "initial term ends on",
+        "page": 1,
+        "bbox": [
+          0.2528,
+          0.2409,
+          0.3346,
+          0.2526
+        ]
+      }
+    ],
+    "signing_date": [
+      {
+        "value": "2026-07-02",
+        "printed": "02/07/2026",
+        "label": "starts on",
+        "page": 1,
+        "bbox": [
+          0.261,
+          0.2207,
+          0.3427,
+          0.2324
+        ]
+      },
+      {
+        "value": "2029-07-02",
+        "printed": "02/07/2029",
+        "label": "initial term ends on",
+        "page": 1,
+        "bbox": [
+          0.2528,
+          0.2409,
+          0.3346,
+          0.2526
+        ]
+      }
+    ],
+    "contract_value": [
+      {
+        "value": 52135.94,
+        "printed": "$52,135.94",
+        "label": "Each invoice is for",
+        "page": 1,
+        "bbox": [
+          0.2156,
+          0.4783,
+          0.2973,
+          0.49
+        ]
+      },
+      {
+        "value": 729903.16,
+        "printed": "$729,903.16",
+        "label": "liability is capped at",
+        "page": 1,
+        "bbox": [
+          0.334,
+          0.4985,
+          0.4249,
+          0.5102
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "client.abn",
+    "payment_frequency"
+  ],
+  "retired": []
+}

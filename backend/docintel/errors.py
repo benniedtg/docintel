@@ -16,6 +16,7 @@ class ErrorCode(StrEnum):
     MODEL_SERVER_UNAVAILABLE = "model_server_unavailable"
     MODEL_SERVER_STARTING = "model_server_starting"  # managed: the model server is starting; retry after eta_s
     ANSWER_FAILED = "answer_failed"  # ask: the model's reply was cut off, refused or invalid
+    PARSE_FAILED = "parse_failed"  # extract: the document's parse failed, so there is nothing to extract from
     INTERNAL = "internal"
 
 
