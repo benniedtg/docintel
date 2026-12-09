@@ -273,13 +273,6 @@ export function ResultsView({
             {counts.unscored > 0 && <span className="text-xs text-zinc-400">{counts.unscored} not scored</span>}
           </div>
           {segmented}
-          <p className="text-xs text-zinc-500">
-            The score is the model&apos;s probability for the value it chose (a product of token probabilities). It is not
-            a calibrated accuracy. High needs verified evidence and a score above a threshold set per type; a document
-            uploaded as an image (a photo or scan) is never High. The slider only filters what is shown: it changes no
-            value, score or status. Needs review lists unverified, not found and error fields, and any field that is Low
-            by rule, whatever its score.
-          </p>
         </div>
       ) : (
         segmented
@@ -447,13 +440,67 @@ function FieldDetails({
   );
 }
 
-/** With confidence shown, the whole response as the API returned it; otherwise only `result`. Copy and download use the text shown. */
+/** Citations worth showing: the quote holds the value (or can't be checked) and was matched; one per block, quote and cell. */
+function citationsOf(evidence: ExtractEvidence[]) {
+  const seen = new Set<string>();
+  const out: { page: number; matching_text: string; bounding_boxes: { x: number; y: number; w: number; h: number }[] }[] = [];
+  for (const e of evidence) {
+    if (e.value_check === "mismatch" || e.match === null || !e.bbox) continue;
+    const key = JSON.stringify([e.block_id, e.quote, e.cell]);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const { left, top, width, height, page } = e.bbox;
+    out.push({ page, matching_text: e.quote, bounding_boxes: [{ x: left, y: top, w: width, h: height }] });
+  }
+  return out;
+}
+
+/** The tidy export: values nested like the schema under `data`, per-field metadata nested the same way. */
+export function tidyResponse(out: ExtractionOut) {
+  const field_metadata: Record<string, unknown> = {};
+  for (const [path, f] of Object.entries(out.fields ?? {})) {
+    const segs = path.split(".");
+    let at = field_metadata;
+    for (const seg of segs.slice(0, -1)) {
+      if (typeof at[seg] !== "object" || at[seg] === null) at[seg] = {};
+      at = at[seg] as Record<string, unknown>;
+    }
+    const citation = citationsOf(f.evidence);
+    const extract = f.granular_confidence?.extract_confidence ?? null;
+    at[segs[segs.length - 1]] = {
+      status: f.status,
+      citation: citation.length ? citation : undefined,
+      confidence: extract,
+      extraction_confidence: extract,
+      parse_confidence: f.granular_confidence?.parse_confidence ?? null,
+      review: f.confidence,
+      candidate: f.status === "unverified" ? f.value : undefined, // not in `data`, which holds verified values only
+      error: f.status === "error" ? f.error : undefined,
+    };
+  }
+  return {
+    data: out.result,
+    extraction_metadata: {
+      extraction_id: out.extraction_id,
+      document_id: out.document_id,
+      parse_result_id: out.parse_result_id,
+      status: out.status,
+      schema_valid: out.schema_valid,
+      schema_issues: out.schema_issues,
+      model: out.model,
+      bounding_box_units: "fraction of the page",
+      field_metadata,
+    },
+  };
+}
+
+/** With confidence shown, the tidy response (values plus per-field metadata); otherwise only `data`. Copy and download use the text shown. */
 export function JsonView({ out, showConfidence }: { out: ExtractionOut; showConfidence: boolean }) {
   const [copied, setCopied] = useState<"yes" | "failed" | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const text = useMemo(() => JSON.stringify(showConfidence ? out : out.result, null, 2) ?? "null", [showConfidence, out]);
+  const text = useMemo(() => JSON.stringify(showConfidence ? tidyResponse(out) : { data: out.result }, null, 2), [showConfidence, out]);
   const unverified = Object.values(out.fields ?? {}).filter((f) => f.status === "unverified").length;
 
   const copy = async () => {
