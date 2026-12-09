@@ -24,8 +24,8 @@ import { useModelServer } from "@/lib/useModelServer";
 // Explicit zoom levels, percent of actual size; "fit" fits pages to the source pane's width.
 const ZOOMS = [50, 75, 100, 125, 150, 200];
 
-type Tab = "blocks" | "search" | "extract" | "markdown" | "json";
-const TABS: Tab[] = ["blocks", "search", "extract", "markdown", "json"];
+type Tab = "blocks" | "search" | "markdown" | "json";
+const TABS: Tab[] = ["blocks", "search", "markdown", "json"];
 const FURNITURE = new Set<BlockType>(["Header", "Footer"]);
 
 /** The smallest box around all of them, or null if there are none. */
@@ -82,8 +82,10 @@ function scrollToBlock(el: Element): (() => void) | undefined {
 /**
  * A document's source pages beside its parse result. `process`: the /process layout, two panels from the start of
  * the parse, with the document's configuration above the result, and the Explore tab only when retrieval is on.
+ * `extract`: the /extract layout, the pages beside the Extract panel only; the parse runs behind it and its blocks
+ * are neither listed nor drawn.
  */
-export function Viewer({ id, process = false }: { id: string; process?: boolean }) {
+export function Viewer({ id, process = false, extract = false }: { id: string; process?: boolean; extract?: boolean }) {
   const [doc, setDoc] = useState<DocumentInfo | null>(null);
   const [parse, setParse] = useState<ParseResponse | null>(null);
   const parseRef = useRef<ParseResponse | null>(null); // what is shown, for the fetch below
@@ -101,7 +103,7 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
   const [lowOnly, setLowOnly] = useState(false);
   const [tab, setTab] = useState<Tab>("blocks");
   const [hit, setHit] = useState<SearchHit | null>(null);
-  const [evidence, setEvidence] = useState<EvidenceBox[] | null>(null); // the Extract tab's selected field
+  const [evidence, setEvidence] = useState<EvidenceBox[] | null>(null); // the Extract panel's selected field
   const [deleting, setDeleting] = useState(false);
   const canDelete = useCanDelete();
   const [zoom, setZoom] = useState<number | null>(null); // null: fit to width
@@ -158,9 +160,10 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
   }, [status, doc]);
 
   const blocks = useMemo(() => parse?.result.chunks.flatMap((c) => c.blocks) ?? [], [parse]);
+  // None in extract mode: no outlines, selection or block keys on the pages.
   const visible = useMemo(
-    () => blocks.filter((b) => !hiddenTypes.has(b.type) && (!lowOnly || b.confidence === "low")),
-    [blocks, hiddenTypes, lowOnly],
+    () => (extract ? [] : blocks.filter((b) => !hiddenTypes.has(b.type) && (!lowOnly || b.confidence === "low"))),
+    [blocks, hiddenTypes, lowOnly, extract],
   );
   const typeCounts = useMemo(() => {
     const counts = new Map<BlockType, number>();
@@ -181,7 +184,7 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
   // cited blocks. Page headers and footers are cited too, but are not what the hit is about.
   const highlightsByPage = useMemo(() => {
     const byPage = new Map<number, Box[]>();
-    if (tab === "extract") {
+    if (extract) {
       for (const e of evidence ?? []) byPage.set(e.page, [...(byPage.get(e.page) ?? []), e.bbox]);
       return byPage;
     }
@@ -199,7 +202,7 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
       byPage.set(cite.page, [...(byPage.get(cite.page) ?? []), box ?? cite.bbox]);
     }
     return byPage;
-  }, [hit, blocks, tab, evidence]);
+  }, [hit, blocks, extract, evidence]);
 
   // Bring the hit's first highlight into view once it is drawn.
   useEffect(() => {
@@ -209,7 +212,7 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
     );
     return () => cancelAnimationFrame(frame);
   }, [hit]);
-  // Likewise for the first box of the Extract tab's selected field.
+  // Likewise for the first box of the Extract panel's selected field.
   useEffect(() => {
     if (!evidence) return;
     const frame = requestAnimationFrame(() =>
@@ -324,8 +327,8 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
           ← Documents
         </Link>
         <h1 className="font-semibold">{doc.filename}</h1>
-        <StatusBadge status={doc.job?.status ?? "uploaded"} />
-        {stats && (
+        {!extract && <StatusBadge status={doc.job?.status ?? "uploaded"} />}
+        {stats && !extract && (
           <span className="text-xs text-zinc-500">
             {stats.pages} pages · {stats.reused_from ? "same file as an earlier upload, result reused" : `${stats.duration_s.toFixed(1)} s`} · {stats.blocks} blocks
             {stats.low_confidence_blocks > 0 && ` · ${stats.low_confidence_blocks} low confidence`}
@@ -335,7 +338,12 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
           <a className="text-indigo-600 hover:underline" href={fileUrl(doc.id, "file")} target="_blank">
             Original
           </a>
-          {parse && (
+          {!extract && (
+            <Link className="text-indigo-600 hover:underline" href={`/extract?document=${encodeURIComponent(doc.id)}`}>
+              Extract
+            </Link>
+          )}
+          {parse && !extract && (
             <>
               <a className="text-indigo-600 hover:underline" href={resultPdfUrl(parse.parse_result_id)} target="_blank">
                 Processed PDF
@@ -350,10 +358,10 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
       </div>
       {deleting && <DeleteDialog doc={doc} onClose={() => setDeleting(false)} />}
 
-      {!process && notice}
+      {!process && !extract && notice}
       {parse?.status === "partial" && <PartialNotice parse={parse} />}
 
-      {(parse || process) && (
+      {(parse || process || extract) && (
         <SplitPane
           ref={split}
           source={
@@ -404,6 +412,7 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
                     highlights={highlightsByPage.get(p.page) ?? NO_BOXES}
                     onHover={setHoveredId}
                     onSelect={selectFromPage}
+                    details={!extract}
                   />
                 ))}
               </div>
@@ -414,7 +423,11 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
             <div className="relative flex min-h-0 flex-1 flex-col">
             {process && <ConfigSummary value={doc.retrieval} />}
             {process && notice}
-            {parse && (
+            {extract && <ParseStatus doc={doc} onStart={start} />}
+            {extract ? (
+              <ExtractPanel key={doc.id} doc={doc} parseResultId={parse?.parse_result_id ?? null} onEvidence={setEvidence} />
+            ) : (
+              parse && (
             <>
             <div className="flex shrink-0 gap-1 border-b border-zinc-200 px-3 pt-2">
               {tabs.map((t) => (
@@ -425,7 +438,7 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
                     tab === t ? "border-indigo-600 font-medium text-zinc-900" : "border-transparent text-zinc-500"
                   }`}
                 >
-                  {t === "blocks" ? `Blocks (${visible.length})` : t === "search" ? "Explore" : t === "extract" ? "Extract" : t}
+                  {t === "blocks" ? `Blocks (${visible.length})` : t === "search" ? "Explore" : t}
                 </button>
               ))}
             </div>
@@ -485,10 +498,6 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
                 <SearchPanel doc={doc} selected={hit} onSelect={setHit} />
               </div>
             )}
-            {/* Kept mounted too, so the schema being edited survives a look at the other tabs. */}
-            <div className={tab === "extract" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
-              <ExtractPanel key={doc.id} doc={doc} parseResultId={parse.parse_result_id} onEvidence={setEvidence} />
-            </div>
             {tab === "markdown" && (
               <pre data-scroll-anchor className="relative [overflow-anchor:none] min-h-0 flex-1 overflow-auto whitespace-pre-wrap p-4 font-mono text-xs leading-relaxed">
                 {parse.result.chunks.map((c) => c.content).join("\n\n")}
@@ -500,11 +509,46 @@ export function Viewer({ id, process = false }: { id: string; process?: boolean 
               </pre>
             )}
             </>
+              )
             )}
             </div>
           }
         />
       )}
+    </div>
+  );
+}
+
+/** Extract mode's one line about the parse running behind the panel. */
+function ParseStatus({ doc, onStart }: { doc: DocumentInfo; onStart: () => void }) {
+  const status = doc.job?.status;
+  const failed = status === "failed";
+  if (!doc.job || failed) {
+    return (
+      <div
+        className={`flex shrink-0 items-center justify-between gap-3 border-b px-4 py-2 text-sm ${
+          failed ? "border-red-200 bg-red-50 text-red-800" : "border-zinc-200 bg-zinc-50 text-zinc-700"
+        }`}
+      >
+        <span>
+          {failed
+            ? `Reading the document failed${doc.job?.error ? `: ${doc.job.error.message}` : "."}`
+            : "The document has not been read yet."}
+        </span>
+        <button type="button" onClick={onStart} className={`shrink-0 rounded-md border bg-white px-2.5 py-1 font-medium ${
+            failed ? "border-red-300 hover:bg-red-100" : "border-zinc-300 hover:bg-zinc-100"
+          }`}
+        >
+          {failed ? "Retry" : "Start"}
+        </button>
+      </div>
+    );
+  }
+  if (!isActive(status)) return null;
+  return (
+    <div className="flex shrink-0 items-center gap-2 border-b border-sky-200 bg-sky-50 px-4 py-2 text-sm text-sky-900">
+      <span className="size-1.5 animate-pulse rounded-full bg-sky-500" />
+      Reading the document…
     </div>
   );
 }

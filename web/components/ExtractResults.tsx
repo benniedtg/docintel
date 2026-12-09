@@ -129,33 +129,37 @@ function boxesOf(evidence: ExtractEvidence[]): EvidenceBox[] {
 type Filter = "all" | "below" | "review";
 const DEFAULT_THRESHOLD = 80; // percent
 
-/** Extraction confidence in percent, or null when the field is not scored. */
+/** Extraction confidence in whole percent (as displayed), or null when the field is not scored. */
 const scoreOf = (f: ExtractField) => {
   const x = f.granular_confidence.extract_confidence;
-  return typeof x === "number" ? x * 100 : null;
+  return typeof x === "number" ? Math.round(x * 100) : null;
+};
+const isBelow = (f: ExtractField, threshold: number) => {
+  const score = scoreOf(f);
+  return score !== null && score < threshold;
 };
 const needsReview = (f: ExtractField) => f.status !== "verified" || f.confidence === "low";
 
 function passes(f: ExtractField, filter: Filter, threshold: number) {
-  if (filter === "below") {
-    const score = scoreOf(f);
-    return score !== null && score < threshold;
-  }
+  if (filter === "below") return isBelow(f, threshold);
   return filter === "review" ? needsReview(f) : true;
 }
 
 export function ResultsView({
   out,
+  showConfidence,
   viewerParseId,
   onEvidence,
 }: {
   out: ExtractionOut;
+  showConfidence: boolean;
   viewerParseId: string | null;
   onEvidence: (boxes: EvidenceBox[] | null) => void;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const [threshold, setThreshold] = useState(DEFAULT_THRESHOLD);
-  const [filter, setFilter] = useState<Filter>("all");
+  const [chosen, setFilter] = useState<Filter>("all");
+  const filter: Filter = !showConfidence && chosen === "below" ? "all" : chosen; // no threshold without scores shown
   const titles = useMemo(() => titlesOf(out.schema), [out.schema]);
   const tree = useMemo(() => treeOf(out.fields ?? {}), [out.fields]);
   const sameParse = out.parse_result_id !== null && out.parse_result_id === viewerParseId;
@@ -201,6 +205,8 @@ export function ResultsView({
           node={n}
           label={label(n)}
           field={n.field}
+          showConfidence={showConfidence}
+          dim={showConfidence && isBelow(n.field, threshold)}
           open={open === n.path}
           onToggle={() => toggle(n.path, n.field!)}
           sameParse={sameParse}
@@ -221,54 +227,63 @@ export function ResultsView({
   if (!out.fields) return <p className="text-xs text-zinc-500">This run has no fields yet.</p>;
   const filters: [Filter, string, number][] = [
     ["all", "All fields", counts.total],
-    ["below", "Below threshold", counts.below],
+    ...(showConfidence ? [["below", "Below threshold", counts.below] as [Filter, string, number]] : []),
     ["review", "Needs review", counts.review],
   ];
+  const segmented = (
+    <div role="radiogroup" aria-label="Show fields" className="inline-flex flex-wrap rounded-md bg-zinc-100 p-0.5 text-xs">
+      {filters.map(([f, name, n]) => (
+        <button
+          key={f}
+          type="button"
+          role="radio"
+          aria-checked={filter === f}
+          onClick={() => refilter(f, threshold)}
+          className={`rounded px-2.5 py-1 font-medium ${
+            filter === f ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-500 hover:text-zinc-800"
+          }`}
+        >
+          {name} ({n})
+        </button>
+      ))}
+    </div>
+  );
   return (
     <div className="space-y-2">
-      <div className="space-y-2 rounded-md border border-zinc-200 p-2.5">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <label htmlFor="extract-threshold" className="text-xs font-medium text-zinc-700">
-            Confidence ≥ {threshold}%
-          </label>
-          <input
-            id="extract-threshold"
-            type="range"
-            min={0}
-            max={100}
-            step={5}
-            value={threshold}
-            onChange={(e) => refilter(filter, Number(e.target.value))}
-            className="w-40"
-          />
-          <span className="text-xs text-zinc-500">
-            {counts.total} fields · {counts.below} below the threshold · {counts.unscored} not scored
-          </span>
+      {showConfidence ? (
+        <div className="space-y-2 rounded-md border border-zinc-200 p-2.5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <label htmlFor="extract-threshold" className="text-xs font-medium text-zinc-700">
+              Confidence ≥ {threshold}%
+            </label>
+            <input
+              id="extract-threshold"
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              value={threshold}
+              onChange={(e) => refilter(filter, Number(e.target.value))}
+              className="w-40"
+            />
+            <span className="text-xs text-zinc-500">{counts.total} fields</span>
+            <span className="rounded bg-amber-50 px-1.5 py-0.5 text-xs font-medium text-amber-900 ring-1 ring-amber-200">
+              {counts.below} below {threshold}%
+            </span>
+            {counts.unscored > 0 && <span className="text-xs text-zinc-400">{counts.unscored} not scored</span>}
+          </div>
+          {segmented}
+          <p className="text-xs text-zinc-500">
+            The score is the model&apos;s probability for the value it chose (a product of token probabilities). It is not
+            a calibrated accuracy. High needs verified evidence and a score above a threshold set per type; a document
+            uploaded as an image (a photo or scan) is never High. The slider only filters what is shown: it changes no
+            value, score or status. Needs review lists unverified, not found and error fields, and any field that is Low
+            by rule, whatever its score.
+          </p>
         </div>
-        <div role="radiogroup" aria-label="Show fields" className="inline-flex flex-wrap rounded-md bg-zinc-100 p-0.5 text-xs">
-          {filters.map(([f, name, n]) => (
-            <button
-              key={f}
-              type="button"
-              role="radio"
-              aria-checked={filter === f}
-              onClick={() => refilter(f, threshold)}
-              className={`rounded px-2.5 py-1 font-medium ${
-                filter === f ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-500 hover:text-zinc-800"
-              }`}
-            >
-              {name} ({n})
-            </button>
-          ))}
-        </div>
-        <p className="text-xs text-zinc-500">
-          The score is the model&apos;s probability for the value it chose (a product of token probabilities). It is not
-          a calibrated accuracy. High needs verified evidence and a score above a threshold set per type; a document
-          uploaded as an image (a photo or scan) is never High. The slider only filters what is shown: it changes no
-          value, score or status. Needs review lists unverified, not found and error fields, and any field that is Low
-          by rule, whatever its score.
-        </p>
-      </div>
+      ) : (
+        segmented
+      )}
       {tree.children.some(shown) ? (
         <ul className="divide-y divide-zinc-100 rounded-md border border-zinc-200">
           {tree.children.map((c) => render(c, 0))}
@@ -284,6 +299,8 @@ function FieldRow({
   node,
   label,
   field,
+  showConfidence,
+  dim,
   open,
   onToggle,
   sameParse,
@@ -292,6 +309,8 @@ function FieldRow({
   node: Node;
   label: string;
   field: ExtractField;
+  showConfidence: boolean;
+  dim: boolean; // scored below the threshold
   open: boolean;
   onToggle: () => void;
   sameParse: boolean;
@@ -315,7 +334,9 @@ function FieldRow({
             onToggle();
           }
         }}
-        className={`cursor-pointer space-y-1 px-2.5 py-1.5 hover:bg-zinc-50 ${open ? "bg-amber-50" : ""}`}
+        className={`cursor-pointer space-y-1 px-2.5 py-1.5 hover:bg-zinc-50 ${
+          dim ? "border-l-2 border-amber-400 bg-amber-50/60" : ""
+        } ${open ? "bg-amber-50" : ""}`}
       >
         <div className="flex flex-wrap items-baseline gap-x-2">
           <span className="text-xs text-zinc-500">{label}</span>
@@ -327,7 +348,7 @@ function FieldRow({
           <Badge tone={tone}>{statusLabel}</Badge>
           {field.status === "unverified" && <span className="text-xs text-amber-800">not in result</span>}
           {field.repaired && <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-xs text-zinc-600">repaired</span>}
-          {scored && (
+          {showConfidence && scored && (
             <>
               <Badge
                 tone={field.confidence === "high" ? "bg-emerald-50 text-emerald-800 ring-emerald-200" : "bg-red-50 text-red-700 ring-red-200"}
@@ -347,7 +368,7 @@ function FieldRow({
           )}
         </div>
       </div>
-      {open && <FieldDetails path={node.path} field={field} sameParse={sameParse} blocks={blocks} />}
+      {open && <FieldDetails path={node.path} field={field} showConfidence={showConfidence} sameParse={sameParse} blocks={blocks} />}
     </li>
   );
 }
@@ -355,11 +376,13 @@ function FieldRow({
 function FieldDetails({
   path,
   field,
+  showConfidence,
   sameParse,
   blocks,
 }: {
   path: string;
   field: ExtractField;
+  showConfidence: boolean;
   sameParse: boolean;
   blocks: Block[] | "error" | undefined;
 }) {
@@ -369,9 +392,9 @@ function FieldDetails({
     <div className="space-y-2 border-t border-amber-100 bg-amber-50/50 px-2.5 py-2 text-xs text-zinc-700">
       <p>
         <code className="font-mono text-zinc-900">{path}</code>
-        <span className="ml-2">
-          Source reading: {parse !== null ? pct(parse) : "Not scored"}
-        </span>
+        {showConfidence && (
+          <span className="ml-2">Source reading: {parse !== null ? pct(parse) : "Not scored"}</span>
+        )}
       </p>
       {field.evidence.length > 0 && !sameParse && (
         <p className="rounded border border-amber-200 bg-amber-50 px-2 py-1 text-amber-900">
@@ -424,33 +447,13 @@ function FieldDetails({
   );
 }
 
-/** The run's typed `result`, or the full response; copy and download use the text shown. */
-export function JsonView({ out }: { out: ExtractionOut }) {
-  const [full, setFull] = useState(false);
+/** With confidence shown, the whole response as the API returned it; otherwise only `result`. Copy and download use the text shown. */
+export function JsonView({ out, showConfidence }: { out: ExtractionOut; showConfidence: boolean }) {
   const [copied, setCopied] = useState<"yes" | "failed" | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const text = useMemo(
-    () =>
-      JSON.stringify(
-        full
-          ? {
-              extraction_id: out.extraction_id,
-              status: out.status,
-              schema_valid: out.schema_valid,
-              schema_issues: out.schema_issues,
-              result: out.result,
-              fields: out.fields,
-              usage: out.usage,
-              processing: out.processing,
-            }
-          : out.result,
-        null,
-        2,
-      ) ?? "null",
-    [full, out],
-  );
+  const text = useMemo(() => JSON.stringify(showConfidence ? out : out.result, null, 2) ?? "null", [showConfidence, out]);
   const unverified = Object.values(out.fields ?? {}).filter((f) => f.status === "unverified").length;
 
   const copy = async () => {
@@ -467,7 +470,7 @@ export function JsonView({ out }: { out: ExtractionOut }) {
     const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${out.extraction_id}${full ? "-full" : ""}.json`;
+    a.download = `${out.extraction_id}${showConfidence ? "" : "-values"}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -475,10 +478,6 @@ export function JsonView({ out }: { out: ExtractionOut }) {
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <label className="flex items-center gap-1.5 text-xs text-zinc-700">
-          <input type="checkbox" checked={full} onChange={(e) => setFull(e.target.checked)} />
-          Full response
-        </label>
         <span className="ml-auto flex gap-1.5">
           <button type="button" onClick={copy} className={button}>
             {copied === "yes" ? "Copied" : copied === "failed" ? "Copy failed" : "Copy"}
@@ -488,14 +487,14 @@ export function JsonView({ out }: { out: ExtractionOut }) {
           </button>
         </span>
       </div>
-      {!full && (
+      {!showConfidence && (
         <p className="text-xs text-zinc-500">
           Only verified values
-          {unverified > 0 ? `; ${unverified} unverified candidate${unverified === 1 ? " is" : "s are"} in Results` : ""}.
+          {unverified > 0 ? `; ${unverified} unverified candidate${unverified === 1 ? " is" : "s are"} in Extract Result` : ""}.
           {out.schema_valid === false && " Required fields that were not found are null here."}
         </p>
       )}
-      {full && out.schema_valid === false && (
+      {showConfidence && out.schema_valid === false && (
         <p className="text-xs text-zinc-500">Required fields that were not found are null in the result.</p>
       )}
       <pre className="max-h-[32rem] overflow-auto rounded-md border border-zinc-200 bg-zinc-50 p-2.5 font-mono text-[11px] leading-relaxed">

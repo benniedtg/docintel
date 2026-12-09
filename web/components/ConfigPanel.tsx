@@ -158,7 +158,7 @@ export function ConfigPanel({ value, onChange }: { value: RetrievalConfig; onCha
   );
 }
 
-function Switch({ on, labelledBy, onToggle }: { on: boolean; labelledBy: string; onToggle: () => void }) {
+export function Switch({ on, labelledBy, onToggle }: { on: boolean; labelledBy: string; onToggle: () => void }) {
   return (
     <button
       type="button"

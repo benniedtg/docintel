@@ -161,9 +161,11 @@ export function ResultSummary({
   out,
   view,
   onView,
+  showConfidence,
   results,
   json,
 }: {
+  showConfidence: boolean;
   results: ReactNode;
   json: ReactNode;
   out: ExtractionOut;
@@ -200,25 +202,28 @@ export function ResultSummary({
             <dt className="text-zinc-500">{counts.total} fields by status</dt>
             <dd className="text-zinc-800">{joined(counts.status)}</dd>
           </div>
-          <div className="rounded-md border border-zinc-200 px-2.5 py-1.5">
-            <dt className="text-zinc-500">By confidence</dt>
-            <dd className="text-zinc-800">{joined(counts.confidence)}</dd>
-          </div>
+          {showConfidence && (
+            <div className="rounded-md border border-zinc-200 px-2.5 py-1.5">
+              <dt className="text-zinc-500">By confidence</dt>
+              <dd className="text-zinc-800">{joined(counts.confidence)}</dd>
+            </div>
+          )}
         </dl>
       )}
       <div>
-        <div role="tablist" className="flex gap-1 border-b border-zinc-200">
+        <div role="radiogroup" aria-label="Result view" className="inline-flex rounded-md bg-zinc-100 p-0.5 text-xs">
           {(["results", "json"] as const).map((v) => (
             <button
               key={v}
-              role="tab"
-              aria-selected={view === v}
+              type="button"
+              role="radio"
+              aria-checked={view === v}
               onClick={() => onView(v)}
-              className={`-mb-px border-b-2 px-3 py-1 text-sm ${
-                view === v ? "border-indigo-600 font-medium text-zinc-900" : "border-transparent text-zinc-500"
+              className={`rounded px-2.5 py-1 font-medium ${
+                view === v ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-500 hover:text-zinc-800"
               }`}
             >
-              {v === "results" ? "Results" : "JSON"}
+              {v === "results" ? "Extract Result" : "JSON"}
             </button>
           ))}
         </div>

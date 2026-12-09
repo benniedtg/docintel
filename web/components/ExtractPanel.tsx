@@ -5,7 +5,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type EvidenceBox, JsonView, ResultsView } from "@/components/ExtractResults";
 import { IssueList, isDone, ResultSummary, RunList, WaitNotice } from "@/components/ExtractRuns";
 import { ApiError, getExtraction, getJob, listExtractions, startExtract, validateSchema } from "@/lib/api";
-import { EXTRACT_EXAMPLES, exampleText } from "@/lib/extractExamples";
+import { Switch } from "@/components/ConfigPanel";
+import { TemplatePicker } from "@/components/TemplatePicker";
+import { type ExtractTemplate, MANUAL_SCHEMA_TEXT } from "@/lib/extractTemplates";
 import { pydanticExample } from "@/lib/pydanticExample";
 import type {
   DocumentInfo,
@@ -21,6 +23,7 @@ import { useModelServer } from "@/lib/useModelServer";
 
 const DEBOUNCE_MS = 500;
 const POLL_MS = 1500; // a waiting run's job
+const CONFIDENCE_KEY = "docintel.extract.confidence";
 const NEAR = 0.8; // a count this far into its limit is flagged
 
 // The compiler's limits (backend/docintel/extract/schema.py); the server stays authoritative.
@@ -127,9 +130,13 @@ export function ExtractPanel({
   /** Boxes to highlight on the page images for the selected field, or null for none. */
   onEvidence: (boxes: EvidenceBox[] | null) => void;
 }) {
-  const [text, setText] = useState(() => exampleText(EXTRACT_EXAMPLES[0]));
-  const [example, setExample] = useState(EXTRACT_EXAMPLES[0].id);
-  const [baseline, setBaseline] = useState(text); // the text an example last put in the editor
+  const [tab, setTab] = useState<"config" | "results">("config");
+  // Where the editor's text came from; null until the user picks, and the editor stays hidden until then.
+  const [source, setSource] = useState<{ kind: "manual" | "run" } | { kind: "template"; name: string } | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [text, setText] = useState("");
+  const [baseline, setBaseline] = useState(text); // the text a source last put in the editor
+  const [confidence, setConfidence] = useState(true); // display only: never sent to the API
   const [settled, setSettled] = useState<{ text: string; outcome: Outcome } | null>(null);
   const [attempt, setAttempt] = useState(0); // bumped to ask the server again
 
@@ -158,14 +165,37 @@ export function ExtractPanel({
   const valid = outcome?.kind === "valid" ? outcome.out : null; // what Run will send, with the schema as typed
   const defaulted = useMemo(() => (parsed.ok ? requiredByDefault(parsed.value) : new Set<string>()), [parsed]);
 
-  const pick = (id: string) => {
-    const next = EXTRACT_EXAMPLES.find((x) => x.id === id);
-    if (!next) return;
-    if (text !== baseline && !window.confirm("Replace your edited schema with this example?")) return;
-    const t = exampleText(next);
+  // The saved switch is read after mount: localStorage does not exist during server rendering.
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(CONFIDENCE_KEY) === "off") setTimeout(() => setConfidence(false), 0);
+    } catch {
+      // blocked storage: the default stays
+    }
+  }, []);
+  const changeConfidence = () => {
+    const next = !confidence;
+    setConfidence(next);
+    try {
+      localStorage.setItem(CONFIDENCE_KEY, next ? "on" : "off");
+    } catch {
+      // private mode or blocked storage: the choice just isn't remembered
+    }
+  };
+
+  const load = (t: string, from: NonNullable<typeof source>) => {
     setText(t);
     setBaseline(t);
-    setExample(next.id);
+    setSource(from);
+  };
+  const startManual = () => load(MANUAL_SCHEMA_TEXT, { kind: "manual" });
+  const useTemplate = (t: ExtractTemplate) => {
+    setPicking(false);
+    load(JSON.stringify(t.schema, null, 2), { kind: "template", name: t.name });
+  };
+  const change = () => {
+    if (text !== baseline && !window.confirm("Discard your edited schema?")) return;
+    setSource(null);
   };
 
   // --- runs ---------------------------------------------------------------------------------------------------
@@ -181,7 +211,8 @@ export function ExtractPanel({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [view, setView] = useState<"results" | "json">("results");
-  const [editorOpen, setEditorOpen] = useState(true);
+  const [loaded, setLoaded] = useState(false); // the first list of runs has arrived
+  const opened = useRef(false); // the opening tab is chosen once
   const choice = useRef(0); // the latest selection; an older one's answer is dropped
   const server = useModelServer(watched !== null);
   const watchedId = watched?.id ?? null;
@@ -190,7 +221,10 @@ export function ExtractPanel({
   const refreshRuns = useCallback(
     () =>
       listExtractions(docId).then(
-        (l) => setRuns(l.extractions),
+        (l) => {
+          setRuns(l.extractions);
+          setLoaded(true);
+        },
         () => {}, // the list is a convenience: a failed load keeps the last one
       ),
     [docId],
@@ -250,6 +284,22 @@ export function ExtractPanel({
     };
   }, [watchedId, watchedJobId, show, refreshRuns]);
 
+  // On open: a document with runs shows its newest one under Results; one without starts at Configuration.
+  useEffect(() => {
+    if (!loaded || opened.current) return;
+    opened.current = true;
+    const newest = runs[0];
+    if (!newest) return;
+    setTimeout(() => {
+      setTab("results");
+      if (isDone(newest.status)) show(newest.extraction_id);
+      else {
+        setSelectedId(newest.extraction_id);
+        setWatched(watchOf(newest));
+      }
+    }, 0);
+  }, [loaded, runs, show]);
+
   const select = (id: string) => {
     const summary = runs.find((r) => r.extraction_id === id);
     setWatched(null);
@@ -274,6 +324,8 @@ export function ExtractPanel({
     setLoadError(null);
     try {
       const out = await startExtract(docId, schemaText, instructions);
+      opened.current = true;
+      setTab("results");
       setRunNote({ reused: out.reused, warnings: out.warnings });
       setOrigin((o) => ({ ...o, [out.extraction.extraction_id]: out.reused ? "reused" : "new" }));
       choice.current++;
@@ -300,8 +352,8 @@ export function ExtractPanel({
   const useSchema = () => {
     if (!selected?.schema) return;
     if (text !== baseline && !window.confirm("Replace your edited schema with this run's schema?")) return;
-    setText(JSON.stringify(selected.schema, null, 2));
-    setEditorOpen(true);
+    load(JSON.stringify(selected.schema, null, 2), { kind: "run" });
+    setTab("config");
   };
 
   const busy = sending || watched !== null;
@@ -309,6 +361,8 @@ export function ExtractPanel({
     ? sending
       ? "Sending…"
       : "A run is in progress"
+    : source === null
+    ? "Choose a schema first"
     : !parsed.ok
     ? "Fix the JSON first"
     : pending
@@ -319,183 +373,245 @@ export function ExtractPanel({
           ? "The schema could not be checked"
           : null;
 
+  const resultsEnabled = runs.length > 0 || busy || selectedId !== null;
+  const tabClass = (on: boolean) =>
+    `h-9 border-b-2 px-3 text-sm font-medium disabled:cursor-not-allowed disabled:text-zinc-300 ${
+      on ? "border-indigo-600 text-indigo-700" : "border-transparent text-zinc-500 hover:text-zinc-800"
+    }`;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-zinc-100 p-3">
-        <label className="flex items-center gap-2 text-xs text-zinc-500">
-          Example
-          <select
-            value={example}
-            onChange={(e) => pick(e.target.value)}
-            className="h-8 rounded-md border border-zinc-300 bg-white px-2 text-sm text-zinc-800"
-          >
-            {EXTRACT_EXAMPLES.map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        {text !== baseline && <span className="text-xs text-zinc-400">edited</span>}
-        <div className="ml-auto flex items-center gap-2">
-          {why && <span className="text-xs text-zinc-500">{why}</span>}
-          <button
-            type="button"
-            disabled={why !== null}
-            onClick={run}
-            className="h-8 rounded-md bg-indigo-600 px-3 text-sm font-medium text-white hover:bg-indigo-500 disabled:bg-zinc-200 disabled:text-zinc-500"
-          >
-            Run
-          </button>
-        </div>
+      <div role="tablist" className="flex shrink-0 gap-1 border-b border-zinc-200 px-3">
+        <button type="button" role="tab" aria-selected={tab === "config"} onClick={() => setTab("config")} className={tabClass(tab === "config")}>
+          Configuration
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "results"}
+          disabled={!resultsEnabled}
+          onClick={() => setTab("results")}
+          className={tabClass(tab === "results")}
+        >
+          Results
+        </button>
       </div>
 
-      <div className="relative min-h-0 flex-1 space-y-4 overflow-auto p-3 text-sm">
-        <div className={editorOpen ? "space-y-4" : "hidden"}>
-        <section className="space-y-1.5">
-          <label htmlFor="extract-schema" className="text-xs font-medium text-zinc-600">
-            Data schema (JSON Schema of single values)
-          </label>
-          <textarea
-            id="extract-schema"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            spellCheck={false}
-            autoCapitalize="off"
-            autoCorrect="off"
-            rows={16}
-            className={`block w-full resize-y rounded-md border bg-white p-2 font-mono text-xs leading-relaxed ${
-              parsed.ok ? "border-zinc-300" : "border-red-300"
-            }`}
-          />
-          <p className="text-xs text-zinc-500">
-            {!parsed.ok ? (
-              <span className="text-red-700">Invalid JSON</span>
-            ) : pending ? (
-              "Checking with the server…"
-            ) : outcome?.kind === "valid" ? (
-              <span className="text-emerald-700">Valid schema</span>
-            ) : null}
-          </p>
-        </section>
+      {tab === "config" && (
+        <>
+          <div className="relative min-h-0 flex-1 space-y-5 overflow-auto p-3 text-sm">
+            <section className="flex items-start gap-3">
+              <div className="min-w-0 flex-1">
+                <p id="confidence-label" className="text-sm font-medium text-zinc-800">
+                  Confidence scores
+                </p>
+                <p className="text-xs text-zinc-500">Show each field&apos;s confidence and a review threshold in the results</p>
+              </div>
+              <Switch on={confidence} labelledBy="confidence-label" onToggle={changeConfidence} />
+            </section>
 
-        {!parsed.ok && (
-          <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-red-900">
-            <p className="font-medium">This is not valid JSON</p>
-            <p className="mt-0.5 font-mono text-xs">{parsed.message}</p>
-            <p className="mt-1 text-xs text-red-800">The server is not asked until the syntax is fixed.</p>
+            <section className="space-y-2">
+              <h3 className="text-xs font-medium text-zinc-600">Schema</h3>
+              {source === null ? (
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={startManual}
+                    className="rounded-lg border border-zinc-300 bg-white p-3 text-left hover:border-indigo-400 hover:bg-indigo-50/40"
+                  >
+                    <span className="block text-sm font-medium text-zinc-900">Create manually</span>
+                    <span className="mt-0.5 block text-xs text-zinc-500">Start from one empty field and write the JSON Schema</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPicking(true)}
+                    className="rounded-lg border border-zinc-300 bg-white p-3 text-left hover:border-indigo-400 hover:bg-indigo-50/40"
+                  >
+                    <span className="block text-sm font-medium text-zinc-900">Browse templates</span>
+                    <span className="mt-0.5 block text-xs text-zinc-500">Start from a ready-made schema, then edit it</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 text-xs text-zinc-600">
+                  <span className="font-medium text-zinc-800">
+                    {source.kind === "manual"
+                      ? "Manual schema"
+                      : source.kind === "template"
+                        ? `Template: ${source.name}`
+                        : "Schema from run"}
+                  </span>
+                  {text !== baseline && <span className="text-zinc-400">edited</span>}
+                  <button
+                    type="button"
+                    onClick={change}
+                    className="ml-auto rounded-md border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+                  >
+                    Change
+                  </button>
+                </div>
+              )}
+            </section>
+
+            {source !== null && (
+              <div className="space-y-4">
+                <section className="space-y-1.5">
+                  <label htmlFor="extract-schema" className="text-xs font-medium text-zinc-600">
+                    Data schema (JSON Schema of single values)
+                  </label>
+                  <textarea
+                    id="extract-schema"
+                    value={text}
+                    onChange={(e) => setText(e.target.value)}
+                    spellCheck={false}
+                    autoCapitalize="off"
+                    autoCorrect="off"
+                    rows={16}
+                    className={`block w-full resize-y rounded-md border bg-white p-2 font-mono text-xs leading-relaxed ${
+                      parsed.ok ? "border-zinc-300" : "border-red-300"
+                    }`}
+                  />
+                  <p className="text-xs text-zinc-500">
+                    {!parsed.ok ? (
+                      <span className="text-red-700">Invalid JSON</span>
+                    ) : pending ? (
+                      "Checking with the server…"
+                    ) : outcome?.kind === "valid" ? (
+                      <span className="text-emerald-700">Valid schema</span>
+                    ) : null}
+                  </p>
+                </section>
+
+                {!parsed.ok && (
+                  <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-red-900">
+                    <p className="font-medium">This is not valid JSON</p>
+                    <p className="mt-0.5 font-mono text-xs">{parsed.message}</p>
+                    <p className="mt-1 text-xs text-red-800">The server is not asked until the syntax is fixed.</p>
+                  </div>
+                )}
+
+                {outcome?.kind === "invalid" && <IssueList code={outcome.code} issues={outcome.issues} />}
+                {outcome?.kind === "invalid" && parsed.ok && <RawBytesOnly value={parsed.value} />}
+
+                {outcome?.kind === "failed" && (
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
+                    <p className="font-medium">The schema could not be checked</p>
+                    <p className="mt-0.5">{outcome.message}</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSettled(null);
+                        setAttempt((n) => n + 1);
+                      }}
+                      className="mt-2 rounded-md border border-amber-300 bg-white px-2.5 py-1 text-xs font-medium hover:bg-amber-100"
+                    >
+                      Retry
+                    </button>
+                  </div>
+                )}
+
+                {valid && (
+                  <>
+                    <Notes warnings={valid.warnings} defaulted={defaulted} />
+                    <Sizes size={valid.size} />
+                    <Fields fields={valid.fields} defaulted={defaulted} />
+                    <PydanticBlock schema={valid.normalized_schema} />
+                  </>
+                )}
+              </div>
+            )}
           </div>
-        )}
 
-        {outcome?.kind === "invalid" && <IssueList code={outcome.code} issues={outcome.issues} />}
-        {outcome?.kind === "invalid" && parsed.ok && <RawBytesOnly value={parsed.value} />}
-
-        {outcome?.kind === "failed" && (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
-            <p className="font-medium">The schema could not be checked</p>
-            <p className="mt-0.5">{outcome.message}</p>
+          {runError && <div className="shrink-0 space-y-2 px-3 pb-2 text-sm">
+          {runError?.kind === "invalid" && <IssueList code={runError.code} issues={runError.issues} />}
+          {runError?.kind === "failed" && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
+              <p className="font-medium">The run could not start</p>
+              <p className="mt-0.5">{runError.message}</p>
+              <p className="mt-0.5 font-mono text-xs text-amber-800">{runError.code}</p>
+            </div>
+          )}
+          </div>}
+          <div className="flex shrink-0 items-center justify-end gap-2 border-t border-zinc-100 p-3">
+            {why && <span className="text-xs text-zinc-500">{why}</span>}
             <button
               type="button"
-              onClick={() => {
-                setSettled(null);
-                setAttempt((n) => n + 1);
-              }}
-              className="mt-2 rounded-md border border-amber-300 bg-white px-2.5 py-1 text-xs font-medium hover:bg-amber-100"
+              disabled={why !== null}
+              onClick={run}
+              className="h-8 rounded-md bg-indigo-600 px-3 text-sm font-medium text-white hover:bg-indigo-500 disabled:bg-zinc-200 disabled:text-zinc-500"
             >
-              Retry
+              Run extraction
             </button>
           </div>
-        )}
+        </>
+      )}
 
-        </div>
+      {tab === "results" && (
+        <div className="relative min-h-0 flex-1 space-y-4 overflow-auto p-3 text-sm">
+          {/* The run: its answer, its wait, earlier runs and the selected one. */}
+          {runNote?.reused && (
+            <p className="rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs text-zinc-700">
+              Same request as an earlier run: showing it.
+            </p>
+          )}
+          {runNote && runNote.warnings.length > 0 && <Notes warnings={runNote.warnings} defaulted={new Set()} />}
+          {watched && <WaitNotice job={watchedJob} parseResultId={watched.parseResultId} server={server} />}
+          {loadError && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
+              <p className="font-medium">The run could not be loaded</p>
+              <p className="mt-0.5">{loadError}</p>
+            </div>
+          )}
 
-        {/* The run: its answer, its wait, earlier runs and the selected one. */}
-        {runError?.kind === "invalid" && <IssueList code={runError.code} issues={runError.issues} />}
-        {runError?.kind === "failed" && (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
-            <p className="font-medium">The run could not start</p>
-            <p className="mt-0.5">{runError.message}</p>
-            <p className="mt-0.5 font-mono text-xs text-amber-800">{runError.code}</p>
-          </div>
-        )}
-        {runNote?.reused && (
-          <p className="rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs text-zinc-700">
-            Same request as an earlier run: showing it.
-          </p>
-        )}
-        {runNote && runNote.warnings.length > 0 && <Notes warnings={runNote.warnings} defaulted={new Set()} />}
-        {watched && <WaitNotice job={watchedJob} parseResultId={watched.parseResultId} server={server} />}
-        {loadError && (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
-            <p className="font-medium">The run could not be loaded</p>
-            <p className="mt-0.5">{loadError}</p>
-          </div>
-        )}
+          <RunList runs={runs} selectedId={selectedId} origin={origin} onSelect={select} />
 
-        <RunList runs={runs} selectedId={selectedId} origin={origin} onSelect={select} />
-
-        {selected && selected.extraction_id === selectedId && (
-          <div className="space-y-3">
-            {selected.stale && (
-              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
-                <p className="min-w-0 flex-1">
-                  <span className="font-medium">Out of date.</span> The document was parsed again since this run, so its
-                  evidence points at the older parse.
-                </p>
+          {selected && selected.extraction_id === selectedId && (
+            <div className="space-y-3">
+              {selected.stale && (
+                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
+                  <p className="min-w-0 flex-1">
+                    <span className="font-medium">Out of date.</span> The document was parsed again since this run, so its
+                    evidence points at the older parse.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={busy || !selected.schema}
+                    onClick={rerun}
+                    className="rounded-md border border-amber-300 bg-white px-2.5 py-1 text-xs font-medium hover:bg-amber-100 disabled:opacity-50"
+                  >
+                    Re-run
+                  </button>
+                </div>
+              )}
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  disabled={busy || !selected.schema}
-                  onClick={rerun}
-                  className="rounded-md border border-amber-300 bg-white px-2.5 py-1 text-xs font-medium hover:bg-amber-100 disabled:opacity-50"
+                  disabled={!selected.schema}
+                  onClick={useSchema}
+                  className="rounded-md border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
                 >
-                  Re-run
+                  Use this schema
                 </button>
               </div>
-            )}
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                disabled={!selected.schema}
-                onClick={useSchema}
-                className="rounded-md border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
-              >
-                Use this schema
-              </button>
-              <button
-                type="button"
-                onClick={() => setEditorOpen((o) => !o)}
-                className="rounded-md border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
-              >
-                {editorOpen ? "Hide the schema editor" : "Show the schema editor"}
-              </button>
+              {selected.instructions && (
+                <div className="rounded-md border border-zinc-200 bg-zinc-50 p-2.5">
+                  <p className="text-xs font-medium text-zinc-600">Instructions of this run</p>
+                  <p className="mt-0.5 whitespace-pre-wrap text-xs text-zinc-700">{selected.instructions}</p>
+                </div>
+              )}
+              <ResultSummary
+                out={selected}
+                view={view}
+                onView={setView}
+                showConfidence={confidence}
+                json={<JsonView out={selected} showConfidence={confidence} />}
+                results={<ResultsView key={selected.extraction_id} out={selected} showConfidence={confidence} viewerParseId={parseResultId} onEvidence={onEvidence} />}
+              />
             </div>
-            {selected.instructions && (
-              <div className="rounded-md border border-zinc-200 bg-zinc-50 p-2.5">
-                <p className="text-xs font-medium text-zinc-600">Instructions of this run</p>
-                <p className="mt-0.5 whitespace-pre-wrap text-xs text-zinc-700">{selected.instructions}</p>
-              </div>
-            )}
-            <ResultSummary
-              out={selected}
-              view={view}
-              onView={setView}
-              json={<JsonView out={selected} />}
-              results={<ResultsView key={selected.extraction_id} out={selected} viewerParseId={parseResultId} onEvidence={onEvidence} />}
-            />
-          </div>
-        )}
-
-        <div className={editorOpen ? "space-y-4" : "hidden"}>
-          {valid && (
-            <>
-              <Notes warnings={valid.warnings} defaulted={defaulted} />
-              <Sizes size={valid.size} />
-              <Fields fields={valid.fields} defaulted={defaulted} />
-              <PydanticBlock schema={valid.normalized_schema} />
-            </>
           )}
         </div>
-      </div>
+      )}
+
+      {picking && <TemplatePicker onPick={useTemplate} onClose={() => setPicking(false)} />}
     </div>
   );
 }
