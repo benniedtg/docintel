@@ -23,12 +23,14 @@ Reuse the source picker, per-file progress and retry controls in Index when that
 
 ### 1. Persist the process and its document queue
 
-Add PostgreSQL records using the repository's schema setup and migration conventions.
+Keep per-job metadata limited to `job_id`. The batch scheduler stores its queue in two internal PostgreSQL tables using the repository's schema setup and migration conventions. Studio reads batch progress through the process endpoint.
 
 | Record | Data |
 | --- | --- |
 | `processes` | ID, organisation, kind, immutable configuration snapshot, organisation-scoped submission key and fingerprint, active item ID, creation time. |
-| `process_items` | ID, process ID, original input position, current queue position, document ID, current stage and job/result IDs. Keep prior attempts in the existing job and extraction histories. |
+| `process_items` | ID, process ID, original input position, current queue position, document ID, dispatch state and nullable Parse and Extract job IDs. |
+
+Use the job IDs to read status, stage and errors from `jobs` and find the corresponding rows in `parse_results` and `extractions`. Pin the selected parse result on the existing extraction record. Keep prior attempts in the existing job and extraction histories.
 
 Stage each file through the existing upload endpoint with `?parse=false` and retrieval disabled. Add optional upload idempotency keyed by organisation and the stable client ID so a lost upload response can recover the staged document. Retain the existing type and size validation.
 
@@ -71,6 +73,7 @@ Use the existing worker leases, attempt fencing and model-server readiness check
 | Repeat Start or Retry after a lost response | The original process or retry is returned without duplicate jobs. |
 | Reparse or delete a source | A reparse leaves the batch's result version pinned. A deleted source is unavailable in the view and subsequent exports. |
 | Access a batch from a different organisation | Detail, retry and export give the project's standard not-found response. |
+| Inspect per-job metadata in a batch | The metadata contains only `job_id`. The process endpoint supplies the batch order and progress. |
 | Run the existing single-file flows | Existing API and Studio behaviour pass their regression checks. |
 
 Use existing PDF and image fixtures for backend coverage. Exercise competing dispatchers, ordering across Parse and Extract workers, worker restarts and mixed success and failure in integration tests. Verify drag-and-drop, refresh, source highlighting, retry and JSON export in Studio.
