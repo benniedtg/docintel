@@ -6,24 +6,26 @@ import time
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 
-from fastapi import Body, Depends, FastAPI, Form, Query, Request, UploadFile
+from fastapi import Body, Depends, FastAPI, Form, Header, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import ValidationError
 from sqlalchemy import and_, func, or_, select, tuple_
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException
 
-from docintel import deletion, eta
+from docintel import deletion, eta, processes
 from docintel.auth import SCOPE_DELETE, Caller, require_caller, require_org, require_scope
 from docintel.config import settings
-from docintel.db import ChunkSet, Deletion, Document, Extraction, Job, ParseResult, get_session, init_db, new_id
+from docintel.db import (
+    ChunkSet, Deletion, Document, Extraction, Job, ParseResult, ProcessItem, SessionLocal, get_session, init_db, new_id,
+)
 from docintel.errors import ErrorCode
-from docintel.extract import identity
+from docintel.extract.job import enqueue_extraction, extraction_identity, extraction_settings
 from docintel.extract.schema import CompiledSchema, SchemaError, compile_schema, load_schema_json
-from docintel.jobs import enqueue
 from docintel.gpu import model_server
 from docintel.gpu.models import ModelServerUnavailable
+from docintel.jobs import enqueue_parse
 from docintel.parse.ingest import SUPPORTED_TYPES, page_count, sniff
 from docintel.retrieval import answer, indexing, search
 from docintel.retrieval.chunking import entries
@@ -65,6 +67,11 @@ async def _no_store(request: Request, call_next):
 @app.exception_handler(ApiError)
 async def _api_error(_: Request, exc: ApiError) -> JSONResponse:
     return JSONResponse({"error": {"code": exc.code, "message": exc.message, **exc.extra}}, status_code=exc.status)
+
+
+@app.exception_handler(processes.ProcessError)
+async def _process_error(_: Request, exc: processes.ProcessError) -> JSONResponse:
+    return await _api_error(_, ApiError(exc.status, exc.code, exc.message))
 
 
 @app.exception_handler(HTTPException)
@@ -132,6 +139,7 @@ async def upload_document(
     parse: bool = Query(True, description="Start parsing right away. False: upload only; start with POST .../parse."),
     retrieval: str | None = Form(None, description="JSON RetrievalConfig: chunking settings for indexing and search."),
     enhance: str | None = Form(None, description="JSON EnhanceConfig: figure summaries and low-confidence re-reads."),
+    idempotency_key: str | None = Header(None, min_length=1, max_length=200),
     org_id: str = Depends(require_org),
     session: Session = Depends(get_session),
 ) -> UploadOut:
@@ -151,10 +159,35 @@ async def upload_document(
     if content_type not in SUPPORTED_TYPES:
         raise ApiError(415, ErrorCode.UNSUPPORTED_TYPE, "Supported types are PDF, PNG, JPEG and TIFF.")
 
+    if idempotency_key is not None and (parse or config.enabled):
+        raise ApiError(422, "invalid_request", "An upload key requires parse=false and retrieval disabled.")
+    return await run_in_threadpool(
+        _store_document, session, org_id, data, file.filename or "upload", content_type,
+        parse, config, enhancement, idempotency_key,
+    )
+
+
+def _store_document(
+    session: Session, org_id: str, data: bytes, filename: str, content_type: str, parse: bool,
+    config: RetrievalConfig, enhancement: EnhanceConfig, upload_key: str | None,
+) -> UploadOut:
+    sha256 = hashlib.sha256(data).hexdigest()
+    upload_fingerprint = None
+    if upload_key is not None:
+        processes.lock_submission(session, "upload", org_id, upload_key)
+        upload_fingerprint = processes.fingerprint([sha256, filename, config.model_dump(), enhancement.model_dump()])
+        existing = session.scalar(select(Document).where(Document.org_id == org_id, Document.upload_key == upload_key))
+        if existing is not None:
+            if existing.lifecycle != "active":
+                raise ApiError(404, "not_found", "The staged document is unavailable.")
+            if existing.upload_fingerprint != upload_fingerprint:
+                raise ApiError(409, "idempotency_conflict", "This key was already used for another upload.")
+            return UploadOut(document=_doc_out(existing, None), job=None)
+
     doc = Document(
-        id=new_id("doc"), org_id=org_id, filename=file.filename or "upload", content_type=content_type,
-        size_bytes=len(data), sha256=hashlib.sha256(data).hexdigest(), retrieval=config.model_dump(),
-        enhance=enhancement.model_dump(),
+        id=new_id("doc"), org_id=org_id, filename=filename, content_type=content_type, size_bytes=len(data),
+        sha256=sha256, retrieval=config.model_dump(), enhance=enhancement.model_dump(),
+        upload_key=upload_key, upload_fingerprint=upload_fingerprint,
         page_count=page_count(data, content_type),  # for the estimate until parsed; the worker sets the final count
     )
     # The file is durable before the job exists, so a worker never sees a job without its input.
@@ -162,7 +195,7 @@ async def upload_document(
     try:
         session.add(doc)
         session.flush()
-        job = enqueue(session, org_id, doc.id) if parse else None
+        job = enqueue_parse(session, doc) if parse else None
         session.commit()
     except Exception:
         storage.delete_prefix(doc_key(org_id, doc.id))
@@ -187,13 +220,10 @@ def start_parse(
     """Queue a parse of an uploaded document. Omitted settings keep their saved values."""
     doc = _get_doc(session, org_id, doc_id, lock=True)
     latest = _latest_jobs(session, [doc.id]).get(doc.id)
-    if latest is not None and latest.status in ("queued", "running"):
+    if (latest is not None and latest.status in ("queued", "running")) or processes.pending_documents(session, [doc.id]):
         raise ApiError(409, "already_running", "This document is already being parsed.")
-    if body is not None and body.retrieval is not None:
-        doc.retrieval = body.retrieval.model_dump()
-    if body is not None and body.enhance is not None:
-        doc.enhance = body.enhance.model_dump()
-    job = enqueue(session, org_id, doc.id)
+    body = body or ParseIn()
+    job = enqueue_parse(session, doc, retrieval=body.retrieval, enhance=body.enhance)
     session.commit()
     if RetrievalConfig.model_validate(doc.retrieval).enabled and model_server.managed():
         model_server.demand(session)  # start the model server now: it can take minutes, the parse may take less
@@ -592,6 +622,22 @@ def _summary(row: Extraction, stale: bool) -> ExtractionSummary:
     )
 
 
+def _read_instructions(body: dict) -> str | None:
+    instructions = body.get("instructions")
+    if instructions is not None and not isinstance(instructions, str):
+        raise _bad_request("instructions must be a string.")
+    if instructions is not None and len(instructions) > MAX_INSTRUCTIONS:
+        raise _bad_request(f"instructions are limited to {MAX_INSTRUCTIONS} characters.")
+    return instructions or None
+
+
+def _require_extract_model() -> None:
+    if not settings.vlm_url:
+        raise ApiError(
+            503, ErrorCode.MODEL_SERVER_UNAVAILABLE, "Extraction is unavailable: no model server is configured."
+        )
+
+
 def _extract_request(body: dict) -> tuple[str | None, str | None, str | None, bool]:
     """(document_id, parse_result_id, instructions, force) from a body whose keys are known."""
     ids = {k: body.get(k) for k in ("document_id", "parse_result_id")}
@@ -602,11 +648,7 @@ def _extract_request(body: dict) -> tuple[str | None, str | None, str | None, bo
         raise _bad_request("Give exactly one of document_id and parse_result_id.")
     if "schema" not in body:
         raise _bad_request("schema is required.")
-    instructions = body.get("instructions")
-    if instructions is not None and not isinstance(instructions, str):
-        raise _bad_request("instructions must be a string.")
-    if instructions is not None and len(instructions) > MAX_INSTRUCTIONS:
-        raise _bad_request(f"instructions are limited to {MAX_INSTRUCTIONS} characters.")
+    instructions = _read_instructions(body)
     force = body.get("force", False)
     if not isinstance(force, bool):
         raise _bad_request("force must be a boolean.")
@@ -638,20 +680,14 @@ def _start_extract(session: Session, org_id: str, body: dict) -> tuple[int, Extr
         document_id = pinned.document_id
     _get_doc(session, org_id, document_id)
     compiled = _compile(body["schema"])
-    if not settings.vlm_url:
-        raise ApiError(
-            503, ErrorCode.MODEL_SERVER_UNAVAILABLE, "Extraction is unavailable: no model server is configured."
-        )
+    _require_extract_model()
 
     doc = _get_doc(session, org_id, document_id, lock=True)  # two identical requests must not both create
     result = pinned or _newest_final(session, doc.id)
-    model = identity.model_id()
+    config = extraction_settings(compiled, instructions)
 
     def identity_for(result_id: str | None) -> str:
-        return identity.identity(
-            result_id, doc.id, compiled.schema_hash, compiled.compiler_version, instructions, model,
-            identity.EXTRACTOR_VERSION,
-        )
+        return extraction_identity(doc.id, result_id, config)
 
     row = None
     if not force:
@@ -668,17 +704,9 @@ def _start_extract(session: Session, org_id: str, body: dict) -> tuple[int, Extr
         )
     reused = row is not None
     if row is None:
-        job = enqueue(session, org_id, doc.id, kind="extract")
-        session.flush()
-        row = Extraction(
-            id=new_id("ex"), org_id=org_id, document_id=doc.id, parse_result_id=result.id if result else None,
-            job_id=job.id, status="queued", identity=identity_for(result.id if result else None),
-            schema=compiled.submitted, schema_hash=compiled.schema_hash, normalized_schema=compiled.normalized,
-            schema_compiler_version=compiled.compiler_version, schema_size=asdict(compiled.size),
-            instructions=instructions, instructions_hash=identity.instructions_hash(instructions), model=model,
-            extractor_version=identity.EXTRACTOR_VERSION,
-        )
-        session.add(row)
+        if processes.pending_documents(session, [doc.id]):
+            raise ApiError(409, "already_running", "This document is already queued for processing.")
+        job, row = enqueue_extraction(session, doc, result.id if result else None, config)
         session.commit()
     else:
         session.rollback()  # release the document lock
@@ -715,6 +743,10 @@ def get_extraction(
     schema as submitted and the instructions (which are otherwise absent, not null)."""
     expanded = set((expand or "").split(","))
     row = _get_extraction(session, org_id, extraction_id)
+    return _extraction_out(session, row, expanded)
+
+
+def _extraction_out(session: Session, row: Extraction, expanded: set[str]) -> ExtractionOut:
     stored = json.loads(storage.read_bytes(f"{row.storage_prefix}/result.json")) if row.storage_prefix else {}
     fields = stored.get("fields")
     if fields is not None and "context" not in expanded:
@@ -755,3 +787,128 @@ def list_extractions(
     return ExtractionList(
         extractions=[_summary(r, stale.get(r.id, False)) for r in page], next_cursor=page[-1].id if more else None
     )
+
+
+# --- batch processes --------------------------------------------------------------------------------------------
+
+
+@app.post("/v1/processes", status_code=202)
+async def create_process(
+    request: Request, idempotency_key: str | None = Header(None, min_length=1, max_length=200),
+    org_id: str = Depends(require_org), session: Session = Depends(get_session),
+):
+    body = await _json_body(request, {"kind", "document_ids", "enhance", "schema", "instructions"})
+    return await run_in_threadpool(_create_process, session, org_id, idempotency_key, body)
+
+
+def _create_process(session: Session, org_id: str, key: str | None, body: dict) -> dict:
+    kind = body.get("kind")
+    if kind not in ("parse", "extract"):
+        raise _bad_request("kind must be parse or extract.")
+    document_ids = body.get("document_ids")
+    if not isinstance(document_ids, list) or not document_ids or any(
+        not isinstance(doc_id, str) or not 1 <= len(doc_id) <= 40 for doc_id in document_ids
+    ):
+        raise _bad_request("document_ids must be a nonempty list of document IDs.")
+    if len(set(document_ids)) != len(document_ids):
+        raise _bad_request("Each document ID can appear only once.")
+    try:
+        enhance = EnhanceConfig.model_validate(body.get("enhance", {})).model_dump()
+    except ValidationError as e:
+        raise _bad_request(f"enhance: {e.errors()[0]['msg']}") from None
+    if kind == "parse" and ("schema" in body or "instructions" in body):
+        raise _bad_request("Only Extract processes accept schema and instructions.")
+    if kind == "extract" and "schema" not in body:
+        raise _bad_request("schema is required.")
+    instructions = _read_instructions(body)
+
+    signature = processes.fingerprint([kind, document_ids, enhance, body.get("schema"), instructions])
+    existing = processes.find_submission(session, org_id, key, signature)
+    if existing is not None:
+        return processes.detail(session, existing, 50, 0)
+
+    config = {"enhance": enhance}
+    if kind == "extract":
+        compiled = _compile(body["schema"])
+        _require_extract_model()
+        config["extraction"] = extraction_settings(compiled, instructions)
+    process = processes.create(session, org_id, kind, document_ids, config, key, signature)
+    return processes.detail(session, process, 50, 0)
+
+
+@app.get("/v1/processes/{process_id}")
+def process_detail(
+    process_id: str, limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0),
+    org_id: str = Depends(require_org), session: Session = Depends(get_session),
+):
+    return processes.detail(session, processes.get_process(session, org_id, process_id), limit, offset)
+
+
+@app.post("/v1/processes/{process_id}/items/{item_id}/retry", status_code=202)
+async def retry_process_item(
+    process_id: str, item_id: str, request: Request,
+    org_id: str = Depends(require_org), session: Session = Depends(get_session),
+):
+    body = await _json_body(request, {"failed_job_id"})
+    failed_job_id = body.get("failed_job_id")
+    if not isinstance(failed_job_id, str) or not 1 <= len(failed_job_id) <= 40:
+        raise _bad_request("failed_job_id is required.")
+
+    def retry() -> dict:
+        process = processes.retry(session, org_id, process_id, item_id, failed_job_id)
+        return processes.detail(session, process, 50, 0)
+
+    return await run_in_threadpool(retry)
+
+
+@app.get("/v1/processes/{process_id}/export")
+def export_process(process_id: str, org_id: str = Depends(require_org), session: Session = Depends(get_session)):
+    process = processes.get_process(session, org_id, process_id)
+
+    def stream():
+        head = json.dumps({"id": process.id, "kind": process.kind})
+        yield head[:-1] + ',"items":['
+        position = 0
+        while True:
+            with SessionLocal() as page_session:
+                page = page_session.execute(
+                    processes.items_query(process).where(ProcessItem.position >= position).limit(50)
+                ).all()
+            if not page:
+                break
+            for row in page:
+                summary = processes.item_summary(*row)
+                with SessionLocal() as read_session:
+                    result = _export_process_item(read_session, org_id, process.kind, summary)
+                summary["result"] = result
+                yield ("," if position else "") + json.dumps(summary, ensure_ascii=False)
+                position = row[0].position + 1
+        yield "]}"
+
+    return StreamingResponse(
+        stream(), media_type="application/json",
+        headers={"Content-Disposition": f'attachment; filename="{process.id}.json"'},
+    )
+
+
+def _export_process_item(session: Session, org_id: str, kind: str, item: dict) -> dict | None:
+    doc_id = item["document_id"]
+    if doc_id is None:
+        return None
+    try:
+        _get_doc(session, org_id, doc_id, lock=True)
+    except ApiError as e:
+        if e.status != 404:
+            raise
+        item.update({key: None for key in item if key not in ("id", "status")})
+        item["status"] = "unavailable"
+        return None
+
+    if item["status"] not in processes.RESULTS:
+        return None
+    if kind == "parse" and item["parse_result_id"] is not None:
+        return _read_result(_get_result(session, org_id, item["parse_result_id"])).model_dump(mode="json")
+    if kind == "extract" and item["extraction_id"] is not None:
+        row = _get_extraction(session, org_id, item["extraction_id"])
+        return _extraction_out(session, row, set()).model_dump(mode="json", exclude_unset=True)
+    return None

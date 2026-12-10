@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { BatchExtractionResult } from "@/components/BatchExtractionResult";
 import { ConfigSummary } from "@/components/ConfigPanel";
 import { DeleteDialog } from "@/components/DeleteDialog";
 import { DocumentActions } from "@/components/DocumentActions";
@@ -85,7 +86,12 @@ function scrollToBlock(el: Element): (() => void) | undefined {
  * `extract`: the /extract layout, the pages beside the Extract panel only; the parse runs behind it and its blocks
  * are neither listed nor drawn.
  */
-export function Viewer({ id, process = false, extract = false }: { id: string; process?: boolean; extract?: boolean }) {
+export function Viewer({ id, process = false, extract = false, pinned }: {
+  id: string;
+  process?: boolean;
+  extract?: boolean;
+  pinned?: { parseResultId: string; extractionId: string | null };
+}) {
   const [doc, setDoc] = useState<DocumentInfo | null>(null);
   const [parse, setParse] = useState<ParseResponse | null>(null);
   const parseRef = useRef<ParseResponse | null>(null); // what is shown, for the fetch below
@@ -110,6 +116,7 @@ export function Viewer({ id, process = false, extract = false }: { id: string; p
   const split = useRef<SplitPaneHandle>(null);
 
   const [version, setVersion] = useState(0); // bump to refetch
+  const pinnedParseId = pinned?.parseResultId;
 
   useEffect(() => {
     let ignore = false;
@@ -120,7 +127,9 @@ export function Viewer({ id, process = false, extract = false }: { id: string; p
         const active = isActive(d.job?.status);
         const preview = active ? d.job?.preliminary_parse_result_id : null;
         let path: string | null = null;
-        if (preview && current?.parse_result_id !== preview) {
+        if (pinnedParseId) {
+          path = `/parse_results/${pinnedParseId}`;
+        } else if (preview && current?.parse_result_id !== preview) {
           path = `/parse_results/${preview}`;
         } else if (done && (current?.phase !== "final" || current.job_id !== d.job?.id)) {
           path = `/documents/${id}/parse`;
@@ -145,10 +154,10 @@ export function Viewer({ id, process = false, extract = false }: { id: string; p
     return () => {
       ignore = true;
     };
-  }, [id, version]);
+  }, [id, pinnedParseId, version]);
 
-  const status = doc?.job?.status;
-  const server = useModelServer(!!doc?.retrieval.enabled);
+  const status = pinnedParseId ? parse?.status : doc?.job?.status;
+  const server = useModelServer(!pinnedParseId && !!doc?.retrieval.enabled);
   const start = () =>
     startParse(id)
       .then(() => setVersion((v) => v + 1))
@@ -264,8 +273,9 @@ export function Viewer({ id, process = false, extract = false }: { id: string; p
   if (error) return <p className="p-6 text-sm text-red-700">{error}</p>;
   if (!doc) return <p className="p-6 text-sm text-zinc-500">Loading…</p>;
 
-  const stats = doc.job?.stats;
-  const tabs = process && !doc.retrieval.enabled ? TABS.filter((t) => t !== "search") : TABS;
+  const stats = pinned ? null : doc.job?.stats;
+  const searchEnabled = !pinned && (!process || doc.retrieval.enabled);
+  const tabs = searchEnabled ? TABS : TABS.filter((t) => t !== "search");
   // Job status: above both panels in the document viewer, in the right panel in the process layout.
   const notice = (
     <>
@@ -323,11 +333,11 @@ export function Viewer({ id, process = false, extract = false }: { id: string; p
   return (
     <div className="flex h-full flex-col">
       <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-zinc-200 bg-white px-4 py-2.5">
-        <Link href="/" className="text-sm text-zinc-500 hover:text-zinc-900">
+        {!pinned && <Link href="/" className="text-sm text-zinc-500 hover:text-zinc-900">
           ← Documents
-        </Link>
+        </Link>}
         <h1 className="font-semibold">{doc.filename}</h1>
-        {!extract && <StatusBadge status={doc.job?.status ?? "uploaded"} />}
+        {!extract && <StatusBadge status={status ?? "uploaded"} />}
         {stats && !extract && (
           <span className="text-xs text-zinc-500">
             {stats.pages} pages · {stats.reused_from ? "same file as an earlier upload, result reused" : `${stats.duration_s.toFixed(1)} s`} · {stats.blocks} blocks
@@ -338,7 +348,7 @@ export function Viewer({ id, process = false, extract = false }: { id: string; p
           <a className="text-indigo-600 hover:underline" href={fileUrl(doc.id, "file")} target="_blank">
             Original
           </a>
-          {!extract && (
+          {!extract && !pinned && (
             <Link className="text-indigo-600 hover:underline" href={`/extract?document=${encodeURIComponent(doc.id)}`}>
               Extract
             </Link>
@@ -348,13 +358,14 @@ export function Viewer({ id, process = false, extract = false }: { id: string; p
               <a className="text-indigo-600 hover:underline" href={resultPdfUrl(parse.parse_result_id)} target="_blank">
                 Processed PDF
               </a>
-              <a className="text-indigo-600 hover:underline" href={`/api/v1/documents/${doc.id}/parse`} target="_blank">
+              <a className="text-indigo-600 hover:underline"
+                href={pinned ? `/api/v1/parse_results/${pinned.parseResultId}` : `/api/v1/documents/${doc.id}/parse`} target="_blank">
                 Raw JSON
               </a>
             </>
           )}
         </span>
-        {canDelete && <DocumentActions label={doc.filename} onDelete={() => setDeleting(true)} />}
+        {canDelete && !pinned && <DocumentActions label={doc.filename} onDelete={() => setDeleting(true)} />}
       </div>
       {deleting && <DeleteDialog doc={doc} onClose={() => setDeleting(false)} />}
 
@@ -421,10 +432,12 @@ export function Viewer({ id, process = false, extract = false }: { id: string; p
           }
           output={
             <div className="relative flex min-h-0 flex-1 flex-col">
-            {process && <ConfigSummary value={doc.retrieval} />}
-            {process && notice}
-            {extract && <ParseStatus doc={doc} onStart={start} />}
-            {extract ? (
+            {process && !pinned && <ConfigSummary value={doc.retrieval} />}
+            {process && !pinned && notice}
+            {extract && !pinned && <ParseStatus doc={doc} onStart={start} />}
+            {extract && pinned?.extractionId ? (
+              <BatchExtractionResult id={pinned.extractionId} parseResultId={pinned.parseResultId} onEvidence={setEvidence} />
+            ) : extract ? (
               <ExtractPanel key={doc.id} doc={doc} parseResultId={parse?.parse_result_id ?? null} onEvidence={setEvidence} />
             ) : (
               parse && (

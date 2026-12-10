@@ -87,6 +87,9 @@ export function ProcessView({ kind = "parse" }: { kind?: "parse" | "extract" }) 
         <span className="text-xs text-zinc-500">
           {extract ? "Upload a file to open it for extraction" : "1. Upload a file · 2. Configure · 3. Start"}
         </span>
+        <Link href={extract ? "/extract" : "/process"} className="ml-auto text-sm text-indigo-700 hover:underline">
+          Process multiple files
+        </Link>
       </div>
 
       <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_minmax(0,1fr)] md:grid-cols-2 md:grid-rows-1">

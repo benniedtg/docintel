@@ -15,7 +15,7 @@ from collections.abc import Sequence
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from docintel import deletion, eta, jobs
+from docintel import deletion, eta, jobs, processes
 from docintel.config import settings
 from docintel.conversion import Converter, InlineConverter  # noqa: F401 (InlineConverter: tests, debugging)
 from docintel.conversion import request as conversion_request
@@ -197,6 +197,7 @@ def run(kinds: Sequence[str] | None = None) -> None:
 
     init_db()
     deletion.apply_ledger()
+    processes.reconcile()
     started = time.monotonic()
     converter = Converter() if kinds is None or "parse" in kinds else None
     # Inside the try: a failure after the converter process started must stop it, or exit would wait for it
@@ -209,6 +210,7 @@ def run(kinds: Sequence[str] | None = None) -> None:
         else:
             log.info("worker ready; kinds: %s; no parse models", ", ".join(kinds))
         while not stopping:
+            processes.reconcile()
             with SessionLocal() as session:
                 job = jobs.claim(session, settings.lease_s, settings.max_attempts, kinds=kinds)
             if job is None:

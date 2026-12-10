@@ -1,5 +1,7 @@
 import { Suspense } from "react";
 
+import { BatchProcessForm } from "@/components/BatchProcessForm";
+import { BatchProcessView } from "@/components/BatchProcessView";
 import { ProcessView } from "@/components/ProcessView";
 import { Viewer } from "@/components/Viewer";
 
@@ -14,6 +16,8 @@ export default function ExtractPage({ searchParams }: PageProps<"/extract">) {
 
 /** No document yet: upload it. Otherwise the document's pages beside the Extract panel. */
 async function Extract({ searchParams }: Pick<PageProps<"/extract">, "searchParams">) {
-  const { document } = await searchParams;
-  return typeof document === "string" ? <Viewer id={document} extract /> : <ProcessView kind="extract" />;
+  const { batch, document, single } = await searchParams;
+  if (typeof batch === "string") return <BatchProcessView key={batch} id={batch} />;
+  if (typeof document === "string") return <Viewer id={document} extract />;
+  return single === "1" ? <ProcessView kind="extract" /> : <BatchProcessForm kind="extract" />;
 }
