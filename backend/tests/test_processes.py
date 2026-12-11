@@ -6,11 +6,13 @@ from datetime import timedelta
 from threading import Barrier
 
 from sqlalchemy import func, select, update
+from sqlalchemy.exc import OperationalError
 
 from docintel import deletion, jobs, processes, worker
 from docintel.config import settings
-from docintel.db import Extraction, Job, ParseResult, SessionLocal, new_id
+from docintel.db import Document, Extraction, Job, ParseResult, Process, SessionLocal, new_id
 from docintel.errors import ErrorCode
+from docintel.extract.schema import SchemaError, SchemaIssue
 from docintel.storage import attempt_key, storage
 from tests.conftest import auth, inline_converter
 from tests.fixtures.make_fixtures import OUT
@@ -313,3 +315,109 @@ def test_twenty_extract_records_keep_one_schema_and_separate_evidence(client, or
         assert row["result"]["result"]["invoice_number"] == f"INV-{sequence:03d}"
         assert row["status"] == "succeeded"
         assert field["evidence"][0]["block_id"] == "p1-b1"
+
+
+def test_reconcile_fails_the_item_that_cannot_start_and_skips_database_errors(client, session, orgs, monkeypatch):
+    key, _ = orgs
+    a, b, c = documents(client, key, "digital.pdf", "tables.pdf", "scanned.png")
+    process = start(client, key, [a, b, c]).json()
+    publish(claim(["parse"]))
+    enqueue_parse = jobs.enqueue_parse
+    broken = [OperationalError("x", {}, Exception())]
+
+    def flaky(session, doc, **kwargs):
+        if doc.id == b and broken:
+            raise broken.pop()
+        return enqueue_parse(session, doc, **kwargs)
+
+    monkeypatch.setattr(processes.jobs, "enqueue_parse", flaky)
+    processes.reconcile()  # A database error is skipped, not blamed on the item.
+    assert [item["status"] for item in status(client, key, process)["items"]] == ["succeeded", "queued", "queued"]
+
+    broken.append(RuntimeError("document text"))
+    processes.reconcile()
+    assert [item["status"] for item in status(client, key, process)["items"]] == ["succeeded", "failed", "queued"]
+    processes.reconcile()
+    assert claim(["parse"]).document_id == c
+    items = status(client, key, process)["items"]
+    assert [item["status"] for item in items] == ["succeeded", "failed", "processing"]
+
+
+def test_extract_uses_the_current_compiler_and_model_and_fails_an_invalid_schema(
+    client, session, orgs, model_server, monkeypatch,
+):
+    from docintel.extract import identity, schema
+
+    key, _ = orgs
+    model_server.reply = lambda body: reply_for(body, GOOD)
+    a, b = documents(client, key, "digital.pdf", "scanned.png")
+    process = start(client, key, [a, b], kind="extract").json()
+    monkeypatch.setattr(identity, "EXTRACTOR_VERSION", identity.EXTRACTOR_VERSION + 1)
+    monkeypatch.setattr(schema, "COMPILER_VERSION", schema.COMPILER_VERSION + 1)
+    parse = claim(["parse"])
+    publish(parse)
+    processes.reconcile()
+    row = session.scalar(select(Extraction).where(Extraction.document_id == a))
+    assert row.extractor_version == identity.EXTRACTOR_VERSION
+    assert row.schema_compiler_version == schema.COMPILER_VERSION
+    assert status(client, key, process)["items"][0]["status"] == "processing"
+    assert jobs.finish(session, claim(["extract"]), "failed", error_code=ErrorCode.INTERNAL, error_message="x")
+
+    def invalid(_):
+        raise SchemaError([SchemaIssue("", "type", "invalid_schema", "no longer valid")])
+
+    monkeypatch.setattr(processes, "compile_schema", invalid)
+    processes.reconcile()
+    publish(claim(["parse"]))
+    processes.reconcile()
+    items = status(client, key, process)["items"]
+    assert [item["status"] for item in items] == ["failed", "failed"]
+    assert items[1]["extract_job_id"] is None
+    assert session.scalar(select(func.count()).select_from(Extraction).where(Extraction.document_id == b)) == 0
+
+
+def test_batch_parse_keeps_the_documents_retrieval_settings(client, session, orgs):
+    key, _ = orgs
+    doc_id, = documents(client, key, "digital.pdf")
+    doc = session.get(Document, doc_id)
+    doc.retrieval = {**doc.retrieval, "enabled": True}
+    session.commit()
+    assert start(client, key, [doc_id]).status_code == 202
+    session.expire_all()
+    doc = session.get(Document, doc_id)
+    assert doc.retrieval["enabled"] is True
+    assert doc.enhance["summarize_figures"] is False
+
+
+def test_process_rejects_more_than_the_document_limit(client, session, orgs):
+    key, _ = orgs
+    ids = [f"doc_{n}" for n in range(processes.MAX_DOCUMENTS + 1)]
+    rejected = start(client, key, ids)
+    assert rejected.status_code == 422
+    assert str(processes.MAX_DOCUMENTS) in rejected.text
+    assert session.scalar(select(func.count()).select_from(Process)) == 0
+
+
+def test_export_marks_an_unreadable_item_instead_of_truncating(client, session, orgs, monkeypatch):
+    from docintel import api
+
+    key, _ = orgs
+    a, b = documents(client, key, "digital.pdf", "scanned.png")
+    process = start(client, key, [a, b]).json()
+    for _ in range(2):
+        publish(claim(["parse"]))
+        processes.reconcile()
+    read_result = api._read_result
+    first_result = session.scalar(select(ParseResult.id).where(ParseResult.document_id == a))
+
+    def read(result):
+        if result.id == first_result:
+            raise OSError("storage down")
+        return read_result(result)
+
+    monkeypatch.setattr(api, "_read_result", read)
+    response = client.get(f"/v1/processes/{process['id']}/export", headers=auth(key))
+    broken, healthy = response.json()["items"]
+    assert broken["document_id"] == a and broken["result"] is None
+    assert broken["error"] == {"code": ErrorCode.INTERNAL, "message": "The result could not be read."}
+    assert healthy["document_id"] == b and healthy["result"]["document_id"] == b

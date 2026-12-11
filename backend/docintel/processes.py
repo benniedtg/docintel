@@ -2,21 +2,26 @@
 
 import hashlib
 import json
+import logging
 
 from sqlalchemy import and_, case, func, or_, select
+from sqlalchemy.exc import InterfaceError, OperationalError
 from sqlalchemy.orm import Session, aliased
 
 from docintel import jobs
 from docintel.db import Document, Extraction, Job, ParseResult, Process, ProcessItem, SessionLocal, new_id
 from docintel.errors import ErrorCode
-from docintel.extract.job import enqueue_extraction
-from docintel.schema import EnhanceConfig, RetrievalConfig
+from docintel.extract.job import enqueue_extraction, extraction_settings
+from docintel.extract.schema import SchemaError, compile_schema
+from docintel.schema import EnhanceConfig
 
+log = logging.getLogger(__name__)
 
 STATUSES = ("queued", "processing", "succeeded", "partial", "failed", "unavailable")
 PENDING = ("queued", "processing")
 PENDING_JOBS = ("queued", "running")
 RESULTS = ("succeeded", "partial")
+MAX_DOCUMENTS = 1000
 
 
 class ProcessError(Exception):
@@ -139,10 +144,8 @@ def _start_next(session: Session, process: Process) -> None:
             continue
 
         if item.parse_job_id is None:
-            job = jobs.enqueue_parse(
-                session, doc, enhance=EnhanceConfig.model_validate(process.settings["enhance"]),
-                retrieval=RetrievalConfig(),
-            )
+            # The document keeps its saved retrieval settings, so a re-parse is still indexed.
+            job = jobs.enqueue_parse(session, doc, enhance=EnhanceConfig.model_validate(process.settings["enhance"]))
             session.flush()
             item.parse_job_id = job.id
         else:  # Retry of the Extract stage. Its Parse job and exact final result are unchanged.
@@ -150,7 +153,8 @@ def _start_next(session: Session, process: Process) -> None:
             if result is None:
                 item.status = "failed"
                 continue
-            _start_extract(session, process, item, doc, result)
+            if not _start_extract(session, process, item, doc, result):
+                continue
 
         item.status = "processing"
         process.active_item_id = item.id
@@ -159,9 +163,17 @@ def _start_next(session: Session, process: Process) -> None:
 
 def _start_extract(
     session: Session, process: Process, item: ProcessItem, doc: Document, result: ParseResult
-) -> None:
-    job, _ = enqueue_extraction(session, doc, result.id, process.settings["extraction"])
+) -> bool:
+    # Rebuild from the stored schema: the creation-time hash, compiler version and model can be stale by now.
+    stored = process.settings["extraction"]
+    try:
+        config = extraction_settings(compile_schema(stored["schema"]), stored["instructions"])
+    except SchemaError:
+        item.status = "failed"
+        return False
+    job, _ = enqueue_extraction(session, doc, result.id, config)
     item.extract_job_id = job.id
+    return True
 
 
 def _read_job(session: Session, process: Process, item: ProcessItem) -> Job | None:
@@ -190,14 +202,20 @@ def _advance(session: Session, process: Process) -> None:
                 item.status = result.status
             else:
                 doc = _document(session, process.org_id, item.document_id, lock=True)
-                if doc is not None:
-                    _start_extract(session, process, item, doc, result)
+                if doc is None:
+                    item.status = "unavailable"
+                elif _start_extract(session, process, item, doc, result):
                     return
-                item.status = "unavailable"
         else:
             result = _parse_result(session, process, item)
             item.status = "partial" if result is not None and result.status == "partial" else job.status
         process.active_item_id = None
+        # Keep this outcome even if starting the next item fails, then take the process lock again.
+        session.commit()
+        session.expire_all()  # A Retry may have changed items while the lock was free; don't keep stale rows.
+        session.refresh(process, with_for_update=True)
+        if process.active_item_id is not None:
+            return
 
     _start_next(session, process)
 
@@ -217,11 +235,42 @@ def reconcile() -> None:
             ))
         ))
     for process_id in ready:
+        try:
+            with SessionLocal() as session:  # Leaving the block rolls back anything uncommitted.
+                process = session.scalar(
+                    select(Process).where(Process.id == process_id).with_for_update(skip_locked=True)
+                )
+                if process is not None:
+                    _advance(session, process)
+                    session.commit()
+        except (OperationalError, InterfaceError) as e:
+            # Deadlock, serialization or lost connection: the next poll retries. Other database errors repeat.
+            log.warning("process %s not advanced: %s", process_id, type(e).__name__)
+        except Exception as e:  # noqa: BLE001 (the message can hold document text)
+            log.error("process %s cannot advance: %s", process_id, type(e).__name__)
+            _fail_working_item(process_id)
+
+
+def _fail_working_item(process_id: str) -> None:
+    """A deterministic error would repeat on every poll and stop the worker's other jobs: fail the item instead."""
+    try:
         with SessionLocal() as session:
             process = session.scalar(select(Process).where(Process.id == process_id).with_for_update(skip_locked=True))
-            if process is not None:
-                _advance(session, process)
-                session.commit()
+            if process is None:
+                return
+            if process.active_item_id is not None:
+                item = session.get(ProcessItem, process.active_item_id)
+            else:
+                item = session.scalar(
+                    select(ProcessItem).where(ProcessItem.process_id == process.id, ProcessItem.status == "queued")
+                    .order_by(ProcessItem.queue_position).limit(1)
+                )
+            if item is not None:
+                item.status = "failed"
+            process.active_item_id = None
+            session.commit()
+    except Exception as e:  # noqa: BLE001
+        log.error("process %s item could not be failed: %s", process_id, type(e).__name__)
 
 
 def retry(session: Session, org_id: str, process_id: str, item_id: str, failed_job_id: str) -> Process:

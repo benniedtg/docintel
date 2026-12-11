@@ -810,6 +810,8 @@ def _create_process(session: Session, org_id: str, key: str | None, body: dict) 
         not isinstance(doc_id, str) or not 1 <= len(doc_id) <= 40 for doc_id in document_ids
     ):
         raise _bad_request("document_ids must be a nonempty list of document IDs.")
+    if len(document_ids) > processes.MAX_DOCUMENTS:
+        raise _bad_request(f"A process takes at most {processes.MAX_DOCUMENTS} documents.")
     if len(set(document_ids)) != len(document_ids):
         raise _bad_request("Each document ID can appear only once.")
     try:
@@ -878,9 +880,13 @@ def export_process(process_id: str, org_id: str = Depends(require_org), session:
                 break
             for row in page:
                 summary = processes.item_summary(*row)
-                with SessionLocal() as read_session:
-                    result = _export_process_item(read_session, org_id, process.kind, summary)
-                summary["result"] = result
+                try:
+                    with SessionLocal() as read_session:
+                        summary["result"] = _export_process_item(read_session, org_id, process.kind, summary)
+                except Exception as e:  # noqa: BLE001 (raising now would truncate the JSON; the message can hold text)
+                    log.error("export %s item %s unreadable: %s", process.id, summary["id"], type(e).__name__)
+                    summary["result"] = None
+                    summary["error"] = {"code": ErrorCode.INTERNAL, "message": "The result could not be read."}
                 yield ("," if position else "") + json.dumps(summary, ensure_ascii=False)
                 position = row[0].position + 1
         yield "]}"
