@@ -19,7 +19,7 @@ x-backend-env: &backend-env
 
 x-backend: &backend
   build: ./backend
-  image: docintel-backend
+  image: ${DOCINTEL_BACKEND_IMAGE:-docintel-backend}
   init: true # reaps the worker's converter subprocesses
   restart: unless-stopped
   environment: *backend-env
@@ -83,7 +83,7 @@ services:
 
   web:
     build: ./web
-    image: docintel-web
+    image: ${DOCINTEL_WEB_IMAGE:-docintel-web}
     restart: unless-stopped
     environment:
       DOCINTEL_API_URL: http://api:8000
