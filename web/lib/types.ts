@@ -126,6 +126,35 @@ export interface RetrievalConfig {
 
 export type EnhanceScope = "text" | "table" | "figure";
 
+export interface EnhanceConfig {
+  summarize_figures: boolean;
+  correct: EnhanceScope[];
+}
+
+export type BatchKind = "parse" | "extract";
+export type BatchItemStatus = "queued" | "processing" | "succeeded" | "partial" | "failed" | "unavailable";
+
+export interface BatchItem {
+  id: string;
+  document_id: string | null;
+  filename: string | null;
+  status: BatchItemStatus;
+  stage: string | null;
+  parse_result_id: string | null;
+  extraction_id: string | null;
+  failed_job_id: string | null;
+  failed_stage: BatchKind | null;
+  error: { code: string; message: string } | null;
+}
+
+export interface BatchProcess {
+  id: string;
+  kind: BatchKind;
+  counts: Record<BatchItemStatus, number>;
+  items: BatchItem[];
+  total: number;
+}
+
 /** The model server behind indexing and search. "unmanaged": run by hand, so its state is not known here. */
 export interface ModelServer {
   state: "unmanaged" | "down" | "starting" | "ready" | "stopping" | "failed";

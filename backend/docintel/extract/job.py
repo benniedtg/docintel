@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from docintel import jobs
 from docintel.config import settings
-from docintel.db import ChunkSet, Document, Extraction, Job, ParseResult, SessionLocal
+from docintel.db import ChunkSet, Document, Extraction, Job, ParseResult, SessionLocal, new_id
 from docintel.errors import ErrorCode
 from docintel.extract import identity, run
 from docintel.extract.groups import group_leaves
@@ -37,6 +37,41 @@ log = logging.getLogger(__name__)
 SET_ALLOWANCE_S = 120.0
 SET_ESTIMATE_S = 10.5  # building the chunk set, at most as measured
 CALL_ESTIMATE_S = 11.0  # a group's call at p50, for the progress estimate
+
+
+def extraction_settings(compiled: CompiledSchema, instructions: str | None) -> dict:
+    return {
+        "schema": compiled.submitted,
+        "schema_hash": compiled.schema_hash,
+        "normalized_schema": compiled.normalized,
+        "schema_compiler_version": compiled.compiler_version,
+        "schema_size": asdict(compiled.size),
+        "instructions": instructions,
+        "instructions_hash": identity.instructions_hash(instructions),
+        "model": identity.model_id(),
+        "extractor_version": identity.EXTRACTOR_VERSION,
+    }
+
+
+def extraction_identity(document_id: str, result_id: str | None, config: dict) -> str:
+    return identity.identity(
+        result_id, document_id, config["schema_hash"], config["schema_compiler_version"],
+        config["instructions"], config["model"], config["extractor_version"],
+    )
+
+
+def enqueue_extraction(
+    session: Session, doc: Document, result_id: str | None, config: dict
+) -> tuple[Job, Extraction]:
+    job = jobs.enqueue(session, doc.org_id, doc.id, kind="extract")
+    # Both rows commit with the caller's transaction. Insert the FK target first.
+    session.flush()
+    row = Extraction(
+        id=new_id("ex"), org_id=doc.org_id, document_id=doc.id, parse_result_id=result_id,
+        job_id=job.id, status="queued", identity=extraction_identity(doc.id, result_id, config), **config,
+    )
+    session.add(row)
+    return job, row
 
 
 def budget_s(groups: int, search: bool) -> float:

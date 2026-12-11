@@ -43,6 +43,8 @@ interface Props {
   highlights: Box[];
   onHover: (id: string | null) => void;
   onSelect: (id: string) => void;
+  /** The page's parse details (text source, scores, source page) beside its label; off in the Extract workspace. */
+  details?: boolean;
 }
 
 /**
@@ -60,6 +62,7 @@ export const PageView = memo(function PageView({
   highlights,
   onHover,
   onSelect,
+  details = true,
 }: Props) {
   const selected = blocks.find((b) => b.id === selectedId);
   return (
@@ -71,8 +74,9 @@ export const PageView = memo(function PageView({
       <div className="mb-1.5 flex items-center justify-between text-xs text-zinc-500">
         <span>
           <span className="font-medium text-zinc-700">Page {page.page}</span>
-          {source && <span className="ml-2">{source}</span>}
+          {details && source && <span className="ml-2">{source}</span>}
         </span>
+        {details && (
         <span className="flex gap-3">
           <span>text: {page.text_source}</span>
           {page.rotation !== 0 && <span>rotated {page.rotation}°</span>}
@@ -80,6 +84,7 @@ export const PageView = memo(function PageView({
             scores {fmt(page.scores.native_text)} · {fmt(page.scores.layout)} · {fmt(page.scores.ocr)}
           </span>
         </span>
+        )}
       </div>
       {page.error && (
         <div className="mb-2 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">

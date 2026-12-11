@@ -56,6 +56,8 @@ _ADDED_COLUMNS = [
     ("chunk_sets", "summary_model", "VARCHAR(200)"),
     ("parse_results", "parse_version", "VARCHAR(64)"),
     ("parse_results", "enhance_identity", "JSONB"),
+    ("documents", "upload_key", "VARCHAR(200)"),
+    ("documents", "upload_fingerprint", "VARCHAR(64)"),
 ]
 # Constraints dropped since their table was created: (table, name). An attempt now publishes a preliminary and
 # a final result, which share the attempt's job and storage prefix. A chunk set's identity now includes its chunker
@@ -71,14 +73,17 @@ _ADDED_INDEXES = [
     ("uq_chunk_sets_identity", "CREATE UNIQUE INDEX uq_chunk_sets_identity ON chunk_sets "
      "(parse_result_id, mode, chunk_size, embedding_model, chunker, summary_model) NULLS NOT DISTINCT"),
     ("ix_documents_org_sha256", "CREATE INDEX ix_documents_org_sha256 ON documents (org_id, sha256)"),
+    ("uq_documents_upload_key",
+     "CREATE UNIQUE INDEX IF NOT EXISTS uq_documents_upload_key ON documents (org_id, upload_key)"),
 ]
 
 
 def init_db() -> None:
-    Base.metadata.create_all(engine)
-    # ALTER TABLE takes an exclusive lock even when the column exists, so only alter what is missing:
-    # otherwise any open transaction (a long read) would stall every process starting up.
-    with engine.connect() as conn:
+    with engine.begin() as conn:
+        # The API and workers can start together during deployment. Only one may create or migrate the schema.
+        conn.execute(text("SELECT pg_advisory_xact_lock(hashtextextended('docintel:schema:' || current_schema(), 0))"))
+        Base.metadata.create_all(conn)
+        # ALTER TABLE takes an exclusive lock even when the column exists. Only alter what is missing.
         present = {(table, column) for table, column in conn.execute(text(
             "SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = current_schema()"
         ))}
@@ -89,15 +94,14 @@ def init_db() -> None:
         indexes = {name for (name,) in conn.execute(text(
             "SELECT indexname FROM pg_indexes WHERE schemaname = current_schema()"
         ))}
-    changes = [
-        *(f"ALTER TABLE {t} ADD COLUMN IF NOT EXISTS {c} {d}" for t, c, d in _ADDED_COLUMNS if (t, c) not in present),
-        *(f"ALTER TABLE {t} DROP CONSTRAINT {name}" for t, name in _DROPPED_CONSTRAINTS if (t, name) in constraints),
-        *(definition for name, definition in _ADDED_INDEXES if name not in indexes),
-    ]
-    if changes:
-        with engine.begin() as conn:
-            for change in changes:
-                conn.execute(text(change))
+        changes = [
+            *(f"ALTER TABLE {t} ADD COLUMN IF NOT EXISTS {c} {d}"
+              for t, c, d in _ADDED_COLUMNS if (t, c) not in present),
+            *(f"ALTER TABLE {t} DROP CONSTRAINT {name}" for t, name in _DROPPED_CONSTRAINTS if (t, name) in constraints),
+            *(definition for name, definition in _ADDED_INDEXES if name not in indexes),
+        ]
+        for change in changes:
+            conn.execute(text(change))
 
 
 class Base(DeclarativeBase):
@@ -131,7 +135,10 @@ class ApiKey(Base):
 
 class Document(Base):
     __tablename__ = "documents"
-    __table_args__ = (Index("ix_documents_org_sha256", "org_id", "sha256"),)  # identical files (worker: reuse)
+    __table_args__ = (
+        Index("ix_documents_org_sha256", "org_id", "sha256"),  # identical files (worker: reuse)
+        Index("uq_documents_upload_key", "org_id", "upload_key", unique=True),
+    )
 
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
     org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
@@ -139,6 +146,8 @@ class Document(Base):
     content_type: Mapped[str] = mapped_column(String(100))
     size_bytes: Mapped[int] = mapped_column(BigInteger)
     sha256: Mapped[str] = mapped_column(String(64))
+    upload_key: Mapped[str | None] = mapped_column(String(200))
+    upload_fingerprint: Mapped[str | None] = mapped_column(String(64))
     page_count: Mapped[int | None] = mapped_column(Integer)
     # The newest published parse result. Results themselves never change; only this pointer moves.
     latest_parse_result_id: Mapped[str | None] = mapped_column(
@@ -159,6 +168,42 @@ class Document(Base):
         server_default=text(f"'{_DEFAULT_ENHANCE}'::jsonb"),
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Process(Base):
+    """The immutable settings and current document for one sequential batch."""
+
+    __tablename__ = "processes"
+    __table_args__ = (UniqueConstraint("org_id", "submission_key", name="uq_processes_submission"),)
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    # Preserve the schema's field order, as on Extraction.
+    settings: Mapped[dict] = mapped_column(JSON)
+    submission_key: Mapped[str | None] = mapped_column(String(200))
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    active_item_id: Mapped[str | None] = mapped_column(String(40))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ProcessItem(Base):
+    __tablename__ = "process_items"
+    __table_args__ = (
+        UniqueConstraint("process_id", "position", name="uq_process_items_position"),
+        Index("ix_process_items_queue", "process_id", "status", "queue_position"),
+    )
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    process_id: Mapped[str] = mapped_column(ForeignKey("processes.id", ondelete="CASCADE"))
+    position: Mapped[int] = mapped_column(Integer)
+    queue_position: Mapped[int] = mapped_column(Integer)
+    document_id: Mapped[str | None] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"), index=True)
+    status: Mapped[str] = mapped_column(String(20))
+    # Only the current attempts are referenced. Retrying preserves the previous job/result histories.
+    parse_job_id: Mapped[str | None] = mapped_column(ForeignKey("jobs.id", ondelete="SET NULL"), index=True)
+    extract_job_id: Mapped[str | None] = mapped_column(ForeignKey("jobs.id", ondelete="SET NULL"), index=True)
+    retried_job_ids: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
 
 
 class Job(Base):

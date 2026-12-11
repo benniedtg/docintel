@@ -1,0 +1,2464 @@
+[
+  {
+    "id": "invoice",
+    "category": "Finance & Accounting",
+    "name": "Invoice",
+    "description": "A bill issued by a vendor to a customer for goods or services",
+    "schema": {
+      "type": "object",
+      "title": "Invoice",
+      "properties": {
+        "invoice_number": {
+          "type": "string",
+          "description": "Invoice number or reference"
+        },
+        "invoice_date": {
+          "type": "string",
+          "format": "date",
+          "description": "Date the invoice was issued"
+        },
+        "due_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date",
+          "description": "Date payment is due"
+        },
+        "purchase_order_number": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Customer purchase order number, if referenced"
+        },
+        "vendor": {
+          "type": "object",
+          "description": "Business that issued the invoice",
+          "properties": {
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Legal or business name"
+            },
+            "address": {
+              "type": "object",
+              "description": "Mailing or business address",
+              "properties": {
+                "street": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Street address, including unit or suite"
+                },
+                "city": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "City"
+                },
+                "region": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "State, province or region"
+                },
+                "postal_code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "ZIP or postal code"
+                },
+                "country": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Country"
+                }
+              },
+              "required": [
+                "street",
+                "city",
+                "region",
+                "postal_code",
+                "country"
+              ]
+            },
+            "tax_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Tax or VAT registration number, if shown"
+            },
+            "email": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Contact email, if shown"
+            },
+            "phone": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Contact phone number, if shown"
+            }
+          },
+          "required": [
+            "name",
+            "address",
+            "tax_id",
+            "email",
+            "phone"
+          ]
+        },
+        "bill_to": {
+          "type": "object",
+          "description": "Customer being billed",
+          "properties": {
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Legal or business name"
+            },
+            "address": {
+              "type": "object",
+              "description": "Mailing or business address",
+              "properties": {
+                "street": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Street address, including unit or suite"
+                },
+                "city": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "City"
+                },
+                "region": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "State, province or region"
+                },
+                "postal_code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "ZIP or postal code"
+                },
+                "country": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Country"
+                }
+              },
+              "required": [
+                "street",
+                "city",
+                "region",
+                "postal_code",
+                "country"
+              ]
+            },
+            "tax_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Tax or VAT registration number, if shown"
+            },
+            "email": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Contact email, if shown"
+            },
+            "phone": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Contact phone number, if shown"
+            }
+          },
+          "required": [
+            "name",
+            "address",
+            "tax_id",
+            "email",
+            "phone"
+          ]
+        },
+        "currency": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 4217 currency code of the amounts, e.g. USD or EUR"
+        },
+        "subtotal": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Sum of line items before tax, discounts and shipping"
+        },
+        "discount": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Total discount applied"
+        },
+        "tax": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Total tax charged"
+        },
+        "shipping": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Shipping or delivery charge"
+        },
+        "total": {
+          "type": "number",
+          "description": "Total amount due"
+        },
+        "amount_paid": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Amount already paid, if shown"
+        },
+        "payment_terms": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Payment terms, e.g. Net 30"
+        },
+        "payment_instructions": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Bank details or other instructions for paying"
+        }
+      },
+      "required": [
+        "invoice_number",
+        "invoice_date",
+        "due_date",
+        "purchase_order_number",
+        "vendor",
+        "bill_to",
+        "currency",
+        "subtotal",
+        "discount",
+        "tax",
+        "shipping",
+        "total",
+        "amount_paid",
+        "payment_terms",
+        "payment_instructions"
+      ]
+    }
+  },
+  {
+    "id": "receipt",
+    "category": "Finance & Accounting",
+    "name": "Receipt",
+    "description": "Proof of a completed purchase from a store, restaurant or online merchant",
+    "schema": {
+      "type": "object",
+      "title": "Receipt",
+      "properties": {
+        "merchant": {
+          "type": "object",
+          "description": "Store or merchant that issued the receipt",
+          "properties": {
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Legal or business name"
+            },
+            "address": {
+              "type": "object",
+              "description": "Mailing or business address",
+              "properties": {
+                "street": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Street address, including unit or suite"
+                },
+                "city": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "City"
+                },
+                "region": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "State, province or region"
+                },
+                "postal_code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "ZIP or postal code"
+                },
+                "country": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Country"
+                }
+              },
+              "required": [
+                "street",
+                "city",
+                "region",
+                "postal_code",
+                "country"
+              ]
+            },
+            "tax_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Tax or VAT registration number, if shown"
+            },
+            "email": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Contact email, if shown"
+            },
+            "phone": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Contact phone number, if shown"
+            }
+          },
+          "required": [
+            "name",
+            "address",
+            "tax_id",
+            "email",
+            "phone"
+          ]
+        },
+        "transaction_date": {
+          "type": "string",
+          "format": "date",
+          "description": "Date of the purchase"
+        },
+        "transaction_time": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Time of the purchase (HH:MM, 24-hour)"
+        },
+        "receipt_number": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Receipt, order or transaction number"
+        },
+        "currency": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 4217 currency code of the amounts, e.g. USD or EUR"
+        },
+        "subtotal": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Total before tax and tip"
+        },
+        "tax": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Tax charged"
+        },
+        "tip": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Tip or gratuity"
+        },
+        "total": {
+          "type": "number",
+          "description": "Total amount paid"
+        },
+        "payment_method": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "How the purchase was paid, e.g. Visa, cash"
+        },
+        "card_last_four": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Last four digits of the card, if paid by card"
+        }
+      },
+      "required": [
+        "merchant",
+        "transaction_date",
+        "transaction_time",
+        "receipt_number",
+        "currency",
+        "subtotal",
+        "tax",
+        "tip",
+        "total",
+        "payment_method",
+        "card_last_four"
+      ]
+    }
+  },
+  {
+    "id": "purchase_order",
+    "category": "Finance & Accounting",
+    "name": "Purchase Order",
+    "description": "An order a buyer sends to a supplier for goods or services",
+    "schema": {
+      "type": "object",
+      "title": "Purchase Order",
+      "properties": {
+        "po_number": {
+          "type": "string",
+          "description": "Purchase order number"
+        },
+        "order_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date",
+          "description": "Date the order was placed"
+        },
+        "delivery_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date",
+          "description": "Requested or promised delivery date"
+        },
+        "buyer": {
+          "type": "object",
+          "description": "Organization placing the order",
+          "properties": {
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Legal or business name"
+            },
+            "address": {
+              "type": "object",
+              "description": "Mailing or business address",
+              "properties": {
+                "street": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Street address, including unit or suite"
+                },
+                "city": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "City"
+                },
+                "region": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "State, province or region"
+                },
+                "postal_code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "ZIP or postal code"
+                },
+                "country": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Country"
+                }
+              },
+              "required": [
+                "street",
+                "city",
+                "region",
+                "postal_code",
+                "country"
+              ]
+            },
+            "tax_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Tax or VAT registration number, if shown"
+            },
+            "email": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Contact email, if shown"
+            },
+            "phone": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Contact phone number, if shown"
+            }
+          },
+          "required": [
+            "name",
+            "address",
+            "tax_id",
+            "email",
+            "phone"
+          ]
+        },
+        "supplier": {
+          "type": "object",
+          "description": "Vendor or supplier fulfilling the order",
+          "properties": {
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Legal or business name"
+            },
+            "address": {
+              "type": "object",
+              "description": "Mailing or business address",
+              "properties": {
+                "street": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Street address, including unit or suite"
+                },
+                "city": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "City"
+                },
+                "region": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "State, province or region"
+                },
+                "postal_code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "ZIP or postal code"
+                },
+                "country": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Country"
+                }
+              },
+              "required": [
+                "street",
+                "city",
+                "region",
+                "postal_code",
+                "country"
+              ]
+            },
+            "tax_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Tax or VAT registration number, if shown"
+            },
+            "email": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Contact email, if shown"
+            },
+            "phone": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Contact phone number, if shown"
+            }
+          },
+          "required": [
+            "name",
+            "address",
+            "tax_id",
+            "email",
+            "phone"
+          ]
+        },
+        "ship_to": {
+          "type": "object",
+          "description": "Delivery address",
+          "properties": {
+            "street": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Street address, including unit or suite"
+            },
+            "city": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "City"
+            },
+            "region": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "State, province or region"
+            },
+            "postal_code": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "ZIP or postal code"
+            },
+            "country": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Country"
+            }
+          },
+          "required": [
+            "street",
+            "city",
+            "region",
+            "postal_code",
+            "country"
+          ]
+        },
+        "currency": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 4217 currency code of the amounts, e.g. USD or EUR"
+        },
+        "subtotal": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Total before tax and shipping"
+        },
+        "tax": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Tax amount"
+        },
+        "shipping": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Shipping charge"
+        },
+        "total": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Grand total of the order"
+        },
+        "payment_terms": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Payment terms, e.g. Net 45"
+        },
+        "shipping_terms": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Shipping or Incoterms, e.g. FOB Origin"
+        }
+      },
+      "required": [
+        "po_number",
+        "order_date",
+        "delivery_date",
+        "buyer",
+        "supplier",
+        "ship_to",
+        "currency",
+        "subtotal",
+        "tax",
+        "shipping",
+        "total",
+        "payment_terms",
+        "shipping_terms"
+      ]
+    }
+  },
+  {
+    "id": "bank_statement",
+    "category": "Finance & Accounting",
+    "name": "Bank Statement",
+    "description": "A periodic statement of activity on a bank account",
+    "schema": {
+      "type": "object",
+      "title": "Bank Statement",
+      "properties": {
+        "bank_name": {
+          "type": "string",
+          "description": "Name of the bank"
+        },
+        "account_holder": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Name of the account holder"
+        },
+        "account_number_last_four": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Last four digits of the account number"
+        },
+        "account_type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Account type, e.g. checking, savings"
+        },
+        "statement_period_start": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date",
+          "description": "First day of the statement period"
+        },
+        "statement_period_end": {
+          "type": "string",
+          "format": "date",
+          "description": "Last day of the statement period"
+        },
+        "currency": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 4217 currency code of the amounts, e.g. USD or EUR"
+        },
+        "opening_balance": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Balance at the start of the period"
+        },
+        "closing_balance": {
+          "type": "number",
+          "description": "Balance at the end of the period"
+        },
+        "total_deposits": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Sum of deposits and credits in the period"
+        },
+        "total_withdrawals": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Sum of withdrawals and debits in the period"
+        }
+      },
+      "required": [
+        "bank_name",
+        "account_holder",
+        "account_number_last_four",
+        "account_type",
+        "statement_period_start",
+        "statement_period_end",
+        "currency",
+        "opening_balance",
+        "closing_balance",
+        "total_deposits",
+        "total_withdrawals"
+      ]
+    }
+  },
+  {
+    "id": "10_k_10_q_filing",
+    "category": "Finance & Accounting",
+    "name": "10-K / 10-Q Filing",
+    "description": "Key facts from an SEC annual (10-K) or quarterly (10-Q) report",
+    "schema": {
+      "type": "object",
+      "title": "10-K / 10-Q Filing",
+      "properties": {
+        "filing": {
+          "type": "object",
+          "description": "Basic information about the filing",
+          "properties": {
+            "form_type": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "SEC form type, e.g. 10-K or 10-Q"
+            },
+            "filing_date": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "description": "Date the filing was submitted to the SEC"
+            },
+            "period_end": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "description": "End of the reporting period"
+            },
+            "fiscal_year": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "Fiscal year covered"
+            },
+            "fiscal_quarter": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "Fiscal quarter (1-4) for a 10-Q"
+            },
+            "cik": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "SEC Central Index Key"
+            }
+          },
+          "required": [
+            "form_type",
+            "filing_date",
+            "period_end",
+            "fiscal_year",
+            "fiscal_quarter",
+            "cik"
+          ]
+        },
+        "company": {
+          "type": "object",
+          "description": "The reporting company",
+          "properties": {
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Legal name of the company"
+            },
+            "ticker": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Primary stock ticker"
+            },
+            "exchange": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Exchange the stock is listed on"
+            },
+            "state_of_incorporation": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Jurisdiction of incorporation"
+            },
+            "headquarters": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Headquarters location (city, state or country)"
+            },
+            "industry": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Industry or SIC description"
+            },
+            "employee_count": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "Number of employees"
+            },
+            "auditor": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Independent auditor"
+            }
+          },
+          "required": [
+            "name",
+            "ticker",
+            "exchange",
+            "state_of_incorporation",
+            "headquarters",
+            "industry",
+            "employee_count",
+            "auditor"
+          ]
+        },
+        "financials": {
+          "type": "object",
+          "description": "Headline figures for the reporting period",
+          "properties": {
+            "currency": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "ISO 4217 currency code of the amounts, e.g. USD or EUR"
+            },
+            "unit": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Unit the figures are reported in, e.g. thousands, millions"
+            },
+            "revenue": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "Total revenue"
+            },
+            "revenue_prior_period": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "Total revenue in the comparison period"
+            },
+            "gross_profit": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "Gross profit"
+            },
+            "operating_income": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "Operating income"
+            },
+            "net_income": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "Net income"
+            },
+            "eps_basic": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "Basic earnings per share"
+            },
+            "eps_diluted": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "Diluted earnings per share"
+            },
+            "total_assets": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "Total assets at period end"
+            },
+            "total_liabilities": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "Total liabilities at period end"
+            },
+            "cash_and_equivalents": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "Cash and cash equivalents at period end"
+            },
+            "operating_cash_flow": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "Net cash from operating activities"
+            }
+          },
+          "required": [
+            "currency",
+            "unit",
+            "revenue",
+            "revenue_prior_period",
+            "gross_profit",
+            "operating_income",
+            "net_income",
+            "eps_basic",
+            "eps_diluted",
+            "total_assets",
+            "total_liabilities",
+            "cash_and_equivalents",
+            "operating_cash_flow"
+          ]
+        },
+        "business_summary": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Short summary of the business (Item 1)"
+        }
+      },
+      "required": [
+        "filing",
+        "company",
+        "financials",
+        "business_summary"
+      ]
+    }
+  },
+  {
+    "id": "analyst_report",
+    "category": "Finance & Accounting",
+    "name": "Analyst Report",
+    "description": "An equity or credit research report on a company or sector",
+    "schema": {
+      "type": "object",
+      "title": "Analyst Report",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Title of the report"
+        },
+        "publisher": {
+          "type": "string",
+          "description": "Research firm or bank that published it"
+        },
+        "publication_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date",
+          "description": "Date the report was published"
+        },
+        "company": {
+          "type": "string",
+          "description": "Company the report covers"
+        },
+        "ticker": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Stock ticker of the covered company"
+        },
+        "rating": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Investment rating, e.g. Buy, Hold, Sell, Overweight"
+        },
+        "previous_rating": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Prior rating, if the report changes it"
+        },
+        "currency": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 4217 currency code of the amounts, e.g. USD or EUR"
+        },
+        "price_target": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Price target"
+        },
+        "current_price": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Share price at publication"
+        },
+        "target_horizon": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Time horizon of the price target, e.g. 12 months"
+        },
+        "thesis": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The investment thesis in two or three sentences"
+        }
+      },
+      "required": [
+        "title",
+        "publisher",
+        "publication_date",
+        "company",
+        "ticker",
+        "rating",
+        "previous_rating",
+        "currency",
+        "price_target",
+        "current_price",
+        "target_horizon",
+        "thesis"
+      ]
+    }
+  },
+  {
+    "id": "contract",
+    "category": "Legal",
+    "name": "Contract",
+    "description": "Key terms of a commercial contract or agreement",
+    "schema": {
+      "type": "object",
+      "title": "Contract",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Title of the agreement"
+        },
+        "contract_type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Kind of agreement, e.g. MSA, SOW, supply agreement"
+        },
+        "effective_date": {
+          "type": "string",
+          "format": "date",
+          "description": "Date the contract takes effect"
+        },
+        "end_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date",
+          "description": "Date the contract expires, if fixed"
+        },
+        "initial_term": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Length of the initial term, e.g. 3 years"
+        },
+        "auto_renewal": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "Whether the contract renews automatically"
+        },
+        "renewal_terms": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "How and for how long the contract renews"
+        },
+        "termination_notice": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Notice required to terminate, e.g. 90 days"
+        },
+        "currency": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 4217 currency code of the amounts, e.g. USD or EUR"
+        },
+        "total_value": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Total contract value, if stated"
+        },
+        "payment_terms": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Summary of fees and payment terms"
+        },
+        "governing_law": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Jurisdiction whose law governs the contract"
+        },
+        "liability_cap": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Limitation of liability, as stated"
+        }
+      },
+      "required": [
+        "title",
+        "contract_type",
+        "effective_date",
+        "end_date",
+        "initial_term",
+        "auto_renewal",
+        "renewal_terms",
+        "termination_notice",
+        "currency",
+        "total_value",
+        "payment_terms",
+        "governing_law",
+        "liability_cap"
+      ]
+    }
+  },
+  {
+    "id": "nda",
+    "category": "Legal",
+    "name": "NDA",
+    "description": "Key terms of a non-disclosure or confidentiality agreement",
+    "schema": {
+      "type": "object",
+      "title": "NDA",
+      "properties": {
+        "is_mutual": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "Whether both parties have confidentiality obligations"
+        },
+        "effective_date": {
+          "type": "string",
+          "format": "date",
+          "description": "Date the agreement takes effect"
+        },
+        "term": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "How long the agreement stays in effect"
+        },
+        "confidentiality_period": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "How long information stays confidential after the agreement ends"
+        },
+        "purpose": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Purpose for which information may be shared"
+        },
+        "confidential_information_definition": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Summary of what counts as confidential information"
+        },
+        "non_solicitation": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "Whether the agreement restricts hiring staff"
+        },
+        "governing_law": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Governing jurisdiction"
+        }
+      },
+      "required": [
+        "is_mutual",
+        "effective_date",
+        "term",
+        "confidentiality_period",
+        "purpose",
+        "confidential_information_definition",
+        "non_solicitation",
+        "governing_law"
+      ]
+    }
+  },
+  {
+    "id": "lease_agreement",
+    "category": "Legal",
+    "name": "Lease Agreement",
+    "description": "Key terms of a residential or commercial lease",
+    "schema": {
+      "type": "object",
+      "title": "Lease Agreement",
+      "properties": {
+        "landlord": {
+          "type": "object",
+          "description": "Landlord or lessor",
+          "properties": {
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Legal or business name"
+            },
+            "address": {
+              "type": "object",
+              "description": "Mailing or business address",
+              "properties": {
+                "street": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Street address, including unit or suite"
+                },
+                "city": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "City"
+                },
+                "region": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "State, province or region"
+                },
+                "postal_code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "ZIP or postal code"
+                },
+                "country": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Country"
+                }
+              },
+              "required": [
+                "street",
+                "city",
+                "region",
+                "postal_code",
+                "country"
+              ]
+            },
+            "tax_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Tax or VAT registration number, if shown"
+            },
+            "email": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Contact email, if shown"
+            },
+            "phone": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Contact phone number, if shown"
+            }
+          },
+          "required": [
+            "name",
+            "address",
+            "tax_id",
+            "email",
+            "phone"
+          ]
+        },
+        "tenant": {
+          "type": "object",
+          "description": "Tenant or lessee",
+          "properties": {
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Legal or business name"
+            },
+            "address": {
+              "type": "object",
+              "description": "Mailing or business address",
+              "properties": {
+                "street": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Street address, including unit or suite"
+                },
+                "city": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "City"
+                },
+                "region": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "State, province or region"
+                },
+                "postal_code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "ZIP or postal code"
+                },
+                "country": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Country"
+                }
+              },
+              "required": [
+                "street",
+                "city",
+                "region",
+                "postal_code",
+                "country"
+              ]
+            },
+            "tax_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Tax or VAT registration number, if shown"
+            },
+            "email": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Contact email, if shown"
+            },
+            "phone": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Contact phone number, if shown"
+            }
+          },
+          "required": [
+            "name",
+            "address",
+            "tax_id",
+            "email",
+            "phone"
+          ]
+        },
+        "property_address": {
+          "type": "object",
+          "description": "Address of the leased property",
+          "properties": {
+            "street": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Street address, including unit or suite"
+            },
+            "city": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "City"
+            },
+            "region": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "State, province or region"
+            },
+            "postal_code": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "ZIP or postal code"
+            },
+            "country": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Country"
+            }
+          },
+          "required": [
+            "street",
+            "city",
+            "region",
+            "postal_code",
+            "country"
+          ]
+        },
+        "property_type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Residential, office, retail, industrial, etc."
+        },
+        "premises_size": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Size of the premises, with units, e.g. 2,400 sq ft"
+        },
+        "lease_start": {
+          "type": "string",
+          "format": "date",
+          "description": "Commencement date"
+        },
+        "lease_end": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date",
+          "description": "Expiration date"
+        },
+        "currency": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 4217 currency code of the amounts, e.g. USD or EUR"
+        },
+        "monthly_rent": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Base rent per month"
+        },
+        "rent_escalation": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "How and when rent increases"
+        },
+        "security_deposit": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Security deposit amount"
+        },
+        "renewal_options": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Options to renew or extend"
+        },
+        "early_termination": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Early termination rights, if any"
+        },
+        "permitted_use": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "What the premises may be used for"
+        },
+        "maintenance_responsibilities": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Who maintains and repairs what"
+        }
+      },
+      "required": [
+        "landlord",
+        "tenant",
+        "property_address",
+        "property_type",
+        "premises_size",
+        "lease_start",
+        "lease_end",
+        "currency",
+        "monthly_rent",
+        "rent_escalation",
+        "security_deposit",
+        "renewal_options",
+        "early_termination",
+        "permitted_use",
+        "maintenance_responsibilities"
+      ]
+    }
+  },
+  {
+    "id": "insurance_claim",
+    "category": "Insurance",
+    "name": "Insurance Claim",
+    "description": "An insurance claim or first notice of loss",
+    "schema": {
+      "type": "object",
+      "title": "Insurance Claim",
+      "properties": {
+        "claim_number": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Claim number, if assigned"
+        },
+        "policy_number": {
+          "type": "string",
+          "description": "Policy number the claim is made under"
+        },
+        "line_of_business": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Auto, property, health, liability, etc."
+        },
+        "insured": {
+          "type": "object",
+          "description": "Policyholder making the claim",
+          "properties": {
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Legal or business name"
+            },
+            "address": {
+              "type": "object",
+              "description": "Mailing or business address",
+              "properties": {
+                "street": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Street address, including unit or suite"
+                },
+                "city": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "City"
+                },
+                "region": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "State, province or region"
+                },
+                "postal_code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "ZIP or postal code"
+                },
+                "country": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Country"
+                }
+              },
+              "required": [
+                "street",
+                "city",
+                "region",
+                "postal_code",
+                "country"
+              ]
+            },
+            "tax_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Tax or VAT registration number, if shown"
+            },
+            "email": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Contact email, if shown"
+            },
+            "phone": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Contact phone number, if shown"
+            }
+          },
+          "required": [
+            "name",
+            "address",
+            "tax_id",
+            "email",
+            "phone"
+          ]
+        },
+        "claimant": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Person claiming, if different from the insured"
+        },
+        "date_of_loss": {
+          "type": "string",
+          "format": "date",
+          "description": "Date the loss or incident happened"
+        },
+        "date_reported": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date",
+          "description": "Date the claim was reported"
+        },
+        "loss_location": {
+          "type": "object",
+          "description": "Where the loss happened",
+          "properties": {
+            "street": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Street address, including unit or suite"
+            },
+            "city": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "City"
+            },
+            "region": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "State, province or region"
+            },
+            "postal_code": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "ZIP or postal code"
+            },
+            "country": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Country"
+            }
+          },
+          "required": [
+            "street",
+            "city",
+            "region",
+            "postal_code",
+            "country"
+          ]
+        },
+        "loss_description": {
+          "type": "string",
+          "description": "What happened, in the claimant's words"
+        },
+        "cause_of_loss": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Cause of loss, e.g. collision, water damage, theft"
+        },
+        "currency": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 4217 currency code of the amounts, e.g. USD or EUR"
+        },
+        "total_claimed": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Total amount claimed"
+        },
+        "police_report_number": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Police or incident report number, if any"
+        }
+      },
+      "required": [
+        "claim_number",
+        "policy_number",
+        "line_of_business",
+        "insured",
+        "claimant",
+        "date_of_loss",
+        "date_reported",
+        "loss_location",
+        "loss_description",
+        "cause_of_loss",
+        "currency",
+        "total_claimed",
+        "police_report_number"
+      ]
+    }
+  },
+  {
+    "id": "policy_declarations",
+    "category": "Insurance",
+    "name": "Policy Declarations",
+    "description": "The declarations page of an insurance policy",
+    "schema": {
+      "type": "object",
+      "title": "Policy Declarations",
+      "properties": {
+        "insurer": {
+          "type": "string",
+          "description": "Insurance company issuing the policy"
+        },
+        "policy_number": {
+          "type": "string",
+          "description": "Policy number"
+        },
+        "policy_type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Type of policy, e.g. homeowners, commercial auto"
+        },
+        "named_insured": {
+          "type": "object",
+          "description": "Named insured",
+          "properties": {
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Legal or business name"
+            },
+            "address": {
+              "type": "object",
+              "description": "Mailing or business address",
+              "properties": {
+                "street": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Street address, including unit or suite"
+                },
+                "city": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "City"
+                },
+                "region": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "State, province or region"
+                },
+                "postal_code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "ZIP or postal code"
+                },
+                "country": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Country"
+                }
+              },
+              "required": [
+                "street",
+                "city",
+                "region",
+                "postal_code",
+                "country"
+              ]
+            },
+            "tax_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Tax or VAT registration number, if shown"
+            },
+            "email": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Contact email, if shown"
+            },
+            "phone": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Contact phone number, if shown"
+            }
+          },
+          "required": [
+            "name",
+            "address",
+            "tax_id",
+            "email",
+            "phone"
+          ]
+        },
+        "effective_date": {
+          "type": "string",
+          "format": "date",
+          "description": "Start of the policy period"
+        },
+        "expiration_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date",
+          "description": "End of the policy period"
+        },
+        "currency": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 4217 currency code of the amounts, e.g. USD or EUR"
+        },
+        "total_premium": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Total premium for the policy period"
+        },
+        "agent": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Agent or broker name"
+        }
+      },
+      "required": [
+        "insurer",
+        "policy_number",
+        "policy_type",
+        "named_insured",
+        "effective_date",
+        "expiration_date",
+        "currency",
+        "total_premium",
+        "agent"
+      ]
+    }
+  },
+  {
+    "id": "patient_intake",
+    "category": "Healthcare",
+    "name": "Patient Intake",
+    "description": "A new-patient intake or registration form",
+    "schema": {
+      "type": "object",
+      "title": "Patient Intake",
+      "properties": {
+        "patient_name": {
+          "type": "string",
+          "description": "Full name of the patient"
+        },
+        "date_of_birth": {
+          "type": "string",
+          "format": "date",
+          "description": "Date of birth"
+        },
+        "sex": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Sex or gender as recorded"
+        },
+        "contact": {
+          "type": "object",
+          "description": "Patient contact details",
+          "properties": {
+            "phone": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Phone number"
+            },
+            "email": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Email address"
+            },
+            "address": {
+              "type": "object",
+              "description": "Home address",
+              "properties": {
+                "street": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Street address, including unit or suite"
+                },
+                "city": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "City"
+                },
+                "region": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "State, province or region"
+                },
+                "postal_code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "ZIP or postal code"
+                },
+                "country": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Country"
+                }
+              },
+              "required": [
+                "street",
+                "city",
+                "region",
+                "postal_code",
+                "country"
+              ]
+            }
+          },
+          "required": [
+            "phone",
+            "email",
+            "address"
+          ]
+        },
+        "emergency_contact": {
+          "type": "object",
+          "description": "Emergency contact",
+          "properties": {
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Contact's name"
+            },
+            "relationship": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Relationship to the patient"
+            },
+            "phone": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Contact's phone number"
+            }
+          },
+          "required": [
+            "name",
+            "relationship",
+            "phone"
+          ]
+        },
+        "insurance": {
+          "type": "object",
+          "description": "Primary insurance",
+          "properties": {
+            "provider": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Insurance company"
+            },
+            "member_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Member or policy ID"
+            },
+            "group_number": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Group number"
+            },
+            "policy_holder": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Name of the policy holder"
+            }
+          },
+          "required": [
+            "provider",
+            "member_id",
+            "group_number",
+            "policy_holder"
+          ]
+        },
+        "reason_for_visit": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Chief complaint or reason for the visit"
+        },
+        "primary_care_physician": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Name of the patient's primary care doctor"
+        }
+      },
+      "required": [
+        "patient_name",
+        "date_of_birth",
+        "sex",
+        "contact",
+        "emergency_contact",
+        "insurance",
+        "reason_for_visit",
+        "primary_care_physician"
+      ]
+    }
+  },
+  {
+    "id": "lab_report",
+    "category": "Healthcare",
+    "name": "Lab Report",
+    "description": "A clinical laboratory test report",
+    "schema": {
+      "type": "object",
+      "title": "Lab Report",
+      "properties": {
+        "patient_name": {
+          "type": "string",
+          "description": "Patient's full name"
+        },
+        "patient_date_of_birth": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date",
+          "description": "Patient's date of birth"
+        },
+        "patient_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Medical record number or patient ID"
+        },
+        "ordering_provider": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Clinician who ordered the tests"
+        },
+        "laboratory": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Laboratory that performed the tests"
+        },
+        "collection_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date",
+          "description": "Date the specimen was collected"
+        },
+        "report_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date",
+          "description": "Date the report was issued"
+        },
+        "specimen_type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Specimen type, e.g. blood, urine"
+        },
+        "comments": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Interpretive comments or notes from the lab"
+        }
+      },
+      "required": [
+        "patient_name",
+        "patient_date_of_birth",
+        "patient_id",
+        "ordering_provider",
+        "laboratory",
+        "collection_date",
+        "report_date",
+        "specimen_type",
+        "comments"
+      ]
+    }
+  }
+]

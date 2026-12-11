@@ -19,6 +19,8 @@ async function proxy(request: NextRequest, ctx: RouteContext<"/api/[...path]">) 
   const headers: Record<string, string> = { Authorization: `Bearer ${API_KEY}` };
   const contentType = request.headers.get("content-type");
   if (contentType) headers["content-type"] = contentType;
+  const idempotencyKey = request.headers.get("idempotency-key");
+  if (idempotencyKey) headers["idempotency-key"] = idempotencyKey;
 
   const upstream = await fetch(`${API_URL}/${path.join("/")}${request.nextUrl.search}`, {
     method: request.method,

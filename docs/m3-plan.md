@@ -1064,6 +1064,18 @@ evidence boxes on the page for a table cell, the Needs review filter, the JSON v
 - "new" / "reused" is known only for runs started in the open panel: the list endpoint does not say.
 - Instructions have no input in Studio; a run's instructions are shown read-only and resent by Re-run.
 
+Reworked into its own workspace (2026-12-09, branch `m3-studio-ui`): Extract in the home menu opens `/extract`, an
+upload that starts the parse (default settings) and warms the model server, then the document's pages beside the
+Extract panel only: no block list, outlines or parse details. The document viewer's Extract tab became a link there.
+The panel has two tabs:
+- **Configuration:** a Confidence scores switch (display only: the API always scores), and the schema from Create
+  manually (a one-field skeleton whose empty name the compiler reports until it is named) or Browse templates.
+  The 13 templates (`web/lib/extract-templates.json`, checked by `tests/test_extract_templates.py`) cover single
+  values only: their list and table fields come back with arrays (M4), and a template that is all list is left out.
+- **Results:** earlier runs and an Extract Result / JSON toggle. The summary reads "Confidence ≥ N%" (1% steps), the
+  field count and "M below N%"; rows below are highlighted. The comparison uses the displayed (rounded) percent. JSON
+  is the whole response with the switch on, `result` alone with it off.
+
 ## Phase 10 (optional, after the Definition of Done)
 
 - **Schema drafting** (N7): a draft schema from Key Value labels, checkboxes and headings, each proposed field with its

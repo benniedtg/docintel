@@ -72,10 +72,18 @@ _MON = "|".join(sorted(_MONTHS, key=len, reverse=True))
 _ORDINAL = r"(?:st|nd|rd|th)?"
 _ISO = re.compile(r"(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)")
 _NUMERIC = re.compile(r"(?<!\d)(\d{1,2})([/.-])(\d{1,2})\2(\d{4}|\d{2})(?!\d)")
-_DAY_FIRST = re.compile(
-    rf"(?<!\d)(\d{{1,2}}){_ORDINAL}(?:\s+of)?[\s./-]*({_MON})\b\.?[\s,./-]*(\d{{4}})(?!\d)", re.IGNORECASE
+_DAY_FIRST = re.compile(  # "4 March 2026", "04-Mar-26": invoices often print the year in two digits
+    rf"(?<!\d)(\d{{1,2}}){_ORDINAL}(?:\s+of)?[\s./-]*({_MON})\b\.?[\s,./-]*(\d{{4}}|\d{{2}})(?!\d)", re.IGNORECASE
 )
 _MONTH_FIRST = re.compile(rf"\b({_MON})\b\.?\s*(\d{{1,2}}){_ORDINAL}\b,?\s*(\d{{4}})(?!\d)", re.IGNORECASE)
+
+
+def _year(digits: str) -> int:
+    """A printed year; two digits pivot at 70: 69 is 2069, 70 is 1970."""
+    y = int(digits)
+    if len(digits) == 2:
+        y += 2000 if y < 70 else 1900
+    return y
 
 
 def _date(y: int, m: int, d: int) -> date | None:
@@ -95,12 +103,10 @@ def _date_expressions(text: str) -> list[set[date]]:
     for m in _ISO.finditer(text):
         out.append(_readings(_date(int(m[1]), int(m[2]), int(m[3]))))
     for m in _NUMERIC.finditer(text):
-        a, b, y = int(m[1]), int(m[3]), int(m[4])
-        if len(m[4]) == 2:
-            y += 2000 if y < 70 else 1900
+        a, b, y = int(m[1]), int(m[3]), _year(m[4])
         out.append(_readings(_date(y, b, a), _date(y, a, b)))
     for m in _DAY_FIRST.finditer(text):
-        out.append(_readings(_date(int(m[3]), _MONTHS[m[2].lower()], int(m[1]))))
+        out.append(_readings(_date(_year(m[3]), _MONTHS[m[2].lower()], int(m[1]))))
     for m in _MONTH_FIRST.finditer(text):
         out.append(_readings(_date(int(m[3]), _MONTHS[m[1].lower()], int(m[2]))))
     return out

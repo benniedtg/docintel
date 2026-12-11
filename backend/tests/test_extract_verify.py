@@ -138,9 +138,20 @@ def test_integer():
     "Mar 4 2026",
     "04.03.2026",
     "4/3/26",
+    "04-Mar-26",
+    "4 March 26",
 ])
 def test_date_forms(text):
     assert check_value(DATE, "2026-03-04", text)[0] == "match"
+
+
+def test_date_day_first_two_digit_year():
+    # As an invoice prints them: "Invoice Date 01-May-24 ... Payment Due 31-May-24".
+    assert check_value(DATE, "2024-05-01", "Date Page INUS1 01-May-24 1 of 9") == ("match", False)
+    assert check_value(DATE, "2024-05-31", "Payment Due 31-May-24") == ("match", False)
+    assert check_value(DATE, "1999-05-01", "01-May-99")[0] == "match"
+    assert check_value(DATE, "2024-05-02", "01-May-24")[0] == "mismatch"
+    assert check_value(DATE, "2024-05-01", "01-May-245")[0] == "mismatch"  # not a year
 
 
 def test_date_two_digit_year_pivot():
