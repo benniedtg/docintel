@@ -1,4 +1,4 @@
-name: Linux parser probe
+name: Linux parser verification
 
 on:
   push:
@@ -9,11 +9,7 @@ permissions:
 
 jobs:
   backend:
-    name: Probe (${{ matrix.render }})
-    strategy:
-      fail-fast: false
-      matrix:
-        render: [baseline, nimbus, pdfium]
+    name: Backend
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:
@@ -60,36 +56,4 @@ jobs:
       - run: uv sync --locked
       - name: Install figure classifier
         run: uv run --locked python -m docintel.parse.figure_classifier
-      - name: Compare parser inputs and outputs
-        env:
-          RENDER: ${{ matrix.render }}
-        run: |
-          if [[ $RENDER == nimbus ]]; then
-            sudo apt-get install -y --no-install-recommends fonts-urw-base35
-            export DOCLING_PARSE_FALLBACK_FONT=/usr/share/fonts/opentype/urw-base35/NimbusSans-Regular.otf
-          fi
-          flags=()
-          if [[ $RENDER == pdfium ]]; then flags+=(--pdfium-render); fi
-          find /usr/share/fonts -type f | sort | head -100 || true
-          PYTHONPATH=. uv run --locked python tools/linux_layout_probe.py --font-logs "${flags[@]}" digital > "$RUNNER_TEMP/trace.log" 2>&1
-          grep -Ei 'loading resolved font|no valid font|^PROBE' "$RUNNER_TEMP/trace.log" | cut -c1-1400 | head -120 || true
-          PYTHONPATH=. uv run --locked python tools/linux_layout_probe.py "${flags[@]}" overprint cover_form mixed spread handbook headed rotated_tables > "$RUNNER_TEMP/fixtures.log" 2>&1
-          grep '^PROBE' "$RUNNER_TEMP/fixtures.log" | grep -E '"kind": "(raster|blocks|model|environment)"' || true
-      - name: Run the nine existing assertions
-        if: matrix.render != 'pdfium'
-        env:
-          RENDER: ${{ matrix.render }}
-        run: |
-          if [[ $RENDER == nimbus ]]; then
-            export DOCLING_PARSE_FALLBACK_FONT=/usr/share/fonts/opentype/urw-base35/NimbusSans-Regular.otf
-          fi
-          uv run --locked pytest -q \
-            'tests/test_chunking.py::test_golden_search_texts_are_on_their_pages[search_golden.json]' \
-            'tests/test_chunks.py::test_heading_levels_are_ranked_over_the_whole_document_not_per_chunk[numbering]' \
-            'tests/test_parse_fixtures.py::test_blocks_align_with_ground_truth[mixed.pdf]' \
-            'tests/test_parse_fixtures.py::test_blocks_align_with_ground_truth[spread.pdf]' \
-            tests/test_parse_fixtures.py::test_blocks_carry_ids_and_confidence \
-            tests/test_parse_fixtures.py::test_text_drawn_twice_on_the_same_spot_is_read_once \
-            tests/test_parse_fixtures.py::test_cover_form_has_its_title_key_values_and_checkboxes \
-            'tests/test_sideways_tables.py::test_tables_read_as_printed[6]' \
-            'tests/test_sideways_tables.py::test_tables_read_as_printed[7]'
+      - run: uv run --locked pytest

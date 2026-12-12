@@ -6,19 +6,23 @@ import re
 import time
 import warnings
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from functools import cache
+from functools import cache, partial
+from io import BytesIO
 from itertools import groupby
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar, Literal
 
 import numpy as np
 import rapidocr
+from docling.backend.docling_parse_backend import ThreadedDoclingParseDocumentBackend, ThreadedDoclingParsePageBackend
+from docling.backend.pypdfium2_backend import PyPdfiumDocumentBackend
 from docling.datamodel.accelerator_options import AcceleratorOptions
+from docling.datamodel.backend_options import PdfBackendOptions
 from docling.datamodel.base_models import FailureCategory, InputFormat
-from docling.datamodel.document import ConversionResult
+from docling.datamodel.document import ConversionResult, InputDocument
 from docling.datamodel.pipeline_options import (
     CodeFormulaVlmOptions,
     HeadingHierarchyOptions,
@@ -33,6 +37,7 @@ from docling.document_converter import DocumentConverter, PdfFormatOption
 from docling.pipeline.standard_pdf_pipeline import StandardPdfPipeline
 from docling_core.types.doc import BoundingBox, DocItemLabel, PictureItem
 from huggingface_hub import snapshot_download
+from PIL import Image
 
 from docintel import eta
 from docintel.config import settings
@@ -284,6 +289,42 @@ class _TablesInParallel:
             yield from done
 
 
+class _PdfBackend(ThreadedDoclingParseDocumentBackend):
+    """Keep Docling native text and shape queries and use PDFium for model images.
+
+    Docling-Parse can draw non-embedded fonts with different faces on each host.
+    PDFium provides standard PDF font substitutes. Keep the native render enabled
+    because Docling couples it to computing shapes used by OCR.
+    """
+
+    def __init__(self, in_doc: InputDocument, path_or_stream: Path | BytesIO, options: PdfBackendOptions | None = None):
+        render_source = BytesIO(path_or_stream.getbuffer()) if isinstance(path_or_stream, BytesIO) else path_or_stream
+        self._renderer = PyPdfiumDocumentBackend(in_doc, render_source, options)
+        try:
+            super().__init__(in_doc, path_or_stream, options)
+        except BaseException:
+            self._renderer.unload()
+            raise
+
+    def iter_pages(self) -> Iterator[ThreadedDoclingParsePageBackend]:
+        for page in super().iter_pages():
+            page.get_page_image = partial(self._render, page.page_no)
+            yield page
+
+    def _render(self, page_no: int, scale: float = 1, cropbox: BoundingBox | None = None) -> Image.Image:
+        page = self._renderer.load_page(page_no - 1)
+        try:
+            return page.get_page_image(scale, cropbox).convert("RGB")
+        finally:
+            page.unload()
+
+    def unload(self) -> None:
+        try:
+            super().unload()
+        finally:
+            self._renderer.unload()
+
+
 class _Pipeline(StandardPdfPipeline):
     """The standard PDF pipeline, with its document timeout set per conversion, overprinted text and dot leaders
     removed, tables the layout model calls figures recovered, and table boxes grown to whole lines.
@@ -377,7 +418,7 @@ def converter(full_page_ocr: bool) -> DocumentConverter:
         code_formula_options=_formula_options(),
         accelerator_options=AcceleratorOptions(device=settings.device, num_threads=settings.worker_threads),
     )
-    return DocumentConverter(format_options={PDF: PdfFormatOption(pipeline_cls=_Pipeline, pipeline_options=options)})
+    return DocumentConverter(format_options={PDF: PdfFormatOption(backend=_PdfBackend, pipeline_cls=_Pipeline, pipeline_options=options)})
 
 
 def devices() -> dict[str, dict[str, str]]:
