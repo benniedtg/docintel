@@ -290,11 +290,12 @@ class _TablesInParallel:
 
 
 class _PdfBackend(ThreadedDoclingParseDocumentBackend):
-    """Keep Docling native text and shape queries and use PDFium for model images.
+    """Use PDFium model images when pages contain visible PDF text.
 
     Docling-Parse can draw non-embedded fonts with different faces on each host.
-    PDFium provides standard PDF font substitutes. Keep the native render enabled
-    because Docling couples it to computing shapes used by OCR.
+    PDFium provides standard PDF font substitutes. Pages without visible PDF text
+    keep their existing OCR input. Docling also needs its native render enabled
+    to compute the shapes used by OCR.
     """
 
     def __init__(self, in_doc: InputDocument, path_or_stream: Path | BytesIO, options: PdfBackendOptions | None = None):
@@ -308,7 +309,8 @@ class _PdfBackend(ThreadedDoclingParseDocumentBackend):
 
     def iter_pages(self) -> Iterator[ThreadedDoclingParsePageBackend]:
         for page in super().iter_pages():
-            page.get_page_image = partial(self._render, page.page_no)
+            if page.get_visible_text_cells():
+                page.get_page_image = partial(self._render, page.page_no)
             yield page
 
     def _render(self, page_no: int, scale: float = 1, cropbox: BoundingBox | None = None) -> Image.Image:
