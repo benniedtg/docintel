@@ -12,7 +12,8 @@ from docintel.db import Document, Extraction, Job, ParseResult, ProcessItem, new
 from docintel.errors import ErrorCode
 from docintel.gpu import model_server
 from docintel.procs import writer_alive
-from docintel.schema import EnhanceConfig, RetrievalConfig
+from docintel.schema import EnhanceConfig, ParseConfig, RetrievalConfig
+from docintel.vlmparse import warm
 
 
 MODEL_RETRY_DELAYS_S = (30, 120)
@@ -30,21 +31,30 @@ class ClaimedJob:
     budget_s: float | None = None  # the job's processing budget, once an earlier attempt established it
 
 
-def enqueue(session: Session, org_id: str, document_id: str, kind: str = "parse") -> Job:
+def enqueue(session: Session, org_id: str, document_id: str, kind: str = "parse", mode: str | None = None) -> Job:
     """Add a job to the session; the caller commits, so enqueue is atomic with its document."""
-    job = Job(id=new_id("job"), org_id=org_id, document_id=document_id, kind=kind, status="queued", attempts=0)
+    job = Job(id=new_id("job"), org_id=org_id, document_id=document_id, kind=kind, status="queued", attempts=0,
+              mode=mode)
     session.add(job)
     return job
 
 
 def enqueue_parse(
-    session: Session, doc: Document, *, enhance: EnhanceConfig | None = None, retrieval: RetrievalConfig | None = None
+    session: Session, doc: Document, *, enhance: EnhanceConfig | None = None, retrieval: RetrievalConfig | None = None,
+    parsing: ParseConfig | None = None,
 ) -> Job:
     if retrieval is not None:
         doc.retrieval = retrieval.model_dump()
     if enhance is not None:
         doc.enhance = enhance.model_dump()
-    return enqueue(session, doc.org_id, doc.id)
+    if parsing is not None:
+        doc.parsing = parsing.model_dump()
+    mode = ParseConfig.model_validate(doc.parsing).mode
+    if mode == "vision":
+        warm.start()  # a cold model server takes minutes: start it while the job waits
+    # The job keeps the mode it was queued with (the document's setting can change later), for monitoring. The
+    # worker reads the document's, which cannot change while the job is queued or running (409 already_running).
+    return enqueue(session, doc.org_id, doc.id, mode=mode)
 
 
 def writer_may_be_running(job: Job) -> bool:

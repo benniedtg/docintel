@@ -1,0 +1,18 @@
+{
+ "model": "ovisocr3",
+ "revision": "5836ee09721235682afe7229595b688e7ba750bb",
+ "prompt_name": "document_structured",
+ "prompt_text": "Analyze the document structure and extract text content. Return a single JSON array in natural reading order.\n\nEach element follows this schema:\n`{\"bbox\": [x_min, y_min, x_max, y_max], \"category\": \"string\", \"content\": \"string\"}`\n\nRules:\n1. The bbox coordinates are integers scaled to [0, 1000).\n2. The category is exactly one of:\n[\"abstract\", \"algorithm\", \"aside_text\", \"chart\", \"content\", \"display_formula\", \"doc_title\", \"figure_title\", \"footer\", \"footer_image\", \"footnote\", \"formula_number\", \"header\", \"header_image\", \"image\", \"inline_formula\", \"number\", \"paragraph_title\", \"reference_content\", \"seal\", \"table\", \"text\", \"vertical_text\", \"vision_footnote\"].\n3. The content formatting depends on category:\n- For \"footer_image\", \"header_image\", \"image\", or \"chart\": write as an HTML image tag <img src=\"images/bbox_{x_min}_{y_min}_{x_max}_{y_max}.jpg\" />.\n- For \"display_formula\" or \"inline_formula\": write in LaTeX.\n- For \"table\": write as a standard HTML `<table>...</table>`.\n- Otherwise: write in Markdown.\n4. Output must be strictly valid JSON. Properly escape quotes and special characters inside content.",
+ "raw": "[\n    {\n        \"bbox\": [\n            114,\n            63,\n            338,\n            86\n        ],\n        \"category\": \"paragraph_title\",\n        \"content\": \"## Quarterly Results\"\n    },\n    {\n        \"bbox\": [\n            115,\n            114,\n            756,\n            276\n        ],\n        \"category\": \"table\",\n        \"content\": \"<table border=1><tr><td rowspan=\\\"2\\\">Region</td><td colspan=\\\"2\\\">2025</td><td colspan=\\\"2\\\">2026</td></tr><tr><td>Q1</td><td>Q2</td><td>Q1</td><td>Q2</td></tr><tr><td>North</td><td>1,204</td><td>1,310</td><td>1,422</td><td>1,501</td></tr><tr><td>South</td><td>982</td><td>1,045</td><td>1,101</td><td>1,187</td></tr><tr><td>East</td><td>1,560</td><td>1,602</td><td>1,688</td><td>1,742</td></tr><tr><td>West</td><td>870</td><td>901</td><td>955</td><td>1,010</td></tr><tr><td>Total</td><td>4,616</td><td>4,858</td><td>5,166</td><td>5,440</td></tr></table>\"\n    },\n    {\n        \"bbox\": [\n            114,\n            292,\n            313,\n            310\n        ],\n        \"category\": \"paragraph_title\",\n        \"content\": \"## Purchase order 4471\"\n    },\n    {\n        \"bbox\": [\n            120,\n            324,\n            800,\n            482\n        ],\n        \"category\": \"table\",\n        \"content\": \"<table border=1><tr><td>Item</td><td>Qty</td><td>Unit price</td><td>Amount</td></tr><tr><td>Pallet wrap</td><td>40</td><td>18.50</td><td>740.00</td></tr><tr><td>Barcode labels</td><td>12</td><td>42.00</td><td>504.00</td></tr><tr><td>Hand scanner</td><td>3</td><td>389.00</td><td>1,167.00</td></tr><tr><td>Safety vests</td><td>25</td><td>14.90</td><td>372.50</td></tr><tr><td>Tape dispensers</td><td>10</td><td>22.75</td><td>227.50</td></tr><tr><td>Cable ties</td><td>200</td><td>0.35</td><td>70.00</td></tr></table>\"\n    }\n]",
+ "finish_reason": "stop",
+ "seconds": 4.355593707994558,
+ "tokens": {
+  "prompt": 3969,
+  "completion": 830
+ },
+ "image": {
+  "width": 1700,
+  "height": 2200,
+  "dpi": 200
+ }
+}

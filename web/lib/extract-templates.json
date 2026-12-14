@@ -217,12 +217,56 @@
           ],
           "description": "ISO 4217 currency code of the amounts, e.g. USD or EUR"
         },
+        "line_items": {
+          "type": "array",
+          "description": "Billed lines of the invoice; one item per line, in the order printed",
+          "items": {
+            "type": "object",
+            "properties": {
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "What was sold or done on this line"
+              },
+              "quantity": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Quantity billed"
+              },
+              "unit_price": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Price of one unit"
+              },
+              "amount": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Line total"
+              }
+            },
+            "required": [
+              "description",
+              "quantity",
+              "unit_price",
+              "amount"
+            ]
+          }
+        },
         "subtotal": {
           "type": [
             "number",
             "null"
           ],
-          "description": "Sum of line items before tax, discounts and shipping"
+          "description": "Sum of line items before tax, discounts and shipping",
+          "x-docintel-sum": "line_items[].amount"
         },
         "discount": {
           "type": [
@@ -279,6 +323,7 @@
         "vendor",
         "bill_to",
         "currency",
+        "line_items",
         "subtotal",
         "discount",
         "tax",
@@ -414,6 +459,49 @@
           ],
           "description": "ISO 4217 currency code of the amounts, e.g. USD or EUR"
         },
+        "items": {
+          "type": "array",
+          "description": "Purchased lines of the receipt; one item per line, in the order printed",
+          "items": {
+            "type": "object",
+            "properties": {
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "What was bought"
+              },
+              "quantity": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Quantity bought"
+              },
+              "unit_price": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Price of one unit"
+              },
+              "amount": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Line total"
+              }
+            },
+            "required": [
+              "description",
+              "quantity",
+              "unit_price",
+              "amount"
+            ]
+          }
+        },
         "subtotal": {
           "type": [
             "number",
@@ -460,6 +548,7 @@
         "transaction_time",
         "receipt_number",
         "currency",
+        "items",
         "subtotal",
         "tax",
         "tip",
@@ -731,6 +820,57 @@
           ],
           "description": "ISO 4217 currency code of the amounts, e.g. USD or EUR"
         },
+        "line_items": {
+          "type": "array",
+          "description": "Ordered lines of the purchase order; one item per line, in the order printed",
+          "items": {
+            "type": "object",
+            "properties": {
+              "item_code": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Supplier or buyer item number, SKU or part number"
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "What is ordered"
+              },
+              "quantity": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Quantity ordered"
+              },
+              "unit_price": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Price of one unit"
+              },
+              "amount": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Line total"
+              }
+            },
+            "required": [
+              "item_code",
+              "description",
+              "quantity",
+              "unit_price",
+              "amount"
+            ]
+          }
+        },
         "subtotal": {
           "type": [
             "number",
@@ -782,6 +922,7 @@
         "supplier",
         "ship_to",
         "currency",
+        "line_items",
         "subtotal",
         "tax",
         "shipping",
@@ -869,6 +1010,58 @@
             "null"
           ],
           "description": "Sum of withdrawals and debits in the period"
+        },
+        "transactions": {
+          "type": "array",
+          "description": "Transactions listed on the statement; one item per transaction, in the order printed",
+          "items": {
+            "type": "object",
+            "properties": {
+              "date": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date",
+                "description": "Date of the transaction"
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Payee or description as printed"
+              },
+              "withdrawal": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Amount taken out of the account"
+              },
+              "deposit": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Amount paid into the account"
+              },
+              "balance": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Running balance after the transaction, if printed"
+              }
+            },
+            "required": [
+              "date",
+              "description",
+              "withdrawal",
+              "deposit",
+              "balance"
+            ]
+          }
         }
       },
       "required": [
@@ -882,7 +1075,8 @@
         "opening_balance",
         "closing_balance",
         "total_deposits",
-        "total_withdrawals"
+        "total_withdrawals",
+        "transactions"
       ]
     }
   },
@@ -1143,13 +1337,41 @@
             "null"
           ],
           "description": "Short summary of the business (Item 1)"
+        },
+        "segments": {
+          "type": "array",
+          "description": "Reporting segments with their revenue; one item per segment",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Segment name"
+              },
+              "revenue": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Segment revenue for the reporting period"
+              }
+            },
+            "required": [
+              "name",
+              "revenue"
+            ]
+          }
         }
       },
       "required": [
         "filing",
         "company",
         "financials",
-        "business_summary"
+        "business_summary",
+        "segments"
       ]
     }
   },
@@ -1237,6 +1459,41 @@
             "null"
           ],
           "description": "The investment thesis in two or three sentences"
+        },
+        "estimates": {
+          "type": "array",
+          "description": "Forecasts and estimates the report gives; one item per metric and period",
+          "items": {
+            "type": "object",
+            "properties": {
+              "metric": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "What is estimated, e.g. revenue or EPS"
+              },
+              "period": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Period the estimate is for, e.g. FY2026E"
+              },
+              "value": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Estimated value"
+              }
+            },
+            "required": [
+              "metric",
+              "period",
+              "value"
+            ]
+          }
         }
       },
       "required": [
@@ -1251,7 +1508,8 @@
         "price_target",
         "current_price",
         "target_horizon",
-        "thesis"
+        "thesis",
+        "estimates"
       ]
     }
   },
@@ -1350,6 +1608,33 @@
             "null"
           ],
           "description": "Limitation of liability, as stated"
+        },
+        "parties": {
+          "type": "array",
+          "description": "The parties to the agreement; one item per party",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Legal name of the party"
+              },
+              "role": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Role in the agreement, e.g. landlord, supplier, disclosing party"
+              }
+            },
+            "required": [
+              "name",
+              "role"
+            ]
+          }
         }
       },
       "required": [
@@ -1365,7 +1650,8 @@
         "total_value",
         "payment_terms",
         "governing_law",
-        "liability_cap"
+        "liability_cap",
+        "parties"
       ]
     }
   },
@@ -1431,6 +1717,33 @@
             "null"
           ],
           "description": "Governing jurisdiction"
+        },
+        "parties": {
+          "type": "array",
+          "description": "The parties to the agreement; one item per party",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Legal name of the party"
+              },
+              "role": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Role in the agreement, e.g. landlord, supplier, disclosing party"
+              }
+            },
+            "required": [
+              "name",
+              "role"
+            ]
+          }
         }
       },
       "required": [
@@ -1441,7 +1754,8 @@
         "purpose",
         "confidential_information_definition",
         "non_solicitation",
-        "governing_law"
+        "governing_law",
+        "parties"
       ]
     }
   },
@@ -1762,6 +2076,33 @@
             "null"
           ],
           "description": "Who maintains and repairs what"
+        },
+        "parties": {
+          "type": "array",
+          "description": "The parties to the agreement; one item per party",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Legal name of the party"
+              },
+              "role": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Role in the agreement, e.g. landlord, supplier, disclosing party"
+              }
+            },
+            "required": [
+              "name",
+              "role"
+            ]
+          }
         }
       },
       "required": [
@@ -1779,7 +2120,8 @@
         "renewal_options",
         "early_termination",
         "permitted_use",
-        "maintenance_responsibilities"
+        "maintenance_responsibilities",
+        "parties"
       ]
     }
   },
@@ -1998,6 +2340,42 @@
             "null"
           ],
           "description": "Police or incident report number, if any"
+        },
+        "claimed_items": {
+          "type": "array",
+          "description": "Items or losses the claim asks to be paid; one item per item",
+          "items": {
+            "type": "object",
+            "properties": {
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "What was lost or damaged"
+              },
+              "date": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date",
+                "description": "Date of the loss or expense"
+              },
+              "amount": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Amount claimed for this item"
+              }
+            },
+            "required": [
+              "description",
+              "date",
+              "amount"
+            ]
+          }
         }
       },
       "required": [
@@ -2013,7 +2391,8 @@
         "cause_of_loss",
         "currency",
         "total_claimed",
-        "police_report_number"
+        "police_report_number",
+        "claimed_items"
       ]
     }
   },
@@ -2163,6 +2542,49 @@
             "null"
           ],
           "description": "Agent or broker name"
+        },
+        "coverages": {
+          "type": "array",
+          "description": "Coverages listed on the declarations; one item per coverage",
+          "items": {
+            "type": "object",
+            "properties": {
+              "coverage": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Name of the coverage"
+              },
+              "limit": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Coverage limit"
+              },
+              "deductible": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Deductible or retention"
+              },
+              "premium": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Premium for this coverage"
+              }
+            },
+            "required": [
+              "coverage",
+              "limit",
+              "deductible",
+              "premium"
+            ]
+          }
         }
       },
       "required": [
@@ -2174,7 +2596,8 @@
         "expiration_date",
         "currency",
         "total_premium",
-        "agent"
+        "agent",
+        "coverages"
       ]
     }
   },
@@ -2361,6 +2784,48 @@
             "null"
           ],
           "description": "Name of the patient's primary care doctor"
+        },
+        "medications": {
+          "type": "array",
+          "description": "Medications the patient reports taking; one item per medication",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Medication name"
+              },
+              "dose": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Dose, e.g. 10 mg"
+              },
+              "frequency": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "How often it is taken, e.g. twice daily"
+              }
+            },
+            "required": [
+              "name",
+              "dose",
+              "frequency"
+            ]
+          }
+        },
+        "allergies": {
+          "type": "array",
+          "description": "Allergies the patient reports; one item per allergy",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": [
@@ -2371,7 +2836,9 @@
         "emergency_contact",
         "insurance",
         "reason_for_visit",
-        "primary_care_physician"
+        "primary_care_physician",
+        "medications",
+        "allergies"
       ]
     }
   },
@@ -2446,6 +2913,57 @@
             "null"
           ],
           "description": "Interpretive comments or notes from the lab"
+        },
+        "results": {
+          "type": "array",
+          "description": "Test results; one item per reported test, in the order printed",
+          "items": {
+            "type": "object",
+            "properties": {
+              "test": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Name of the test"
+              },
+              "value": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Result as printed, with any < or > sign"
+              },
+              "units": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Unit of the result"
+              },
+              "reference_range": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Reference range as printed"
+              },
+              "flag": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Abnormal flag as printed, e.g. H, L or abnormal"
+              }
+            },
+            "required": [
+              "test",
+              "value",
+              "units",
+              "reference_range",
+              "flag"
+            ]
+          }
         }
       },
       "required": [
@@ -2457,7 +2975,74 @@
         "collection_date",
         "report_date",
         "specimen_type",
-        "comments"
+        "comments",
+        "results"
+      ]
+    }
+  },
+  {
+    "id": "provider_directory",
+    "category": "Healthcare",
+    "name": "Provider Directory",
+    "description": "A directory or list of doctors and clinics with their contact details",
+    "schema": {
+      "type": "object",
+      "title": "Provider Directory",
+      "properties": {
+        "directory_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Title of the directory, or the name of the plan or organization that published it"
+        },
+        "providers": {
+          "type": "array",
+          "description": "Providers listed; one item per provider, in the order printed",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Provider's name, or the clinic's name"
+              },
+              "phone": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Phone number"
+              },
+              "address": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Street address as printed"
+              },
+              "specialties": {
+                "type": "array",
+                "description": "Specialties listed for this provider; one item per specialty",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "name",
+              "phone",
+              "address",
+              "specialties"
+            ]
+          }
+        }
+      },
+      "required": [
+        "directory_name",
+        "providers"
       ]
     }
   }

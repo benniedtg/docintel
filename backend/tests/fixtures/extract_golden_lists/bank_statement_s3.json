@@ -1,0 +1,2235 @@
+{
+  "version": 2,
+  "about": "Tier A of M4's list golden set: a generated, fictional document whose scalar labels and list cells were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "bank_statement_s3.pdf",
+  "kind": "bank_statement",
+  "layout": "standard",
+  "seed": 3,
+  "schema": {
+    "type": "object",
+    "title": "Bank statement",
+    "properties": {
+      "customer_name": {
+        "type": "string",
+        "description": "Name of the account holder."
+      },
+      "statement_end": {
+        "type": "string",
+        "description": "The last day the statement covers.",
+        "format": "date"
+      },
+      "accounts": {
+        "type": "array",
+        "description": "The accounts on the statement, in the order printed.",
+        "items": {
+          "type": "object",
+          "description": "One account.",
+          "properties": {
+            "account_name": {
+              "type": "string",
+              "description": "Name of the account, such as Everyday Account."
+            },
+            "account_number": {
+              "type": "string",
+              "description": "The account number, as printed."
+            },
+            "transactions": {
+              "type": "array",
+              "description": "The transactions listed for this account, in the order printed.",
+              "items": {
+                "type": "object",
+                "description": "One transaction.",
+                "properties": {
+                  "date": {
+                    "type": "string",
+                    "description": "Date of the transaction.",
+                    "format": "date"
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "What the transaction was for."
+                  },
+                  "amount": {
+                    "type": "number",
+                    "description": "Amount of the transaction; money going out is negative."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "fields": {
+    "customer_name": {
+      "value": "Priya Marchetti",
+      "printed": "Priya Marchetti",
+      "page": 1,
+      "bbox": [
+        0.2001,
+        0.1071,
+        0.3091,
+        0.1188
+      ],
+      "tags": []
+    },
+    "statement_end": {
+      "value": "2025-08-31",
+      "printed": "31 Aug 2025",
+      "page": 1,
+      "bbox": [
+        0.1838,
+        0.126,
+        0.2765,
+        0.1377
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    }
+  },
+  "decoys": {},
+  "absent": [],
+  "retired": [],
+  "lists": {
+    "accounts": {
+      "route": "text",
+      "items": [
+        {
+          "account_name": {
+            "value": "Home Loan Offset Account",
+            "printed": "Home Loan Offset Account",
+            "page": 1,
+            "bbox": [
+              0.0784,
+              0.1819,
+              0.3101,
+              0.1948
+            ],
+            "tags": []
+          },
+          "account_number": {
+            "value": "197-552 4528 6261",
+            "printed": "197-552 4528 6261",
+            "page": 1,
+            "bbox": [
+              0.2101,
+              0.2031,
+              0.3518,
+              0.2147
+            ],
+            "tags": []
+          },
+          "transactions": [
+            {
+              "date": {
+                "value": "2025-08-01",
+                "printed": "1 Aug 2025",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.2637,
+                  0.1718,
+                  0.2753
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Halden Energy bill",
+                "printed": "Halden Energy bill",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.2637,
+                  0.3842,
+                  0.2753
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -307.25,
+                "printed": "-307.25",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.2637,
+                  0.9118,
+                  0.2753
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-06",
+                "printed": "6 Aug 2025",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.2889,
+                  0.1718,
+                  0.3006
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Refund Halden Energy",
+                "printed": "Refund Halden Energy",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.2889,
+                  0.4169,
+                  0.3006
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": 1939.14,
+                "printed": "1,939.14",
+                "page": 1,
+                "bbox": [
+                  0.8482,
+                  0.2889,
+                  0.9118,
+                  0.3006
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-14",
+                "printed": "14 Aug 2025",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.3142,
+                  0.1809,
+                  0.3258
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Saltbush Telecom monthly plan",
+                "printed": "Saltbush Telecom monthly plan",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.3142,
+                  0.4796,
+                  0.3258
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -125.78,
+                "printed": "-125.78",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.3142,
+                  0.9118,
+                  0.3258
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-14",
+                "printed": "14 Aug 2025",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.3394,
+                  0.1809,
+                  0.3511
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Fenwick Water rates",
+                "printed": "Fenwick Water rates",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.3394,
+                  0.4005,
+                  0.3511
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -171.96,
+                "printed": "-171.96",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.3394,
+                  0.9118,
+                  0.3511
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-21",
+                "printed": "21 Aug 2025",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.3647,
+                  0.1809,
+                  0.3764
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Garnet Insurance premium",
+                "printed": "Garnet Insurance premium",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.3647,
+                  0.446,
+                  0.3764
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -204.1,
+                "printed": "-204.10",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.3647,
+                  0.9118,
+                  0.3764
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-26",
+                "printed": "26 Aug 2025",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.3899,
+                  0.1809,
+                  0.4016
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Larkin Cafe Subiaco",
+                "printed": "Larkin Cafe Subiaco",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.3899,
+                  0.3988,
+                  0.4016
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -20.99,
+                "printed": "-20.99",
+                "page": 1,
+                "bbox": [
+                  0.8654,
+                  0.3899,
+                  0.9118,
+                  0.4016
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "account_name": {
+            "value": "Everyday Transaction Account",
+            "printed": "Everyday Transaction Account",
+            "page": 1,
+            "bbox": [
+              0.0784,
+              0.442,
+              0.3421,
+              0.4549
+            ],
+            "tags": []
+          },
+          "account_number": {
+            "value": "999-985 1955 2180",
+            "printed": "999-985 1955 2180",
+            "page": 1,
+            "bbox": [
+              0.2101,
+              0.4632,
+              0.3518,
+              0.4748
+            ],
+            "tags": []
+          },
+          "transactions": [
+            {
+              "date": {
+                "value": "2025-08-02",
+                "printed": "2 Aug 2025",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.5238,
+                  0.1718,
+                  0.5354
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Fenwick Water rates",
+                "printed": "Fenwick Water rates",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.5238,
+                  0.4005,
+                  0.5354
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -72.5,
+                "printed": "-72.50",
+                "page": 1,
+                "bbox": [
+                  0.8654,
+                  0.5238,
+                  0.9118,
+                  0.5354
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-02",
+                "printed": "2 Aug 2025",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.549,
+                  0.1718,
+                  0.5607
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Fenwick Water rates",
+                "printed": "Fenwick Water rates",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.549,
+                  0.4005,
+                  0.5607
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -334.86,
+                "printed": "-334.86",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.549,
+                  0.9118,
+                  0.5607
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-04",
+                "printed": "4 Aug 2025",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.5743,
+                  0.1718,
+                  0.5859
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Garnet Insurance premium",
+                "printed": "Garnet Insurance premium",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.5743,
+                  0.446,
+                  0.5859
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -134.22,
+                "printed": "-134.22",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.5743,
+                  0.9118,
+                  0.5859
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-05",
+                "printed": "5 Aug 2025",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.5995,
+                  0.1718,
+                  0.6112
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Interest paid",
+                "printed": "Interest paid",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.5995,
+                  0.3416,
+                  0.6112
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": 1763.04,
+                "printed": "1,763.04",
+                "page": 1,
+                "bbox": [
+                  0.8482,
+                  0.5995,
+                  0.9118,
+                  0.6112
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-05",
+                "printed": "5 Aug 2025",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.6248,
+                  0.1718,
+                  0.6365
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Dunmore Books",
+                "printed": "Dunmore Books",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.6248,
+                  0.3688,
+                  0.6365
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -227.53,
+                "printed": "-227.53",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.6248,
+                  0.9118,
+                  0.6365
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-06",
+                "printed": "6 Aug 2025",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.65,
+                  0.1718,
+                  0.6617
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Interest paid",
+                "printed": "Interest paid",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.65,
+                  0.3416,
+                  0.6617
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": 1539.97,
+                "printed": "1,539.97",
+                "page": 1,
+                "bbox": [
+                  0.8482,
+                  0.65,
+                  0.9118,
+                  0.6617
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-07",
+                "printed": "7 Aug 2025",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.6753,
+                  0.1718,
+                  0.687
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Larkin Cafe Subiaco",
+                "printed": "Larkin Cafe Subiaco",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.6753,
+                  0.3988,
+                  0.687
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -338.3,
+                "printed": "-338.30",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.6753,
+                  0.9118,
+                  0.687
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-07",
+                "printed": "7 Aug 2025",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.7005,
+                  0.1718,
+                  0.7122
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Fenwick Water rates",
+                "printed": "Fenwick Water rates",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.7005,
+                  0.4005,
+                  0.7122
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -325.03,
+                "printed": "-325.03",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.7005,
+                  0.9118,
+                  0.7122
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-13",
+                "printed": "13 Aug 2025",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.7258,
+                  0.1809,
+                  0.7375
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Dunmore Books",
+                "printed": "Dunmore Books",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.7258,
+                  0.3688,
+                  0.7375
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -330.0,
+                "printed": "-330.00",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.7258,
+                  0.9118,
+                  0.7375
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-14",
+                "printed": "14 Aug 2025",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.751,
+                  0.1809,
+                  0.7627
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Dunmore Books",
+                "printed": "Dunmore Books",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.751,
+                  0.3688,
+                  0.7627
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -166.79,
+                "printed": "-166.79",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.751,
+                  0.9118,
+                  0.7627
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-16",
+                "printed": "16 Aug 2025",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.7763,
+                  0.1809,
+                  0.788
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Marlow Fuel Fitzroy",
+                "printed": "Marlow Fuel Fitzroy",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.7763,
+                  0.3942,
+                  0.788
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -277.23,
+                "printed": "-277.23",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.7763,
+                  0.9118,
+                  0.788
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-18",
+                "printed": "18 Aug 2025",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.8015,
+                  0.1809,
+                  0.8132
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Salary Kestrel Supply Pty Ltd",
+                "printed": "Salary Kestrel Supply Pty Ltd",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.8015,
+                  0.4632,
+                  0.8132
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": 1621.05,
+                "printed": "1,621.05",
+                "page": 1,
+                "bbox": [
+                  0.8482,
+                  0.8015,
+                  0.9118,
+                  0.8132
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-20",
+                "printed": "20 Aug 2025",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.8268,
+                  0.1809,
+                  0.8385
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Wattle Pharmacy Newtown",
+                "printed": "Wattle Pharmacy Newtown",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.8268,
+                  0.4478,
+                  0.8385
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -82.44,
+                "printed": "-82.44",
+                "page": 1,
+                "bbox": [
+                  0.8654,
+                  0.8268,
+                  0.9118,
+                  0.8385
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-21",
+                "printed": "21 Aug 2025",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.852,
+                  0.1809,
+                  0.8637
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Ironbark Hardware",
+                "printed": "Ironbark Hardware",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.852,
+                  0.3869,
+                  0.8637
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -182.84,
+                "printed": "-182.84",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.852,
+                  0.9118,
+                  0.8637
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-22",
+                "printed": "22 Aug 2025",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.8773,
+                  0.1809,
+                  0.889
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Halden Energy bill",
+                "printed": "Halden Energy bill",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.8773,
+                  0.3842,
+                  0.889
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -228.11,
+                "printed": "-228.11",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.8773,
+                  0.9118,
+                  0.889
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-23",
+                "printed": "23 Aug 2025",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.9026,
+                  0.1809,
+                  0.9142
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Fenwick Water rates",
+                "printed": "Fenwick Water rates",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.9026,
+                  0.4005,
+                  0.9142
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -230.86,
+                "printed": "-230.86",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.9026,
+                  0.9118,
+                  0.9142
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-24",
+                "printed": "24 Aug 2025",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.1424,
+                  0.1809,
+                  0.1541
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "description": {
+                "value": "Dunmore Books",
+                "printed": "Dunmore Books",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.1424,
+                  0.3688,
+                  0.1541
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "amount": {
+                "value": -53.2,
+                "printed": "-53.20",
+                "page": 2,
+                "bbox": [
+                  0.8654,
+                  0.1424,
+                  0.9118,
+                  0.1541
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-24",
+                "printed": "24 Aug 2025",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.1677,
+                  0.1809,
+                  0.1794
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "description": {
+                "value": "Refund Halden Energy",
+                "printed": "Refund Halden Energy",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.1677,
+                  0.4169,
+                  0.1794
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "amount": {
+                "value": 1624.01,
+                "printed": "1,624.01",
+                "page": 2,
+                "bbox": [
+                  0.8482,
+                  0.1677,
+                  0.9118,
+                  0.1794
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-27",
+                "printed": "27 Aug 2025",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.193,
+                  0.1809,
+                  0.2046
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "description": {
+                "value": "Halden Energy bill",
+                "printed": "Halden Energy bill",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.193,
+                  0.3842,
+                  0.2046
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "amount": {
+                "value": -69.19,
+                "printed": "-69.19",
+                "page": 2,
+                "bbox": [
+                  0.8654,
+                  0.193,
+                  0.9118,
+                  0.2046
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-28",
+                "printed": "28 Aug 2025",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.2182,
+                  0.1809,
+                  0.2299
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "description": {
+                "value": "Marlow Fuel Fitzroy",
+                "printed": "Marlow Fuel Fitzroy",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.2182,
+                  0.3942,
+                  0.2299
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "amount": {
+                "value": -191.41,
+                "printed": "-191.41",
+                "page": 2,
+                "bbox": [
+                  0.8564,
+                  0.2182,
+                  0.9118,
+                  0.2299
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-29",
+                "printed": "29 Aug 2025",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.2435,
+                  0.1809,
+                  0.2551
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "description": {
+                "value": "Transfer to Goal Saver",
+                "printed": "Transfer to Goal Saver",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.2435,
+                  0.4169,
+                  0.2551
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "amount": {
+                "value": -332.84,
+                "printed": "-332.84",
+                "page": 2,
+                "bbox": [
+                  0.8564,
+                  0.2435,
+                  0.9118,
+                  0.2551
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-29",
+                "printed": "29 Aug 2025",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.2687,
+                  0.1809,
+                  0.2804
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "description": {
+                "value": "Pemberly Gym membership",
+                "printed": "Pemberly Gym membership",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.2687,
+                  0.4541,
+                  0.2804
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "amount": {
+                "value": -245.61,
+                "printed": "-245.61",
+                "page": 2,
+                "bbox": [
+                  0.8564,
+                  0.2687,
+                  0.9118,
+                  0.2804
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-31",
+                "printed": "31 Aug 2025",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.294,
+                  0.1809,
+                  0.3056
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "description": {
+                "value": "Saltbush Telecom monthly plan",
+                "printed": "Saltbush Telecom monthly plan",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.294,
+                  0.4796,
+                  0.3056
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "amount": {
+                "value": -137.21,
+                "printed": "-137.21",
+                "page": 2,
+                "bbox": [
+                  0.8564,
+                  0.294,
+                  0.9118,
+                  0.3056
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "account_name": {
+            "value": "Holiday Fund Account",
+            "printed": "Holiday Fund Account",
+            "page": 2,
+            "bbox": [
+              0.0784,
+              0.3461,
+              0.2692,
+              0.3589
+            ],
+            "tags": []
+          },
+          "account_number": {
+            "value": "197-474 9713 9617",
+            "printed": "197-474 9713 9617",
+            "page": 2,
+            "bbox": [
+              0.2101,
+              0.3672,
+              0.3518,
+              0.3789
+            ],
+            "tags": []
+          },
+          "transactions": [
+            {
+              "date": {
+                "value": "2025-08-02",
+                "printed": "2 Aug 2025",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.4278,
+                  0.1718,
+                  0.4395
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Tillerman Transport top up",
+                "printed": "Tillerman Transport top up",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.4278,
+                  0.4432,
+                  0.4395
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -8.22,
+                "printed": "-8.22",
+                "page": 2,
+                "bbox": [
+                  0.8745,
+                  0.4278,
+                  0.9118,
+                  0.4395
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-11",
+                "printed": "11 Aug 2025",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.4531,
+                  0.1809,
+                  0.4647
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Dunmore Books",
+                "printed": "Dunmore Books",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.4531,
+                  0.3688,
+                  0.4647
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -227.53,
+                "printed": "-227.53",
+                "page": 2,
+                "bbox": [
+                  0.8564,
+                  0.4531,
+                  0.9118,
+                  0.4647
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-14",
+                "printed": "14 Aug 2025",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.4783,
+                  0.1809,
+                  0.49
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Fenwick Water rates",
+                "printed": "Fenwick Water rates",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.4783,
+                  0.4005,
+                  0.49
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -352.98,
+                "printed": "-352.98",
+                "page": 2,
+                "bbox": [
+                  0.8564,
+                  0.4783,
+                  0.9118,
+                  0.49
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-16",
+                "printed": "16 Aug 2025",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.5036,
+                  0.1809,
+                  0.5152
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Yarrow Bakehouse",
+                "printed": "Yarrow Bakehouse",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.5036,
+                  0.3897,
+                  0.5152
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -146.05,
+                "printed": "-146.05",
+                "page": 2,
+                "bbox": [
+                  0.8564,
+                  0.5036,
+                  0.9118,
+                  0.5152
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-20",
+                "printed": "20 Aug 2025",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.5288,
+                  0.1809,
+                  0.5405
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Garnet Insurance premium",
+                "printed": "Garnet Insurance premium",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.5288,
+                  0.446,
+                  0.5405
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -192.41,
+                "printed": "-192.41",
+                "page": 2,
+                "bbox": [
+                  0.8564,
+                  0.5288,
+                  0.9118,
+                  0.5405
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-21",
+                "printed": "21 Aug 2025",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.5541,
+                  0.1809,
+                  0.5657
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Dunmore Books",
+                "printed": "Dunmore Books",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.5541,
+                  0.3688,
+                  0.5657
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -293.25,
+                "printed": "-293.25",
+                "page": 2,
+                "bbox": [
+                  0.8564,
+                  0.5541,
+                  0.9118,
+                  0.5657
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-23",
+                "printed": "23 Aug 2025",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.5793,
+                  0.1809,
+                  0.591
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Garnet Insurance premium",
+                "printed": "Garnet Insurance premium",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.5793,
+                  0.446,
+                  0.591
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -386.76,
+                "printed": "-386.76",
+                "page": 2,
+                "bbox": [
+                  0.8564,
+                  0.5793,
+                  0.9118,
+                  0.591
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-26",
+                "printed": "26 Aug 2025",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.6046,
+                  0.1809,
+                  0.6162
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Refund Halden Energy",
+                "printed": "Refund Halden Energy",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.6046,
+                  0.4169,
+                  0.6162
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": 2900.8,
+                "printed": "2,900.80",
+                "page": 2,
+                "bbox": [
+                  0.8482,
+                  0.6046,
+                  0.9118,
+                  0.6162
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "account_name": {
+            "value": "Business Cheque Account",
+            "printed": "Business Cheque Account",
+            "page": 2,
+            "bbox": [
+              0.0784,
+              0.6567,
+              0.3061,
+              0.6695
+            ],
+            "tags": []
+          },
+          "account_number": {
+            "value": "395-866 8636 5924",
+            "printed": "395-866 8636 5924",
+            "page": 2,
+            "bbox": [
+              0.2101,
+              0.6778,
+              0.3518,
+              0.6895
+            ],
+            "tags": []
+          },
+          "transactions": [
+            {
+              "date": {
+                "value": "2025-08-03",
+                "printed": "3 Aug 2025",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.7384,
+                  0.1718,
+                  0.7501
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Refund Halden Energy",
+                "printed": "Refund Halden Energy",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.7384,
+                  0.4169,
+                  0.7501
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": 2145.49,
+                "printed": "2,145.49",
+                "page": 2,
+                "bbox": [
+                  0.8482,
+                  0.7384,
+                  0.9118,
+                  0.7501
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-05",
+                "printed": "5 Aug 2025",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.7637,
+                  0.1718,
+                  0.7753
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Yarrow Bakehouse",
+                "printed": "Yarrow Bakehouse",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.7637,
+                  0.3897,
+                  0.7753
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -367.62,
+                "printed": "-367.62",
+                "page": 2,
+                "bbox": [
+                  0.8564,
+                  0.7637,
+                  0.9118,
+                  0.7753
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-08",
+                "printed": "8 Aug 2025",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.7889,
+                  0.1718,
+                  0.8006
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Saltbush Telecom monthly plan",
+                "printed": "Saltbush Telecom monthly plan",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.7889,
+                  0.4796,
+                  0.8006
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -245.62,
+                "printed": "-245.62",
+                "page": 2,
+                "bbox": [
+                  0.8564,
+                  0.7889,
+                  0.9118,
+                  0.8006
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-11",
+                "printed": "11 Aug 2025",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.8142,
+                  0.1809,
+                  0.8258
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Refund Halden Energy",
+                "printed": "Refund Halden Energy",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.8142,
+                  0.4169,
+                  0.8258
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": 2398.29,
+                "printed": "2,398.29",
+                "page": 2,
+                "bbox": [
+                  0.8482,
+                  0.8142,
+                  0.9118,
+                  0.8258
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-17",
+                "printed": "17 Aug 2025",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.8394,
+                  0.1809,
+                  0.8511
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Refund Halden Energy",
+                "printed": "Refund Halden Energy",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.8394,
+                  0.4169,
+                  0.8511
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": 2893.46,
+                "printed": "2,893.46",
+                "page": 2,
+                "bbox": [
+                  0.8482,
+                  0.8394,
+                  0.9118,
+                  0.8511
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-19",
+                "printed": "19 Aug 2025",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.8647,
+                  0.1809,
+                  0.8764
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Larkin Cafe Subiaco",
+                "printed": "Larkin Cafe Subiaco",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.8647,
+                  0.3988,
+                  0.8764
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -263.27,
+                "printed": "-263.27",
+                "page": 2,
+                "bbox": [
+                  0.8564,
+                  0.8647,
+                  0.9118,
+                  0.8764
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-20",
+                "printed": "20 Aug 2025",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.8899,
+                  0.1809,
+                  0.9016
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Ironbark Hardware",
+                "printed": "Ironbark Hardware",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.8899,
+                  0.3869,
+                  0.9016
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -12.28,
+                "printed": "-12.28",
+                "page": 2,
+                "bbox": [
+                  0.8654,
+                  0.8899,
+                  0.9118,
+                  0.9016
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2025-08-24",
+                "printed": "24 Aug 2025",
+                "page": 3,
+                "bbox": [
+                  0.0882,
+                  0.1424,
+                  0.1809,
+                  0.1541
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "description": {
+                "value": "Halden Energy bill",
+                "printed": "Halden Energy bill",
+                "page": 3,
+                "bbox": [
+                  0.2516,
+                  0.1424,
+                  0.3842,
+                  0.1541
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "amount": {
+                "value": -276.58,
+                "printed": "-276.58",
+                "page": 3,
+                "bbox": [
+                  0.8564,
+                  0.1424,
+                  0.9118,
+                  0.1541
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "inner": {
+        "transactions": {
+          "route": "table"
+        }
+      },
+      "variant": {
+        "accounts": 4,
+        "ruled": true,
+        "empty_account": false,
+        "pages": 3,
+        "continued_accounts": [
+          1,
+          3
+        ],
+        "label": "4 accounts, ruled, 3 pages, continued table"
+      }
+    }
+  }
+}

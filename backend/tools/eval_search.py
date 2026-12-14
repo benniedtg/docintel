@@ -78,13 +78,14 @@ def _rank(texts: list[str], parts: list[list[str]]) -> int | None:
     return None if None in ranks else max(ranks)
 
 
-def parse(path: Path):
+def parse(path: Path, mode: str = "fast"):
     from docintel.parse import ingest
     from docintel.parse.pipeline import parse_document
 
     data = path.read_bytes()
     with tempfile.TemporaryDirectory() as work:
-        return parse_document(data, ingest.sniff(data[:2048]), Path(work), document_id="eval", job_id="eval")
+        return parse_document(data, ingest.sniff(data[:2048]), Path(work), document_id="eval", job_id="eval",
+                              **({"mode": mode} if mode != "fast" else {}))
 
 
 def index(session, out, vectors, size: int, pages: int, copies: int, summary_model: str | None = None):

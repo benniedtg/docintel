@@ -1,0 +1,18 @@
+{
+ "model": "ovisocr3",
+ "revision": "5836ee09721235682afe7229595b688e7ba750bb",
+ "prompt_name": "document_structured",
+ "prompt_text": "Analyze the document structure and extract text content. Return a single JSON array in natural reading order.\n\nEach element follows this schema:\n`{\"bbox\": [x_min, y_min, x_max, y_max], \"category\": \"string\", \"content\": \"string\"}`\n\nRules:\n1. The bbox coordinates are integers scaled to [0, 1000).\n2. The category is exactly one of:\n[\"abstract\", \"algorithm\", \"aside_text\", \"chart\", \"content\", \"display_formula\", \"doc_title\", \"figure_title\", \"footer\", \"footer_image\", \"footnote\", \"formula_number\", \"header\", \"header_image\", \"image\", \"inline_formula\", \"number\", \"paragraph_title\", \"reference_content\", \"seal\", \"table\", \"text\", \"vertical_text\", \"vision_footnote\"].\n3. The content formatting depends on category:\n- For \"footer_image\", \"header_image\", \"image\", or \"chart\": write as an HTML image tag <img src=\"images/bbox_{x_min}_{y_min}_{x_max}_{y_max}.jpg\" />.\n- For \"display_formula\" or \"inline_formula\": write in LaTeX.\n- For \"table\": write as a standard HTML `<table>...</table>`.\n- Otherwise: write in Markdown.\n4. Output must be strictly valid JSON. Properly escape quotes and special characters inside content.",
+ "raw": "[\n    {\n        \"bbox\": [\n            114,\n            75,\n            480,\n            96\n        ],\n        \"category\": \"paragraph_title\",\n        \"content\": \"## Appendix B: Workforce statistics\"\n    },\n    {\n        \"bbox\": [\n            114,\n            108,\n            773,\n            197\n        ],\n        \"category\": \"text\",\n        \"content\": \"Tables B1 to B3 show workforce statistics for 2025-26, including staffing numbers and employment type (ongoing, non-ongoing or casual), substantive classification, gender, location and diversity information. Please note: workforce data tables exclude the Secretary and statutory office holders, whose positions were occupied by public office holders. Figures are headcounts at 30 June and include staff on leave.\"\n    },\n    {\n        \"bbox\": [\n            390,\n            326,\n            583,\n            799\n        ],\n        \"category\": \"table\",\n        \"content\": \"<table><thead><tr><th rowspan=\\\"2\\\">Classification</th><th colspan=\\\"3\\\">Ongoing</th><th colspan=\\\"3\\\">Casual</th><th rowspan=\\\"2\\\">Grand total</th></tr><tr><th>Male</th><th>Female</th><th>Non-binary</th><th>Male</th><th>Female</th><th>Non-binary</th></tr></thead><tbody><tr><td>SES1</td><td>22</td><td>36</td><td>—</td><td>—</td><td>—</td><td>—</td><td>58</td></tr><tr><td>EL2</td><td>114</td><td>152</td><td>1</td><td>—</td><td>1</td><td>—</td><td>268</td></tr><tr><td>APS2</td><td>11</td><td>13</td><td>1</td><td>1,252</td><td>44</td><td>—</td><td>1,321</td></tr><tr><td>TOTAL</td><td>147</td><td>201</td><td>2</td><td>1,252</td><td>45</td><td>—</td><td>1,647</td></tr></tbody></table>\"\n    }\n]",
+ "finish_reason": "stop",
+ "seconds": 3.3555842499481514,
+ "tokens": {
+  "prompt": 3969,
+  "completion": 604
+ },
+ "image": {
+  "width": 1700,
+  "height": 2200,
+  "dpi": 200
+ }
+}

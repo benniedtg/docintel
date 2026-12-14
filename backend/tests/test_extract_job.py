@@ -93,6 +93,38 @@ def setup(session, org, model_server):
     return doc, result
 
 
+def test_a_list_extraction_counts_its_lists_and_items_and_budgets_two_calls_each(session, org, model_server):
+    compiled = compile_schema({"type": "object", "properties": {
+        "total": {"type": "number", "description": "The amount due.", "x-docintel-sum": "lines[].amount"},
+        "lines": {"type": "array", "items": {"type": "object", "properties": {"label": {"type": "string"},
+                                                                              "amount": {"type": "number"}}}},
+    }})
+
+    def reply(body):
+        if "items" in body["structured_outputs"]["json"]["properties"]:
+            item = {"evidence": [{"block": "p1-b2", "quote": "Total: 1,234.50"}]}
+            return json.dumps({"items": [
+                {"label": {**item, "value": "Total"}, "amount": {**item, "value": 1234.5}},
+                {"label": {"evidence": [], "value": None}, "amount": {"evidence": [], "value": None}},  # left out
+            ]})
+        return reply_for(body, GOOD)
+
+    model_server.reply = reply
+    doc = add_document(session, org[0])
+    result = store_result(session, org[0], doc.id, DOC)
+    row, job = add_extraction(session, org[0], doc.id, compiled, parse_result_id=result.id)
+    extract_job.process(claim(session), threading.Event())
+
+    done = row_of(session, row)
+    assert done.status == "succeeded"
+    assert done.counts["lists"] == {"total": 1, "items": 1}
+    assert done.counts["fields"]["total"] == 3 and done.counts["processing"]["lists"] == {"table": 0, "text": 1}
+    assert job_of(session, job).budget_s == run.TIMEOUT_S * 3  # one group and a list's two calls
+    stored = json.loads(storage.read_bytes(f"{done.storage_prefix}/result.json"))
+    assert stored["result"]["lines"] == [{"label": "Total", "amount": 1234.5}]
+    assert stored["lists"]["lines"]["checks"][0]["status"] == "passed"
+
+
 def test_a_document_extraction_runs_end_to_end(session, org, setup, caplog):
     doc, result = setup
     row, job = add_extraction(session, org[0], doc.id, parse_result_id=result.id, instructions="Dates are Australian.")
@@ -115,7 +147,8 @@ def test_a_document_extraction_runs_end_to_end(session, org, setup, caplog):
     assert stored["result"] == {"invoice_number": "INV-001", "total": 1234.5, "buyer_name": "Acme Pty Ltd"}
     evidence = stored["fields"]["invoice_number"]["evidence"]
     assert evidence and evidence[0]["block_id"] == "p1-b1"
-    assert set(stored) == {"status", "result", "fields", "schema_valid", "schema_issues", "usage", "processing"}
+    assert set(stored) == {"status", "result", "fields", "schema_valid", "schema_issues", "usage", "processing", "lists"}
+    assert stored["lists"] == {} and done.counts["lists"] == {"total": 0, "items": 0}
 
     logged = "\n".join(r.getMessage() for r in caplog.records)
     assert "INV-001" not in logged and "Acme" not in logged and "Australian" not in logged

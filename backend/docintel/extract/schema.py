@@ -25,7 +25,6 @@ MAX_STRING_CHARACTERS = 24_000
 MAX_DESCRIPTION_CHARACTERS = 1_000
 MAX_RAW_SCHEMA_BYTES = 32_768
 
-_ARRAY_KEYWORDS = ("items", "prefixItems", "contains", "minItems", "maxItems", "uniqueItems")
 _ANNOTATIONS = ("title", "description", "examples", "default", "$comment")
 _SCALAR_TYPES = ("string", "number", "integer", "boolean")
 _REF_PREFIX = "#/$defs/"
@@ -33,6 +32,19 @@ _DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 _INVALID = "invalid_schema"
 _UNSUPPORTED = "unsupported_schema"
+
+MAX_LIST_LEVELS = 2  # D1: a list inside a list item, not inside that one
+
+ITEM = "[]"  # the path segment for "one item of a list"
+SUM_KEYWORD = "x-docintel-sum"  # D7: on a number field, the list field whose items' values it should total
+
+
+def join_path(segments: tuple[str, ...] | list[str]) -> str:
+    """Dotted path of `segments`, with the list-item segment glued to the one before it: line_items[].amount."""
+    out = ""
+    for seg in segments:
+        out += seg if seg == ITEM or not out else f".{seg}"
+    return out
 
 
 @dataclass(frozen=True)
@@ -72,6 +84,7 @@ class LeafNode:
     title: str | None
     description: str | None
     examples: tuple | None
+    sum_of: str | None = None  # D7: the template path of a list leaf whose items' values this field should total
 
 
 @dataclass(frozen=True)
@@ -84,7 +97,22 @@ class ObjectNode:
     title: str | None
     description: str | None
     examples: tuple | None
-    children: tuple["ObjectNode | LeafNode", ...]
+    children: tuple["ObjectNode | LeafNode | ArrayNode", ...]
+
+
+@dataclass(frozen=True)
+class ArrayNode:
+    segments: tuple[str, ...]
+    path: str
+    pointer: str
+    required: bool
+    nullable: bool
+    title: str | None
+    description: str | None
+    examples: tuple | None
+    item: "ObjectNode | LeafNode"  # built with segments (*segments, ITEM)
+    leaves: tuple[LeafNode, ...]  # the scalar leaves of one item (not those of its inner lists), in schema order
+    arrays: tuple["ArrayNode", ...] = ()  # the lists inside one item, in schema order (D1: one level)
 
 
 @dataclass(frozen=True)
@@ -92,7 +120,8 @@ class CompiledSchema:
     submitted: dict
     normalized: dict
     root: ObjectNode
-    leaves: tuple[LeafNode, ...]
+    leaves: tuple[LeafNode, ...]  # scalar leaves outside any list, in schema order
+    arrays: tuple[ArrayNode, ...]  # the lists not inside another list, in schema order
     size: SchemaSize
     warnings: tuple[SchemaIssue, ...]
     schema_hash: str
@@ -202,16 +231,18 @@ def schema_from_model(model: type[BaseModel]) -> dict:
 class _Spec:
     """A resolved node before normalization."""
 
-    kind: str  # "object" | "scalar"
+    kind: str  # "object" | "scalar" | "array"
     nullable_type: bool = False  # the type (or its anyOf) allows null
     type: str = ""
     format: str | None = None
     enum: list | None = None
     children: list[tuple[str, "_Spec"]] = field(default_factory=list)
     required: list[str] = field(default_factory=list)
+    item: "_Spec | None" = None
     title: str | None = None
     description: str | None = None
     examples: list | None = None
+    sum_of: str | None = None
 
     @property
     def nullable(self) -> bool:
@@ -232,6 +263,8 @@ class _Compiler:
         self.max_depth = 1
         self.depth_reported = False
         self.paths: set[str] = set()
+        self.in_array = 0  # how many lists enclose the schema being compiled
+        self.sums: list[tuple[str, str]] = []  # (pointer, list leaf path) of every x-docintel-sum, checked at the end
 
     def err(self, path: str, keyword: str, message: str, code: str = _INVALID) -> None:
         issue = SchemaIssue(path, keyword, code, message)
@@ -248,11 +281,7 @@ class _Compiler:
 
     def check_keys(self, s: dict, ptr: str, allowed: set[str], where: str) -> None:
         for key in s:
-            if key in allowed:
-                continue
-            if key in _ARRAY_KEYWORDS:
-                self.err(ptr, key, f"arrays are not supported until M4: {key} at {ptr or '/'}", _UNSUPPORTED)
-            else:
+            if key not in allowed:
                 self.err(ptr, key, f"keyword is not supported {where}")
 
     def annotations(self, s: dict, ptr: str) -> dict:
@@ -305,16 +334,13 @@ class _Compiler:
         if not all(isinstance(n, str) for n in names):
             self.err(ptr, "type", "type must be a string or an array of strings")
             return None
-        if "array" in names:
-            self.err(ptr, "type", f"arrays are not supported until M4: array at {ptr or '/'}", _UNSUPPORTED)
-            return None
-        valid = ("object", *_SCALAR_TYPES)
+        valid = ("object", "array", *_SCALAR_TYPES)
         if isinstance(t, str):
             if t in valid:
                 return t, False
         elif len(t) == 2 and "null" in t and (other := next((n for n in t if n != "null"), None)) in valid:
             return other, True
-        self.err(ptr, "type", "type must be object, string, number, integer or boolean, or that type with null")
+        self.err(ptr, "type", "type must be object, array, string, number, integer or boolean, or that type with null")
         return None
 
     def typed(self, s: dict, ptr: str, depth: int, segs: tuple[str, ...], stack: tuple[str, ...],
@@ -332,17 +358,78 @@ class _Compiler:
                 return None
             self.max_depth = max(self.max_depth, depth)
             allowed |= {"properties", "required", "additionalProperties"}
+        elif type_name == "array":
+            allowed |= {"items"}
         else:
             allowed |= {"enum", "format"}
+        allowed |= {SUM_KEYWORD}  # checked by `sum_of`, with its own messages
         self.check_keys(s, ptr, allowed, f"on type {type_name}")
         ann = self.annotations(s, ptr)
         if type_name == "object":
             spec = self.object(s, ptr, depth, segs, stack, nullable)
+        elif type_name == "array":
+            spec = self.array(s, ptr, depth, segs, stack, nullable)
         else:
             spec = self.scalar(s, ptr, type_name, nullable)
+        if SUM_KEYWORD in s and not self.sum_of(s[SUM_KEYWORD], ptr, type_name, spec):
+            return None
         if spec is not None:
             self.apply(spec, ann)
         return spec
+
+    def sum_of(self, target: Any, ptr: str, type_name: str, spec: _Spec | None) -> bool:
+        """Checks the keyword's place and form (the list leaf it names is checked once the tree is built) and puts
+        it on the leaf's spec."""
+        if type_name not in ("number", "integer"):
+            self.err(ptr, SUM_KEYWORD, f"{SUM_KEYWORD} is only allowed on a number or integer field, not {type_name}")
+        elif self.in_array:
+            self.err(ptr, SUM_KEYWORD, f"{SUM_KEYWORD} is not allowed inside a list item")
+        elif not isinstance(target, str):
+            self.err(ptr, SUM_KEYWORD, f"{SUM_KEYWORD} must be a string naming a list field, like \"items[].amount\"")
+        else:
+            self.sums.append((ptr, target))
+            if spec is not None:
+                spec.sum_of = target
+            return True
+        return False
+
+    def array(self, s: dict, ptr: str, depth: int, segs: tuple[str, ...], stack: tuple[str, ...],
+              nullable: bool) -> _Spec | None:
+        """A list adds no object depth: its item object sits one level below the list's parent, like a sibling."""
+        if self.in_array >= MAX_LIST_LEVELS:
+            self.err(ptr, "type", "lists more than two levels deep are not supported", _UNSUPPORTED)
+            return None
+        if not isinstance(s.get("items"), dict):
+            self.err(ptr, "items", "a list needs items: one schema object")
+            return None
+        iptr = f"{ptr}/items"
+        self.in_array += 1
+        try:
+            item = self.node(s["items"], iptr, depth, (*segs, ITEM), stack)
+        finally:
+            self.in_array -= 1
+        if item is None:
+            return None
+        if item.nullable_type:
+            self.err(iptr, "type", "list items cannot be null", _UNSUPPORTED)
+            return None
+        if item.kind == "array":
+            self.err(iptr, "type", "a list's items cannot be a list: put the inner list in a property of the item",
+                     _UNSUPPORTED)
+            return None
+        if item.kind == "scalar":
+            self.bump("leaf_fields", 1, iptr)
+            self.add_path(join_path((*segs, ITEM)), iptr)
+        self.count_characters("", item, iptr)
+        return _Spec("array", nullable_type=nullable, type="array", item=item)
+
+    def add_path(self, dotted: str, ptr: str) -> bool:
+        """Record an output path; False (with an issue) when another field already has it."""
+        if dotted in self.paths:
+            self.err(ptr, "properties", f"output path {dotted!r} collides with another field")
+            return False
+        self.paths.add(dotted)
+        return True
 
     def object(self, s: dict, ptr: str, depth: int, segs: tuple[str, ...], stack: tuple[str, ...],
                nullable: bool) -> _Spec | None:
@@ -361,6 +448,11 @@ class _Compiler:
                 self.err(sptr, "properties", "property names must be non-empty strings")
                 ok = False
                 continue
+            if "[" in name or "]" in name:
+                self.err(sptr, "properties",
+                         "property names cannot contain [ or ], which field paths use for list positions")
+                ok = False
+                continue
             self.bump("properties", 1, sptr)
             csegs = (*segs, name)
             child = self.node(sub, sptr, depth + 1, csegs, stack)
@@ -369,13 +461,11 @@ class _Compiler:
                 continue
             if child.title == name.title().replace("_", " ").strip():
                 child.title = None
-            if child.kind == "scalar":
-                self.bump("leaf_fields", 1, sptr)
-                dotted = ".".join(csegs)
-                if dotted in self.paths:
-                    self.err(sptr, "properties", f"output path {dotted!r} collides with another field")
+            if child.kind != "object":
+                if child.kind == "scalar":
+                    self.bump("leaf_fields", 1, sptr)
+                if not self.add_path(join_path(csegs), sptr):
                     ok = False
-                self.paths.add(dotted)
             self.count_characters(name, child, sptr)
             spec.children.append((name, child))
         required = self.required(s, ptr, [name for name, _ in spec.children] if ok else list(props))
@@ -529,6 +619,10 @@ def _norm(spec: _Spec) -> dict:
             out["enum"] = list(spec.enum)
         if spec.format:
             out["format"] = spec.format
+        if spec.sum_of is not None:
+            out[SUM_KEYWORD] = spec.sum_of
+    elif spec.kind == "array":
+        out["items"] = _norm(spec.item)
     else:
         out["properties"] = {name: _norm(child) for name, child in spec.children}
         out["required"] = list(spec.required)
@@ -536,19 +630,29 @@ def _norm(spec: _Spec) -> dict:
     return out
 
 
-def _build(spec: _Spec, segs: tuple[str, ...], required: bool, leaves: list[LeafNode]) -> "ObjectNode | LeafNode":
-    pointer = "".join(f"/properties/{_esc(s)}" for s in segs)
+def _build(spec: _Spec, segs: tuple[str, ...], required: bool, leaves: list[LeafNode],
+           arrays: list[ArrayNode]) -> "ObjectNode | LeafNode | ArrayNode":
+    pointer = "".join("/items" if s == ITEM else f"/properties/{_esc(s)}" for s in segs)
     common = {
-        "segments": segs, "path": ".".join(segs), "pointer": pointer, "required": required,
+        "segments": segs, "path": join_path(segs), "pointer": pointer, "required": required,
         "nullable": spec.nullable, "title": spec.title, "description": spec.description,
         "examples": None if spec.examples is None else tuple(spec.examples),
     }
     if spec.kind == "scalar":
         leaf = LeafNode(**common, type=spec.type, format=spec.format,
-                        enum=None if spec.enum is None else tuple(spec.enum))
+                        enum=None if spec.enum is None else tuple(spec.enum), sum_of=spec.sum_of)
         leaves.append(leaf)
         return leaf
-    children = tuple(_build(child, (*segs, name), name in spec.required, leaves) for name, child in spec.children)
+    if spec.kind == "array":
+        item_leaves: list[LeafNode] = []
+        inner: list[ArrayNode] = []
+        item = _build(spec.item, (*segs, ITEM), True, item_leaves, inner)
+        array = ArrayNode(**common, item=item, leaves=tuple(item_leaves), arrays=tuple(inner))
+        arrays.append(array)
+        return array
+    children = tuple(
+        _build(child, (*segs, name), name in spec.required, leaves, arrays) for name, child in spec.children
+    )
     return ObjectNode(**common, children=children)
 
 
@@ -599,14 +703,24 @@ def _compile(submitted: dict, raw_bytes: int) -> CompiledSchema:
         except _Halt:
             spec = None
     elif root_type == "array" or (isinstance(root_type, list) and "array" in root_type):
-        comp.err("", "type", "arrays are not supported until M4 and never form the root", _UNSUPPORTED)
+        comp.err("", "type", "the root must be an object: a list never forms the root", _UNSUPPORTED)
     else:
         comp.err("", "type", 'the root must have type "object"')
     if comp.issues or spec is None:
         raise SchemaError(comp.issues or [SchemaIssue("", "type", _INVALID, "the schema is invalid")])
 
     leaves: list[LeafNode] = []
-    root = _build(spec, (), True, leaves)
+    arrays: list[ArrayNode] = []
+    root = _build(spec, (), True, leaves, arrays)
+    listed = {leaf.path: leaf for array in arrays for leaf in array.leaves}
+    for pointer, target in comp.sums:
+        if target not in listed:
+            comp.err(pointer, SUM_KEYWORD,
+                     f"{target!r} is not a field of a list item: use a path like \"items[].amount\"")
+        elif listed[target].type not in ("number", "integer"):
+            comp.err(pointer, SUM_KEYWORD, f"{target!r} is not a number or integer field")
+    if comp.issues:
+        raise SchemaError(comp.issues)
     normalized = _norm(spec)
     payload = {"compiler_version": COMPILER_VERSION, "schema": normalized}
     digest = hashlib.sha256(_canonical(payload).encode()).hexdigest()
@@ -622,6 +736,7 @@ def _compile(submitted: dict, raw_bytes: int) -> CompiledSchema:
         normalized=normalized,
         root=root,
         leaves=tuple(leaves),
+        arrays=tuple(arrays),
         size=size,
         warnings=tuple(comp.warnings),
         schema_hash=f"sha256:{digest}",

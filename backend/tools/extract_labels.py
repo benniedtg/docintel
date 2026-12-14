@@ -1,7 +1,7 @@
 """Tier B golden labels for M3: real public documents, labelled from their structured version.
 
 usage (from backend/):
-  uv run python tools/extract_labels.py DATA_DIR [--doc ID ...] [--twins ID,ID,...] [--review]
+  uv run python tools/extract_labels.py DATA_DIR [--doc ID ...] [--twins ID,ID,...] [--review] [--lists]
 
 DATA_DIR holds manifest.json (a list of {id, field, split, pdf, structured, ...}), schemas/<field>.json,
 sources/<id>.json, and the files pdfs/<id>.pdf and structured/<id>.docx (or <id>-part01.docx, -part02.docx, ...;
@@ -37,9 +37,38 @@ Every schema leaf must be in exactly one of `fields`, `absent`, `unlabelled`, an
 `absent_why`, else ValueError.
 Output is golden format version 1, as Tier A.
 The tool prints numbers only; the review page may hold document text and stays local.
+
+--lists (M4) writes labels-lists/<id>.json instead, golden format version 2 (see make_extract_fixtures.py), for each
+document whose field has schemas-lists/<field>.json (the M3 schema plus arrays) and whose sources have a `lists` key;
+default mode ignores that key and writes the same files as before. The scalar part (fields, decoys, absent, retired)
+is what default mode writes, from the same code, and a document default mode would drop gets no list file. The
+`lists` key holds one entry per array of the list schema (every array must appear):
+  "lists": {"<array path>": {"route": "table" | "text",
+                             "items": [{"<item key>": {"value": ..., "printed": ..., "quote": ..., "page": ...,
+                                                       "anchor": ..., "occurrence": ..., "tags": []}}],
+                             "unlabelled": {"<concrete cell path or the array path>": "<reason>"},
+                             "absent_why": "<reason, required when items is []>"}}
+An item key is the leaf's path inside the item, or "value" for a list of single values (arxiv paper.authors);
+concrete paths are "line_items[3].quantity" or "paper.authors[2]". A cell has a scalar field's keys and goes through
+the same check (sourced, consistent, placed). A nullable leaf missing from an item is a cell the document leaves
+empty; a non-nullable one must be named in `unlabelled`. ValueError (naming the id and path) for an array missing from
+`lists`, an unknown key, a cell both labelled and unlabelled, a non-nullable leaf missing without an `unlabelled`
+entry, and an empty list without `absent_why`.
+A cell failing a check is dropped, counted by reason and written to `retired` ("dropped: <reason>"); an `unlabelled`
+cell is retired with its own reason, and a retired cell is left out of its item. A list with under 90% of its labelled
+cells placed is retired whole ("under 90% of cells placed", items: []; its cells are then not listed in `retired`); an
+array path in `unlabelled` retires the list with that reason. Cell tags (CELL_TAGS): table-cell when the route is
+"table", long-string when `printed` has a line break, continued when the cell's page is after that of the list's first
+placed cell, plus the `tags` of the sources (unknown ones raise). An item whose first placed cell is on an earlier page
+than the previous item's is counted as out_of_order, an ambiguous placement as ambiguous; neither is dropped.
+--twins writes labels-lists/<id>_scan.json (every cell tagged scan, doc the twin PDF) and never a PDF:
+pdfs/<id>_scan.pdf must exist already. --review writes review-lists/index.html: per list its counts, retired cells
+and a sample of items (the first 4, the last 3 and 5 random ones, seeded by the document id; all when 12 or fewer),
+one row of crops each.
 """
 
 import argparse
+import functools
 import html
 import json
 import random
@@ -54,14 +83,18 @@ import pypdfium2 as pdfium
 from PIL import ImageDraw
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from tests.fixtures.make_extract_fixtures import TAGS, fix_stamps
+from tests.fixtures.make_extract_fixtures import CELL_TAGS, TAGS, fix_stamps
 from tests.fixtures.make_fixtures import image_pdf, render, scanify
-from tools.eval_extract import leaves, text_holds_value
+from tools.eval_extract import _array_schemas, _cell_path, _item_keys, leaves, text_holds_value
 
 KEEP_SHARE = 0.9  # a document is kept when at least this share of its fields is placed
 MAX_GAP = 3  # a later line of a label sits below the previous one within this many line heights
 REVIEW_PER_FIELD = 5
 REVIEW_DPI = 110
+LIST_KEYS = {"route", "items", "unlabelled", "absent_why"}
+CELL_KEYS = {"value", "printed", "quote", "page", "anchor", "occurrence", "tags"}
+ROUTES = ("table", "text")
+SAMPLE_FIRST, SAMPLE_LAST, SAMPLE_RANDOM = 4, 3, 5  # a list's items on the lists review page
 ABOUT = (
     "Tier B of the M3 golden set: a real public document whose labels come from its structured version, checked "
     "by quote, and are placed through the PDF's own text layer, never by our parser."
@@ -341,7 +374,128 @@ def label_document(entry: dict, sources: dict, schema: dict, texts: list[str], p
     return golden, info
 
 
+# --- lists ---------------------------------------------------------------------------------------------------------
+
+
+def validate_list(who: str, path: str, spec: dict, kinds: dict[str, str], nullable: set[str], scalar: bool) -> None:
+    """ValueError, naming the document and the path, for a list entry that is malformed or incomplete."""
+    if set(spec) - LIST_KEYS:
+        raise ValueError(f"{who}: {path}: unknown keys {sorted(set(spec) - LIST_KEYS)}")
+    if spec.get("route") not in ROUTES:
+        raise ValueError(f"{who}: {path}: route must be one of {list(ROUTES)}")
+    items, unlabelled = spec.get("items"), spec.get("unlabelled", {})
+    if not isinstance(items, list):
+        raise ValueError(f"{who}: {path}: items must be a list")
+    concrete = {_cell_path(path, i, k, scalar) for i in range(len(items)) for k in kinds}
+    for name in unlabelled:
+        if name != path and name not in concrete:
+            raise ValueError(f"{who}: {path}: unlabelled {name} is neither the array nor one of its cells")
+    if path in unlabelled and items:
+        raise ValueError(f"{who}: {path}: the array is unlabelled but has items")
+    if not items and path not in unlabelled and not spec.get("absent_why"):
+        raise ValueError(f"{who}: {path}: an empty list needs an absent_why")
+    for i, item in enumerate(items):
+        if set(item) - kinds.keys():
+            raise ValueError(f"{who}: {path}[{i}]: unknown item keys {sorted(set(item) - kinds.keys())}")
+        for key, kind in kinds.items():
+            cell = _cell_path(path, i, key, scalar)
+            if key in item:
+                if set(item[key]) - CELL_KEYS or not {"value", "printed", "quote"} <= set(item[key]):
+                    raise ValueError(f"{who}: {cell}: a cell has value, printed, quote and optionally "
+                                     f"{sorted(CELL_KEYS - {'value', 'printed', 'quote'})}")
+                if set(item[key].get("tags", [])) - set(CELL_TAGS):
+                    raise ValueError(f"{who}: {cell}: unknown tags: {sorted(set(item[key]['tags']) - set(CELL_TAGS))}")
+                if cell in unlabelled:
+                    raise ValueError(f"{who}: {cell} is both labelled and unlabelled")
+            elif key not in nullable and cell not in unlabelled:
+                raise ValueError(f"{who}: {cell} is missing from its item and not nullable: label it or name it "
+                                 f"in unlabelled")
+
+
+def label_lists(entry: dict, sources: dict, list_schema: dict, texts: list[str], pdf: Pdf) -> tuple[dict, list, dict]:
+    """The `lists` map of a version-2 labels file, the list entries for `retired`, and counts, problems and the
+    review records of each list."""
+    arrays, specs, who = _array_schemas(list_schema), sources["lists"], entry["id"]
+    if missing := [p for p in arrays if p not in specs]:
+        raise ValueError(f"{who}: arrays of the list schema missing from lists: {missing}")
+    if extra := [p for p in specs if p not in arrays]:
+        raise ValueError(f"{who}: lists names paths that are not arrays of the list schema: {extra}")
+    n, problems, out, retired, records = Counter(), [], {}, [], []
+    for path in arrays:
+        spec, (kinds, nullable, scalar) = specs[path], _item_keys(arrays[path])
+        validate_list(who, path, spec, kinds, nullable, scalar)
+        items, unlabelled = spec["items"], spec.get("unlabelled", {})
+        cp = functools.partial(_cell_path, path, scalar=scalar)
+        ln, cell_retired, rows, first, previous = Counter(), [], [], None, None
+        for i, item in enumerate(items):
+            row, lead = {}, None
+            for key, kind in kinds.items():
+                if key not in item:
+                    if cp(i, key) in unlabelled:
+                        cell_retired.append({"path": cp(i, key), "reason": unlabelled[cp(i, key)]})
+                        ln["retired_unlabelled"] += 1
+                    continue
+                src = item[key]
+                ln["cells"] += 1
+                c = check(src, kind, texts, pdf)
+                ln[c.drop or "placed"] += 1
+                ln["ambiguous"] += c.ambiguous
+                if c.drop or c.ambiguous:
+                    problems.append(f"  {cp(i, key)} cell {c.drop or f'ambiguous {c.places}'}")
+                if c.drop:
+                    cell_retired.append({"path": cp(i, key), "reason": f"dropped: {c.drop}"})
+                    ln["retired_dropped"] += 1
+                    continue
+                first = c.page if first is None else first
+                lead = c.page if lead is None else lead
+                tags = set(src.get("tags", [])) | ({"table-cell"} if spec["route"] == "table" else set())
+                tags |= {"long-string"} if "\n" in src["printed"] else set()
+                tags |= {"continued"} if c.page > first else set()
+                row[key] = {"value": src["value"], "printed": src["printed"], "page": c.page, "bbox": c.bbox,
+                            "tags": [t for t in CELL_TAGS if t in tags]}
+            if lead is not None:
+                ln["out_of_order"] += previous is not None and lead < previous
+                previous = lead
+            rows.append(row)
+        reason = unlabelled.get(path)
+        if path in unlabelled:
+            ln["retired_unlabelled"] = 1
+        elif items and not (ln["cells"] and ln["placed"] >= KEEP_SHARE * ln["cells"]):
+            reason = "under 90% of cells placed"
+            ln["retired_list"] = 1
+        if reason:
+            ln["retired_unlabelled"] *= path in unlabelled  # a list retired whole lists none of its cells
+            ln["retired_dropped"] = 0
+            retired.append({"path": path, "reason": reason})
+            rows, cell_retired = [], []
+        else:
+            retired += cell_retired
+        n.update(ln)
+        n["lists"] += 1
+        n["lists_kept"] += not reason
+        n["lists_retired"] += bool(reason)
+        n["items"] += len(items)
+        out[path] = {"route": spec["route"], "items": rows}
+        records.append({"doc": who, "path": path, "route": spec["route"], "counts": ln, "items": len(items),
+                        "retired": [*cell_retired, *([{"path": path, "reason": reason}] if reason else [])],
+                        "rows": rows})
+    return out, retired, {"counts": n, "problems": problems, "lists": records}
+
+
 # --- twins and the review page -------------------------------------------------------------------------------------
+
+
+def twin_labels(golden: dict) -> dict:
+    """The labels of a document's scanned twin: the same, doc the twin PDF, `scan` on every field and list cell."""
+    out = json.loads(json.dumps(golden))
+    out["doc"] = f"{Path(golden['doc']).stem}_scan.pdf"
+    for item in out["fields"].values():
+        item["tags"] = [t for t in TAGS if t in {*item["tags"], "scan"}]
+    for spec in (out.get("lists") or {}).values():
+        for row in spec["items"]:
+            for cell in row.values():
+                cell["tags"] = [t for t in CELL_TAGS if t in {*cell["tags"], "scan"}]
+    return out
 
 
 def build_twin(golden: dict, pdf_path: Path, out_dir: Path) -> dict:
@@ -350,11 +504,7 @@ def build_twin(golden: dict, pdf_path: Path, out_dir: Path) -> dict:
     n = len(pdfium.PdfDocument(pdf_path))
     image_pdf([scanify(render(pdf_path, i), seed=i + 1) for i in range(n)], out_dir / twin)
     fix_stamps(out_dir / twin)
-    out = json.loads(json.dumps(golden))
-    out["doc"] = twin
-    for item in out["fields"].values():
-        item["tags"] = [t for t in TAGS if t in {*item["tags"], "scan"}]
-    return out
+    return twin_labels(golden)
 
 
 def crop(pdf_path: Path, entry: dict, out: Path) -> None:
@@ -396,6 +546,49 @@ def write_review(data_dir: Path, results: list[dict]) -> int:
     return count
 
 
+def sample_rows(rows: list[dict], doc: str) -> list[int]:
+    """Indexes of the items to review: all when 12 or fewer, else the first 4, the last 3 and 5 random ones."""
+    if len(rows) <= SAMPLE_FIRST + SAMPLE_LAST + SAMPLE_RANDOM:
+        return list(range(len(rows)))
+    middle = list(range(SAMPLE_FIRST, len(rows) - SAMPLE_LAST))
+    return [*range(SAMPLE_FIRST), *sorted(random.Random(doc).sample(middle, SAMPLE_RANDOM)),
+            *range(len(rows) - SAMPLE_LAST, len(rows))]
+
+
+def write_review_lists(data_dir: Path, results: list[dict]) -> int:
+    """review-lists/index.html: per document and list its counts, retired cells and a sample of items, each a row of
+    cell crops. Returns the number of items shown."""
+    out = data_dir / "review-lists"
+    out.mkdir(exist_ok=True)
+    body, shown, images = [], 0, 0
+    for r in results:
+        for rec in r["info"]["lists"]:
+            c = rec["counts"]
+            body.append(f"<h3>{html.escape(rec['doc'])} {html.escape(rec['path'])} ({rec['route']})</h3>")
+            body.append(f"<p>items {rec['items']} cells {c['placed']}/{c['cells']} "
+                        f"dropped {c['unsourced'] + c['inconsistent'] + c['unplaced']} ambiguous {c['ambiguous']} "
+                        f"out of order {c['out_of_order']}</p>")
+            if rec["retired"]:
+                body.append("<ul>" + "".join(f"<li>retired {html.escape(e['path'])}: {html.escape(e['reason'])}</li>"
+                                              for e in rec["retired"]) + "</ul>")
+            for i in sample_rows(rec["rows"], rec["doc"]):
+                shown += 1
+                cells = []
+                for key, cell in rec["rows"][i].items():
+                    images += 1
+                    crop(r["pdf"], cell, out / f"{images:04d}.png")
+                    cells.append(f"<figure><img src='{images:04d}.png'><figcaption>{html.escape(key)} "
+                                 f"(page {cell['page']})<br>value: {html.escape(str(cell['value']))}<br>"
+                                 f"printed: {html.escape(cell['printed'])}</figcaption></figure>")
+                body.append(f"<div><p><b>item {i}</b></p><section>{''.join(cells) or 'no cell placed'}"
+                            f"</section></div>")
+    (out / "index.html").write_text("<!doctype html><meta charset='utf-8'><title>Tier B lists review</title>"
+                                    "<style>div{border-top:1px solid #aaa;margin:1em 0}img{max-width:100%}"
+                                    "section{display:flex;gap:8px;flex-wrap:wrap}figure{margin:0;max-width:32%}"
+                                    "</style>" + "\n".join(body))
+    return shown
+
+
 # --- the run -------------------------------------------------------------------------------------------------------
 
 
@@ -414,8 +607,68 @@ def line(name: str, n: Counter, status: str) -> str:
             f"unplaced {n['unplaced']} ambiguous {n['ambiguous']} {status}")
 
 
-def run(data_dir: Path, only: list[str] | None = None, twins: list[str] = (), review: bool = False) -> list[dict]:
+def lists_line(name: str, n: Counter, status: str) -> str:
+    return (f"{name}: lists kept {n['lists_kept']} retired {n['lists_retired']} of {n['lists']} items {n['items']} "
+            f"cells {n['placed']}/{n['cells']} dropped unsourced {n['unsourced']} inconsistent {n['inconsistent']} "
+            f"unplaced {n['unplaced']} retired unlabelled {n['retired_unlabelled']} dropped {n['retired_dropped']} "
+            f"list {n['retired_list']} ambiguous {n['ambiguous']} out_of_order {n['out_of_order']} {status}")
+
+
+def run_lists(data_dir: Path, only: list[str] | None = None, twins: list[str] = (), review: bool = False) -> list[dict]:
+    """Label the lists of every document with a `lists` key in its sources, into labels-lists/; numbers only."""
+    manifest = json.loads((data_dir / "manifest.json").read_text())
+    results, groups = [], {}
+    for entry in manifest:
+        source = data_dir / "sources" / f"{entry['id']}.json"
+        schema_lists = data_dir / "schemas-lists" / f"{entry['field']}.json"
+        if (only and entry["id"] not in only) or not source.exists() or not schema_lists.exists():
+            continue
+        sources = json.loads(source.read_text())
+        if "lists" not in sources:
+            continue
+        schema = json.loads((data_dir / "schemas" / f"{entry['field']}.json").read_text())
+        list_schema = json.loads(schema_lists.read_text())
+        path = pdf_path(entry, data_dir)
+        pdf = Pdf(path)
+        try:
+            texts = structured_texts(entry, data_dir)
+            golden, info = label_document(entry, sources, schema, texts, pdf)
+            lists, retired, info = label_lists(entry, sources, list_schema, texts, pdf)
+        finally:
+            pdf.close()
+        if golden:
+            golden = {**golden, "version": 2, "schema": list_schema, "retired": [*golden["retired"], *retired],
+                      "lists": lists}
+            (data_dir / "labels-lists").mkdir(exist_ok=True)
+            write_json(data_dir / "labels-lists" / f"{entry['id']}.json", golden)
+            if entry["id"] in twins:
+                if not (data_dir / "pdfs" / f"{entry['id']}_scan.pdf").exists():
+                    raise FileNotFoundError(f"{entry['id']}: pdfs/{entry['id']}_scan.pdf is missing; "
+                                            "build the twin with the default mode first")
+                write_json(data_dir / "labels-lists" / f"{entry['id']}_scan.json", twin_labels(golden))
+        print(lists_line(entry["id"], info["counts"], "kept" if golden else "dropped"))
+        print(*info["problems"], sep="\n", end="\n" if info["problems"] else "")
+        for key in (("field", entry["field"]), ("split", entry["split"])):
+            g = groups.setdefault(key, [Counter(), Counter()])
+            g[0].update(info["counts"])
+            g[1]["kept" if golden else "dropped"] += 1
+        results.append({"entry": entry, "info": info, "pdf": path, "golden": golden})
+    for (kind, name), (n, k) in sorted(groups.items()):
+        print(lists_line(f"{kind} {name}", n, f"kept {k['kept']} dropped {k['dropped']}"))
+    n = Counter()
+    for g in (g for (kind, _), g in groups.items() if kind == "field"):
+        n.update(g[0])
+    print(lists_line("total", n, f"documents {len(results)}"))
+    if review:
+        print(f"review items: {write_review_lists(data_dir, [r for r in results if r['golden']])}")
+    return results
+
+
+def run(data_dir: Path, only: list[str] | None = None, twins: list[str] = (), review: bool = False,
+        lists: bool = False) -> list[dict]:
     """Label every document that has a sources file; print numbers only. Returns one result per document."""
+    if lists:
+        return run_lists(data_dir, only, twins, review)
     manifest = json.loads((data_dir / "manifest.json").read_text())
     (data_dir / "labels").mkdir(exist_ok=True)
     results, groups = [], {}
@@ -457,8 +710,9 @@ def main() -> None:
     parser.add_argument("--doc", nargs="+", help="only these document ids")
     parser.add_argument("--twins", default="", help="comma-separated ids of kept documents to make scanned twins of")
     parser.add_argument("--review", action="store_true", help="write review/index.html and PNG crops")
+    parser.add_argument("--lists", action="store_true", help="label the lists of the sources into labels-lists/")
     args = parser.parse_args()
-    run(args.data_dir, args.doc, [t for t in args.twins.split(",") if t], args.review)
+    run(args.data_dir, args.doc, [t for t in args.twins.split(",") if t], args.review, args.lists)
 
 
 if __name__ == "__main__":

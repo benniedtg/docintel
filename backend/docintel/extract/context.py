@@ -10,7 +10,7 @@ from typing import Literal
 from sqlalchemy.orm import Session
 
 from docintel.db import ChunkSet, Document, ParseResult
-from docintel.extract.schema import LeafNode
+from docintel.extract.schema import ITEM, LeafNode
 from docintel.retrieval import indexing, search
 
 # _Table is private: the grid chunks and row entries are made from
@@ -24,6 +24,8 @@ TOKENS_PER_CHAR = 0.33
 TABLE_TOKENS_PER_CHAR = 0.47  # the same for table text
 CONTEXT_TOKENS = 5_000  # B, the context budget per prompt: 2,500 lost fields to the context (docs/m3-eval.md, "B")
 SEARCH_HITS = 10  # search hits per field; not varied: at B 5,000 the context misses 2 of 237 Tier B dev fields
+MAX_MODEL_LEN = 8192  # the model server's --max-model-len
+PROMPT_OVERHEAD = 362  # M2c's fixed prompt tokens (chat template and the like)
 FRONT_TOKENS = 1_000  # the first page's share of every search context: Tier B dev 59 -> 73 of 87 (docs/m3-eval.md)
 
 _HEADER = "Table header"
@@ -131,7 +133,7 @@ def document_context(view: DocumentView) -> GroupContext:
 def field_query(leaf: LeafNode) -> str:
     """The field's name, title and description as a plain query: a description is not a websearch query, so quotes,
     a leading "-" and the word "or" (which `search.run` would read as syntax) are dropped."""
-    name = " ".join(s.replace("_", " ") for s in leaf.segments)
+    name = " ".join(s.replace("_", " ") for s in leaf.segments if s != ITEM)
     text = ". ".join(p for p in (name, leaf.title, leaf.description) if p)
     words = (w.lstrip("-") for w in text.replace('"', "").split())
     return " ".join(w for w in words if w and w.lower() != "or")

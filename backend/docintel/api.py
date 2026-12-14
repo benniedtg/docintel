@@ -22,7 +22,15 @@ from docintel.db import (
 )
 from docintel.errors import ErrorCode
 from docintel.extract.job import enqueue_extraction, extraction_identity, extraction_settings
-from docintel.extract.schema import CompiledSchema, SchemaError, compile_schema, load_schema_json
+from docintel.extract.schema import (
+    ArrayNode,
+    CompiledSchema,
+    LeafNode,
+    ObjectNode,
+    SchemaError,
+    compile_schema,
+    load_schema_json,
+)
 from docintel.gpu import model_server
 from docintel.gpu.models import ModelServerUnavailable
 from docintel.jobs import enqueue_parse
@@ -31,7 +39,7 @@ from docintel.retrieval import answer, indexing, search
 from docintel.retrieval.chunking import entries
 from docintel.schema import (
     AskIn, AskOut, ChunkList, DocumentList, DocumentOut, EnhanceConfig, ErrorOut, ExtractionList, ExtractionOut,
-    ExtractionSummary, ExtractOut, JobOut, ModelServerOut, ParseIn, ParseResponse, RetrievalConfig, SchemaFieldOut,
+    ExtractionSummary, ExtractOut, JobOut, ModelServerOut, ParseConfig, ParseIn, ParseResponse, RetrievalConfig, SchemaFieldOut,
     SchemaIssueOut, SchemaSizeOut, SearchIn, SearchOut, UploadOut, ValidateSchemaOut,
 )
 from docintel.storage import doc_key, storage
@@ -89,8 +97,8 @@ def _job_out(
     error = ErrorOut(code=job.error_code, message=job.error_message or "") if job.error_code else None
     stage, eta_s = (estimates or {}).get(job.id, (None, None))
     return JobOut(
-        id=job.id, document_id=job.document_id, kind=job.kind, status=job.status, attempts=job.attempts, error=error,
-        stats=job.stats, created_at=job.created_at, started_at=job.started_at, finished_at=job.finished_at,
+        id=job.id, document_id=job.document_id, kind=job.kind, mode=job.mode, status=job.status,
+        attempts=job.attempts, error=error, stats=job.stats, created_at=job.created_at, started_at=job.started_at, finished_at=job.finished_at,
         stage=stage, eta_s=eta_s, preliminary_parse_result_id=(preliminaries or {}).get(job.id),
     )
 
@@ -103,6 +111,7 @@ def _doc_out(
         id=doc.id, filename=doc.filename, content_type=doc.content_type, size_bytes=doc.size_bytes,
         page_count=doc.page_count, created_at=doc.created_at, job=_job_out(job, estimates, preliminaries),
         retrieval=RetrievalConfig.model_validate(doc.retrieval), enhance=EnhanceConfig.model_validate(doc.enhance),
+        parsing=ParseConfig.model_validate(doc.parsing), expires_at=doc.expires_at,
     )
 
 
@@ -133,12 +142,21 @@ def _get_doc(session: Session, org_id: str, doc_id: str, *, lock: bool = False) 
     return doc
 
 
+def _require_vision_available(parsing: ParseConfig | None) -> None:
+    """Vision needs the document VLM's server: refused here, not parsed fast without a word."""
+    if parsing is not None and parsing.mode == "vision" and not settings.vlm_parser_url:
+        raise ApiError(
+            422, "vision_unavailable", "Vision parsing is not available on this server (no document VLM is configured)."
+        )
+
+
 @app.post("/v1/documents", status_code=202, response_model=UploadOut)
 async def upload_document(
     file: UploadFile,
     parse: bool = Query(True, description="Start parsing right away. False: upload only; start with POST .../parse."),
     retrieval: str | None = Form(None, description="JSON RetrievalConfig: chunking settings for indexing and search."),
     enhance: str | None = Form(None, description="JSON EnhanceConfig: figure summaries and low-confidence re-reads."),
+    parsing: str | None = Form(None, description='JSON ParseConfig: {"mode": "fast" | "vision"}.'),
     idempotency_key: str | None = Header(None, min_length=1, max_length=200),
     org_id: str = Depends(require_org),
     session: Session = Depends(get_session),
@@ -151,6 +169,11 @@ async def upload_document(
         enhancement = EnhanceConfig.model_validate_json(enhance) if enhance is not None else EnhanceConfig()
     except ValidationError as e:
         raise ApiError(422, "invalid_request", f"enhance: {e.errors()[0]['msg']}") from None
+    try:
+        parse_config = ParseConfig.model_validate_json(parsing) if parsing is not None else ParseConfig()
+    except ValidationError as e:
+        raise ApiError(422, "invalid_request", f"parsing: {e.errors()[0]['msg']}") from None
+    _require_vision_available(parse_config)
     limit = settings.max_upload_mb * 1024 * 1024
     data = await file.read(limit + 1)
     if len(data) > limit:
@@ -163,19 +186,22 @@ async def upload_document(
         raise ApiError(422, "invalid_request", "An upload key requires parse=false and retrieval disabled.")
     return await run_in_threadpool(
         _store_document, session, org_id, data, file.filename or "upload", content_type,
-        parse, config, enhancement, idempotency_key,
+        parse, config, enhancement, parse_config, idempotency_key,
     )
 
 
 def _store_document(
     session: Session, org_id: str, data: bytes, filename: str, content_type: str, parse: bool,
-    config: RetrievalConfig, enhancement: EnhanceConfig, upload_key: str | None,
+    config: RetrievalConfig, enhancement: EnhanceConfig, parse_config: ParseConfig, upload_key: str | None,
 ) -> UploadOut:
     sha256 = hashlib.sha256(data).hexdigest()
     upload_fingerprint = None
     if upload_key is not None:
         processes.lock_submission(session, "upload", org_id, upload_key)
-        upload_fingerprint = processes.fingerprint([sha256, filename, config.model_dump(), enhancement.model_dump()])
+        upload_fingerprint = processes.fingerprint([
+            sha256, filename, config.model_dump(), enhancement.model_dump(),
+            *([parse_config.model_dump()] if parse_config.mode != "fast" else []),  # a fast key stays what it was
+        ])
         existing = session.scalar(select(Document).where(Document.org_id == org_id, Document.upload_key == upload_key))
         if existing is not None:
             if existing.lifecycle != "active":
@@ -187,7 +213,8 @@ def _store_document(
     doc = Document(
         id=new_id("doc"), org_id=org_id, filename=filename, content_type=content_type, size_bytes=len(data),
         sha256=sha256, retrieval=config.model_dump(), enhance=enhancement.model_dump(),
-        upload_key=upload_key, upload_fingerprint=upload_fingerprint,
+        parsing=parse_config.model_dump(), upload_key=upload_key, upload_fingerprint=upload_fingerprint,
+        retention_hours=settings.document_retention_hours or None,
         page_count=page_count(data, content_type),  # for the estimate until parsed; the worker sets the final count
     )
     # The file is durable before the job exists, so a worker never sees a job without its input.
@@ -223,7 +250,8 @@ def start_parse(
     if (latest is not None and latest.status in ("queued", "running")) or processes.pending_documents(session, [doc.id]):
         raise ApiError(409, "already_running", "This document is already being parsed.")
     body = body or ParseIn()
-    job = enqueue_parse(session, doc, retrieval=body.retrieval, enhance=body.enhance)
+    _require_vision_available(body.parsing)
+    job = enqueue_parse(session, doc, retrieval=body.retrieval, enhance=body.enhance, parsing=body.parsing)
     session.commit()
     if RetrievalConfig.model_validate(doc.retrieval).enabled and model_server.managed():
         model_server.demand(session)  # start the model server now: it can take minutes, the parse may take less
@@ -568,6 +596,38 @@ def _compile(schema) -> CompiledSchema:
         raise _schema_error(e) from None
 
 
+def _schema_fields(compiled: CompiledSchema) -> list[SchemaFieldOut]:
+    """Scalar leaves outside lists in schema order; each list's own entry is followed by its item leaves, and then
+    by each list inside its items the same way."""
+
+    def leaf_out(leaf: LeafNode) -> SchemaFieldOut:
+        return SchemaFieldOut(
+            path=leaf.path, type=leaf.type, format=leaf.format,
+            enum=None if leaf.enum is None else list(leaf.enum), required=leaf.required, nullable=leaf.nullable,
+        )
+
+    def list_out(array: ArrayNode) -> list[SchemaFieldOut]:
+        out = [SchemaFieldOut(path=array.path, type="array", format=None, enum=None,
+                              required=array.required, nullable=array.nullable)]
+        out += [leaf_out(leaf) for leaf in array.leaves]
+        for inner in array.arrays:
+            out += list_out(inner)
+        return out
+
+    def walk(node: ObjectNode) -> list[SchemaFieldOut]:
+        out: list[SchemaFieldOut] = []
+        for child in node.children:
+            if isinstance(child, ObjectNode):
+                out += walk(child)
+            elif isinstance(child, ArrayNode):
+                out += list_out(child)
+            else:
+                out.append(leaf_out(child))
+        return out
+
+    return walk(compiled.root)
+
+
 @app.post("/v1/extract/validate-schema", response_model=ValidateSchemaOut)
 async def validate_schema(request: Request, org_id: str = Depends(require_org)) -> ValidateSchemaOut:
     """The shared compiler on a schema, nothing else: no row, no model server, no document."""
@@ -578,13 +638,7 @@ async def validate_schema(request: Request, org_id: str = Depends(require_org)) 
     return ValidateSchemaOut(
         normalized_schema=compiled.normalized, schema_hash=compiled.schema_hash,
         compiler_version=compiled.compiler_version, size=SchemaSizeOut(**asdict(compiled.size)),
-        fields=[
-            SchemaFieldOut(
-                path=leaf.path, type=leaf.type, format=leaf.format,
-                enum=None if leaf.enum is None else list(leaf.enum), required=leaf.required, nullable=leaf.nullable,
-            )
-            for leaf in compiled.leaves
-        ],
+        fields=_schema_fields(compiled),
         warnings=[SchemaIssueOut(**asdict(w)) for w in compiled.warnings],
     )
 
@@ -759,7 +813,7 @@ def _extraction_out(session: Session, row: Extraction, expanded: set[str]) -> Ex
         stale=_stale_flags(session, row.document_id, [row]).get(row.id, False), schema_hash=row.schema_hash,
         model=row.model, extractor_version=row.extractor_version, schema_valid=stored.get("schema_valid"),
         schema_issues=stored.get("schema_issues"), result=stored.get("result"), fields=fields,
-        usage=stored.get("usage"), processing=stored.get("processing"), job=_job_out(job),
+        lists=stored.get("lists"), usage=stored.get("usage"), processing=stored.get("processing"), job=_job_out(job),
         **submitted,
     )
 
@@ -797,7 +851,7 @@ async def create_process(
     request: Request, idempotency_key: str | None = Header(None, min_length=1, max_length=200),
     org_id: str = Depends(require_org), session: Session = Depends(get_session),
 ):
-    body = await _json_body(request, {"kind", "document_ids", "enhance", "schema", "instructions"})
+    body = await _json_body(request, {"kind", "document_ids", "enhance", "parsing", "schema", "instructions"})
     return await run_in_threadpool(_create_process, session, org_id, idempotency_key, body)
 
 
@@ -818,18 +872,27 @@ def _create_process(session: Session, org_id: str, key: str | None, body: dict) 
         enhance = EnhanceConfig.model_validate(body.get("enhance", {})).model_dump()
     except ValidationError as e:
         raise _bad_request(f"enhance: {e.errors()[0]['msg']}") from None
+    parsing = None
+    if body.get("parsing") is not None:
+        try:
+            parsing = ParseConfig.model_validate(body["parsing"])
+        except ValidationError as e:
+            raise _bad_request(f"parsing: {e.errors()[0]['msg']}") from None
+        _require_vision_available(parsing)
     if kind == "parse" and ("schema" in body or "instructions" in body):
         raise _bad_request("Only Extract processes accept schema and instructions.")
     if kind == "extract" and "schema" not in body:
         raise _bad_request("schema is required.")
     instructions = _read_instructions(body)
 
-    signature = processes.fingerprint([kind, document_ids, enhance, body.get("schema"), instructions])
+    signature = processes.fingerprint(
+        [kind, document_ids, enhance, body.get("schema"), instructions, *([parsing.model_dump()] if parsing else [])]
+    )
     existing = processes.find_submission(session, org_id, key, signature)
     if existing is not None:
         return processes.detail(session, existing, 50, 0)
 
-    config = {"enhance": enhance}
+    config = {"enhance": enhance, **({"parsing": parsing.model_dump()} if parsing else {})}
     if kind == "extract":
         compiled = _compile(body["schema"])
         _require_extract_model()

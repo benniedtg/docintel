@@ -1,0 +1,861 @@
+{
+  "version": 2,
+  "about": "Tier A of M4's list golden set: a generated, fictional document whose scalar labels and list cells were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "provider_directory_s4.pdf",
+  "kind": "provider_directory",
+  "layout": "standard",
+  "seed": 4,
+  "schema": {
+    "type": "object",
+    "title": "Provider directory",
+    "properties": {
+      "directory_name": {
+        "type": "string",
+        "description": "Title of the directory."
+      },
+      "effective_date": {
+        "type": "string",
+        "description": "The date the directory is effective from.",
+        "format": "date"
+      },
+      "providers": {
+        "type": "array",
+        "description": "The providers listed, in the order printed.",
+        "items": {
+          "type": "object",
+          "description": "One provider.",
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "The provider's name."
+            },
+            "phone": {
+              "type": "string",
+              "description": "The provider's phone number."
+            },
+            "address": {
+              "type": "string",
+              "description": "Street address of the provider's rooms."
+            },
+            "specialties": {
+              "type": "array",
+              "description": "The areas of medicine the provider works in.",
+              "items": {
+                "type": "string",
+                "description": "One specialty."
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "fields": {
+    "directory_name": {
+      "value": "Cobalt Ridge Health Network provider directory",
+      "printed": "Cobalt Ridge Health Network provider directory",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.0479,
+        0.5945,
+        0.0643
+      ],
+      "tags": []
+    },
+    "effective_date": {
+      "value": "2026-06-30",
+      "printed": "2026-06-30",
+      "page": 1,
+      "bbox": [
+        0.191,
+        0.0844,
+        0.2746,
+        0.096
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    }
+  },
+  "decoys": {},
+  "absent": [],
+  "retired": [],
+  "lists": {
+    "providers": {
+      "route": "table",
+      "items": [
+        {
+          "name": {
+            "value": "Dr Emeka Nakamura",
+            "printed": "Dr Emeka Nakamura",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.1615,
+              0.2179,
+              0.1714
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(02) 5550 4631",
+            "printed": "(02) 5550 4631",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.1615,
+              0.3883,
+              0.1714
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "166 Brewer Lane, Kingston ACT 2604",
+            "printed": "166 Brewer Lane, Kingston ACT 2604",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.1615,
+              0.6653,
+              0.1714
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Oncology",
+                "printed": "Oncology",
+                "page": 1,
+                "bbox": [
+                  0.7407,
+                  0.1615,
+                  0.7994,
+                  0.1714
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Respiratory Medicine",
+                "printed": "Respiratory Medicine",
+                "page": 1,
+                "bbox": [
+                  0.7407,
+                  0.1754,
+                  0.8712,
+                  0.1853
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Ophthalmology",
+                "printed": "Ophthalmology",
+                "page": 1,
+                "bbox": [
+                  0.7407,
+                  0.1893,
+                  0.8342,
+                  0.1992
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Paediatrics",
+                "printed": "Paediatrics",
+                "page": 1,
+                "bbox": [
+                  0.7407,
+                  0.2032,
+                  0.8094,
+                  0.2131
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Anselm Delacroix",
+            "printed": "Dr Anselm Delacroix",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.2234,
+              0.2148,
+              0.2333
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(03) 5550 8333",
+            "printed": "(03) 5550 8333",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.2234,
+              0.3883,
+              0.2333
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "13 Orchard Place, Subiaco WA 6008",
+            "printed": "13 Orchard Place, Subiaco WA 6008",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.2234,
+              0.6583,
+              0.2333
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Sleep Medicine",
+                "printed": "Sleep Medicine",
+                "page": 1,
+                "bbox": [
+                  0.7407,
+                  0.2234,
+                  0.8357,
+                  0.2333
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Dermatology",
+                "printed": "Dermatology",
+                "page": 1,
+                "bbox": [
+                  0.7407,
+                  0.2372,
+                  0.8195,
+                  0.2472
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Marguerite Delacroix",
+            "printed": "Dr Marguerite Delacroix",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.2574,
+              0.2349,
+              0.2674
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(03) 5550 9135",
+            "printed": "(03) 5550 9135",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.2574,
+              0.3883,
+              0.2674
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "38 Foundry Way, Kingston ACT 2604",
+            "printed": "38 Foundry Way, Kingston ACT 2604",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.2574,
+              0.6614,
+              0.2674
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Psychiatry",
+                "printed": "Psychiatry",
+                "page": 1,
+                "bbox": [
+                  0.7407,
+                  0.2574,
+                  0.8048,
+                  0.2674
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Internal Medicine",
+                "printed": "Internal Medicine",
+                "page": 1,
+                "bbox": [
+                  0.7407,
+                  0.2713,
+                  0.8465,
+                  0.2813
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Paediatrics",
+                "printed": "Paediatrics",
+                "page": 1,
+                "bbox": [
+                  0.7407,
+                  0.2852,
+                  0.8094,
+                  0.2952
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Urology",
+                "printed": "Urology",
+                "page": 1,
+                "bbox": [
+                  0.7407,
+                  0.2991,
+                  0.7886,
+                  0.309
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Cassian Verhoeven",
+            "printed": "Dr Cassian Verhoeven",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.3193,
+              0.2279,
+              0.3292
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(02) 5550 7007",
+            "printed": "(02) 5550 7007",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.3193,
+              0.3883,
+              0.3292
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "147 Foundry Way, Parap NT 0820",
+            "printed": "147 Foundry Way, Parap NT 0820",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.3193,
+              0.6429,
+              0.3292
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Cardiology",
+                "printed": "Cardiology",
+                "page": 1,
+                "bbox": [
+                  0.7407,
+                  0.3193,
+                  0.8071,
+                  0.3292
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Oncology",
+                "printed": "Oncology",
+                "page": 1,
+                "bbox": [
+                  0.7407,
+                  0.3332,
+                  0.7994,
+                  0.3431
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Emeka Marchetti",
+            "printed": "Dr Emeka Marchetti",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.3534,
+              0.2109,
+              0.3633
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(02) 5550 8345",
+            "printed": "(02) 5550 8345",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.3534,
+              0.3883,
+              0.3633
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "194 Wattle Avenue, Paddington QLD 4064",
+            "printed": "194 Wattle Avenue, Paddington QLD 4064",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.3534,
+              0.6939,
+              0.3633
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Sleep Medicine",
+                "printed": "Sleep Medicine",
+                "page": 1,
+                "bbox": [
+                  0.7407,
+                  0.3534,
+                  0.8357,
+                  0.3633
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Rafael Abernethy",
+            "printed": "Dr Rafael Abernethy",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.3736,
+              0.2141,
+              0.3835
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(03) 5550 3518",
+            "printed": "(03) 5550 3518",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.3736,
+              0.3883,
+              0.3835
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "65 Harbour Drive, Battery Point TAS 7004",
+            "printed": "65 Harbour Drive, Battery Point TAS 7004",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.3736,
+              0.69,
+              0.3835
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Geriatric Medicine",
+                "printed": "Geriatric Medicine",
+                "page": 1,
+                "bbox": [
+                  0.7407,
+                  0.3736,
+                  0.8527,
+                  0.3835
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Rheumatology",
+                "printed": "Rheumatology",
+                "page": 1,
+                "bbox": [
+                  0.7407,
+                  0.3875,
+                  0.8303,
+                  0.3974
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Physiotherapy",
+                "printed": "Physiotherapy",
+                "page": 1,
+                "bbox": [
+                  0.7407,
+                  0.4014,
+                  0.8287,
+                  0.4113
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Respiratory Medicine",
+                "printed": "Respiratory Medicine",
+                "page": 1,
+                "bbox": [
+                  0.7407,
+                  0.4153,
+                  0.8712,
+                  0.4252
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Rafael Okafor",
+            "printed": "Dr Rafael Okafor",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.4355,
+              0.1924,
+              0.4454
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(03) 5550 4695",
+            "printed": "(03) 5550 4695",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.4355,
+              0.3883,
+              0.4454
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "31 Marlin Street, Fitzroy VIC 3065",
+            "printed": "31 Marlin Street, Fitzroy VIC 3065",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.4355,
+              0.6406,
+              0.4454
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Geriatric Medicine",
+                "printed": "Geriatric Medicine",
+                "page": 1,
+                "bbox": [
+                  0.7407,
+                  0.4355,
+                  0.8527,
+                  0.4454
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Dermatology",
+                "printed": "Dermatology",
+                "page": 1,
+                "bbox": [
+                  0.7407,
+                  0.4494,
+                  0.8195,
+                  0.4593
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Rheumatology",
+                "printed": "Rheumatology",
+                "page": 1,
+                "bbox": [
+                  0.7407,
+                  0.4633,
+                  0.8303,
+                  0.4732
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Ophthalmology",
+                "printed": "Ophthalmology",
+                "page": 1,
+                "bbox": [
+                  0.7407,
+                  0.4771,
+                  0.8342,
+                  0.4871
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Anselm Okafor",
+            "printed": "Dr Anselm Okafor",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.4973,
+              0.1986,
+              0.5073
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(02) 5550 5643",
+            "printed": "(02) 5550 5643",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.4973,
+              0.3883,
+              0.5073
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "78 Tanner Close, Glenelg SA 5045",
+            "printed": "78 Tanner Close, Glenelg SA 5045",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.4973,
+              0.6468,
+              0.5073
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Sports Medicine",
+                "printed": "Sports Medicine",
+                "page": 1,
+                "bbox": [
+                  0.7407,
+                  0.4973,
+                  0.8403,
+                  0.5073
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Orthopaedics",
+                "printed": "Orthopaedics",
+                "page": 1,
+                "bbox": [
+                  0.7407,
+                  0.5112,
+                  0.8233,
+                  0.5212
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "inner": {
+        "specialties": {
+          "route": "table"
+        }
+      },
+      "variant": {
+        "separator": "bullet",
+        "ruled": false,
+        "pages": 1,
+        "label": "bullet, unruled, 1 page"
+      }
+    }
+  }
+}

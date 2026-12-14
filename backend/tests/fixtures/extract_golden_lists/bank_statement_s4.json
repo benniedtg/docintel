@@ -1,0 +1,1860 @@
+{
+  "version": 2,
+  "about": "Tier A of M4's list golden set: a generated, fictional document whose scalar labels and list cells were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "bank_statement_s4.pdf",
+  "kind": "bank_statement",
+  "layout": "standard",
+  "seed": 4,
+  "schema": {
+    "type": "object",
+    "title": "Bank statement",
+    "properties": {
+      "customer_name": {
+        "type": "string",
+        "description": "Name of the account holder."
+      },
+      "statement_end": {
+        "type": "string",
+        "description": "The last day the statement covers.",
+        "format": "date"
+      },
+      "accounts": {
+        "type": "array",
+        "description": "The accounts on the statement, in the order printed.",
+        "items": {
+          "type": "object",
+          "description": "One account.",
+          "properties": {
+            "account_name": {
+              "type": "string",
+              "description": "Name of the account, such as Everyday Account."
+            },
+            "account_number": {
+              "type": "string",
+              "description": "The account number, as printed."
+            },
+            "transactions": {
+              "type": "array",
+              "description": "The transactions listed for this account, in the order printed.",
+              "items": {
+                "type": "object",
+                "description": "One transaction.",
+                "properties": {
+                  "date": {
+                    "type": "string",
+                    "description": "Date of the transaction.",
+                    "format": "date"
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "What the transaction was for."
+                  },
+                  "amount": {
+                    "type": "number",
+                    "description": "Amount of the transaction; money going out is negative."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "fields": {
+    "customer_name": {
+      "value": "Odette Abernethy",
+      "printed": "Odette Abernethy",
+      "page": 1,
+      "bbox": [
+        0.2001,
+        0.1071,
+        0.3282,
+        0.1188
+      ],
+      "tags": []
+    },
+    "statement_end": {
+      "value": "2026-07-31",
+      "printed": "31 July 2026",
+      "page": 1,
+      "bbox": [
+        0.1838,
+        0.126,
+        0.2764,
+        0.1377
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    }
+  },
+  "decoys": {},
+  "absent": [],
+  "retired": [],
+  "lists": {
+    "accounts": {
+      "route": "text",
+      "items": [
+        {
+          "account_name": {
+            "value": "Home Loan Offset Account",
+            "printed": "Home Loan Offset Account",
+            "page": 1,
+            "bbox": [
+              0.0784,
+              0.1819,
+              0.3101,
+              0.1948
+            ],
+            "tags": []
+          },
+          "account_number": {
+            "value": "965-503 5817 6961",
+            "printed": "965-503 5817 6961",
+            "page": 1,
+            "bbox": [
+              0.2101,
+              0.2031,
+              0.3518,
+              0.2147
+            ],
+            "tags": []
+          },
+          "transactions": [
+            {
+              "date": {
+                "value": "2026-07-02",
+                "printed": "2 Jul 2026",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.2637,
+                  0.1636,
+                  0.2753
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Cash deposit Carlton branch",
+                "printed": "Cash deposit Carlton branch",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.2637,
+                  0.4587,
+                  0.2753
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": 717.04,
+                "printed": "717.04",
+                "page": 1,
+                "bbox": [
+                  0.8618,
+                  0.2637,
+                  0.9118,
+                  0.2753
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-07-07",
+                "printed": "7 Jul 2026",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.2889,
+                  0.1636,
+                  0.3006
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Garnet Insurance premium",
+                "printed": "Garnet Insurance premium",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.2889,
+                  0.446,
+                  0.3006
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -283.93,
+                "printed": "-283.93",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.2889,
+                  0.9118,
+                  0.3006
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-07-08",
+                "printed": "8 Jul 2026",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.3142,
+                  0.1636,
+                  0.3258
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Wattle Pharmacy Newtown",
+                "printed": "Wattle Pharmacy Newtown",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.3142,
+                  0.4478,
+                  0.3258
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -220.41,
+                "printed": "-220.41",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.3142,
+                  0.9118,
+                  0.3258
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-07-17",
+                "printed": "17 Jul 2026",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.3394,
+                  0.1727,
+                  0.3511
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Cash deposit Carlton branch",
+                "printed": "Cash deposit Carlton branch",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.3394,
+                  0.4587,
+                  0.3511
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": 2923.63,
+                "printed": "2,923.63",
+                "page": 1,
+                "bbox": [
+                  0.8482,
+                  0.3394,
+                  0.9118,
+                  0.3511
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-07-24",
+                "printed": "24 Jul 2026",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.3647,
+                  0.1727,
+                  0.3764
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Wattle Pharmacy Newtown",
+                "printed": "Wattle Pharmacy Newtown",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.3647,
+                  0.4478,
+                  0.3764
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -307.84,
+                "printed": "-307.84",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.3647,
+                  0.9118,
+                  0.3764
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-07-27",
+                "printed": "27 Jul 2026",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.3899,
+                  0.1727,
+                  0.4016
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Dunmore Books",
+                "printed": "Dunmore Books",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.3899,
+                  0.3688,
+                  0.4016
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -187.22,
+                "printed": "-187.22",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.3899,
+                  0.9118,
+                  0.4016
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-07-31",
+                "printed": "31 Jul 2026",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.4152,
+                  0.1727,
+                  0.4269
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Fenwick Water rates",
+                "printed": "Fenwick Water rates",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.4152,
+                  0.4005,
+                  0.4269
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -61.0,
+                "printed": "-61.00",
+                "page": 1,
+                "bbox": [
+                  0.8654,
+                  0.4152,
+                  0.9118,
+                  0.4269
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "account_name": {
+            "value": "Everyday Transaction Account",
+            "printed": "Everyday Transaction Account",
+            "page": 1,
+            "bbox": [
+              0.0784,
+              0.4673,
+              0.3421,
+              0.4801
+            ],
+            "tags": []
+          },
+          "account_number": {
+            "value": "344-896 9775 7338",
+            "printed": "344-896 9775 7338",
+            "page": 1,
+            "bbox": [
+              0.2101,
+              0.4884,
+              0.3518,
+              0.5001
+            ],
+            "tags": []
+          },
+          "transactions": [
+            {
+              "date": {
+                "value": "2026-07-03",
+                "printed": "3 Jul 2026",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.549,
+                  0.1636,
+                  0.5607
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Yarrow Bakehouse",
+                "printed": "Yarrow Bakehouse",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.549,
+                  0.3897,
+                  0.5607
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -326.56,
+                "printed": "-326.56",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.549,
+                  0.9118,
+                  0.5607
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-07-04",
+                "printed": "4 Jul 2026",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.5743,
+                  0.1636,
+                  0.5859
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Marlow Fuel Fitzroy",
+                "printed": "Marlow Fuel Fitzroy",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.5743,
+                  0.3942,
+                  0.5859
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -288.59,
+                "printed": "-288.59",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.5743,
+                  0.9118,
+                  0.5859
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-07-05",
+                "printed": "5 Jul 2026",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.5995,
+                  0.1636,
+                  0.6112
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Interest paid",
+                "printed": "Interest paid",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.5995,
+                  0.3416,
+                  0.6112
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": 1535.21,
+                "printed": "1,535.21",
+                "page": 1,
+                "bbox": [
+                  0.8482,
+                  0.5995,
+                  0.9118,
+                  0.6112
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-07-06",
+                "printed": "6 Jul 2026",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.6248,
+                  0.1636,
+                  0.6365
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Tillerman Transport top up",
+                "printed": "Tillerman Transport top up",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.6248,
+                  0.4432,
+                  0.6365
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -199.72,
+                "printed": "-199.72",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.6248,
+                  0.9118,
+                  0.6365
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-07-07",
+                "printed": "7 Jul 2026",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.65,
+                  0.1636,
+                  0.6617
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Saltbush Telecom monthly plan",
+                "printed": "Saltbush Telecom monthly plan",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.65,
+                  0.4796,
+                  0.6617
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -167.69,
+                "printed": "-167.69",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.65,
+                  0.9118,
+                  0.6617
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-07-08",
+                "printed": "8 Jul 2026",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.6753,
+                  0.1636,
+                  0.687
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Garnet Insurance premium",
+                "printed": "Garnet Insurance premium",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.6753,
+                  0.446,
+                  0.687
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -122.66,
+                "printed": "-122.66",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.6753,
+                  0.9118,
+                  0.687
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-07-08",
+                "printed": "8 Jul 2026",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.7005,
+                  0.1636,
+                  0.7122
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Wattle Pharmacy Newtown",
+                "printed": "Wattle Pharmacy Newtown",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.7005,
+                  0.4478,
+                  0.7122
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -377.1,
+                "printed": "-377.10",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.7005,
+                  0.9118,
+                  0.7122
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-07-08",
+                "printed": "8 Jul 2026",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.7258,
+                  0.1636,
+                  0.7375
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Refund Halden Energy",
+                "printed": "Refund Halden Energy",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.7258,
+                  0.4169,
+                  0.7375
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": 2765.99,
+                "printed": "2,765.99",
+                "page": 1,
+                "bbox": [
+                  0.8482,
+                  0.7258,
+                  0.9118,
+                  0.7375
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-07-09",
+                "printed": "9 Jul 2026",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.751,
+                  0.1636,
+                  0.7627
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Marlow Fuel Fitzroy",
+                "printed": "Marlow Fuel Fitzroy",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.751,
+                  0.3942,
+                  0.7627
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -194.44,
+                "printed": "-194.44",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.751,
+                  0.9118,
+                  0.7627
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-07-09",
+                "printed": "9 Jul 2026",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.7763,
+                  0.1636,
+                  0.788
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Salary Kestrel Supply Pty Ltd",
+                "printed": "Salary Kestrel Supply Pty Ltd",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.7763,
+                  0.4632,
+                  0.788
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": 2999.86,
+                "printed": "2,999.86",
+                "page": 1,
+                "bbox": [
+                  0.8482,
+                  0.7763,
+                  0.9118,
+                  0.788
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-07-11",
+                "printed": "11 Jul 2026",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.8015,
+                  0.1727,
+                  0.8132
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Marlow Fuel Fitzroy",
+                "printed": "Marlow Fuel Fitzroy",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.8015,
+                  0.3942,
+                  0.8132
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -96.0,
+                "printed": "-96.00",
+                "page": 1,
+                "bbox": [
+                  0.8654,
+                  0.8015,
+                  0.9118,
+                  0.8132
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-07-12",
+                "printed": "12 Jul 2026",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.8268,
+                  0.1727,
+                  0.8385
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Refund Halden Energy",
+                "printed": "Refund Halden Energy",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.8268,
+                  0.4169,
+                  0.8385
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": 3021.68,
+                "printed": "3,021.68",
+                "page": 1,
+                "bbox": [
+                  0.8482,
+                  0.8268,
+                  0.9118,
+                  0.8385
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-07-13",
+                "printed": "13 Jul 2026",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.852,
+                  0.1727,
+                  0.8637
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Saltbush Telecom monthly plan",
+                "printed": "Saltbush Telecom monthly plan",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.852,
+                  0.4796,
+                  0.8637
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -342.33,
+                "printed": "-342.33",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.852,
+                  0.9118,
+                  0.8637
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-07-14",
+                "printed": "14 Jul 2026",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.8773,
+                  0.1727,
+                  0.889
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Marlow Fuel Fitzroy",
+                "printed": "Marlow Fuel Fitzroy",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.8773,
+                  0.3942,
+                  0.889
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -366.58,
+                "printed": "-366.58",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.8773,
+                  0.9118,
+                  0.889
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-07-14",
+                "printed": "14 Jul 2026",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.9026,
+                  0.1727,
+                  0.9142
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Marlow Fuel Fitzroy",
+                "printed": "Marlow Fuel Fitzroy",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.9026,
+                  0.3942,
+                  0.9142
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -137.67,
+                "printed": "-137.67",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.9026,
+                  0.9118,
+                  0.9142
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-07-15",
+                "printed": "15 Jul 2026",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.1424,
+                  0.1727,
+                  0.1541
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "description": {
+                "value": "Interest paid",
+                "printed": "Interest paid",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.1424,
+                  0.3416,
+                  0.1541
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "amount": {
+                "value": 2376.12,
+                "printed": "2,376.12",
+                "page": 2,
+                "bbox": [
+                  0.8482,
+                  0.1424,
+                  0.9118,
+                  0.1541
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-07-15",
+                "printed": "15 Jul 2026",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.1677,
+                  0.1727,
+                  0.1794
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "description": {
+                "value": "Refund Halden Energy",
+                "printed": "Refund Halden Energy",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.1677,
+                  0.4169,
+                  0.1794
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "amount": {
+                "value": 841.8,
+                "printed": "841.80",
+                "page": 2,
+                "bbox": [
+                  0.8618,
+                  0.1677,
+                  0.9118,
+                  0.1794
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-07-17",
+                "printed": "17 Jul 2026",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.193,
+                  0.1727,
+                  0.2046
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "description": {
+                "value": "Transfer to Goal Saver",
+                "printed": "Transfer to Goal Saver",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.193,
+                  0.4169,
+                  0.2046
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "amount": {
+                "value": -141.21,
+                "printed": "-141.21",
+                "page": 2,
+                "bbox": [
+                  0.8564,
+                  0.193,
+                  0.9118,
+                  0.2046
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-07-18",
+                "printed": "18 Jul 2026",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.2182,
+                  0.1727,
+                  0.2299
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "description": {
+                "value": "Transfer to Goal Saver",
+                "printed": "Transfer to Goal Saver",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.2182,
+                  0.4169,
+                  0.2299
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "amount": {
+                "value": -280.63,
+                "printed": "-280.63",
+                "page": 2,
+                "bbox": [
+                  0.8564,
+                  0.2182,
+                  0.9118,
+                  0.2299
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-07-21",
+                "printed": "21 Jul 2026",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.2435,
+                  0.1727,
+                  0.2551
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "description": {
+                "value": "Fenwick Water rates",
+                "printed": "Fenwick Water rates",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.2435,
+                  0.4005,
+                  0.2551
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "amount": {
+                "value": -319.31,
+                "printed": "-319.31",
+                "page": 2,
+                "bbox": [
+                  0.8564,
+                  0.2435,
+                  0.9118,
+                  0.2551
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-07-23",
+                "printed": "23 Jul 2026",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.2687,
+                  0.1727,
+                  0.2804
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "description": {
+                "value": "Cash deposit Carlton branch",
+                "printed": "Cash deposit Carlton branch",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.2687,
+                  0.4587,
+                  0.2804
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "amount": {
+                "value": 1620.39,
+                "printed": "1,620.39",
+                "page": 2,
+                "bbox": [
+                  0.8482,
+                  0.2687,
+                  0.9118,
+                  0.2804
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-07-23",
+                "printed": "23 Jul 2026",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.294,
+                  0.1727,
+                  0.3056
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "description": {
+                "value": "Wattle Pharmacy Newtown",
+                "printed": "Wattle Pharmacy Newtown",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.294,
+                  0.4478,
+                  0.3056
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "amount": {
+                "value": -334.15,
+                "printed": "-334.15",
+                "page": 2,
+                "bbox": [
+                  0.8564,
+                  0.294,
+                  0.9118,
+                  0.3056
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-07-26",
+                "printed": "26 Jul 2026",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.3192,
+                  0.1727,
+                  0.3309
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "description": {
+                "value": "Yarrow Bakehouse",
+                "printed": "Yarrow Bakehouse",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.3192,
+                  0.3897,
+                  0.3309
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "amount": {
+                "value": -36.98,
+                "printed": "-36.98",
+                "page": 2,
+                "bbox": [
+                  0.8654,
+                  0.3192,
+                  0.9118,
+                  0.3309
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-07-28",
+                "printed": "28 Jul 2026",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.3445,
+                  0.1727,
+                  0.3561
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "description": {
+                "value": "Garnet Insurance premium",
+                "printed": "Garnet Insurance premium",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.3445,
+                  0.446,
+                  0.3561
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "amount": {
+                "value": -252.19,
+                "printed": "-252.19",
+                "page": 2,
+                "bbox": [
+                  0.8564,
+                  0.3445,
+                  0.9118,
+                  0.3561
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-07-28",
+                "printed": "28 Jul 2026",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.3697,
+                  0.1727,
+                  0.3814
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "description": {
+                "value": "Saltbush Telecom monthly plan",
+                "printed": "Saltbush Telecom monthly plan",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.3697,
+                  0.4796,
+                  0.3814
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              },
+              "amount": {
+                "value": -68.85,
+                "printed": "-68.85",
+                "page": 2,
+                "bbox": [
+                  0.8654,
+                  0.3697,
+                  0.9118,
+                  0.3814
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "account_name": {
+            "value": "Business Cheque Account",
+            "printed": "Business Cheque Account",
+            "page": 2,
+            "bbox": [
+              0.0784,
+              0.4218,
+              0.3061,
+              0.4347
+            ],
+            "tags": []
+          },
+          "account_number": {
+            "value": "686-760 6223 4314",
+            "printed": "686-760 6223 4314",
+            "page": 2,
+            "bbox": [
+              0.2101,
+              0.443,
+              0.3518,
+              0.4546
+            ],
+            "tags": []
+          },
+          "transactions": [
+            {
+              "date": {
+                "value": "2026-07-06",
+                "printed": "6 Jul 2026",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.5036,
+                  0.1636,
+                  0.5152
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Cash deposit Carlton branch",
+                "printed": "Cash deposit Carlton branch",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.5036,
+                  0.4587,
+                  0.5152
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": 2381.02,
+                "printed": "2,381.02",
+                "page": 2,
+                "bbox": [
+                  0.8482,
+                  0.5036,
+                  0.9118,
+                  0.5152
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-07-11",
+                "printed": "11 Jul 2026",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.5288,
+                  0.1727,
+                  0.5405
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Pemberly Gym membership",
+                "printed": "Pemberly Gym membership",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.5288,
+                  0.4541,
+                  0.5405
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -388.59,
+                "printed": "-388.59",
+                "page": 2,
+                "bbox": [
+                  0.8564,
+                  0.5288,
+                  0.9118,
+                  0.5405
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-07-15",
+                "printed": "15 Jul 2026",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.5541,
+                  0.1727,
+                  0.5657
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Marlow Fuel Fitzroy",
+                "printed": "Marlow Fuel Fitzroy",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.5541,
+                  0.3942,
+                  0.5657
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -186.2,
+                "printed": "-186.20",
+                "page": 2,
+                "bbox": [
+                  0.8564,
+                  0.5541,
+                  0.9118,
+                  0.5657
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-07-21",
+                "printed": "21 Jul 2026",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.5793,
+                  0.1727,
+                  0.591
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Fenwick Water rates",
+                "printed": "Fenwick Water rates",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.5793,
+                  0.4005,
+                  0.591
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -345.82,
+                "printed": "-345.82",
+                "page": 2,
+                "bbox": [
+                  0.8564,
+                  0.5793,
+                  0.9118,
+                  0.591
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-07-28",
+                "printed": "28 Jul 2026",
+                "page": 2,
+                "bbox": [
+                  0.0882,
+                  0.6046,
+                  0.1727,
+                  0.6162
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Refund Halden Energy",
+                "printed": "Refund Halden Energy",
+                "page": 2,
+                "bbox": [
+                  0.2516,
+                  0.6046,
+                  0.4169,
+                  0.6162
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": 2851.63,
+                "printed": "2,851.63",
+                "page": 2,
+                "bbox": [
+                  0.8482,
+                  0.6046,
+                  0.9118,
+                  0.6162
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "inner": {
+        "transactions": {
+          "route": "table"
+        }
+      },
+      "variant": {
+        "accounts": 3,
+        "ruled": false,
+        "empty_account": false,
+        "pages": 2,
+        "continued_accounts": [
+          1
+        ],
+        "label": "3 accounts, unruled, 2 pages, continued table"
+      }
+    }
+  }
+}

@@ -7,7 +7,7 @@ usage (from backend/, with the model server settings exported, see docs/model-se
       [--label NAME] [--out DIR | --resume RUN_DIR] [--repeat N]
       [--group-size G] [--budget B] [--reply-tokens N] [--max-model-len N] [--timeout S] [--hits H]
       [--concurrency C] [--repair] [--strategy auto|document|search] [--thinking] [--instruction FILE]
-      [--front N]
+      [--front N] [--lists]
       [--database-url URL] [--json FILE]
   uv run python tools/eval_extract.py --parse-only --tier A|B [--split ...] [--docs ...]
   uv run python tools/eval_extract.py --rescore RUN_DIR [RUN_DIR ...] [--json FILE]
@@ -28,7 +28,12 @@ The knobs set the library's constants for the run only (apply_knobs): G group si
 tokens, model length, timeout, search hits; --strategy document skips a document that does not fit ("does not fit"),
 --strategy search forces the search strategy; --thinking sends enable_thinking true (the server side is yours); --front N sets the first page's share of a search context in tokens (0 = off); --instruction FILE replaces the prompt's
 instruction (run.INSTRUCTION) with the file's text, kept in config.json (knobs) with its SHA-256 (constants);
---repeat N runs the whole list N times. Every chat call goes through a recorder wrapped round models._post.
+--repeat N runs the whole list N times. Every chat call goes through a recorder wrapped round models._post; its
+kinds are group (scalar groups: token fits and group stats read only these), repair, list_map (a list's column
+mapping call), list_text (a list read from the text) and probe. --lists scores lists (M4): it selects the version-2
+golden files, Tier A's tests/fixtures/extract_golden_lists and Tier B's <field-eval>/labels-lists (made in phase 6c;
+a missing folder is an error), kept as golden_dir in config.json so --rescore finds them; roots and the parse cache
+are the same, since list golden files share their stems with M3's.
 
 The run directory (default <root>/runs/<UTC time>-<label>) holds config.json (arguments, knobs, constants in effect,
 git commit and dirtiness, the VLM host, times), results/<stem>.json (<stem>.r2.json for repeat 2: the extraction and
@@ -98,6 +103,34 @@ item's `row` holds that number. A row's text is its cells (spanning cells includ
 The run mode takes `context_blocks` from the extraction library's own output (the API omits it unless
 ?expand=context); without it the context stage can't fail.
 
+Lists (golden version 2: version 1 plus `lists`, array path -> {route table|text, items [{item leaf: label}],
+variant}; a leaf key is the leaf's path inside the item, or "value" for a list of single values; a nullable leaf
+missing from an item is a cell the document leaves empty; retired entries may be a cell (skipped everywhere) or a
+whole list (skipped)). score_lists matches a result's items (result["lists"][path]["items"], cells at
+fields["line_items[3].amount"], "tags[3]") to the golden items in order, by values: sim(g, p) is the share of g's
+present, non-retired cells whose predicted value is same() as the label; a pair needs sim >= 0.5 and one such cell;
+the matching with no crossings and the highest total sim wins (dynamic programming, ties to the earliest pairs). A
+golden item whose every labelled cell is retired is a placeholder: it may pair with one predicted item at sim 0
+(the objective is (total sim, placeholder pairs)), which absorbs it; neither counts as an item (retired_items,
+absorbed).
+A list whose items hold lists (D11) has `inner` in its entry, {item key: {route}}, and each item holds its inner list's
+items, in the same shape, under that key. Each inner list is scored at its template path ("panels[].results") inside
+each parent: parents are matched as above, by their own cells (not the inner lists); a matched parent's inner items are
+matched in order by value, a golden parent with no match counts its inner items as missed, a predicted parent with no
+match counts its inner items as extra. The inner list has its own record (route right or wrong, items summed over all
+parents) and its cells are keyed by its path ("key:panels[].results.value"); the variant is the outer list's.
+Measures, per group (all, tier:, kind:, layout:, route:, list:, key:, tag:, variant:):
+  items         golden, predicted, matched; recall = matched/golden, precision = matched/predicted, with Wilson;
+  cells         present cells (unmatched golden items count wrong): accuracy, coverage, copy errors, evidence and
+                misses by stage, scored as the fields are (_present_record);
+  high cells    verified cells with confidence high among matched present cells, absent cells given a verified value
+                and extra cells (every non-null cell of an unmatched predicted item); wrong is not right, a copy
+                error, an absent cell given a value or an extra cell; reported as count, wrong, rate with Wilson;
+  absent cells  nullable cells the golden item leaves empty: given a value, given a verified value;
+  lists         route right (the expected route), truncated, errors by code, checks passed, failed, incomplete.
+Contract errors for lists (path and check name only): a missing field record at an item cell, the result array's
+length differing from the list record's item count, and M3's checks on each item cell.
+
 Measures (per present field):
   accuracy      the value equals the label (same(): numbers within 0.005, signs count, dates ISO, strings normalized),
                 whatever the status;
@@ -136,7 +169,8 @@ import time
 import unicodedata
 import uuid
 from collections import Counter
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
+from dataclasses import field as dc_field
 from datetime import UTC, date, datetime
 from functools import cache
 from pathlib import Path
@@ -462,12 +496,13 @@ def _present_record(path, info, decoys, kind, field, all_texts, index) -> dict:
     return rec
 
 
-def _contract_errors(path, field, evidence, result, index) -> list[str]:
+def _check_field(path, field, shown, index) -> list[str]:
+    """The contract checks of one field record against the `result` value shown for it."""
     if field is None:
         return [f"{path}: field missing"]
     errors = []
+    evidence = field.get("evidence") or []
     verified = field.get("status") == "verified"
-    shown = _dig(result.get("result") or {}, path)
     if verified and shown != field.get("value"):
         errors.append(f"{path}: result differs from verified field")
     if not verified and shown is not None:
@@ -477,6 +512,298 @@ def _contract_errors(path, field, evidence, result, index) -> list[str]:
     if verified and not evidence:
         errors.append(f"{path}: verified without evidence")
     return errors
+
+
+def _contract_errors(path, field, evidence, result, index) -> list[str]:
+    return _check_field(path, field, _dig(result.get("result") or {}, path), index)
+
+
+# ---- lists ----
+
+MATCH_MIN = 0.5  # the share of a golden item's cells a predicted item must hold for the two to match
+_TIE = 1e-9
+
+
+def _array_schemas(schema: dict, prefix: str = "") -> dict[str, dict]:
+    """Dotted array path -> its `items` schema, through nested objects (an array holding an array is not walked)."""
+    out = {}
+    for name, prop in (schema.get("properties") or {}).items():
+        kind = prop.get("type")
+        if kind == "array" or (isinstance(kind, list) and "array" in kind):
+            out[prefix + name] = prop.get("items") or {}
+        elif kind == "object" or "properties" in prop:
+            out.update(_array_schemas(prop, prefix + name + "."))
+    return out
+
+
+def _nullable_leaves(schema: dict, prefix: str = "") -> set[str]:
+    """Dotted paths of the leaves whose type allows null."""
+    out = set()
+    for name, prop in (schema.get("properties") or {}).items():
+        if prop.get("type") == "object" or "properties" in prop:
+            out |= _nullable_leaves(prop, prefix + name + ".")
+        elif isinstance(prop.get("type"), list) and "null" in prop["type"]:
+            out.add(prefix + name)
+    return out
+
+
+def _item_keys(items: dict) -> tuple[dict[str, str], set[str], bool]:
+    """An array's item cells: key -> kind, the nullable keys, and whether items are single values (key "value")."""
+    if items.get("type") == "object" or "properties" in items:
+        kinds = {k: v for k, v in leaves(items).items() if v != "array"}
+        return kinds, _nullable_leaves(items) & kinds.keys(), False
+    return {"value": leaf_kind(items)}, set(), True
+
+
+def _cell_path(path: str, j: int, key: str, scalar: bool) -> str:
+    return f"{path}[{j}]" if scalar else f"{path}[{j}].{key}"
+
+
+def _match_items(
+    golden_cells: list[dict], predicted: list[dict], kinds: dict[str, str], holders: frozenset[int] = frozenset()
+) -> list[tuple[int, int]]:
+    """The order-preserving (no crossings) pairs of golden and predicted items that maximize (total similarity,
+    placeholder pairs), found by dynamic programming. sim(g, p) is the share of g's cells (label by key, retired ones
+    left out) whose predicted value is same() as the label; a pair needs at least one cell and sim >= MATCH_MIN. A
+    placeholder (a golden item in `holders`, every labelled cell retired) may pair with any predicted item at
+    similarity 0, which absorbs a prediction in its slot. Ties go to the earliest pairs: the earliest golden item
+    first, then the earliest predicted one."""
+    n, m = len(golden_cells), len(predicted)
+    weight: list[list[float | None]] = []
+    for i, cells in enumerate(golden_cells):
+        row: list[float | None] = []
+        for p in predicted:
+            if i in holders:
+                row.append(0.0)
+                continue
+            hits = sum(same(label["value"], p.get(k), kinds[k]) for k, label in cells.items())
+            row.append(hits / len(cells) if cells and hits / len(cells) >= MATCH_MIN else None)
+        weight.append(row)
+
+    def better(a, b):
+        return a if (a[0] > b[0] + _TIE or (abs(a[0] - b[0]) <= _TIE and a[1] >= b[1])) else b
+
+    def equal(a, b):
+        return abs(a[0] - b[0]) <= _TIE and a[1] == b[1]
+
+    best = [[(0.0, 0)] * (m + 1) for _ in range(n + 1)]
+    for i in range(n - 1, -1, -1):
+        for j in range(m - 1, -1, -1):
+            top = better(best[i + 1][j], best[i][j + 1])
+            if weight[i][j] is not None:
+                nxt = best[i + 1][j + 1]
+                top = better(top, (weight[i][j] + nxt[0], nxt[1] + (i in holders)))
+            best[i][j] = top
+    pairs, i, j = [], 0, 0
+    while i < n and j < m:
+        w = weight[i][j]
+        nxt = best[i + 1][j + 1]
+        if w is not None and equal((w + nxt[0], nxt[1] + (i in holders)), best[i][j]):
+            pairs.append((i, j))
+            i, j = i + 1, j + 1
+        elif equal(best[i][j + 1], best[i][j]):
+            j += 1
+        else:
+            i += 1
+    return pairs
+
+
+@dataclass
+class _Scoring:
+    """What scoring one result against a golden file shares: the result's field records and list records, the
+    blocks, the retired paths, and the cell records and contract errors found so far."""
+
+    fields: dict
+    lists: dict
+    index: dict[str, dict]
+    all_texts: list[str]
+    retired: set[str]
+    cells: list[dict] = dc_field(default_factory=list)
+    errors: list[str] = dc_field(default_factory=list)
+
+
+@dataclass
+class _Level:
+    """One list scored in one parent (or the document): item counts, and how golden and predicted items pair up."""
+
+    golden: int = 0
+    retired_items: int = 0
+    absorbed: int = 0
+    predicted: int = 0
+    matched: int = 0
+    retired: bool = False
+    found: dict[int, int] = dc_field(default_factory=dict)  # golden item -> predicted item
+    holders: frozenset[int] = frozenset()  # golden items with every labelled cell retired
+    lookup: dict[int, int] = dc_field(default_factory=dict)  # predicted item -> golden item in its slot
+
+    def add(self, other: "_Level") -> None:
+        for name in ("golden", "retired_items", "absorbed", "predicted", "matched"):
+            setattr(self, name, getattr(self, name) + getattr(other, name))
+
+
+def _score_level(
+    sc: _Scoring, tpath: str, gprefix: str, pprefix: str, items: list[dict], count: int, shown, schema: dict | None
+) -> _Level:
+    """Score one list: `items` are its golden items, with their cells at concrete paths under gprefix (what retired
+    paths name); `count` is how many items the result has, with cells at paths under pprefix, `shown` being the
+    list's part of `result`; `tpath` is the list's template path. Items are matched in order by their values
+    (_match_items); a matched golden item's cells are scored like M3's fields, its empty nullable cells as absent,
+    and the cells of unmatched predicted items as extra. Retired concrete cells are left out everywhere, a retired
+    list is not scored. Cell records go to sc.cells, contract errors to sc.errors."""
+    if schema is not None:
+        kinds, nullable, scalar = _item_keys(schema)
+    else:
+        kinds = {k: "string" for it in items for k, v in it.items() if isinstance(v, dict)}
+        nullable, scalar = set(), False
+    fields, retired = sc.fields, sc.retired
+    gp = functools.partial(_cell_path, gprefix, scalar=scalar)
+    pp = functools.partial(_cell_path, pprefix, scalar=scalar)
+    # a parent object with no verified value is left out of `result`, and its list with it
+    verified = any((fields.get(pp(j, k)) or {}).get("status") == "verified" for j in range(count) for k in kinds)
+    if (shown is not None or verified) and (not isinstance(shown, list) or len(shown) != count):
+        sc.errors.append(f"{tpath}: result length differs from the list record")
+    predicted = []
+    for j in range(count):
+        row = {}
+        for k in kinds:
+            field = fields.get(pp(j, k))
+            row[k] = (field or {}).get("value")
+            inner = shown[j] if isinstance(shown, list) and j < len(shown) else None
+            sc.errors += _check_field(pp(j, k), field, inner if scalar else _dig(inner, k), sc.index)
+        predicted.append(row)
+    list_retired = gprefix in retired
+    labelled = [{k: it[k] for k in kinds if k in it and gp(i, k) not in retired} for i, it in enumerate(items)]
+    holders = frozenset(  # every labelled cell retired: the item holds its place, scored nowhere
+        i for i in range(len(items)) if not labelled[i] and any(gp(i, k) in retired for k in kinds)
+    ) if not list_retired else frozenset()
+    every = [] if list_retired else _match_items(labelled, predicted, kinds, holders)
+    pairs = [(i, j) for i, j in every if i not in holders]
+    level = _Level(
+        len(items) - len(holders), len(holders), len(every) - len(pairs), count, len(pairs), list_retired,
+        dict(pairs), holders, {j: i for i, j in every},  # a prediction in a placeholder's slot is absorbed
+    )
+    if list_retired:
+        return level
+    for i, item in enumerate(items):
+        if i in holders:
+            continue
+        j = level.found.get(i)
+        for k, kind in kinds.items():
+            gpath = gp(i, k)
+            if gpath in retired:
+                continue
+            f = (fields.get(pp(j, k)) or {}) if j is not None else {}
+            head = {
+                "list": tpath, "key": f"{tpath}.{k}", "path": gpath, "type": kind, "matched": j is not None,
+                "status": f.get("status", "missing"), "confidence": f.get("confidence"),
+                "extract_confidence": (f.get("granular_confidence") or {}).get("extract_confidence"),
+            }
+            if k in item:
+                label = item[k]
+                rec = {**head, "item": "present", "tags": list(label["tags"])}
+                rec.update(_present_record(gpath, label, [], kind, f, sc.all_texts, sc.index))
+            elif k in nullable:
+                rec = {**head, "item": "absent", "tags": ["absent"], "given_value": f.get("value") is not None,
+                       "given_verified": f.get("status") == "verified"}
+            else:
+                continue
+            sc.cells.append(rec)
+    for j in range(count):
+        if j in level.lookup:
+            continue
+        for k, kind in kinds.items():
+            f = fields.get(pp(j, k)) or {}
+            if f.get("value") is not None:
+                sc.cells.append({
+                    "list": tpath, "key": f"{tpath}.{k}", "path": pp(j, k), "type": kind, "matched": False,
+                    "item": "extra", "tags": [], "status": f.get("status", "missing"),
+                    "confidence": f.get("confidence"),
+                    "extract_confidence": (f.get("granular_confidence") or {}).get("extract_confidence"),
+                })
+    return level
+
+
+def _list_record(tpath: str, golden: dict, spec: dict, level: _Level, lrec: dict, route_expected) -> dict:
+    return {
+        "list": tpath, "layout": golden.get("layout"), "golden_items": level.golden,
+        "retired_items": level.retired_items, "absorbed": level.absorbed, "predicted_items": level.predicted,
+        "matched": level.matched, "route_expected": route_expected, "route": lrec.get("route"),
+        "truncated": bool(lrec.get("truncated")), "error": (lrec.get("error") or {}).get("code"),
+        "tables": len(lrec.get("tables") or []), "checks": [c.get("status") for c in lrec.get("checks") or []],
+        "variant": spec.get("variant"), "retired": level.retired,
+    }
+
+
+def _inner_count(fields: dict, prefix: str, kinds: dict[str, str], scalar: bool) -> int:
+    """How many items the result has in the list at a concrete path: the leading run of items with a field record."""
+    cp = functools.partial(_cell_path, prefix, scalar=scalar)
+    n = 0
+    while any(cp(n, k) in fields for k in kinds):
+        n += 1
+    return n
+
+
+def _score_inner(
+    sc: _Scoring, path: str, key: str, schema: dict, items: list[dict], count: int, shown, outer: _Level
+) -> _Level:
+    """Score the list at `key` inside the items of the list at `path`, in each parent: a matched parent's inner
+    items are matched like the outer ones, an unmatched golden parent's are missed, an unmatched predicted parent's
+    are extra. Parents that are placeholders (retired) hold no inner items. Returns the counts over all parents."""
+    ipath = f"{path}[].{key}"
+    kinds, _, scalar = _item_keys(schema)
+    total = _Level()
+    if ipath in sc.retired:
+        total.retired = True
+        return total
+
+    def shown_in(j: int):
+        return _dig(shown[j], key) if isinstance(shown, list) and j < len(shown) else None
+
+    for i, item in enumerate(items):
+        if i in outer.holders:
+            continue
+        j = outer.found.get(i)
+        n = _inner_count(sc.fields, f"{path}[{j}].{key}", kinds, scalar) if j is not None else 0
+        total.add(_score_level(sc, ipath, f"{path}[{i}].{key}", f"{path}[{j}].{key}", item.get(key) or [], n,
+                               shown_in(j) if j is not None else None, schema))
+    for j in range(count):
+        if j not in outer.lookup:
+            n = _inner_count(sc.fields, f"{path}[{j}].{key}", kinds, scalar)
+            total.add(_score_level(sc, ipath, f"{path}[?].{key}", f"{path}[{j}].{key}", [], n, shown_in(j), schema))
+    return total
+
+
+def score_lists(golden: dict, result: dict, blocks: list[dict]) -> tuple[list[dict], list[dict], list[str]]:
+    """Score the lists of a version-2 golden file: (list records, cell records, contract errors). A list whose items
+    hold lists (`inner` in its golden entry, the inner lists nested in each item) is scored at its template path
+    (`panels`), and each inner list at its own (`panels[].results`): inside each parent matched to a golden parent,
+    its items matched in order like any list; a golden parent with no match counts its inner items as missed, a
+    predicted parent with no match counts its inner items as extra. One record per template path, cells under their
+    item keys (`panels[].results.value`)."""
+    gold = golden.get("lists") or {}
+    if not gold:
+        return [], [], []
+    sc = _Scoring(
+        result.get("fields") or {}, result.get("lists") or {}, {b["id"]: b for b in blocks},
+        [t for b in blocks for t in block_texts(b)], {r["path"] for r in golden.get("retired", [])},
+    )
+    schemas = _array_schemas(golden.get("schema", {}))
+    records = []
+    for path, spec in gold.items():
+        items = spec.get("items") or []
+        schema = schemas.get(path)
+        count = (sc.lists.get(path) or {}).get("items") or 0
+        shown = _dig(result.get("result") or {}, path)
+        level = _score_level(sc, path, path, path, items, count, shown, schema)
+        records.append(_list_record(path, golden, spec, level, sc.lists.get(path) or {}, spec.get("route")))
+        if level.retired or schema is None:
+            continue
+        for key, inner_schema in _array_schemas(schema).items():
+            ipath = f"{path}[].{key}"
+            total = _score_inner(sc, path, key, inner_schema, items, count, shown, level)
+            route = ((spec.get("inner") or {}).get(key) or {}).get("route")
+            records.append(_list_record(ipath, golden, spec, total, sc.lists.get(ipath) or {}, route))
+    return records, sc.cells, sc.errors
 
 
 def score_document(golden: dict, result: dict, blocks: list[dict]) -> dict:
@@ -517,12 +844,15 @@ def score_document(golden: dict, result: dict, blocks: list[dict]) -> dict:
             rec["given_value"] = f.get("value") is not None
             rec["given_verified"] = rec["status"] == "verified"
         records.append(rec)
+    lists, list_cells, list_errors = score_lists(golden, result, blocks)
     return {
         "doc": golden["doc"],
         "tier": golden["tier"],
         "kind": golden["kind"],
         "records": records,
-        "contract_errors": errors,
+        "lists": lists,
+        "list_cells": list_cells,
+        "contract_errors": errors + list_errors,
         "usage": result.get("usage") or {},
         "processing": result.get("processing") or {},
     }
@@ -642,6 +972,125 @@ def summarize(scored: list[dict]) -> dict:
     errors = [f"{d['doc']}: {e}" for d in scored for e in d["contract_errors"]]
     out["contract_errors"] = {"n": len(errors), "items": errors}
     return out
+
+
+_LIST_COUNTS = (
+    "lists route_right truncated errors items_golden items_predicted items_matched retired_items cells right covered "
+    "copy_scored copy_errors evidence_scored evidence_ok high high_wrong absent_n given_value given_verified"
+)
+
+
+def _list_group() -> dict:
+    g = {k: 0 for k in _LIST_COUNTS.split()}
+    g["stages"] = dict.fromkeys(STAGES, 0)
+    g["checks"] = dict.fromkeys(("passed", "failed", "incomplete"), 0)
+    g["error_codes"] = {}
+    return g
+
+
+def _add_list(g: dict, lr: dict) -> None:
+    g["lists"] += 1
+    g["route_right"] += lr["route"] is not None and lr["route"] == lr["route_expected"]
+    g["truncated"] += lr["truncated"]
+    if lr["error"] is not None:
+        g["errors"] += 1
+        g["error_codes"][lr["error"]] = g["error_codes"].get(lr["error"], 0) + 1
+    for status in lr["checks"]:
+        g["checks"][status] = g["checks"].get(status, 0) + 1
+    g["items_golden"] += lr["golden_items"]
+    g["items_predicted"] += lr["predicted_items"] - lr.get("absorbed", 0)
+    g["items_matched"] += lr["matched"]
+    g["retired_items"] += lr.get("retired_items", 0)
+
+
+def _add_cell(g: dict, c: dict) -> None:
+    high = c["verified"] if c["item"] == "present" else c["status"] == "verified"
+    high = high and c["confidence"] == "high"
+    if c["item"] == "absent":
+        g["absent_n"] += 1
+        g["given_value"] += c["given_value"]
+        g["given_verified"] += c["given_verified"]
+        high = high and c["given_verified"]
+        wrong = True
+    elif c["item"] == "extra":
+        wrong = True
+    else:
+        g["cells"] += 1
+        g["right"] += c["right"]
+        g["covered"] += c["covered"]
+        if c["copy_error"] is not None:
+            g["copy_scored"] += 1
+            g["copy_errors"] += c["copy_error"]
+        if c["evidence_ok"] is not None:
+            g["evidence_scored"] += 1
+            g["evidence_ok"] += c["evidence_ok"]
+        if c["stage"]:
+            g["stages"][c["stage"]] += 1
+        high = high and c["matched"]
+        wrong = not c["right"] or c["copy_error"] is True
+    if high:
+        g["high"] += 1
+        g["high_wrong"] += wrong
+
+
+def _finish_list(g: dict) -> dict:
+    g["recall"] = _rate(g["items_matched"], g["items_golden"])
+    g["precision"] = _rate(g["items_matched"], g["items_predicted"])
+    g["recall_ci"] = wilson(g["items_matched"], g["items_golden"])
+    g["precision_ci"] = wilson(g["items_matched"], g["items_predicted"])
+    g["accuracy"] = _rate(g["right"], g["cells"])
+    g["coverage"] = _rate(g["covered"], g["cells"])
+    g["accuracy_ci"] = wilson(g["right"], g["cells"])
+    g["copy_error_rate"] = _rate(g["copy_errors"], g["copy_scored"])
+    g["copy_error_ci"] = wilson(g["copy_errors"], g["copy_scored"])
+    g["evidence_accuracy"] = _rate(g["evidence_ok"], g["evidence_scored"])
+    g["high_wrong_rate"] = _rate(g["high_wrong"], g["high"])
+    g["high_wrong_ci"] = wilson(g["high_wrong"], g["high"])
+    g["absent_given_rate"] = _rate(g["given_value"], g["absent_n"])
+    return g
+
+
+def variant_label(v: dict) -> str:
+    """A long invoice's layout as words: "ruled, header repeated, box top" (totals alone is added when true). A
+    nested document's variant carries its own `label`."""
+    if "label" in v:
+        return v["label"]
+    parts = ["ruled" if v.get("ruled") else "unruled", "header repeated" if v.get("header_repeated") else "header once",
+             f"box {v.get('info_box') or 'none'}"]
+    return ", ".join(parts + (["totals alone"] if v.get("totals_alone") else []))
+
+
+def summarize_lists(scored: list[dict]) -> dict | None:
+    """Groups of list measures, flat by name (all, tier:, kind:, layout:, route:, list:, key:, tag:, variant:); None
+    when no document has a list. Retired lists are left out. Items and list-level counts fill the groups a whole list
+    belongs to (not key: and tag:, which hold cells only)."""
+    groups: dict[str, dict] = {}
+
+    def group(name):
+        return groups.setdefault(name, _list_group())
+
+    seen = False
+    for doc in scored:
+        for lr in doc.get("lists") or []:
+            if lr["retired"]:
+                continue
+            seen = True
+            names = ["all", f"tier:{doc['tier']}", f"kind:{doc['kind']}", f"layout:{lr.get('layout')}",
+                     f"route:{lr['route_expected']}", f"list:{lr['list']}"]
+            if lr["variant"]:
+                names.append(f"variant:{variant_label(lr['variant'])}")
+            for name in names:
+                _add_list(group(name), lr)
+            for c in doc["list_cells"]:
+                if c["list"] != lr["list"]:
+                    continue
+                for name in names + [f"key:{c['key']}"] + [f"tag:{t}" for t in c["tags"]]:
+                    _add_cell(group(name), c)
+    if not seen:
+        return None
+    order = ("all", "tier:", "kind:", "layout:", "route:", "list:", "key:", "tag:", "variant:")
+    names = sorted(groups, key=lambda n: (next(i for i, o in enumerate(order) if n.startswith(o)), n))
+    return {n: _finish_list(groups[n]) for n in names}
 
 
 # ---- analyses: pure functions over a run directory's files ----
@@ -804,7 +1253,7 @@ def repair_stats(scored: list[dict], calls: list[dict]) -> dict:
 
 def build_summary(scored: list[dict], results: list[dict], calls: list[dict], model_len: int | None) -> dict:
     """Every analysis of one run."""
-    return {
+    summary = {
         "runs": {
             "results": len(results), "scored": len(scored), "repeats": max((r["repeat"] for r in results), default=0),
             "skipped": [
@@ -819,14 +1268,22 @@ def build_summary(scored: list[dict], results: list[dict], calls: list[dict], mo
         "confidence": confidence_bands(scored),
         "repair": repair_stats(scored, calls),
     }
+    if lists := summarize_lists(scored):
+        summary["lists"] = lists
+    return summary
 
 
 def headline(label: str, summary: dict) -> str:
     """One row: the run's overall measures."""
     a = summary["scores"]["all"]
-    return (f"{label:<28} docs {summary['runs']['scored']:>4}  fields {a['n']:>5}  accuracy {_f(a['accuracy'])}  "
-            f"coverage {_f(a['coverage'])}  copy errors {_f(a['copy_error_rate'])}  "
-            f"absent given {_f(a['absent_given_rate'])}  evidence {_f(a['evidence_accuracy'])}")
+    row = (f"{label:<28} docs {summary['runs']['scored']:>4}  fields {a['n']:>5}  accuracy {_f(a['accuracy'])}  "
+           f"coverage {_f(a['coverage'])}  copy errors {_f(a['copy_error_rate'])}  "
+           f"absent given {_f(a['absent_given_rate'])}  evidence {_f(a['evidence_accuracy'])}")
+    if "lists" in summary:
+        la = summary["lists"]["all"]
+        row += (f"  item recall {_f(la['recall'])}  cell accuracy {_f(la['accuracy'])}  "
+                f"high wrong {_f(la['high_wrong_rate'])}")
+    return row
 
 
 def flips(first: list[dict], second: list[dict]) -> dict:
@@ -925,6 +1382,7 @@ FIELD_EVAL = HOME / "datasets" / "field-eval"
 TIER_ROOTS = {"A": HOME / "datasets" / "m3-eval", "B": FIELD_EVAL / "m3"}
 FIXTURES = Path(__file__).resolve().parents[1] / "tests" / "fixtures"
 GOLDEN_A = FIXTURES / "extract_golden"
+GOLDEN_A_LISTS = FIXTURES / "extract_golden_lists"
 PDFS_A = FIXTURES / "generated" / "extract"
 SIZE = 1000  # the chunk set an extract job makes: RetrievalConfig's default size, no table summaries
 
@@ -939,16 +1397,27 @@ def tier_b_pdf(stem: str, manifest: dict[str, dict], data_dir: Path) -> Path:
     return Path(pdf["path"]) if "path" in pdf else data_dir / "pdfs" / f"{stem}.pdf"
 
 
+def golden_folder(tier: str, lists: bool = False, data_dir: Path = FIELD_EVAL) -> Path:
+    """The folder of a tier's golden files: version 1, or with `lists` version 2 (Tier B's labels-lists)."""
+    if tier == "A":
+        return GOLDEN_A_LISTS if lists else GOLDEN_A
+    return data_dir / ("labels-lists" if lists else "labels")
+
+
 def select_documents(
     tier: str, split: str | None = None, docs: list[str] | None = None, kinds: list[str] | None = None, *,
-    golden_dir: Path | None = None, data_dir: Path = FIELD_EVAL, pdf_dir: Path = PDFS_A,
+    golden_dir: Path | None = None, data_dir: Path = FIELD_EVAL, pdf_dir: Path = PDFS_A, lists: bool = False,
 ) -> list[dict]:
     """The documents of a run: {stem, golden, pdf}, by stem. Tier B needs a split; an unknown stem is an error."""
     if tier == "B" and split not in ("dev", "holdout"):
         raise ValueError("Tier B needs --split dev or holdout")
     if tier == "A" and split:
         raise ValueError("--split is for Tier B")
-    goldens = load_goldens(golden_dir or (GOLDEN_A if tier == "A" else data_dir / "labels"), tier)
+    folder = golden_dir or golden_folder(tier, lists, data_dir)
+    if not folder.is_dir():
+        note = " (Tier B's list labels are made in M4 phase 6c)" if lists else ""
+        raise ValueError(f"the golden folder {folder} does not exist{note}")
+    goldens = load_goldens(folder, tier)
     unknown = [d for d in docs or [] if d not in goldens]
     if unknown:
         raise ValueError("no golden file for " + ", ".join(unknown))
@@ -979,27 +1448,33 @@ def _write_atomic(path: Path, text: str) -> None:
     os.replace(tmp, path)
 
 
-def cached_parse(item: dict, root: Path, parse=None):
-    """(ParseResponse, "cached" | "parsed", seconds): the cached parse when its PDF hash and parse version match,
-    else a fresh one (eval_search.parse) written to the cache."""
+def parsed_folder(mode: str | None) -> str:
+    """The parse cache's folder: vision parses keep their own, so switching modes keeps both caches."""
+    return "parsed-vision" if mode == "vision" else "parsed"
+
+
+def cached_parse(item: dict, root: Path, parse=None, mode: str | None = "fast"):
+    """(ParseResponse, "cached" | "parsed", seconds): the cached parse when its PDF hash and the mode's parse version
+    match, else a fresh one (eval_search.parse, in `mode`) written to the cache."""
+    mode = mode or "fast"
     from docintel.parse.version import parse_version
     from docintel.schema import ParseResponse
 
-    folder = root / "parsed"
+    folder = root / parsed_folder(mode)
     folder.mkdir(parents=True, exist_ok=True)
     body, meta = folder / f"{item['stem']}.json", folder / f"{item['stem']}.meta.json"
     sha = hashlib.sha256(item["pdf"].read_bytes()).hexdigest()
     if body.exists() and meta.exists():
         have = read_json(meta)
-        if have.get("pdf_sha256") == sha and have.get("parse_version") == parse_version():
+        if have.get("pdf_sha256") == sha and have.get("parse_version") == parse_version(mode):
             return ParseResponse.model_validate_json(body.read_text()), "cached", have.get("seconds")
     started = time.perf_counter()
-    response = (parse or _eval_search().parse)(item["pdf"])
+    response = (parse or functools.partial(_eval_search().parse, mode=mode))(item["pdf"])
     seconds = round(time.perf_counter() - started, 2)
     _write_atomic(body, response.model_dump_json())
     stage = response.processing.timeout_stage if response.processing else None
     _write_atomic(meta, json.dumps({
-        "pdf_sha256": sha, "parse_version": parse_version(), "seconds": seconds, "pages": response.usage.num_pages,
+        "pdf_sha256": sha, "parse_version": parse_version(mode), "seconds": seconds, "pages": response.usage.num_pages,
         "status": response.status, "timeout_stage": stage,
     }))
     return response, "parsed", seconds
@@ -1131,6 +1606,8 @@ class CallRecorder:
                     f.write(json.dumps(rec) + "\n")
 
     def wrap(self, post):
+        from docintel.extract import lists
+
         def wrapped(base_url, path, body, timeout):
             if path != "/v1/chat/completions":
                 return post(base_url, path, body, timeout)
@@ -1138,7 +1615,13 @@ class CallRecorder:
                 body.setdefault("chat_template_kwargs", {})["enable_thinking"] = True
             content = body["messages"][0]["content"]
             facts = prompt_facts(content if isinstance(content, str) else "")
-            kind = "probe" if self.probe_step is not None else "repair" if facts["repair"] else "group"
+            text = content if isinstance(content, str) else ""
+            kind = (
+                "probe" if self.probe_step is not None
+                else "list_map" if lists.INSTRUCTION in text
+                else "list_text" if lists.TEXT_INSTRUCTION in text
+                else "repair" if facts["repair"] else "group"
+            )
             rec = {
                 "doc": self.doc, "repeat": self.repeat, "kind": kind, "step": self.probe_step,
                 "fields": facts["fields"], "prompt_chars": facts["prompt_chars"], "doc_chars": facts["doc_chars"],
@@ -1313,6 +1796,32 @@ def _table(title: str, rows: dict) -> list[str]:
     return ["", head] + [_group_row(k, g) for k, g in rows.items()]
 
 
+def _list_row(name: str, g: dict) -> str:
+    items = f"{g['items_golden']}/{g['items_predicted']}/{g['items_matched']}"
+    return (f"{name:<48} {g['lists']:>5} {items:>13} {_f(g['recall']):>6} {_f(g['precision']):>6} {g['cells']:>6} "
+            f"{_f(g['accuracy']):>6} {_f(g['coverage']):>6} {g['high']:>6} {_f(g['high_wrong_rate']):>6} "
+            f"{g['copy_errors']:>5} {g['given_value']}/{g['absent_n']}")
+
+
+def format_lists(lists: dict) -> list[str]:
+    """The Lists section: one row per group, then the route, truncation, error and check counts of all lists."""
+    head = (f"{'lists':<48} {'lists':>5} {'items G/P/M':>13} {'recl':>6} {'prec':>6} {'cells':>6} {'acc':>6} "
+            f"{'cov':>6} {'high':>6} {'hiwr':>6} {'cerr':>5} absent given")
+    out = ["", head] + [_list_row(k, g) for k, g in lists.items()]
+    a = lists["all"]
+    out.append("")
+    out.append(f"items                        recall {a['items_matched']}/{a['items_golden']} = {_f(a['recall'])}"
+               f"{_ci(a['recall_ci'])}; precision {a['items_matched']}/{a['items_predicted']} = {_f(a['precision'])}"
+               f"{_ci(a['precision_ci'])}; placeholders {a['retired_items']}")
+    out.append(f"cell accuracy                {a['right']}/{a['cells']} = {_f(a['accuracy'])}{_ci(a['accuracy_ci'])}")
+    out.append(f"high cells wrong             {a['high_wrong']}/{a['high']} = {_f(a['high_wrong_rate'])}"
+               f"{_ci(a['high_wrong_ci'])}")
+    out.append(f"lists                        route right {a['route_right']}/{a['lists']}; truncated {a['truncated']}; "
+               f"errors {a['errors']}" + "".join(f" {k} {n}" for k, n in sorted(a["error_codes"].items())))
+    out.append("checks                       " + ", ".join(f"{k} {n}" for k, n in a["checks"].items()))
+    return out
+
+
 def format_report(s: dict) -> list[str]:
     """The printed tables of one run's summary: numbers, stems and schema paths only."""
     runs, sc = s["runs"], s["scores"]
@@ -1336,6 +1845,8 @@ def format_report(s: dict) -> list[str]:
                f"low right {c['low']['right']} wrong {c['low']['wrong']}")
     ce = sc["contract_errors"]
     out.append(f"contract errors              {ce['n']}" + "".join(f"\n  {i}" for i in ce["items"]))
+    if "lists" in s:
+        out += format_lists(s["lists"])
     v = s["schema"]
     out.append(f"\nresult schema invalid        {v['invalid']}/{v['documents']} documents; codes "
                + (", ".join(f"{k} {n}" for k, n in v["codes"].items()) or "none")
@@ -1444,8 +1955,9 @@ def try_items(files: list[Path]) -> list[dict]:
     return out
 
 
-def make_try_parse(root: Path, sha: str):
-    """eval_search.parse's stand-in that keeps the page images and normalized.pdf in <root>/parsed/<sha>.work."""
+def make_try_parse(root: Path, sha: str, mode: str | None = "fast"):
+    """eval_search.parse's stand-in that keeps the page images and normalized.pdf in <root>/parsed/<sha>.work
+    (parsed-vision for the vision mode)."""
 
     def parse(path: Path):
         from docintel.parse import ingest
@@ -1455,9 +1967,9 @@ def make_try_parse(root: Path, sha: str):
         content_type = ingest.sniff(data[:2048])
         if content_type is None:
             raise ValueError("not a PDF, PNG, JPEG or TIFF file")
-        work = root / "parsed" / f"{sha}.work"
+        work = root / parsed_folder(mode) / f"{sha}.work"
         shutil.rmtree(work, ignore_errors=True)
-        return parse_document(data, content_type, work, document_id="eval", job_id="eval")
+        return parse_document(data, content_type, work, document_id="eval", job_id="eval", mode=mode or "fast")
 
     return parse
 
@@ -1472,7 +1984,7 @@ def try_response(extraction, compiled) -> dict:
         "model": identity.model_id(), "extractor_version": identity.EXTRACTOR_VERSION,
         "schema_valid": extraction.schema_valid, "schema_issues": extraction.schema_issues,
         "result": extraction.result, "fields": extraction.fields, "usage": extraction.usage,
-        "processing": extraction.processing,
+        "processing": extraction.processing, "lists": extraction.lists,
     }
 
 
@@ -1531,6 +2043,11 @@ def format_try(doc: dict, response: dict, blocks: list[dict]) -> list[str]:
             ids = f.get("context_blocks") or []
             out.append(f"\nnot_found {path}: the model saw {len(ids)} blocks")
             out += [f"  {i}  {_one_line(seen_text(index, i), 80)}" for i in ids]
+    for path, rec in (response.get("lists") or {}).items():
+        err = (rec.get("error") or {}).get("code") or "none"
+        checks = ", ".join(c["status"] for c in rec.get("checks") or []) or "none"
+        out.append(f"\nlist {path}: route {rec['route']}, {len(rec['tables'])} tables, {rec['items']} items, "
+                   f"truncated {rec['truncated']}, error {err}, checks {checks}")
     return out
 
 
@@ -1582,7 +2099,7 @@ def try_summary_line(doc: dict, response: dict) -> str:
 
 def try_documents(
     items: list[dict], compiled, instructions: str | None, out: Path, *, overlay: bool = False,
-    as_json: bool = False, session_factory=None, parse=None, say=print,
+    as_json: bool = False, session_factory=None, parse=None, say=print, parse_mode: str | None = "fast",
 ) -> int:
     """Parse (cached), extract and write/print each document; returns 0, or 1 when a document could not be parsed
     or extracted. Raises models.ModelServerUnavailable. `session_factory` is called only for a search document."""
@@ -1594,7 +2111,7 @@ def try_documents(
     for item in items:
         pitem = {"stem": item["sha"], "pdf": item["pdf"]}
         try:
-            response, how, parse_seconds = cached_parse(pitem, out, parse or make_try_parse(out, item["sha"]))
+            response, how, parse_seconds = cached_parse(pitem, out, parse or make_try_parse(out, item["sha"], parse_mode), parse_mode)
         except Exception as e:  # noqa: BLE001  one bad file must not stop the rest
             say(f"== {item['name']}: parse failed ({type(e).__name__}: {_one_line(e, 200)})")
             failed += 1
@@ -1692,7 +2209,7 @@ def try_main(args, parser) -> int:
     try:
         return try_documents(
             try_items(args.try_files), compiled, args.instructions, args.out, overlay=args.overlay,
-            as_json=bool(args.json), session_factory=session_factory,
+            as_json=bool(args.json), session_factory=session_factory, parse_mode=args.parse_mode,
         )
     except models.ModelServerUnavailable as e:
         print(f"stopped: the model server is unavailable ({e}); {args.out} keeps what is written.")
@@ -1704,7 +2221,7 @@ def try_main(args, parser) -> int:
 ARG_KEYS = (
     "tier", "split", "docs", "kinds", "label", "repeat", "group_size", "budget", "reply_tokens", "max_model_len",
     "timeout", "hits", "concurrency", "repair", "strategy", "thinking",
-    "instruction", "front",
+    "instruction", "front", "lists", "parse_mode",
 )
 
 
@@ -1744,6 +2261,11 @@ def make_parser() -> argparse.ArgumentParser:
     p.add_argument("--thinking", action="store_true", help="send enable_thinking true")
     p.add_argument("--front", type=int, help="tokens of the first page in every search context (0 = off)")
     p.add_argument("--instruction", type=Path, help="a file whose text replaces the prompt's instruction")
+    p.add_argument("--lists", action="store_true",
+                   help="score lists: the version-2 golden files (extract_golden_lists, labels-lists)")
+    p.add_argument("--parse-mode", choices=("fast", "vision"), default="fast",
+                   help="how documents are parsed: fast (Docling) or vision (the document VLM; needs "
+                        "DOCINTEL_VLM_PARSER_URL); each mode has its own parse cache")
     p.add_argument("--parse-only", action="store_true", help="fill the parse cache and stop")
     p.add_argument("--rescore", type=Path, nargs="+", metavar="RUN_DIR", help="print the analyses of run directories")
     p.add_argument("--prefix-probe", action="store_true", help="measure prefix caching")
@@ -1841,14 +2363,14 @@ def main(argv: list[str] | None = None) -> int:
     if not args.parse_only and not settings.vlm_url:
         sys.exit("Set DOCINTEL_VLM_URL (and the embedding and reranker URLs) first (docs/model-server.md).")
     try:
-        items = select_documents(args.tier, args.split, args.docs, args.kinds)
+        items = select_documents(args.tier, args.split, args.docs, args.kinds, lists=bool(args.lists))
     except ValueError as e:
         sys.exit(str(e))
     if not items:
         sys.exit("No documents selected.")
     root = TIER_ROOTS[args.tier]
     if args.parse_only:
-        return parse_only(items, root)
+        return parse_only(items, root, args.parse_mode)
     Base.metadata.create_all(engine)  # missing tables only: another _eval run may be using this database
 
     knobs = {"group_size": args.group_size, "budget": args.budget, "reply_tokens": args.reply_tokens,
@@ -1866,7 +2388,7 @@ def main(argv: list[str] | None = None) -> int:
         config = {
             "argv": sys.argv[1:] if argv is None else list(argv), "args": saved_args(args),
             "mode": "probe" if probe else "run", "tier": args.tier, "split": args.split, "root": str(root),
-            "golden_dir": str(GOLDEN_A if args.tier == "A" else FIELD_EVAL / "labels"), "data_dir": str(FIELD_EVAL),
+            "golden_dir": str(golden_folder(args.tier, bool(args.lists))), "data_dir": str(FIELD_EVAL),
             "knobs": knobs, "constants": constants_in_effect(knobs), **git_state(),
             "vlm_host": urlparse(settings.vlm_url).hostname, "vlm_model": settings.vlm_model, "started": _now(),
             "resumes": [],
@@ -1897,10 +2419,10 @@ def main(argv: list[str] | None = None) -> int:
     return code
 
 
-def parse_only(items: list[dict], root: Path) -> int:
+def parse_only(items: list[dict], root: Path, mode: str | None = "fast") -> int:
     for item in items:
         try:
-            response, how, seconds = cached_parse(item, root)
+            response, how, seconds = cached_parse(item, root, mode=mode)
         except Exception as e:  # noqa: BLE001  one bad document must not stop the rest
             print(f"{item['stem']}: parse failed ({type(e).__name__})")
             continue
@@ -1918,7 +2440,7 @@ def run_main(items, root, recorder, run_dir, args, session_factory) -> int:
             if (results / result_name(item["stem"], repeat)).exists():
                 continue
             try:
-                response, _, _ = cached_parse(item, root)
+                response, _, _ = cached_parse(item, root, mode=getattr(args, "parse_mode", "fast"))
             except Exception as e:  # noqa: BLE001
                 print(f"[{done}/{total}] {item['stem']}: parse failed ({type(e).__name__})")
                 continue
@@ -1941,7 +2463,7 @@ def run_main(items, root, recorder, run_dir, args, session_factory) -> int:
 def probe_main(items, root, recorder, run_dir, args) -> int:
     per_doc = {}
     for item in items:
-        response, _, _ = cached_parse(item, root)
+        response, _, _ = cached_parse(item, root, mode=getattr(args, "parse_mode", "fast"))
         per_doc[item["stem"]] = probe_document(item, response, recorder, args.rounds)
         print(f"{item['stem']}: " + (per_doc[item["stem"]]["skipped"] or f"{args.rounds} rounds"))
     summary = {"probe": probe_summary(per_doc)}

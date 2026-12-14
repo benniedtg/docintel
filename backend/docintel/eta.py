@@ -18,12 +18,14 @@ from sqlalchemy.orm import Session
 
 from docintel.config import settings
 from docintel.db import Document, Job
-from docintel.schema import EnhanceConfig
+from docintel.schema import EnhanceConfig, ParseConfig
 
 # Seconds per page of each kind of work, until this deployment has history: "prep" orientation and deskew; "page" a
 # page with native text, read with its tables; "scan" an image-only page (full-page OCR and tables); "ocr" a page
-# re-read with full-page OCR because its text was unusable; "finish" assembling and publishing the result.
-DEFAULT_S_PER_PAGE = {"prep": 0.5, "page": 4.0, "scan": 8.0, "ocr": 8.0, "vlm": 5.0, "finish": 0.1}
+# re-read with full-page OCR because its text was unusable; "vlm" the enhancement pass; "vision" a page read by the
+# document VLM in vision mode (measured 0.57 pages a second with four in flight); "finish" assembling and publishing
+# the result.
+DEFAULT_S_PER_PAGE = {"prep": 0.5, "page": 4.0, "scan": 8.0, "ocr": 8.0, "vlm": 5.0, "vision": 1.75, "finish": 0.1}
 RECENT_JOBS = 50
 MIN_PAGES = 5  # pages of history a rate needs before it replaces the default
 
@@ -34,13 +36,19 @@ def kind(stage: str, full_page_ocr: bool) -> str:
     """The kind of work of one conversion chunk (engine.Run)."""
     if stage == "vlm":
         return "vlm"
+    if stage == "vlm_parse":
+        return "vision"
     if stage == "ocr_fallback":
         return "ocr"
     return "scan" if full_page_ocr else "page"
 
 
-def initial_work(pages: int, image_only: bool, vlm: bool = False) -> list[tuple[str, int]]:
-    """The work of a whole parse, before preparation has found which pages are scans; vlm: with enhancement."""
+def initial_work(pages: int, image_only: bool, vlm: bool = False, vision: bool = False) -> list[tuple[str, int]]:
+    """The work of a whole parse, before preparation has found which pages are scans; vlm: with enhancement; vision:
+    the document VLM reads every page (vision mode), in place of Docling's pass."""
+    if vision:
+        work = [("prep", pages), ("vision", pages), ("finish", pages)]
+        return [*work, ("vlm", pages)] if vlm else work
     work = [("prep", pages), ("scan" if image_only else "page", pages), ("finish", pages)]
     return [*work, ("vlm", pages)] if vlm else work
 
@@ -107,7 +115,8 @@ def estimates(session: Session, jobs: Iterable[Job]) -> dict[str, tuple[str, int
         return out
     r = rates(session)
     active = session.execute(
-        select(Job.id, Job.status, Job.eta_at, Document.page_count, Document.content_type, Document.enhance)
+        select(Job.id, Job.status, Job.eta_at, Document.page_count, Document.content_type, Document.enhance,
+               Document.parsing)
         .join(Document, Document.id == Job.document_id)
         .where(Job.kind == "parse", Job.status.in_(("queued", "running")))
         .order_by(Job.created_at)
@@ -117,7 +126,8 @@ def estimates(session: Session, jobs: Iterable[Job]) -> dict[str, tuple[str, int
         if not row.page_count:
             return None
         vlm = bool(settings.vlm_url) and EnhanceConfig.model_validate(row.enhance).enabled
-        return r.seconds(initial_work(row.page_count, row.content_type.startswith("image/"), vlm))
+        vision = ParseConfig.model_validate(row.parsing).mode == "vision"
+        return r.seconds(initial_work(row.page_count, row.content_type.startswith("image/"), vlm, vision))
 
     running = [row for row in active if row.status == "running"]
     ahead = sum(_seconds_until(row.eta_at, now) or own(row) or 0 for row in running)

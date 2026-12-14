@@ -13,7 +13,7 @@ from docintel.db import Document, Extraction, Job, ParseResult, Process, Process
 from docintel.errors import ErrorCode
 from docintel.extract.job import enqueue_extraction, extraction_settings
 from docintel.extract.schema import SchemaError, compile_schema
-from docintel.schema import EnhanceConfig
+from docintel.schema import EnhanceConfig, ParseConfig
 
 log = logging.getLogger(__name__)
 
@@ -145,7 +145,11 @@ def _start_next(session: Session, process: Process) -> None:
 
         if item.parse_job_id is None:
             # The document keeps its saved retrieval settings, so a re-parse is still indexed.
-            job = jobs.enqueue_parse(session, doc, enhance=EnhanceConfig.model_validate(process.settings["enhance"]))
+            parsing = process.settings.get("parsing")  # absent: the document keeps its saved mode
+            job = jobs.enqueue_parse(
+                session, doc, enhance=EnhanceConfig.model_validate(process.settings["enhance"]),
+                parsing=ParseConfig.model_validate(parsing) if parsing else None,
+            )
             session.flush()
             item.parse_job_id = job.id
         else:  # Retry of the Extract stage. Its Parse job and exact final result are unchanged.
@@ -378,6 +382,7 @@ def detail(session: Session, process: Process, limit: int, offset: int) -> dict:
         "id": process.id, "kind": process.kind, "created_at": process.created_at,
         "settings": {
             "enhance": config["enhance"],
+            **({"parsing": config["parsing"]} if "parsing" in config else {}),
             **({key: config["extraction"][key] for key in ("schema", "schema_hash", "instructions")}
                if process.kind == "extract" else {}),
         },

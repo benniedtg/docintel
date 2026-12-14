@@ -1,6 +1,6 @@
 """Generate Tier A of M3's golden set: fictional business documents with labels from the generator itself.
 
-Run: uv run python -m tests.fixtures.make_extract_fixtures [--overlay DIR]
+Run: uv run python -m tests.fixtures.make_extract_fixtures [--lists] [--overlay DIR]
 
 Writes PDFs to generated/extract/ and one golden JSON per PDF to extract_golden/ (format version 1, described in
 docs/m3-plan.md, Phase 2). Every label is recorded at the moment its value is drawn, so no parser is involved. Makes:
@@ -8,16 +8,32 @@ docs/m3-plan.md, Phase 2). Every label is recorded at the moment its value is dr
   cover), each from several seeds, with decoys (other values that could be mistaken for a field) and absent fields;
 - a scanned twin (`<stem>_scan.pdf`) of seed 1 of each layout, the same labels on rasterised pages;
 - `extract_manual.pdf`, a 200-page haystack with five needle fields deep inside it.
---overlay DIR writes one PNG per labelled page with each field's box in green and each decoy's in red.
+--overlay DIR writes one PNG per labelled page with each field's box in green and each decoy's in red (list cells
+in blue with --lists).
+
+--lists writes only Tier A of M4's list golden set, in extract_golden_lists/ (format version 2: version 1 plus a
+`lists` map from array path to {"route": "table" | "text", "items": [{leaf: label}]}, each cell labelled like a field;
+a leaf missing from an item is a cell the document leaves empty). The goldens are those of the invoices and the
+purchase order, with line items, and of a long invoice (`LIST_LAYOUTS`: layout "long", 2-5 pages, a repeated page
+header, wrapped descriptions, a totals box; lists["line_items"]["variant"] says how each seed is laid out).
+`LIST_LAYOUTS` also draws documents whose list items hold lists (D11): lab reports (`panels`, each with its
+`results`, drawn as one table with a group row per panel), bank statements (`accounts`, each with `transactions`, one
+table per account under a heading in text) and provider directories (`providers`, each with `specialties` in one
+cell). Their entry holds `inner`, the route each inner list is expected to take ({"results": {"route": "table"}}),
+and each item holds its inner lists' items under the inner list's key, in the same shape. It builds every document in
+a temp folder and copies only the long invoices' and the nested documents' PDFs into generated/extract/; the other
+PDFs are the ones the default mode makes, so M3's files never change.
 
 Boxes are normalized (0-1), top-left origin, as in make_fixtures.py. Never imports docintel.
 """
 
 import argparse
 import calendar
+import copy
 import json
 import random
 import re
+import shutil
 import sys
 import tempfile
 from collections.abc import Callable
@@ -52,11 +68,17 @@ rl_config.invariant = 1
 
 OUT = Path(__file__).parent / "generated" / "extract"
 GOLDEN = Path(__file__).parent / "extract_golden"
+GOLDEN_LISTS = Path(__file__).parent / "extract_golden_lists"
 ABOUT = (
     "Tier A of the M3 golden set: a generated, fictional document whose labels were recorded by the generator "
     "that drew it, never by a parser."
 )
+LISTS_ABOUT = (
+    "Tier A of M4's list golden set: a generated, fictional document whose scalar labels and list cells were "
+    "recorded by the generator that drew it, never by a parser."
+)
 TAGS = ["exact-token", "table-cell", "decoy", "ambiguous-date", "long-string", "checkbox", "scan", "needle"]
+CELL_TAGS = ["table-cell", "group-row", "split-cell", "long-string", "continued", "scan"]
 F, FB = "Helvetica", "Helvetica-Bold"
 GREY = colors.Color(0.4, 0.4, 0.4)
 HAYSTACK_PAGES = 200
@@ -268,8 +290,98 @@ SCHEMAS = {
     "contract": CONTRACT, "annual_report_cover": ANNUAL_REPORT_COVER, "facilities_manual": FACILITIES_MANUAL,
 }
 
+
+def with_line_items(base: dict, before: str, *item_props: tuple[str, dict]) -> dict:
+    """A deep copy of a schema with a line_items array placed just before a property."""
+    out = copy.deepcopy(base)
+    line = obj(
+        "One line of the document.", **dict(item_props),
+        description=S("What was supplied: the item's name or description only, without its quantity or prices."),
+        quantity=I("Number of units supplied; null when the line gives none.", True),
+        unit_price=N("Price of one unit before tax; null when the line gives none.", True),
+        amount=N("Line total before tax."),
+    )
+    props = {}
+    for key, sub in out["properties"].items():
+        if key == before:
+            props["line_items"] = {"type": "array", "description": "Each line item billed, in the order printed.",
+                                   "items": line}
+        props[key] = sub
+    out["properties"] = props
+    return out
+
+
+INVOICE_LISTS = with_line_items(INVOICE, "subtotal")
+INVOICE_LISTS["properties"]["subtotal"]["x-docintel-sum"] = "line_items[].amount"
+PURCHASE_ORDER_LISTS = with_line_items(
+    PURCHASE_ORDER, "gst_amount", ("item_code", S("The supplier's code for the item.")))
+
+
+def arr(desc: str, items: dict) -> dict:
+    return {"type": "array", "description": desc, "items": items}
+
+
+def with_list(base: dict, name: str, node: dict) -> dict:
+    """A deep copy of a schema with one more property, the list, last."""
+    out = copy.deepcopy(base)
+    out["properties"][name] = node
+    return out
+
+
+LAB_REPORT = schema(
+    "Lab report", report_number=S("The report's reference number."),
+    patient_name=S("Name of the patient the results are for."), collected_date=D("Date the sample was taken."),
+)
+LAB_REPORT_LISTS = with_list(LAB_REPORT, "panels", arr(
+    "The groups of tests on the report, such as Lipid Panel, in the order printed.",
+    obj(
+        "One group of tests.", name=S("Name of the group, as printed on its heading row."),
+        results=arr("The test results listed under this group, in the order printed.", obj(
+            "One test result.", test=S("Name of the test."), value=N("The measured result, as a number."),
+            units=S("The units the result is measured in."),
+            reference_range=S("The normal range printed beside the result."),
+            flag=S("H when the result is flagged high, L when it is flagged low; null when it has no flag.", True),
+        )),
+    ),
+))
+BANK_STATEMENT = schema(
+    "Bank statement", customer_name=S("Name of the account holder."),
+    statement_end=D("The last day the statement covers."),
+)
+BANK_STATEMENT_LISTS = with_list(BANK_STATEMENT, "accounts", arr(
+    "The accounts on the statement, in the order printed.",
+    obj(
+        "One account.", account_name=S("Name of the account, such as Everyday Account."),
+        account_number=S("The account number, as printed."),
+        transactions=arr("The transactions listed for this account, in the order printed.", obj(
+            "One transaction.", date=D("Date of the transaction."), description=S("What the transaction was for."),
+            amount=N("Amount of the transaction; money going out is negative."),
+        )),
+    ),
+))
+PROVIDER_DIRECTORY = schema(
+    "Provider directory", directory_name=S("Title of the directory."),
+    effective_date=D("The date the directory is effective from."),
+)
+PROVIDER_DIRECTORY_LISTS = with_list(PROVIDER_DIRECTORY, "providers", arr(
+    "The providers listed, in the order printed.",
+    obj(
+        "One provider.", name=S("The provider's name."), phone=S("The provider's phone number."),
+        address=S("Street address of the provider's rooms."),
+        specialties=arr("The areas of medicine the provider works in.", S("One specialty.")),
+    ),
+))
+LIST_SCHEMAS = {
+    "invoice": INVOICE_LISTS, "purchase_order": PURCHASE_ORDER_LISTS, "lab_report": LAB_REPORT_LISTS,
+    "bank_statement": BANK_STATEMENT_LISTS, "provider_directory": PROVIDER_DIRECTORY_LISTS,
+}
+SCHEMAS |= {"lab_report": LAB_REPORT, "bank_statement": BANK_STATEMENT, "provider_directory": PROVIDER_DIRECTORY}
+# The list written under `lists` in each kind's golden; the lists inside its items are nested in the items.
+LIST_PATHS = {"lab_report": "panels", "bank_statement": "accounts", "provider_directory": "providers"}
+
 # Chance each optional leaf is left out of a document, by kind. Leaves not listed are always printed.
 ABSENT_P = {
+    "lab_report": {}, "bank_statement": {}, "provider_directory": {},
     "invoice": {
         "due_date": 0.4, "purchase_order_number": 0.45, "payment_terms_days": 0.45, "buyer.phone": 0.5,
         "discount": 0.55, "payment_method": 0.4, "seller.abn": 0.2, "currency": 0.25,
@@ -429,6 +541,14 @@ class Sheet:
         self.leaves, self.present = leaves(schema_), present
         self.fields: dict[str, dict] = {}
         self.decoys: dict[str, list[dict]] = {}
+        self.page = 1
+        self.lists: dict[str, dict] = {}
+        self.variant: dict | None = None  # how a long list is laid out; recorded with its list
+        self._first_page: dict[str, int] = {}
+
+    def new_page(self) -> None:
+        self.c.showPage()
+        self.page += 1
 
     def text(self, s: str, x: float, y: float, font: str = F, size: float = 10, align: str = "l", grey: bool = False):
         width = stringWidth(s, font, size)
@@ -449,7 +569,14 @@ class Sheet:
             left, right = min(left, x0), max(right, x0 + width)
         box = _norm(left, y - (len(lines) - 1) * gap + descent, right, y + ascent)
         value = joiner.join(lines) if value is None else value
-        return Ref(value.isoformat() if isinstance(value, date) else value, "\n".join(lines), 1, box)
+        return Ref(value.isoformat() if isinstance(value, date) else value, "\n".join(lines), self.page, box)
+
+    def part(self, value: object, line: str, i: int, j: int, x: float, y: float, font: str = F,
+             size: float = 10) -> Ref:
+        """The Ref of line[i:j], a piece of a string drawn whole at x (the line itself is drawn by the caller)."""
+        ascent, descent = getAscentDescent(font, size)
+        left, right = x + stringWidth(line[:i], font, size), x + stringWidth(line[:j], font, size)
+        return Ref(value, line[i:j], self.page, _norm(left, y + descent, right, y + ascent))
 
     def pair(self, label: str, value: object, printed: str, x: float, y: float, vx: float | None = None,
              size: float = 10, font: str = F, align: str = "l") -> Ref:
@@ -483,7 +610,7 @@ class Sheet:
         end = x + gw + 4 + stringWidth(label, F, size)
         ascent = max(getAscentDescent("Boxes", size + 1)[0], getAscentDescent(F, size)[0])
         descent = min(getAscentDescent("Boxes", size + 1)[1], getAscentDescent(F, size)[1])
-        return Ref(value, f"{glyph} {label}", 1, _norm(x, y + descent, end, y + ascent)), end
+        return Ref(value, f"{glyph} {label}", self.page, _norm(x, y + descent, end, y + ascent)), end
 
     def field(self, path: str, ref: Ref, *tags: str) -> None:
         assert path in self.present and path not in self.fields, path
@@ -495,7 +622,30 @@ class Sheet:
             self.decoys.setdefault(path, []).append({"value": ref.value, "printed": ref.printed, "label": label,
                                                      "page": ref.page, "bbox": ref.bbox})
 
-    def finish(self, meta: dict) -> dict:
+    def cell(self, ref: Ref, *tags: str, first: int | None = None) -> dict:
+        """A list cell labelled like a field: tags as given, long-string for a cell printed on several lines, and
+        continued when it stands on a later page than first (the page the list's table starts on)."""
+        kept = {*tags}
+        kept |= {"long-string"} if "\n" in ref.printed else set()
+        kept |= {"continued"} if first is not None and ref.page > first else set()
+        return {"value": ref.value, "printed": ref.printed, "page": ref.page, "bbox": ref.bbox,
+                "tags": [t for t in CELL_TAGS if t in kept]}
+
+    def item(self, path: str, route: str, cells: dict[str, Ref], tags: tuple = ()) -> None:
+        """Record one item of the list at path; a leaf the document leaves empty is left out of cells."""
+        entry = self.lists.setdefault(path, {"route": route, "items": []})
+        assert entry["route"] == route, path
+        first = self._first_page.setdefault(path, min(ref.page for ref in cells.values()))
+        kept = (*tags, "table-cell") if route == "table" else tags
+        entry["items"].append({leaf: self.cell(ref, *kept, first=first) for leaf, ref in cells.items()})
+
+    def nested(self, path: str, route: str, inner: dict[str, str], items: list[dict]) -> None:
+        """Record a list whose items hold lists: each item maps its leaves to cells and the key of each inner list to
+        that list's items (cells too); inner maps those keys to the route the inner list is expected to take."""
+        assert path not in self.lists, path
+        self.lists[path] = {"route": route, "items": items, "inner": {k: {"route": r} for k, r in inner.items()}}
+
+    def finish(self, meta: dict, lists: bool = False) -> dict:
         self.c.showPage()
         self.c.save()
         assert set(self.fields) == self.present, sorted(set(self.fields) ^ self.present)
@@ -509,11 +659,18 @@ class Sheet:
                 if "\n" in f["printed"] or len(f["printed"]) > 200:
                     tags.add("long-string")
                 fields[path] = {**f, "tags": [t for t in TAGS if t in tags]}
-        return {
+        golden = {
             "version": 1, "about": ABOUT, "tier": "A", **meta, "schema": SCHEMAS[meta["kind"]], "fields": fields,
             "decoys": {p: self.decoys[p] for p in self.leaves if p in self.decoys},
             "absent": [p for p in self.leaves if p not in self.fields], "retired": [],
         }
+        if lists:
+            main = LIST_PATHS.get(meta["kind"], "line_items")
+            assert set(self.lists) == {main}, sorted(self.lists)
+            if self.variant:
+                self.lists[main]["variant"] = self.variant
+            golden |= {"version": 2, "about": LISTS_ABOUT, "schema": LIST_SCHEMAS[meta["kind"]], "lists": self.lists}
+        return golden
 
 
 def date_tags(d: date, style: str) -> tuple[str, ...]:
@@ -592,9 +749,20 @@ def register_invoice(s: Sheet, v: dict, R: dict[str, Ref], labels: dict[str, str
     link_decoys(s, R, INVOICE_DECOYS, labels)
 
 
-def invoice_classic(s: Sheet, v: dict, p: set[str]) -> None:
-    sym, ds = v["_sym"], v["_style"]
-    R: dict[str, Ref] = {}
+def item_row(s: Sheet, base: float, x: float, text: str, lines: list[str], ends: list[float], qty, unit, amount,
+             sym: bool, size: float = 10) -> dict[str, Ref]:
+    """Draw a line item's description (wrapped into lines) and its number cells; return the cells' Refs."""
+    cells = {"description": s.put(text, lines, x, base, F, size)}
+    for leaf, value, printed, end in zip(("quantity", "unit_price", "amount"), (qty, unit, amount),
+                                         (str(qty), fmt_money(unit, sym) if unit is not None else "",
+                                          fmt_money(amount, sym)), ends):
+        if value is not None:
+            cells[leaf] = s.put(value, [printed], end, base, F, size, "r")
+    return cells
+
+
+def classic_head(s: Sheet, v: dict, p: set[str], R: dict[str, Ref]) -> None:
+    ds = v["_style"]
     R["seller.name"] = s.put(v["seller.name"], [v["seller.name"]], 48, 744, FB, 16)
     R["seller.address"] = s.put(None, v["seller.address"], 48, 727, F, 9.5, gap=12)
     if "seller.abn" in p:
@@ -620,8 +788,34 @@ def invoice_classic(s: Sheet, v: dict, p: set[str]) -> None:
         R["currency"] = s.pair("Currency:", v["currency"], v["currency"], 372, 640, 462)
     if "payment_method" in p:
         R["payment_method"] = s.pair("Payment method:", v["payment_method"], PAYMENT_LABEL[v["payment_method"]], 372, 625, 462)
+
+
+def totals_box(s: Sheet, v: dict, p: set[str], R: dict[str, Ref], ttop: float, sym: bool) -> None:
+    """A ruled table of Subtotal / Discount / GST / Total rows, right-aligned, with its top at ttop."""
+    labels = [("Subtotal", "subtotal"), ("Discount", "discount"), ("GST", "gst_amount"), ("Total", "total")]
+    labels = [(t, k) for t, k in labels if k in p]
+    cw, row_h2 = [110, 56, 90], 20
+    tx = 564 - sum(cw)
+    s.c.rect(tx, ttop - len(labels) * row_h2, sum(cw), len(labels) * row_h2)
+    for r in range(1, len(labels)):
+        s.c.line(tx, ttop - r * row_h2, tx + sum(cw), ttop - r * row_h2)
+    s.c.line(tx + cw[0], ttop, tx + cw[0], ttop - len(labels) * row_h2)
+    s.c.line(tx + cw[0] + cw[1], ttop, tx + cw[0] + cw[1], ttop - len(labels) * row_h2)
+    for r, (label, key) in enumerate(labels):
+        base, bold = ttop - r * row_h2 - 14, FB if key == "total" else F
+        s.text(label, tx + 6, base, bold)
+        R[key] = money_ref(s, v[key], tx + sum(cw) - 6, base, sym, bold)
+        if key == "gst_amount":
+            R["gst_rate"] = s.put(v["gst_rate"], ["10%"], tx + cw[0] + 6, base)
+
+
+def invoice_classic(s: Sheet, v: dict, p: set[str]) -> None:
+    sym, ds = v["_sym"], v["_style"]
+    R: dict[str, Ref] = {}
+    classic_head(s, v, p, R)
     # line items: a ruled table
     widths, top, row_h = [270, 50, 96, 100], 556, 20
+    ends = [48 + sum(widths[:c + 1]) - 6 for c in (1, 2, 3)]
     items = v["_items"]
     n = len(items) + 1
     s.c.setStrokeColor(colors.black)
@@ -636,25 +830,8 @@ def invoice_classic(s: Sheet, v: dict, p: set[str]) -> None:
         s.text(head, 54 if c == 0 else 48 + sum(widths[:c + 1]) - 6, top - 14, FB, 10, "l" if c == 0 else "r")
     for r, (desc, qty, unit, amount) in enumerate(items, 1):
         base = top - r * row_h - 14
-        s.text(desc, 54, base)
-        for c, text in enumerate([str(qty), fmt_money(unit, sym), fmt_money(amount, sym)], 1):
-            s.text(text, 48 + sum(widths[:c + 1]) - 6, base, F, 10, "r")
-    # totals: a ruled table of Subtotal / Discount / GST / Total rows
-    labels = [("Subtotal", "subtotal"), ("Discount", "discount"), ("GST", "gst_amount"), ("Total", "total")]
-    labels = [(t, k) for t, k in labels if k in p]
-    cw, row_h2 = [110, 56, 90], 20
-    tx, ttop = 564 - sum(cw), top - n * row_h - 18
-    s.c.rect(tx, ttop - len(labels) * row_h2, sum(cw), len(labels) * row_h2)
-    for r in range(1, len(labels)):
-        s.c.line(tx, ttop - r * row_h2, tx + sum(cw), ttop - r * row_h2)
-    s.c.line(tx + cw[0], ttop, tx + cw[0], ttop - len(labels) * row_h2)
-    s.c.line(tx + cw[0] + cw[1], ttop, tx + cw[0] + cw[1], ttop - len(labels) * row_h2)
-    for r, (label, key) in enumerate(labels):
-        base, bold = ttop - r * row_h2 - 14, FB if key == "total" else F
-        s.text(label, tx + 6, base, bold)
-        R[key] = money_ref(s, v[key], tx + sum(cw) - 6, base, sym, bold)
-        if key == "gst_amount":
-            R["gst_rate"] = s.put(v["gst_rate"], ["10%"], tx + cw[0] + 6, base)
+        s.item("line_items", "table", item_row(s, base, 54, desc, [desc], ends, qty, unit, amount, sym))
+    totals_box(s, v, p, R, top - n * row_h - 18, sym)  # a ruled table of Subtotal / Discount / GST / Total rows
     register_invoice(s, v, R, {"invoice_number": "Invoice No", "purchase_order_number": "PO Number",
                                "invoice_date": "Invoice Date", "due_date": "Due Date", "order": "Order Date",
                                "subtotal": "Subtotal", "gst_amount": "GST", "total": "Total",
@@ -701,10 +878,7 @@ def invoice_split(s: Sheet, v: dict, p: set[str]) -> None:
         s.text(text, x, top - 14, FB, 9, align)
     for r, (desc, qty, unit, amount) in enumerate(items, 1):
         base = top - 20 - r * 18 + 4
-        s.text(desc, xs[0], base, F, 9)
-        s.text(str(qty), xs[1], base, F, 9, "r")
-        s.text(fmt_money(unit, sym), xs[2], base, F, 9, "r")
-        s.text(fmt_money(amount, sym), xs[3], base, F, 9, "r")
+        s.item("line_items", "table", item_row(s, base, xs[0], desc, [desc], xs[1:], qty, unit, amount, sym, 9))
         s.c.line(48, base - 5, 564, base - 5)
     y = top - 20 - len(items) * 18 - 26
     if "payment_method" in p:
@@ -771,12 +945,173 @@ def invoice_compact(s: Sheet, v: dict, p: set[str]) -> None:
     s.text("Items", 48, y, FB, 9)
     for desc, qty, unit, amount in v["_items"]:
         y -= 13
-        s.text(f"{qty} x {desc} at {fmt_money(unit, sym)} = {fmt_money(amount, sym)}", 48, y, F, 9)
+        unit_text, amount_text = fmt_money(unit, sym), fmt_money(amount, sym)
+        line = f"{qty} x {desc} at {unit_text} = {amount_text}"
+        s.text(line, 48, y, F, 9)
+        at = [len(f"{qty} x "), len(f"{qty} x {desc} at "), len(line) - len(amount_text)]
+        s.item("line_items", "text", {
+            "description": s.part(desc, line, at[0], at[0] + len(desc), 48, y, F, 9),
+            "quantity": s.part(qty, line, 0, len(str(qty)), 48, y, F, 9),
+            "unit_price": s.part(unit, line, at[1], at[1] + len(unit_text), 48, y, F, 9),
+            "amount": s.part(amount, line, at[2], len(line), 48, y, F, 9),
+        })
     register_invoice(s, v, R, {"invoice_number": "Invoice number", "purchase_order_number": "PO number",
                                "invoice_date": "Invoice date", "due_date": "Due date", "order": "Order date",
                                "subtotal": "Subtotal", "gst_amount": "GST amount", "total": "Total due",
                                "seller.name": "Seller", "buyer.name": "Buyer", "seller.address": "Seller address",
                                "buyer.address": "Buyer address"})
+
+
+# --- long invoice (M4's list golden set) ---------------------------------------------------------------------------
+
+DETAILS = ["galvanised finish", "powder coated in safety yellow", "supplied flat packed", "with fitted base plates",
+           "including mounting hardware", "rated for heavy outdoor use", "for the northern depot", "in assorted sizes",
+           "replacement for the damaged unit", "with a twelve month warranty", "boxed in lots of ten",
+           "to the agreed specification", "with spare keys and a printed manual", "delivered to the loading dock"]
+SERVICES = ["Freight and handling", "Installation labour", "Site attendance", "Pallet wrapping and strapping",
+            "Delivery to the second site", "After hours call-out", "Commissioning and testing"]
+# ruled table, column header repeated on later pages, info box (none, top, bottom); each combination twice or more
+LONG_VARIANTS = {
+    1: (True, True, "none"), 2: (True, False, "top"), 3: (False, True, "bottom"), 4: (False, False, "none"),
+    5: (True, True, "top"), 6: (True, False, "bottom"), 7: (False, True, "top"), 8: (False, False, "bottom"),
+    9: (False, True, "none"), 10: (True, False, "none"),
+}
+INFO_BOX = [("Account no.", "ACC-204118"), ("Customer ref.", "CR-7731"), ("Enquiries", "accounts.help@billing.example")]
+LONG_ROW, LONG_LINE, LONG_HEAD, INFO_H, DESC_WIDTH = 20, 12, 20, 28, 258
+
+
+def long_items(rng: random.Random, n: int) -> tuple[list[tuple], list[list[str]]]:
+    """n line items and each description wrapped into lines: 30% wrap to 2-3, 10% are services with no qty or price."""
+    items, wraps = [], []
+    for _ in range(n):
+        r = rng.random()
+        if r < 0.1:
+            desc, qty, unit, amount = rng.choice(SERVICES), None, None, round(rng.uniform(60, 900), 2)
+            lines = [desc]
+        else:
+            qty, unit = rng.randint(1, 60), round(rng.uniform(4, 480), 2)
+            desc, amount = rng.choice(ITEMS), round(qty * unit, 2)
+            lines = [desc]
+            while r < 0.4:
+                text = f"{desc}, " + ", ".join(rng.sample(DETAILS, rng.randint(2, 4)))
+                lines = simpleSplit(text, F, 10, DESC_WIDTH)
+                if 2 <= len(lines) <= 3:
+                    desc = text
+                    break
+                lines = [desc]
+        assert " ".join(lines) == desc
+        items.append((desc, qty, unit, amount))
+        wraps.append(lines)
+    return items, wraps
+
+
+def long_pages(heights: list[int], totals_h: int, info: str, repeat: bool) -> list[dict]:
+    """Plan the pages: each has its table top, whether it starts with the column header, its item rows (indexes into
+    heights) and whether the totals box follows. The totals box starts a page of its own when it does not fit."""
+    first_top, later_top = (528, 664) if info == "top" else (556, 706)
+    floor = 92 if info == "bottom" else 56
+    pages, i = [], 0
+    while True:
+        top, head = (later_top, repeat) if pages else (first_top, True)
+        y, rows = top - LONG_HEAD * head, []
+        while i < len(heights) and y - heights[i] >= floor:
+            rows.append(i)
+            y -= heights[i]
+            i += 1
+        assert rows
+        if i == len(heights):
+            fits = y - 18 - totals_h >= floor
+            pages.append({"top": top, "head": head, "rows": rows, "totals": fits})
+            if not fits:
+                pages.append({"top": later_top, "head": False, "rows": [], "totals": True})
+            return pages
+        pages.append({"top": top, "head": head, "rows": rows, "totals": False})
+
+
+def long_values(rng: random.Random, p: set[str], layout: str, seed: int) -> dict:
+    v = invoice_values(rng, p, "classic")
+    ruled, repeat, info = LONG_VARIANTS[seed]
+    totals_h = 20 * sum(key in p for key in ("subtotal", "discount", "gst_amount", "total"))
+    while True:
+        items, wraps = long_items(rng, rng.randint(20, 80))
+        heights = [LONG_ROW + LONG_LINE * (len(lines) - 1) for lines in wraps]
+        plan = long_pages(heights, totals_h, info, repeat)
+        if 2 <= len(plan) <= 5:
+            break
+    subtotal = round(sum(i[3] for i in items), 2)
+    discount = -round(subtotal * rng.choice([0.05, 0.1, 0.15]), 2)
+    net = round(subtotal + (discount if "discount" in p else 0), 2)
+    gst = round(net * 0.1, 2)
+    v |= {"subtotal": subtotal, "discount": discount, "gst_amount": gst, "total": round(net + gst, 2),
+          "_items": items, "_wraps": wraps, "_heights": heights, "_plan": plan,
+          "_variant": {"ruled": ruled, "header_repeated": repeat, "info_box": info, "pages": len(plan),
+                       "totals_alone": not plan[-1]["rows"]}}
+    return v
+
+
+def info_box(s: Sheet, top: float) -> None:
+    edge = 48
+    for (label, value), w in zip(INFO_BOX, (100, 100, 160)):
+        s.c.rect(edge, top - INFO_H, w, INFO_H)
+        s.text(label, edge + 4, top - 9, F, 6.5, grey=True)
+        s.text(value, edge + 4, top - 22, F, 9)
+        edge += w
+
+
+def invoice_long(s: Sheet, v: dict, p: set[str]) -> None:
+    sym, var, plan = v["_sym"], v["_variant"], v["_plan"]
+    ruled, info = var["ruled"], var["info_box"]
+    R: dict[str, Ref] = {}
+    widths, ends = [270, 50, 96, 100], [362, 458, 558]
+    for n, page in enumerate(plan, 1):
+        if n == 1:
+            classic_head(s, v, p, R)
+        else:
+            s.new_page()
+            s.text(v["seller.name"], 48, 744, FB, 12)
+            s.text(f"Tax invoice {v['invoice_number']} (continued)", 564, 744, F, 10, "r")
+            s.c.line(48, 730, 564, 730)
+        if info != "none":
+            info_box(s, (570 if n == 1 else 706) if info == "top" else 80)
+        top, head, rows = page["top"], page["head"], page["rows"]
+        height = LONG_HEAD * head + sum(v["_heights"][i] for i in rows)
+        s.c.setStrokeColor(colors.black)
+        if rows and ruled:
+            s.c.rect(48, top - height, sum(widths), height)
+            y = top
+            for h in [LONG_HEAD * head] * head + [v["_heights"][i] for i in rows[:-1]]:
+                y -= h
+                s.c.line(48, y, 48 + sum(widths), y)
+            edge = 48
+            for w in widths[:-1]:
+                edge += w
+                s.c.line(edge, top, edge, top - height)
+        elif rows and head:
+            s.c.setFillColor(colors.Color(0.9, 0.9, 0.9))
+            s.c.rect(48, top - LONG_HEAD, sum(widths), LONG_HEAD, stroke=0, fill=1)
+            s.c.setFillColor(colors.black)
+        y = top
+        if head:
+            for c, text in enumerate(["Description", "Qty", "Unit price", "Amount"]):
+                s.text(text, 54 if c == 0 else ends[c - 1], top - 14, FB, 10, "l" if c == 0 else "r")
+            y -= LONG_HEAD
+        for i in rows:
+            (desc, qty, unit, amount), lines, h = v["_items"][i], v["_wraps"][i], v["_heights"][i]
+            cells = item_row(s, y - 14, 54, desc, lines, ends, qty, unit, amount, sym)
+            s.item("line_items", "table", cells)
+            y -= h
+            if not ruled:
+                s.c.line(48, y, 564, y)
+        if page["totals"]:
+            totals_box(s, v, p, R, y - 18 if rows else top, sym)
+        s.text(f"Page {n} of {len(plan)}", 306, 30, F, 8, "c", grey=True)
+    s.variant = var
+    register_invoice(s, v, R, {"invoice_number": "Invoice No", "purchase_order_number": "PO Number",
+                               "invoice_date": "Invoice Date", "due_date": "Due Date", "order": "Order Date",
+                               "subtotal": "Subtotal", "gst_amount": "GST", "total": "Total",
+                               "seller.name": "seller", "buyer.name": "Bill To", "seller.address": "seller",
+                               "buyer.address": "Bill To"},
+                     {"subtotal", "discount", "gst_rate", "gst_amount", "total"})
 
 
 # --- purchase order -------------------------------------------------------------------------------------------------
@@ -854,10 +1189,9 @@ def purchase_order(s: Sheet, v: dict, p: set[str]) -> None:
         s.text(head, (54, 114)[c] if c < 2 else ends[c], top - 14, FB, 10, "l" if c < 2 else "r")
     for r, (code, desc, qty, unit, amount) in enumerate(items, 1):
         base = top - r * row_h - 14
-        s.text(code, 54, base)
-        s.text(desc, 114, base)
-        for c, text in zip((2, 3, 4), [str(qty), fmt_money(unit), fmt_money(amount)]):
-            s.text(text, ends[c], base, F, 10, "r")
+        cells = {"item_code": s.put(code, [code], 54, base)}
+        cells |= item_row(s, base, 114, desc, [desc], ends[2:], qty, unit, amount, True)
+        s.item("line_items", "table", cells)
     tx, ttop, cw = 564 - 196, top - n * row_h - 18, [100, 96]
     rows = [("Subtotal", "subtotal", v["_subtotal"]), ("GST", "gst_amount", v["gst_amount"]),
             ("Total", "total_amount", v["total_amount"])]
@@ -1261,6 +1595,408 @@ def annual_report_cover(s: Sheet, v: dict, p: set[str]) -> None:
         "auditor_name": "Auditor", "entity_name": "ANNUAL REPORT"})
 
 
+# --- lists inside list items (M4 plan, phase 10) ---------------------------------------------------------------------
+
+ROW_H, LINE_H, HEAD_H, FLOOR = 20, 12, 20, 56
+
+
+def paginate(heights: list[float], first_top: float, later_top: float, repeat: bool) -> list[dict]:
+    """Plan the pages of one table: each has its top, whether it starts with the column head and its rows (indexes
+    into heights). The column head is on the first page and, when repeat, on every later one."""
+    pages, i = [], 0
+    while i < len(heights):
+        top, head = (later_top, repeat) if pages else (first_top, True)
+        y, rows = top - HEAD_H * head, []
+        while i < len(heights) and y - heights[i] >= FLOOR:
+            rows.append(i)
+            y -= heights[i]
+            i += 1
+        assert rows
+        pages.append({"top": top, "head": head, "rows": rows})
+    return pages
+
+
+def table_frame(s: Sheet, top: float, widths: list[float], heights: list[float], ruled: bool,
+                shade: dict[int, float] | None = None, x: float = 48) -> None:
+    """The rules of a table whose rows have the given heights: a full grid, or a rule under every row. `shade` maps
+    a row to a grey (0 black to 1 white) filled behind it."""
+    total, width, y, shade = sum(heights), sum(widths), top, shade or {}
+    for row, h in enumerate(heights):
+        if row in shade:
+            s.c.setFillColor(colors.Color(shade[row], shade[row], shade[row]))
+            s.c.rect(x, y - h, width, h, stroke=0, fill=1)
+        y -= h
+    s.c.setFillColor(colors.black)
+    s.c.setStrokeColor(colors.black)
+    if ruled:
+        s.c.rect(x, top - total, width, total)
+        edge = x
+        for w in widths[:-1]:
+            edge += w
+            s.c.line(edge, top, edge, top - total)
+    y = top
+    for h in heights[:-1] if ruled else heights:
+        y -= h
+        s.c.line(x, y, x + width, y)
+
+
+def column_head(s: Sheet, top: float, widths: list[float], labels: list[str], aligns: str, x: float = 48) -> None:
+    for w, label, align in zip(widths, labels, aligns):
+        s.text(label, x + (6 if align == "l" else w - 6), top - 14, FB, 10, align)
+        x += w
+
+
+def put_cell(s: Sheet, value: object, lines: list[str], edge: float, width: float, base: float, align: str = "l",
+             font: str = F, size: float = 10, gap: float = LINE_H) -> Ref:
+    """One table cell's text, left or right aligned inside its column (which starts at edge)."""
+    return s.put(value, lines, edge + (6 if align == "l" else width - 6), base, font, size, align, gap=gap)
+
+
+def edges_of(widths: list[float], x: float = 48) -> list[float]:
+    return [x + sum(widths[:c]) for c in range(len(widths))]
+
+
+def register_scalars(s: Sheet, v: dict, R: dict[str, Ref], tokens: set[str]) -> None:
+    for path, ref in R.items():
+        tags = ["exact-token"] * (path in tokens)
+        s.field(path, ref, *(date_tags(v[path], v["_style"]) if isinstance(v[path], date) else tags))
+
+
+def continued_head(s: Sheet, name: str, what: str) -> None:
+    s.new_page()
+    s.text(name, 48, 744, FB, 12)
+    s.text(f"{what} (continued)", 564, 744, F, 10, "r")
+    s.c.line(48, 730, 564, 730)
+
+
+def plural(n: int, word: str) -> str:
+    return f"{n} {word}" + "s" * (n != 1)
+
+
+# --- lab report: one table, panels as group rows ---------------------------------------------------------------------
+
+# name, units, shape ("range" holds between lo and hi, "below" under hi, "above" over lo), lo, hi, decimals
+LAB_TESTS = {
+    "Full Blood Count": [
+        ("Haemoglobin", "g/L", "range", 130, 180, 0), ("Haematocrit", "L/L", "range", 0.40, 0.54, 2),
+        ("Red blood cell count", "10^12/L", "range", 4.5, 6.5, 1), ("White blood cell count", "10^9/L", "range", 4.0, 11.0, 1),
+        ("Platelets", "10^9/L", "range", 150, 400, 0), ("Mean cell volume", "fL", "range", 80, 100, 0),
+    ],
+    "Lipid Panel": [
+        ("Total cholesterol", "mmol/L", "below", None, 5.5, 1), ("LDL cholesterol", "mmol/L", "below", None, 3.4, 1),
+        ("HDL cholesterol", "mmol/L", "above", 1.0, None, 1), ("Triglycerides", "mmol/L", "below", None, 2.0, 1),
+    ],
+    "Liver Function": [
+        ("Alanine aminotransferase", "U/L", "range", 5, 40, 0), ("Aspartate aminotransferase", "U/L", "range", 8, 40, 0),
+        ("Gamma-glutamyl transferase", "U/L", "range", 8, 61, 0), ("Alkaline phosphatase", "U/L", "range", 30, 110, 0),
+        ("Total bilirubin", "umol/L", "range", 2, 20, 0), ("Albumin", "g/L", "range", 35, 50, 0),
+    ],
+    "Renal Function": [
+        ("Sodium", "mmol/L", "range", 135, 145, 0), ("Potassium", "mmol/L", "range", 3.5, 5.2, 1),
+        ("Creatinine", "umol/L", "range", 60, 110, 0), ("Urea", "mmol/L", "range", 3.0, 8.0, 1),
+        ("eGFR", "mL/min", "above", 90, None, 0),
+    ],
+    "Thyroid Function": [
+        ("Thyroid stimulating hormone", "mIU/L", "range", 0.4, 4.0, 1), ("Free thyroxine", "pmol/L", "range", 10, 20, 1),
+    ],
+    "Glucose Control": [("Fasting glucose", "mmol/L", "range", 3.6, 5.4, 1), ("HbA1c", "%", "below", None, 6.0, 1)],
+}
+# ruled, pages, wrapped test names, column head repeated
+LAB_VARIANTS = {1: (True, 1, False, True), 2: (False, 1, False, True), 3: (True, 2, False, True),
+                4: (False, 1, True, True), 5: (False, 2, False, False)}
+LAB_WIDTHS = {False: [200, 70, 80, 110, 56], True: [110, 70, 90, 140, 106]}
+LAB_FIRST_TOP, LAB_LATER_TOP = 630, 706
+
+
+def lab_result(rng: random.Random, spec: tuple) -> dict:
+    """One test's result: about three in ten are outside the reference range and flagged."""
+    test, units, shape, lo, hi, dp = spec
+    mood = rng.random()
+    if mood < 0.15 and shape != "above":
+        raw = hi * rng.uniform(1.05, 1.4)
+    elif mood < 0.3 and shape != "below":
+        raw = lo * rng.uniform(0.6, 0.95)
+    elif shape == "range":
+        raw = rng.uniform(lo, hi)
+    else:
+        raw = hi * rng.uniform(0.4, 0.95) if shape == "below" else lo * rng.uniform(1.05, 1.6)
+    value = round(raw, dp)
+    high = (shape == "range" and value > hi) or (shape == "below" and value >= hi)
+    low = (shape == "range" and value < lo) or (shape == "above" and value <= lo)
+    reference = {"range": lambda: f"{lo:.{dp}f} - {hi:.{dp}f}", "below": lambda: f"< {hi:.{dp}f}",
+                 "above": lambda: f"> {lo:.{dp}f}"}[shape]()
+    return {"test": test, "value": int(value) if dp == 0 else value, "printed": f"{value:.{dp}f}", "units": units,
+            "range": reference, "flag": "H" if high else "L" if low else None}
+
+
+def lab_rows(rng: random.Random, panels: int, width: float) -> list[tuple[str, dict]]:
+    """Group rows and result rows of some panels, in a fixed order; each test name wrapped to the column."""
+    chosen = set(rng.sample(list(LAB_TESTS), panels))
+    rows = []
+    for name, tests in LAB_TESTS.items():
+        if name in chosen:
+            rows.append(("group", {"name": name}))
+            for k in sorted(rng.sample(range(len(tests)), rng.randint(min(2, len(tests)), len(tests)))):
+                result = lab_result(rng, tests[k])
+                rows.append(("result", result | {"lines": simpleSplit(result["test"], F, 10, width - 12)}))
+    return rows
+
+
+def lab_values(rng: random.Random, p: set[str], layout: str, seed: int) -> dict:
+    ruled, pages, wrapped, repeat = LAB_VARIANTS[seed]
+    widths = LAB_WIDTHS[wrapped]
+    while True:
+        rows = lab_rows(rng, rng.randint(5, 6) if pages == 2 else rng.randint(3, 4), widths[0])
+        heights = [ROW_H + LINE_H * (len(r["lines"]) - 1) if kind == "result" else ROW_H for kind, r in rows]
+        plan = paginate(heights, LAB_FIRST_TOP, LAB_LATER_TOP, repeat)
+        two_lines = [len(r["lines"]) > 1 for kind, r in rows if kind == "result"]
+        # a page break inside a panel: the second page opens with a result row, whose group row is on the first
+        if len(plan) == pages and (pages == 1 or rows[plan[1]["rows"][0]][0] == "result") and any(two_lines) == wrapped:
+            break
+    label = f"{'ruled' if ruled else 'unruled'}, {plural(pages, 'page')}" + (", wrapped test names" if wrapped else "")
+    return {
+        "lab": f"{rng.choice(COMPANY_A)} Pathology", "report_number": f"LR-{rng.randint(10000, 99999)}",
+        "patient_name": person(rng), "collected_date": random_date(rng), "_style": rng.choice(["long", "short", "iso"]),
+        "_rows": rows, "_heights": heights, "_plan": plan, "_widths": widths,
+        "_variant": {"ruled": ruled, "pages": pages, "header_repeated": repeat, "wrapped": wrapped, "label": label},
+    }
+
+
+def lab_report(s: Sheet, v: dict, p: set[str]) -> None:
+    plan, rows, widths, var = v["_plan"], v["_rows"], v["_widths"], v["_variant"]
+    edges, R, panels = edges_of(widths), {}, []
+    for n, page in enumerate(plan, 1):
+        if n == 1:
+            s.text(v["lab"], 48, 744, FB, 16)
+            s.text("PATHOLOGY REPORT", 564, 744, FB, 18, "r")
+            R["report_number"] = s.pair("Report no:", v["report_number"], v["report_number"], 48, 700)
+            R["patient_name"] = s.pair("Patient:", v["patient_name"], v["patient_name"], 48, 685)
+            R["collected_date"] = s.pair("Collected:", v["collected_date"], fmt_date(v["collected_date"], v["_style"]),
+                                         48, 670)
+        else:
+            continued_head(s, v["lab"], f"Report {v['report_number']}")
+        top, head = page["top"], int(page["head"])
+        heights = [HEAD_H] * head + [v["_heights"][i] for i in page["rows"]]
+        shade = ({0: 0.9} if head else {}) | {k + head: 0.95 for k, i in enumerate(page["rows"]) if rows[i][0] == "group"}
+        table_frame(s, top, widths, heights, var["ruled"], shade)
+        y = top
+        if head:
+            column_head(s, top, widths, ["Test", "Result", "Units", "Reference range", "Flag"], "lrlll")
+            y -= HEAD_H
+        for i in page["rows"]:
+            kind, r = rows[i]
+            base = y - 14
+            if kind == "group":
+                ref = put_cell(s, r["name"], [r["name"]], edges[0], widths[0], base, font=FB)
+                panels.append({"name": s.cell(ref, "table-cell", "group-row", first=1), "results": []})
+            else:
+                refs = {"test": put_cell(s, r["test"], r["lines"], edges[0], widths[0], base),
+                        "value": put_cell(s, r["value"], [r["printed"]], edges[1], widths[1], base, "r"),
+                        "units": put_cell(s, r["units"], [r["units"]], edges[2], widths[2], base),
+                        "reference_range": put_cell(s, r["range"], [r["range"]], edges[3], widths[3], base)}
+                if r["flag"]:
+                    refs["flag"] = put_cell(s, r["flag"], [r["flag"]], edges[4], widths[4], base)
+                panels[-1]["results"].append({k: s.cell(ref, "table-cell", first=1) for k, ref in refs.items()})
+            y -= v["_heights"][i]
+        s.text(f"Page {n} of {len(plan)}", 306, 30, F, 8, "c", grey=True)
+    s.nested("panels", "table", {"results": "table"}, panels)
+    s.variant = var
+    register_scalars(s, v, R, {"report_number"})
+
+
+# --- bank statement: a heading per account, then its own table ------------------------------------------------------
+
+ACCOUNT_NAMES = ["Everyday Transaction Account", "Goal Saver Account", "Business Cheque Account",
+                 "Home Loan Offset Account", "Holiday Fund Account", "Term Deposit Account"]
+DEBITS = ["Marlow Fuel Fitzroy", "Wattle Pharmacy Newtown", "Ironbark Hardware", "Larkin Cafe Subiaco",
+          "Halden Energy bill", "Fenwick Water rates", "Yarrow Bakehouse", "Saltbush Telecom monthly plan",
+          "Garnet Insurance premium", "Dunmore Books", "Pemberly Gym membership", "Tillerman Transport top up",
+          "Transfer to Goal Saver"]
+CREDITS = ["Salary Kestrel Supply Pty Ltd", "Refund Halden Energy", "Cash deposit Carlton branch", "Interest paid"]
+# accounts, ruled, an account with no transactions, an account whose table continues on the next page
+BANK_VARIANTS = {1: (2, True, False, False), 2: (3, False, True, False), 3: (4, True, False, True),
+                 4: (3, False, False, True)}
+BANK_WIDTHS = [100, 300, 116]
+
+
+def bank_values(rng: random.Random, p: set[str], layout: str, seed: int) -> dict:
+    n, ruled, empty, long_ = BANK_VARIANTS[seed]
+    end = add_months(random_date(rng, date(2025, 7, 1), 480).replace(day=1), 1) - timedelta(days=1)
+    counts = [rng.randint(4, 8) for _ in range(n)]
+    if empty:
+        counts[1] = 0
+    if long_:
+        counts[1] = rng.randint(22, 26)
+    accounts = []
+    for name, count in zip(rng.sample(ACCOUNT_NAMES, n), counts):
+        days = sorted(rng.randint(1, end.day) for _ in range(count))
+        txs = []
+        for day in days:
+            credit = rng.random() < 0.25
+            amount = round(rng.uniform(500, 3200) if credit else -rng.uniform(3, 400), 2)
+            txs.append((end.replace(day=day), rng.choice(CREDITS if credit else DEBITS), amount))
+        number = f"{rng.randint(10, 99)}{rng.randint(1, 9)}-{rng.randint(100, 999)} {rng.randint(1000, 9999)} {rng.randint(1000, 9999)}"
+        accounts.append({"name": name, "number": number, "txs": txs})
+    return {"bank": f"{rng.choice(COMPANY_A)} Community Bank", "customer_name": person(rng), "statement_end": end,
+            "_style": rng.choice(["long", "short"]), "_accounts": accounts,
+            "_variant": {"accounts": n, "ruled": ruled, "empty_account": empty}}
+
+
+def bank_footer(s: Sheet) -> None:
+    s.text(f"Page {s.page}", 306, 30, F, 8, "c", grey=True)
+
+
+def bank_statement(s: Sheet, v: dict, p: set[str]) -> None:
+    widths, var = BANK_WIDTHS, v["_variant"]
+    edges, R, accounts, continued, y = edges_of(widths), {}, [], [], 640
+    s.text(v["bank"], 48, 744, FB, 16)
+    s.text("ACCOUNT STATEMENT", 564, 744, FB, 18, "r")
+    R["customer_name"] = s.pair("Account holder:", v["customer_name"], v["customer_name"], 48, 700)
+    R["statement_end"] = s.pair("Statement to:", v["statement_end"], fmt_date(v["statement_end"], v["_style"]), 48, 685)
+
+    def next_page() -> float:
+        bank_footer(s)
+        continued_head(s, v["bank"], f"Statement to {fmt_date(v['statement_end'], v['_style'])}")
+        return 706
+
+    for k, acct in enumerate(v["_accounts"]):
+        if y - 30 - (HEAD_H + 2 * ROW_H if acct["txs"] else 40) < FLOOR:
+            y = next_page()
+        name = s.put(acct["name"], [acct["name"]], 48, y, FB, 11)
+        number = s.pair("Account number:", acct["number"], acct["number"], 48, y - 16)
+        item = {"account_name": s.cell(name), "account_number": s.cell(number), "transactions": []}
+        accounts.append(item)
+        top, first = y - 30, s.page
+        if not acct["txs"]:
+            s.text("No transactions this period", 48, top - 14, F, 10, grey=True)
+            y = top - 50
+            continue
+        done = 0
+        while done < len(acct["txs"]):
+            chunk = acct["txs"][done:done + int((top - HEAD_H - FLOOR) // ROW_H)]
+            table_frame(s, top, widths, [HEAD_H] + [ROW_H] * len(chunk), var["ruled"], {0: 0.9})
+            column_head(s, top, widths, ["Date", "Description", "Amount"], "llr")
+            for r, (day, text, amount) in enumerate(chunk):
+                base = top - HEAD_H - ROW_H * r - 14
+                shown = f"{amount:,.2f}"
+                refs = {"date": put_cell(s, day, [fmt_date(day, "short")], edges[0], widths[0], base),
+                        "description": put_cell(s, text, [text], edges[1], widths[1], base),
+                        "amount": put_cell(s, amount, [shown], edges[2], widths[2], base, "r")}
+                item["transactions"].append({c: s.cell(ref, "table-cell", first=first) for c, ref in refs.items()})
+            done += len(chunk)
+            y = top - HEAD_H - ROW_H * len(chunk) - 36
+            if done < len(acct["txs"]):
+                top = y = next_page()
+                continued.append(k)
+    bank_footer(s)
+    label = f"{plural(var['accounts'], 'account')}, {'ruled' if var['ruled'] else 'unruled'}, {plural(s.page, 'page')}"
+    label += ", continued table" * bool(continued) + ", empty account" * var["empty_account"]
+    s.nested("accounts", "text", {"transactions": "table"}, accounts)
+    s.variant = var | {"pages": s.page, "continued_accounts": continued, "label": label}
+    register_scalars(s, v, R, set())
+
+
+# --- provider directory: one table, the specialties in one cell ------------------------------------------------------
+
+SPECIALTIES = ["Cardiology", "Internal Medicine", "General Practice", "Dermatology", "Orthopaedics", "Paediatrics",
+               "Neurology", "Gynaecology", "Psychiatry", "Endocrinology", "Gastroenterology", "Ophthalmology",
+               "Sleep Medicine", "Sports Medicine", "Rheumatology", "Urology", "Oncology", "Physiotherapy",
+               "Respiratory Medicine", "Geriatric Medicine"]
+# separator, ruled, pages
+DIR_VARIANTS = {1: ("comma", True, 1), 2: ("semicolon", False, 1), 3: ("line_break", True, 1),
+                4: ("bullet", False, 1), 5: ("comma", True, 2)}
+DIR_WIDTHS = [126, 84, 184, 122]
+DIR_SIZE, DIR_GAP, DIR_FIRST_TOP = 8.5, 11, 690
+
+
+def specialty_lines(items: list[str], separator: str, width: float) -> list[tuple[str, list[tuple[str, int, int]]]]:
+    """The lines drawn for one specialties cell: (text, [(specialty, start, end)]), start and end being its place in
+    the text. Comma and semicolon lists wrap between specialties, the mark staying on the line it ends."""
+    if separator in ("line_break", "bullet"):
+        lead = "• " if separator == "bullet" else ""
+        return [(lead + t, [(t, len(lead), len(lead) + len(t))]) for t in items]
+    mark = "," if separator == "comma" else ";"
+    lines, text, spans = [], "", []
+    for t in items:
+        if text and stringWidth(f"{text}{mark} {t}{mark}", F, DIR_SIZE) > width:
+            lines.append((text + mark, spans))
+            text, spans = "", []
+        text += f"{mark} " if text else ""
+        spans.append((t, len(text), len(text) + len(t)))
+        text += t
+    lines.append((text, spans))
+    return lines
+
+
+def provider(rng: random.Random, taken: set[str], separator: str) -> dict:
+    while True:
+        name = f"Dr {person(rng)}"
+        street, suburb = address(rng)
+        where = f"{street}, {suburb}"
+        if name not in taken and all(stringWidth(t, F, DIR_SIZE) <= w - 12 for t, w in zip((name, where), (126, 184))):
+            break
+    specialties = rng.sample(SPECIALTIES, rng.choice([1, 1, 2, 2, 3, 4]))
+    lines = specialty_lines(specialties, separator, DIR_WIDTHS[3] - 12)
+    return {"name": name, "phone": phone(rng), "address": where, "specialties": specialties, "lines": lines}
+
+
+def directory_values(rng: random.Random, p: set[str], layout: str, seed: int) -> dict:
+    separator, ruled, pages = DIR_VARIANTS[seed]
+    while True:
+        providers = []
+        for _ in range(rng.randint(8, 11) if pages == 1 else rng.randint(26, 34)):
+            providers.append(provider(rng, {x["name"] for x in providers}, separator))
+        heights = [16 + DIR_GAP * (len(x["lines"]) - 1) for x in providers]
+        plan = paginate(heights, DIR_FIRST_TOP, LAB_LATER_TOP, True)
+        if len(plan) == pages and any(len(x["specialties"]) == 1 for x in providers):
+            break
+    label = f"{separator.replace('_', ' ')}, {'ruled' if ruled else 'unruled'}, {plural(pages, 'page')}"
+    return {
+        "directory_name": f"{rng.choice(COMPANY_A)} Health Network provider directory",
+        "effective_date": random_date(rng), "_style": rng.choice(["long", "short", "iso"]), "_providers": providers,
+        "_heights": heights, "_plan": plan,
+        "_variant": {"separator": separator, "ruled": ruled, "pages": pages, "label": label},
+    }
+
+
+def provider_directory(s: Sheet, v: dict, p: set[str]) -> None:
+    plan, var, widths = v["_plan"], v["_variant"], DIR_WIDTHS
+    edges, R, items = edges_of(widths), {}, []
+    for n, page in enumerate(plan, 1):
+        if n == 1:
+            R["directory_name"] = s.put(v["directory_name"], [v["directory_name"]], 48, 744, FB, 14)
+            R["effective_date"] = s.pair("Effective from:", v["effective_date"],
+                                         fmt_date(v["effective_date"], v["_style"]), 48, 718)
+        else:
+            continued_head(s, "Provider directory", "Providers")
+        top, head = page["top"], int(page["head"])
+        table_frame(s, top, widths, [HEAD_H] * head + [v["_heights"][i] for i in page["rows"]], var["ruled"],
+                    {0: 0.9} if head else {})
+        y = top
+        if head:
+            column_head(s, top, widths, ["Provider", "Phone", "Address", "Specialties"], "llll")
+            y -= HEAD_H
+        for i in page["rows"]:
+            x, base = v["_providers"][i], y - 12
+            refs = {k: put_cell(s, x[k], [x[k]], edges[c], widths[c], base, size=DIR_SIZE)
+                    for c, k in enumerate(("name", "phone", "address"))}
+            item = {k: s.cell(ref, "table-cell", first=1) for k, ref in refs.items()}
+            many = len(x["specialties"]) > 1
+            item["specialties"] = []
+            for r, (text, spans) in enumerate(x["lines"]):
+                at = base - DIR_GAP * r
+                s.text(text, edges[3] + 6, at, F, DIR_SIZE)
+                for value, start, end in spans:
+                    ref = s.part(value, text, start, end, edges[3] + 6, at, F, DIR_SIZE)
+                    item["specialties"].append({"value": s.cell(ref, "table-cell", *["split-cell"] * many, first=1)})
+            items.append(item)
+            y -= v["_heights"][i]
+        s.text(f"Page {n} of {len(plan)}", 306, 30, F, 8, "c", grey=True)
+    s.nested("providers", "table", {"specialties": "table"}, items)
+    s.variant = var
+    register_scalars(s, v, R, set())
+
+
 # --- documents -------------------------------------------------------------------------------------------------------
 
 Builder = Callable[[Sheet, dict, set[str]], None]
@@ -1275,22 +2011,32 @@ LAYOUTS: list[tuple[str, str, Callable, Builder, int, int]] = [
     ("contract", "standard", contract_values, contract, 10, 7000),
     ("annual_report_cover", "standard", cover_values, annual_report_cover, 10, 8000),
 ]
+# Not in LAYOUTS: M3's default mode never builds these. The values function takes the seed too.
+LIST_LAYOUTS: list[tuple[str, str, Callable, Builder, int, int]] = [
+    ("invoice", "long", long_values, invoice_long, 10, 9000),
+    ("lab_report", "standard", lab_values, lab_report, 5, 10000),
+    ("bank_statement", "standard", bank_values, bank_statement, 4, 11000),
+    ("provider_directory", "standard", directory_values, provider_directory, 5, 12000),
+]
+SEEDED = (long_values, lab_values, bank_values, directory_values)  # values functions that also take the seed
+NO_TWIN = {"bank_statement"}
 
 
 def stem(kind: str, layout: str, seed: int) -> str:
     return f"invoice_{layout}_s{seed}" if kind == "invoice" else f"{kind}_s{seed}"
 
 
-def build_document(kind: str, layout: str, seed: int, pdf_dir: Path) -> dict:
-    """Draw one document into pdf_dir and return its golden dict. The same seed always gives the same bytes."""
-    _, _, make_values, build, _, base = next(l for l in LAYOUTS if l[:2] == (kind, layout))
+def build_document(kind: str, layout: str, seed: int, pdf_dir: Path, lists: bool = False) -> dict:
+    """Draw one document into pdf_dir and return its golden dict (version 2, with its lists, when lists is true).
+    The same seed always gives the same bytes."""
+    _, _, make_values, build, _, base = next(l for l in LAYOUTS + LIST_LAYOUTS if l[:2] == (kind, layout))
     rng = random.Random(base + seed)
     present = {path for path in leaves(SCHEMAS[kind]) if rng.random() >= ABSENT_P[kind].get(path, 0.0)}
-    values = make_values(rng, present, layout)
+    values = make_values(rng, present, layout, *([seed] if make_values in SEEDED else []))
     name = stem(kind, layout, seed)
     sheet = Sheet(pdf_dir / f"{name}.pdf", SCHEMAS[kind], present)
     build(sheet, values, present)
-    return sheet.finish({"doc": f"{name}.pdf", "kind": kind, "layout": layout, "seed": seed})
+    return sheet.finish({"doc": f"{name}.pdf", "kind": kind, "layout": layout, "seed": seed}, lists)
 
 
 def fix_stamps(path: Path) -> None:
@@ -1305,6 +2051,13 @@ def fix_stamps(path: Path) -> None:
     path.write_bytes(data)
 
 
+def list_cells(items: list[dict]):
+    """Every cell of a list's items, in order, those of the lists inside the items included."""
+    for item in items:
+        for value in item.values():
+            yield from list_cells(value) if isinstance(value, list) else [value]
+
+
 def build_twin(golden: dict, pdf_dir: Path) -> dict:
     """The scanned twin of a built document: every page rendered, made noisy, saved as images; same labels."""
     source = pdf_dir / golden["doc"]
@@ -1316,6 +2069,9 @@ def build_twin(golden: dict, pdf_dir: Path) -> dict:
     out["doc"] = twin
     for item in out["fields"].values():
         item["tags"] = [t for t in TAGS if t in {*item["tags"], "scan"}]
+    for entry in out.get("lists", {}).values():
+        for cell in list_cells(entry["items"]):
+            cell["tags"] = [t for t in CELL_TAGS if t in {*cell["tags"], "scan"}]
     return out
 
 
@@ -1403,20 +2159,60 @@ def build_haystack(pdf_dir: Path) -> dict:
 def write_overlay(golden: dict, pdf_dir: Path, overlay: Path) -> None:
     items = [("field", g["page"], g["bbox"]) for g in golden["fields"].values()]
     items += [("decoy", d["page"], d["bbox"]) for ds in golden["decoys"].values() for d in ds]
+    items += [("cell", c["page"], c["bbox"]) for e in golden.get("lists", {}).values() for c in list_cells(e["items"])]
     for page in sorted({page for _, page, _ in items}):
         img = render(pdf_dir / golden["doc"], page - 1, dpi=100).convert("RGB")
         draw = ImageDraw.Draw(img)
         for kind, pg, (l, t, r, b) in items:
             if pg == page:
                 draw.rectangle([l * img.width, t * img.height, r * img.width, b * img.height],
-                               outline="green" if kind == "field" else "red", width=1)
+                               outline={"field": "green", "decoy": "red", "cell": "blue"}[kind], width=1)
         img.save(overlay / f"{Path(golden['doc']).stem}_p{page}.png")
+
+
+def build_lists(overlay: Path | None) -> None:
+    """Write the version-2 goldens and the PDFs of the long invoices and the nested documents; every other PDF is only
+    built, in a temp folder."""
+    GOLDEN_LISTS.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        goldens = []
+        for kind, layout, _, _, seeds, _ in [l for l in LAYOUTS + LIST_LAYOUTS if l[0] in LIST_SCHEMAS]:
+            for seed in range(1, seeds + 1):
+                goldens.append(build_document(kind, layout, seed, tmp, lists=True))
+                if seed == 1 and kind not in NO_TWIN:
+                    goldens.append(build_twin(goldens[-1], tmp))
+        for g in goldens:
+            text = json.dumps(g, indent=2, ensure_ascii=False) + "\n"
+            (GOLDEN_LISTS / f"{Path(g['doc']).stem}.json").write_text(text)
+            if g["layout"] == "long" or g["kind"] in LIST_PATHS:
+                shutil.copyfile(tmp / g["doc"], OUT / g["doc"])
+            if overlay:
+                write_overlay(g, tmp, overlay)
+        by_route: dict[str, list[int]] = {}
+        for g in goldens:
+            for entry in g["lists"].values():
+                by_route.setdefault(f"{g['kind']}/{g['layout']} {entry['route']}", []).append(len(entry["items"]))
+        cells = sum(1 for g in goldens for e in g["lists"].values() for _ in list_cells(e["items"]))
+        inner = sum(len(v) for g in goldens for e in g["lists"].values() for i in e["items"] for v in i.values()
+                    if isinstance(v, list))
+        print(f"{len(goldens)} documents, {sum(map(sum, by_route.values()))} items and {inner} inner items, {cells} cells")
+        print("items by layout and route:", ", ".join(f"{k} {sum(n)}" for k, n in by_route.items()))
+        print("pages per long invoice:", ", ".join(
+            f"s{g['seed']} {len(pdfium.PdfDocument(tmp / g['doc']))}" for g in goldens
+            if g["layout"] == "long" and not g["doc"].endswith("_scan.pdf")))
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--overlay", type=Path, help="write one PNG per labelled page into this directory")
+    parser.add_argument("--lists", action="store_true", help="write only the version-2 goldens with lists (M4)")
     args = parser.parse_args()
+    if args.lists:
+        if args.overlay:
+            args.overlay.mkdir(parents=True, exist_ok=True)
+        build_lists(args.overlay)
+        sys.exit(0)
     OUT.mkdir(parents=True, exist_ok=True)
     GOLDEN.mkdir(parents=True, exist_ok=True)
     if args.overlay:

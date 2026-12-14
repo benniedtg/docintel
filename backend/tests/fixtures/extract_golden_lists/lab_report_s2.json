@@ -1,0 +1,881 @@
+{
+  "version": 2,
+  "about": "Tier A of M4's list golden set: a generated, fictional document whose scalar labels and list cells were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "lab_report_s2.pdf",
+  "kind": "lab_report",
+  "layout": "standard",
+  "seed": 2,
+  "schema": {
+    "type": "object",
+    "title": "Lab report",
+    "properties": {
+      "report_number": {
+        "type": "string",
+        "description": "The report's reference number."
+      },
+      "patient_name": {
+        "type": "string",
+        "description": "Name of the patient the results are for."
+      },
+      "collected_date": {
+        "type": "string",
+        "description": "Date the sample was taken.",
+        "format": "date"
+      },
+      "panels": {
+        "type": "array",
+        "description": "The groups of tests on the report, such as Lipid Panel, in the order printed.",
+        "items": {
+          "type": "object",
+          "description": "One group of tests.",
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "Name of the group, as printed on its heading row."
+            },
+            "results": {
+              "type": "array",
+              "description": "The test results listed under this group, in the order printed.",
+              "items": {
+                "type": "object",
+                "description": "One test result.",
+                "properties": {
+                  "test": {
+                    "type": "string",
+                    "description": "Name of the test."
+                  },
+                  "value": {
+                    "type": "number",
+                    "description": "The measured result, as a number."
+                  },
+                  "units": {
+                    "type": "string",
+                    "description": "The units the result is measured in."
+                  },
+                  "reference_range": {
+                    "type": "string",
+                    "description": "The normal range printed beside the result."
+                  },
+                  "flag": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "H when the result is flagged high, L when it is flagged low; null when it has no flag."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "fields": {
+    "report_number": {
+      "value": "LR-35048",
+      "printed": "LR-35048",
+      "page": 1,
+      "bbox": [
+        0.1629,
+        0.1071,
+        0.2346,
+        0.1188
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "patient_name": {
+      "value": "Marguerite Abernethy",
+      "printed": "Marguerite Abernethy",
+      "page": 1,
+      "bbox": [
+        0.142,
+        0.126,
+        0.2991,
+        0.1377
+      ],
+      "tags": []
+    },
+    "collected_date": {
+      "value": "2026-04-02",
+      "printed": "2 April 2026",
+      "page": 1,
+      "bbox": [
+        0.1592,
+        0.145,
+        0.2464,
+        0.1567
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    }
+  },
+  "decoys": {},
+  "absent": [],
+  "retired": [],
+  "lists": {
+    "panels": {
+      "route": "table",
+      "items": [
+        {
+          "name": {
+            "value": "Full Blood Count",
+            "printed": "Full Blood Count",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.2384,
+              0.2199,
+              0.2501
+            ],
+            "tags": [
+              "table-cell",
+              "group-row"
+            ]
+          },
+          "results": [
+            {
+              "test": {
+                "value": "Haematocrit",
+                "printed": "Haematocrit",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.2637,
+                  0.1763,
+                  0.2753
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "value": {
+                "value": 0.45,
+                "printed": "0.45",
+                "page": 1,
+                "bbox": [
+                  0.478,
+                  0.2637,
+                  0.5098,
+                  0.2753
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "units": {
+                "value": "L/L",
+                "printed": "L/L",
+                "page": 1,
+                "bbox": [
+                  0.5294,
+                  0.2637,
+                  0.5521,
+                  0.2753
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "reference_range": {
+                "value": "0.40 - 0.54",
+                "printed": "0.40 - 0.54",
+                "page": 1,
+                "bbox": [
+                  0.6601,
+                  0.2637,
+                  0.7383,
+                  0.2753
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "test": {
+                "value": "Red blood cell count",
+                "printed": "Red blood cell count",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.2889,
+                  0.2363,
+                  0.3006
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "value": {
+                "value": 6.0,
+                "printed": "6.0",
+                "page": 1,
+                "bbox": [
+                  0.4871,
+                  0.2889,
+                  0.5098,
+                  0.3006
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "units": {
+                "value": "10^12/L",
+                "printed": "10^12/L",
+                "page": 1,
+                "bbox": [
+                  0.5294,
+                  0.2889,
+                  0.587,
+                  0.3006
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "reference_range": {
+                "value": "4.5 - 6.5",
+                "printed": "4.5 - 6.5",
+                "page": 1,
+                "bbox": [
+                  0.6601,
+                  0.2889,
+                  0.7201,
+                  0.3006
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "test": {
+                "value": "Platelets",
+                "printed": "Platelets",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.3142,
+                  0.1509,
+                  0.3258
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "value": {
+                "value": 151,
+                "printed": "151",
+                "page": 1,
+                "bbox": [
+                  0.4825,
+                  0.3142,
+                  0.5098,
+                  0.3258
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "units": {
+                "value": "10^9/L",
+                "printed": "10^9/L",
+                "page": 1,
+                "bbox": [
+                  0.5294,
+                  0.3142,
+                  0.578,
+                  0.3258
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "reference_range": {
+                "value": "150 - 400",
+                "printed": "150 - 400",
+                "page": 1,
+                "bbox": [
+                  0.6601,
+                  0.3142,
+                  0.7292,
+                  0.3258
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Liver Function",
+            "printed": "Liver Function",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.3394,
+              0.2008,
+              0.3511
+            ],
+            "tags": [
+              "table-cell",
+              "group-row"
+            ]
+          },
+          "results": [
+            {
+              "test": {
+                "value": "Aspartate aminotransferase",
+                "printed": "Aspartate aminotransferase",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.3647,
+                  0.2889,
+                  0.3764
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "value": {
+                "value": 10,
+                "printed": "10",
+                "page": 1,
+                "bbox": [
+                  0.4916,
+                  0.3647,
+                  0.5098,
+                  0.3764
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "units": {
+                "value": "U/L",
+                "printed": "U/L",
+                "page": 1,
+                "bbox": [
+                  0.5294,
+                  0.3647,
+                  0.5548,
+                  0.3764
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "reference_range": {
+                "value": "8 - 40",
+                "printed": "8 - 40",
+                "page": 1,
+                "bbox": [
+                  0.6601,
+                  0.3647,
+                  0.7019,
+                  0.3764
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "test": {
+                "value": "Albumin",
+                "printed": "Albumin",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.3899,
+                  0.1473,
+                  0.4016
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "value": {
+                "value": 42,
+                "printed": "42",
+                "page": 1,
+                "bbox": [
+                  0.4916,
+                  0.3899,
+                  0.5098,
+                  0.4016
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "units": {
+                "value": "g/L",
+                "printed": "g/L",
+                "page": 1,
+                "bbox": [
+                  0.5294,
+                  0.3899,
+                  0.5521,
+                  0.4016
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "reference_range": {
+                "value": "35 - 50",
+                "printed": "35 - 50",
+                "page": 1,
+                "bbox": [
+                  0.6601,
+                  0.3899,
+                  0.711,
+                  0.4016
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Renal Function",
+            "printed": "Renal Function",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.4152,
+              0.2063,
+              0.4269
+            ],
+            "tags": [
+              "table-cell",
+              "group-row"
+            ]
+          },
+          "results": [
+            {
+              "test": {
+                "value": "Sodium",
+                "printed": "Sodium",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.4404,
+                  0.1436,
+                  0.4521
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "value": {
+                "value": 142,
+                "printed": "142",
+                "page": 1,
+                "bbox": [
+                  0.4825,
+                  0.4404,
+                  0.5098,
+                  0.4521
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "units": {
+                "value": "mmol/L",
+                "printed": "mmol/L",
+                "page": 1,
+                "bbox": [
+                  0.5294,
+                  0.4404,
+                  0.583,
+                  0.4521
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "reference_range": {
+                "value": "135 - 145",
+                "printed": "135 - 145",
+                "page": 1,
+                "bbox": [
+                  0.6601,
+                  0.4404,
+                  0.7292,
+                  0.4521
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "test": {
+                "value": "Potassium",
+                "printed": "Potassium",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.4657,
+                  0.1645,
+                  0.4774
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "value": {
+                "value": 3.8,
+                "printed": "3.8",
+                "page": 1,
+                "bbox": [
+                  0.4871,
+                  0.4657,
+                  0.5098,
+                  0.4774
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "units": {
+                "value": "mmol/L",
+                "printed": "mmol/L",
+                "page": 1,
+                "bbox": [
+                  0.5294,
+                  0.4657,
+                  0.583,
+                  0.4774
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "reference_range": {
+                "value": "3.5 - 5.2",
+                "printed": "3.5 - 5.2",
+                "page": 1,
+                "bbox": [
+                  0.6601,
+                  0.4657,
+                  0.7201,
+                  0.4774
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "test": {
+                "value": "Creatinine",
+                "printed": "Creatinine",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.4909,
+                  0.1627,
+                  0.5026
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "value": {
+                "value": 46,
+                "printed": "46",
+                "page": 1,
+                "bbox": [
+                  0.4916,
+                  0.4909,
+                  0.5098,
+                  0.5026
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "units": {
+                "value": "umol/L",
+                "printed": "umol/L",
+                "page": 1,
+                "bbox": [
+                  0.5294,
+                  0.4909,
+                  0.5784,
+                  0.5026
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "reference_range": {
+                "value": "60 - 110",
+                "printed": "60 - 110",
+                "page": 1,
+                "bbox": [
+                  0.6601,
+                  0.4909,
+                  0.7201,
+                  0.5026
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "flag": {
+                "value": "L",
+                "printed": "L",
+                "page": 1,
+                "bbox": [
+                  0.8399,
+                  0.4909,
+                  0.849,
+                  0.5026
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "test": {
+                "value": "eGFR",
+                "printed": "eGFR",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.5162,
+                  0.1318,
+                  0.5279
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "value": {
+                "value": 68,
+                "printed": "68",
+                "page": 1,
+                "bbox": [
+                  0.4916,
+                  0.5162,
+                  0.5098,
+                  0.5279
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "units": {
+                "value": "mL/min",
+                "printed": "mL/min",
+                "page": 1,
+                "bbox": [
+                  0.5294,
+                  0.5162,
+                  0.583,
+                  0.5279
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "reference_range": {
+                "value": "> 90",
+                "printed": "> 90",
+                "page": 1,
+                "bbox": [
+                  0.6601,
+                  0.5162,
+                  0.6924,
+                  0.5279
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "flag": {
+                "value": "L",
+                "printed": "L",
+                "page": 1,
+                "bbox": [
+                  0.8399,
+                  0.5162,
+                  0.849,
+                  0.5279
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Thyroid Function",
+            "printed": "Thyroid Function",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.5414,
+              0.2217,
+              0.5531
+            ],
+            "tags": [
+              "table-cell",
+              "group-row"
+            ]
+          },
+          "results": [
+            {
+              "test": {
+                "value": "Thyroid stimulating hormone",
+                "printed": "Thyroid stimulating hormone",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.5667,
+                  0.2944,
+                  0.5784
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "value": {
+                "value": 1.1,
+                "printed": "1.1",
+                "page": 1,
+                "bbox": [
+                  0.4871,
+                  0.5667,
+                  0.5098,
+                  0.5784
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "units": {
+                "value": "mIU/L",
+                "printed": "mIU/L",
+                "page": 1,
+                "bbox": [
+                  0.5294,
+                  0.5667,
+                  0.573,
+                  0.5784
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "reference_range": {
+                "value": "0.4 - 4.0",
+                "printed": "0.4 - 4.0",
+                "page": 1,
+                "bbox": [
+                  0.6601,
+                  0.5667,
+                  0.7201,
+                  0.5784
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "test": {
+                "value": "Free thyroxine",
+                "printed": "Free thyroxine",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.5919,
+                  0.1927,
+                  0.6036
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "value": {
+                "value": 19.9,
+                "printed": "19.9",
+                "page": 1,
+                "bbox": [
+                  0.478,
+                  0.5919,
+                  0.5098,
+                  0.6036
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "units": {
+                "value": "pmol/L",
+                "printed": "pmol/L",
+                "page": 1,
+                "bbox": [
+                  0.5294,
+                  0.5919,
+                  0.5784,
+                  0.6036
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "reference_range": {
+                "value": "10.0 - 20.0",
+                "printed": "10.0 - 20.0",
+                "page": 1,
+                "bbox": [
+                  0.6601,
+                  0.5919,
+                  0.7383,
+                  0.6036
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "inner": {
+        "results": {
+          "route": "table"
+        }
+      },
+      "variant": {
+        "ruled": false,
+        "pages": 1,
+        "header_repeated": true,
+        "wrapped": false,
+        "label": "unruled, 1 page"
+      }
+    }
+  }
+}

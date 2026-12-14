@@ -1,0 +1,163 @@
+{
+ "model": "paddleocr-vl",
+ "revision": "7eb299a0d1cc8368566523e2f75a2aea95033bb5",
+ "prompt_name": "layout+crops",
+ "prompt_text": null,
+ "raw": null,
+ "layout": {
+  "image_size": [
+   1700,
+   2200
+  ],
+  "results": [
+   {
+    "res": {
+     "input_path": null,
+     "page_index": null,
+     "boxes": [
+      {
+       "cls_id": 21,
+       "label": "table",
+       "score": 0.9685008525848389,
+       "coordinate": [
+        332,
+        1229,
+        1367,
+        1556
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         332.0,
+         1229.0
+        ],
+        [
+         1367.0,
+         1229.0
+        ],
+        [
+         1367.0,
+         1556.0
+        ],
+        [
+         332.0,
+         1556.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.5655643939971924,
+       "coordinate": [
+        384,
+        1768,
+        1505,
+        1962
+       ],
+       "order": 1,
+       "polygon_points": [
+        [
+         384.0,
+         1768.0
+        ],
+        [
+         1505.0,
+         1768.0
+        ],
+        [
+         1505.0,
+         1962.0
+        ],
+        [
+         384.0,
+         1962.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 8,
+       "label": "footer",
+       "score": 0.7665088772773743,
+       "coordinate": [
+        885,
+        1989,
+        1506,
+        2033
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         885.0,
+         1989.0
+        ],
+        [
+         1506.0,
+         1989.0
+        ],
+        [
+         1506.0,
+         2033.0
+        ],
+        [
+         885.0,
+         2033.0
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "crops": [
+  {
+   "box_index": 0,
+   "label": "table",
+   "prompt_text": "Table Recognition:",
+   "raw": "<ecel><fcel>Ongoing<lcel><lcel><fcel>Casual<lcel><lcel><ecel><nl><fcel>Classification<fcel>Male<fcel>Female<fcel>Non-binary<fcel>Male<fcel>Female<fcel>Non-binary<fcel>Grand total<nl><fcel>SES1<fcel>22<fcel>36<fcel>-<fcel>-<fcel>-<fcel>-<fcel>58<nl><fcel>EL2<fcel>114<fcel>152<fcel>1<fcel>-<fcel>1<fcel>-<fcel>268<nl><fcel>APS2<fcel>11<fcel>13<fcel>1<fcel>1,252<fcel>44<fcel>-<fcel>1,321<nl><fcel>TOTAL<fcel>147<fcel>201<fcel>2<fcel>1,252<fcel>45<fcel>-<fcel>1,647<nl>",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 457,
+    "completion": 141
+   }
+  },
+  {
+   "box_index": 1,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Tables B1 to B3 show workforce statistics for 2025-26, including staffing numbers and employment type (ongoing, non-ongoing or casual), substantive classification, gender, location and diversity information. Please note: workforce data tables exclude the Secretary and statutory office holders, whose positions were occupied by public office holders. Figures are headcounts at 30 June and include staff on leave.",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 293,
+    "completion": 86
+   }
+  },
+  {
+   "box_index": 2,
+   "label": "footer",
+   "prompt_text": "OCR:",
+   "raw": "Appendix B: Workforce statistics",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 197,
+    "completion": 7
+   }
+  }
+ ],
+ "layout_seconds": 0.46484779205638915,
+ "seconds": 1.2909461670788005,
+ "tokens": {
+  "prompt": 947,
+  "completion": 234
+ },
+ "image": {
+  "width": 1700,
+  "height": 2200,
+  "dpi": 200
+ },
+ "layout_model": {
+  "name": "PaddlePaddle/PP-DocLayoutV3",
+  "revision": "241f8bdfc77a7c7bee915a5057aaee58c235a8d3"
+ }
+}

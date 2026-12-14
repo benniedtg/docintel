@@ -1,0 +1,122 @@
+{
+ "model": "paddleocr-vl",
+ "revision": "7eb299a0d1cc8368566523e2f75a2aea95033bb5",
+ "prompt_name": "layout+crops",
+ "prompt_text": null,
+ "raw": null,
+ "layout": {
+  "image_size": [
+   1700,
+   2200
+  ],
+  "results": [
+   {
+    "res": {
+     "input_path": null,
+     "page_index": null,
+     "boxes": [
+      {
+       "cls_id": 12,
+       "label": "header",
+       "score": 0.6349900364875793,
+       "coordinate": [
+        1292,
+        77,
+        1568,
+        141
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         1292.0,
+         77.0
+        ],
+        [
+         1568.0,
+         77.0
+        ],
+        [
+         1568.0,
+         141.0
+        ],
+        [
+         1292.0,
+         141.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 21,
+       "label": "table",
+       "score": 0.6617861390113831,
+       "coordinate": [
+        130,
+        839,
+        1571,
+        1316
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         130.0,
+         839.0
+        ],
+        [
+         1571.0,
+         839.0
+        ],
+        [
+         1571.0,
+         1316.0
+        ],
+        [
+         130.0,
+         1316.0
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "crops": [
+  {
+   "box_index": 0,
+   "label": "header",
+   "prompt_text": "OCR:",
+   "raw": "INVOICE",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 163,
+    "completion": 4
+   }
+  },
+  {
+   "box_index": 1,
+   "label": "table",
+   "prompt_text": "Table Recognition:",
+   "raw": "<fcel>Item<fcel>Qty<fcel>Price<fcel>Total<nl><fcel>Thermal label roll<fcel>8<fcel>$125.60<fcel>$1,004.80<nl><fcel>Barcode scanner<fcel>8<fcel>$72.16<fcel>$577.28<nl><fcel>Stretch film roll<fcel>4<fcel>$401.79<fcel>$1,607.16<nl><fcel>Steel shelving unit<fcel>7<fcel>$110.87<fcel>$776.09<nl><fcel>Pay by: Direct debit<fcel>Subtotal<lcel><fcel>$3,965.33<nl><ucel><fcel>Discount<lcel><fcel>($396.53)<nl><ucel><fcel>GST<fcel>10%<fcel>$356.88<nl><ucel><fcel>Total<lcel><fcel>$3,925.68<nl>",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 880,
+    "completion": 176
+   }
+  }
+ ],
+ "layout_seconds": 113.3506921660155,
+ "seconds": 115.48141908308025,
+ "tokens": {
+  "prompt": 1043,
+  "completion": 180
+ },
+ "layout_model": {
+  "name": "PP-DocLayoutV3",
+  "revision": "241f8bdfc77a7c7bee915a5057aaee58c235a8d3"
+ },
+ "image": {
+  "width": 1700,
+  "height": 2200,
+  "dpi": 200
+ }
+}

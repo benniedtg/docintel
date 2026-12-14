@@ -25,7 +25,7 @@ from docintel.extract import job as extract_job
 from docintel.parse import version
 from docintel.procs import HOST
 from docintel.retrieval import indexing
-from docintel.schema import EnhanceConfig
+from docintel.schema import EnhanceConfig, ParseConfig
 from docintel.storage import attempt_key
 
 log = logging.getLogger(__name__)
@@ -78,13 +78,14 @@ def reusable(session: Session, doc: Document) -> dict | None:
     if doc.latest_parse_result_id is not None:
         return None
     identity = enhance_identity(EnhanceConfig.model_validate(doc.enhance))
+    mode = ParseConfig.model_validate(doc.parsing).mode
     row = session.execute(
         select(ParseResult.id, ParseResult.storage_prefix, ParseResult.parse_version)
         .join(Document, Document.id == ParseResult.document_id)
         .where(
             Document.org_id == doc.org_id, Document.sha256 == doc.sha256, Document.id != doc.id,
             Document.lifecycle == "active", ParseResult.status == "succeeded", ParseResult.phase == "final",
-            ParseResult.parse_version == version.parse_version(),
+            ParseResult.parse_version == version.parse_version(mode),
             ParseResult.enhance_identity == identity,
         )
         .order_by(ParseResult.created_at.desc())
@@ -125,6 +126,7 @@ def process(job: jobs.ClaimedJob, converter: Converter | InlineConverter | None)
         content_type = doc.content_type
         reuse = reusable(session, doc)
         enhancement = enhance_identity(EnhanceConfig.model_validate(doc.enhance))
+        mode = ParseConfig.model_validate(doc.parsing).mode
         pages = doc.page_count or 0
         # End the read transaction before the long conversion: Postgres now() is the transaction's start time,
         # and the lease checks and timestamps in jobs must see the time of the write.
@@ -143,7 +145,7 @@ def process(job: jobs.ClaimedJob, converter: Converter | InlineConverter | None)
                 work = [*work, ("vlm", pages)]
             jobs.progress(session, job, progress["stage"], rates.seconds(work))
 
-        req = conversion_request(job, claimed, content_type, prefix, reuse, enhance=enhancement)
+        req = conversion_request(job, claimed, content_type, prefix, reuse, enhance=enhancement, mode=mode)
         reply = converter.run(req, heartbeat.lost, on_progress)
         jobs.writer_stopped(session, job)  # the converter finished this attempt, or was killed and reaped
         if reply is None:

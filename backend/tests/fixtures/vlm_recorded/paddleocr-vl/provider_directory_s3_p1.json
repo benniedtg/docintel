@@ -1,0 +1,204 @@
+{
+ "model": "paddleocr-vl",
+ "revision": "7eb299a0d1cc8368566523e2f75a2aea95033bb5",
+ "prompt_name": "layout+crops",
+ "prompt_text": null,
+ "raw": null,
+ "layout": {
+  "image_size": [
+   1700,
+   2200
+  ],
+  "results": [
+   {
+    "res": {
+     "input_path": null,
+     "page_index": null,
+     "boxes": [
+      {
+       "cls_id": 17,
+       "label": "paragraph_title",
+       "score": 0.8130979537963867,
+       "coordinate": [
+        127,
+        98,
+        901,
+        145
+       ],
+       "order": 1,
+       "polygon_points": [
+        [
+         127.0,
+         98.0
+        ],
+        [
+         901.0,
+         98.0
+        ],
+        [
+         901.0,
+         145.0
+        ],
+        [
+         127.0,
+         145.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.7386229634284973,
+       "coordinate": [
+        127,
+        179,
+        492,
+        215
+       ],
+       "order": 2,
+       "polygon_points": [
+        [
+         127.0,
+         179.0
+        ],
+        [
+         492.0,
+         179.0
+        ],
+        [
+         492.0,
+         215.0
+        ],
+        [
+         127.0,
+         215.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 21,
+       "label": "table",
+       "score": 0.9779590368270874,
+       "coordinate": [
+        130,
+        279,
+        1570,
+        1196
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         130.0,
+         279.0
+        ],
+        [
+         1570.0,
+         279.0
+        ],
+        [
+         1570.0,
+         1196.0
+        ],
+        [
+         130.0,
+         1196.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 16,
+       "label": "number",
+       "score": 0.8231216669082642,
+       "coordinate": [
+        789,
+        2095,
+        910,
+        2125
+       ],
+       "order": 3,
+       "polygon_points": [
+        [
+         789.0,
+         2095.0
+        ],
+        [
+         910.0,
+         2095.0
+        ],
+        [
+         910.0,
+         2125.0
+        ],
+        [
+         789.0,
+         2125.0
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "crops": [
+  {
+   "box_index": 0,
+   "label": "paragraph_title",
+   "prompt_text": "OCR:",
+   "raw": "Garnet Health Network provider directory",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 160,
+    "completion": 7
+   }
+  },
+  {
+   "box_index": 1,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Effective from: 23 May 2026",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 169,
+    "completion": 13
+   }
+  },
+  {
+   "box_index": 2,
+   "label": "table",
+   "prompt_text": "Table Recognition:",
+   "raw": "<fcel>Provider<fcel>Phone<fcel>Address<fcel>Specialties<nl><fcel>Dr Cassian Ibrahim<fcel>(07) 5550 7021<fcel>134 Linden Parade, Kingston ACT 2604<fcel>Endocrinology<nl><fcel>Dr Noor Ibrahim<fcel>(03) 5550 1240<fcel>31 Ashby Crescent, Parap NT 0820<fcel>Cardiology\\nOncology<nl><fcel>Dr Dev Lindqvist<fcel>(07) 5550 4384<fcel>167 Brewer Lane, Subiaco WA 6008<fcel>Neurology\\nGeneral Practice<nl><fcel>Dr Cassian Quiroga<fcel>(07) 5550 8748<fcel>121 Orchard Place, Glenelg SA 5045<fcel>Orthopaedics<nl><fcel>Dr Ilsa Castellan<fcel>(08) 5550 4855<fcel>6 Foundry Way, Paddington QLD 4064<fcel>Gynaecology\\nSports Medicine\\nGeriatric Medicine<nl><fcel>Dr Saoirse Quiroga<fcel>(07) 5550 9445<fcel>75 Harbour Drive, Newtown NSW 2042<fcel>Dermatology\\nSports Medicine<nl><fcel>Dr Rafael Castellan<fcel>(03) 5550 9869<fcel>21 Foundry Way, Paddington QLD 4064<fcel>Gastroenterology\\nPhysiotherapy\\nOphthalmology<nl><fcel>Dr Noor Hallworth<fcel>(02) 5550 2348<fcel>34 Marlin Street, Paddington QLD 4064<fcel>General Practice\\nRespiratory Medicine\\nPaediatrics\\nSports Medicine<nl><fcel>Dr Anselm Castellan<fcel>(03) 5550 7330<fcel>65 Linden Parade, Subiaco WA 6008<fcel>Physiotherapy\\nDermatology<nl><fcel>Dr Odette Castellan<fcel>(03) 5550 6256<fcel>164 Mill Street, Subiaco WA 6008<fcel>Cardiology\\nRheumatology<nl><fcel>Dr Lucan Vandermeer<fcel>(03) 5550 6855<fcel>42 Foundry Way, Subiaco WA 6008<fcel>Geriatric Medicine<nl>",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 1245,
+    "completion": 543
+   }
+  },
+  {
+   "box_index": 3,
+   "label": "number",
+   "prompt_text": "OCR:",
+   "raw": "Page 1 of 1",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 163,
+    "completion": 7
+   }
+  }
+ ],
+ "layout_seconds": 1.5849173340247944,
+ "seconds": 3.5742857919540256,
+ "tokens": {
+  "prompt": 1737,
+  "completion": 570
+ },
+ "image": {
+  "width": 1700,
+  "height": 2200,
+  "dpi": 200
+ },
+ "layout_model": {
+  "name": "PaddlePaddle/PP-DocLayoutV3",
+  "revision": "241f8bdfc77a7c7bee915a5057aaee58c235a8d3"
+ }
+}

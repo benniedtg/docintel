@@ -58,7 +58,7 @@ export function TemplatePicker({ onPick, onClose }: { onPick: (t: ExtractTemplat
             className="h-9 w-full rounded-md border border-zinc-300 px-3 text-sm"
           />
           <p className="text-xs text-zinc-500">
-            Lists and tables (line items, transactions) come with array support; these templates cover single values.
+            Templates with lists (line items, transactions) read them as tables, one row per item.
           </p>
         </div>
         <div className="min-h-0 flex-1 space-y-4 overflow-auto p-4">

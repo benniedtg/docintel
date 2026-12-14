@@ -10,6 +10,9 @@ import pytest
 
 from tools.eval_extract import (
     REPAIR_NOTE,
+    _array_schemas,
+    _cell_path,
+    _item_keys,
     CallRecorder,
     apply_knobs,
     auroc,
@@ -40,6 +43,10 @@ from tools.eval_extract import (
     score_document,
     select_documents,
     summarize,
+    summarize_lists,
+    variant_label,
+    build_summary,
+    format_report,
     summarize_run,
     text_holds_item,
     text_holds_value,
@@ -52,6 +59,7 @@ from tools.eval_extract import (
 )
 
 GOLDEN_DIR = Path(__file__).parent / "fixtures" / "extract_golden"
+LISTS_DIR = Path(__file__).parent / "fixtures" / "extract_golden_lists"
 
 
 # ---- same ----
@@ -1642,3 +1650,688 @@ def test_try_tells_run_extract_whether_the_file_is_an_image(try_setup, monkeypat
     monkeypatch.setattr(run, "extract", spy)
     assert try_documents([{**items[0], "pdf": path}], compiled, None, out, parse=parse) == 0
     assert seen == [image]
+
+
+# ---- lists (M4 phase 6b) ----
+
+LSCHEMA = {
+    "type": "object",
+    "properties": {
+        "line_items": {"type": "array", "items": {"type": "object", "properties": {
+            "description": {"type": "string"},
+            "quantity": {"type": ["integer", "null"]},
+            "amount": {"type": "number"},
+        }}},
+        "tags": {"type": "array", "items": {"type": "string"}},
+        "order": {"type": "object", "properties": {
+            "lines": {"type": "array", "items": {"type": "object", "properties": {"code": {"type": "string"}}}},
+        }},
+    },
+}
+LKEYS = {"line_items": ["description", "quantity", "amount"], "tags": ["value"], "order.lines": ["code"]}
+L_ITEMS = "line_items"
+
+
+def lgolden(lists, retired=(), routes=None, variants=None):
+    """A version-2 golden: path -> items (dicts of key -> value, or bare values for a list of single values)."""
+    out = {}
+    for path, items in lists.items():
+        built = [
+            {k: label(v, str(v), BOX, ["table-cell"]) for k, v in it.items() if v is not None} if isinstance(it, dict)
+            else {"value": label(it, str(it), BOX)}
+            for it in items
+        ]
+        out[path] = {"route": (routes or {}).get(path, "table"), "items": built}
+        if variants and path in variants:
+            out[path]["variant"] = variants[path]
+    g = golden({}, retired=[{"path": p} for p in retired])
+    return {**g, "version": 2, "schema": LSCHEMA, "layout": "classic", "lists": out}
+
+
+def lresult(lists, *, route="table", status="verified", conf="high", records=None, evidence=None):
+    """A result: path -> predicted items, every cell a field record (a None cell is not_found); returns
+    (result, blocks). The one block holds every value, so copies read back."""
+    fields, shown, recs, words = {}, {}, {}, []
+    for path, items in lists.items():
+        out = []
+        for j, it in enumerate(items):
+            cells = it if isinstance(it, dict) else {"value": it}
+            row = {}
+            for k in LKEYS[path]:
+                v = cells.get(k)
+                cell = f"{path}[{j}]" if not isinstance(it, dict) else f"{path}[{j}].{k}"
+                fields[cell] = (fld(v, status=status, confidence=conf, evidence=evidence) if v is not None
+                                else fld(None, status="not_found", evidence=[]))
+                words.append(str(v))
+                row[k] = v if status == "verified" else None
+            out.append(row["value"] if "value" in row else row)
+        node = shown
+        *parents, leaf = path.split(".")
+        for p in parents:
+            node = node.setdefault(p, {})
+        node[leaf] = out
+        recs[path] = {"route": route, "tables": ["t1"], "columns": {}, "items": len(items), "truncated": False,
+                      "error": None, "checks": []}
+    result = res(fields, shown=shown)
+    result["lists"] = records or recs
+    return result, [block("b1", " ".join(words))]
+
+
+def lscore(gold_lists, pred_lists, **kw):
+    retired = kw.pop("retired", ())
+    result, blocks = lresult(pred_lists, **kw)
+    return score_document(lgolden(gold_lists, retired=retired), result, blocks)
+
+
+def A(d, a, q=None):
+    return {"description": d, "quantity": q, "amount": a}
+
+
+def lrec_of(scored, path=L_ITEMS):
+    return next(r for r in scored["lists"] if r["list"] == path)
+
+
+def counts(scored):
+    r = lrec_of(scored)
+    extra = {c["path"] for c in scored["list_cells"] if c["item"] == "extra"}
+    return r["matched"], r["golden_items"], r["predicted_items"], len({p.split(".")[0] for p in extra})
+
+
+def test_exact_list_matches_every_item():
+    items = [A("a", 1.0, 1), A("b", 2.0, 2), A("c", 3.0)]
+    s = lscore({L_ITEMS: items}, {L_ITEMS: items})
+    assert counts(s) == (3, 3, 3, 0) and s["contract_errors"] == []
+    assert [c["item"] for c in s["list_cells"]].count("absent") == 1  # c's quantity is empty
+
+
+def test_missing_middle_item_and_extra_item():
+    gold = [A("a", 1.0, 1), A("b", 2.0, 2), A("c", 3.0, 3)]
+    assert counts(lscore({L_ITEMS: gold}, {L_ITEMS: [gold[0], gold[2]]})) == (2, 3, 2, 0)
+    s = lscore({L_ITEMS: gold}, {L_ITEMS: [gold[0], A("x", 9.0, 9), gold[1], gold[2]]})
+    assert counts(s) == (3, 3, 4, 1)
+    assert {c["path"] for c in s["list_cells"] if c["item"] == "extra"} == {
+        "line_items[1].description", "line_items[1].quantity", "line_items[1].amount"}
+
+
+def test_swapped_items_match_only_one():
+    a, b = A("a", 1.0, 1), A("b", 2.0, 2)
+    s = lscore({L_ITEMS: [a, b]}, {L_ITEMS: [b, a]})
+    assert counts(s)[:3] == (1, 2, 2)
+    # the earliest pair wins the tie: golden item 0 is matched to predicted item 1
+    first = [c for c in s["list_cells"] if c["path"].startswith("line_items[0]") and c["item"] == "present"]
+    assert [c["matched"] for c in first] == [True] * 3
+
+
+def test_repeated_equal_items_pair_in_order():
+    a = A("a", 1.0, 1)
+    assert counts(lscore({L_ITEMS: [a, a, a]}, {L_ITEMS: [a, a]}))[:3] == (2, 3, 2)
+    assert counts(lscore({L_ITEMS: [a, a]}, {L_ITEMS: [a, a, a]})) == (2, 2, 3, 1)
+
+
+def test_threshold_is_half_of_the_cells():
+    gold = {"description": "a", "quantity": 1, "amount": 1.0}
+    one_of_three = {"description": "a", "quantity": 9, "amount": 9.0}
+    two_of_three = {"description": "a", "quantity": 1, "amount": 9.0}
+    assert counts(lscore({L_ITEMS: [gold]}, {L_ITEMS: [one_of_three]}))[0] == 0
+    assert counts(lscore({L_ITEMS: [gold]}, {L_ITEMS: [two_of_three]}))[0] == 1
+    half = {"description": "a", "amount": 1.0}  # two cells
+    assert counts(lscore({L_ITEMS: [half]}, {L_ITEMS: [A("a", 9.0)]}))[0] == 1  # sim 0.5 matches
+    assert counts(lscore({L_ITEMS: [half]}, {L_ITEMS: [A("z", 9.0)]}))[0] == 0
+
+
+def test_retired_cells_are_skipped_in_sim_and_in_records():
+    gold = A("a", 1.0, 1)
+    pred = A("a", 9.0, 9)
+    assert counts(lscore({L_ITEMS: [gold]}, {L_ITEMS: [pred]}))[0] == 0
+    s = lscore({L_ITEMS: [gold]}, {L_ITEMS: [pred]}, retired=["line_items[0].quantity", "line_items[0].amount"])
+    assert counts(s)[0] == 1
+    assert [c["path"] for c in s["list_cells"]] == ["line_items[0].description"]
+
+
+def test_empty_golden_list_makes_every_prediction_extra():
+    s = lscore({L_ITEMS: []}, {L_ITEMS: [A("a", 1.0, 1), A("b", 2.0)]})
+    assert counts(s) == (0, 0, 2, 2)
+    assert sum(c["item"] == "extra" for c in s["list_cells"]) == 5  # the null quantity is no cell
+    summary = summarize_lists([s])["all"]
+    assert summary["recall"] is None and summary["precision"] == 0.0
+
+
+def test_placeholder_item_absorbs_a_prediction_in_its_slot():
+    gold = [A("a", 1.0, 1), A("b", 2.0, 2), A("c", 3.0, 3)]
+    gone = [f"line_items[0].{k}" for k in ("description", "quantity", "amount")]
+    for pred in ([A("a", 1.0, 1), gold[1], gold[2]], [gold[1], gold[2]]):
+        s = lscore({L_ITEMS: gold}, {L_ITEMS: pred}, retired=gone)
+        r = lrec_of(s)
+        assert (r["golden_items"], r["retired_items"], r["matched"], r["predicted_items"]) == (2, 1, 2, len(pred))
+        assert not [c for c in s["list_cells"] if c["item"] == "extra" or c["path"].startswith("line_items[0]")]
+        g = summarize_lists([s])["all"]
+        assert g["recall"] == 1.0 and g["items_matched"] == 2 and g["items_golden"] == 2
+        assert g["precision"] == 1.0
+
+
+def test_placeholder_item_whose_retired_cells_are_left_out_of_it():
+    gold = lgolden({L_ITEMS: [A("a", 1.0, 1), A("b", 2.0, 2)]},
+                   retired=[f"line_items[0].{k}" for k in ("description", "quantity", "amount")])
+    gold["lists"][L_ITEMS]["items"][0] = {}  # a labeller may drop the cells it retires
+    result, blocks = lresult({L_ITEMS: [A("a", 1.0, 1), A("b", 2.0, 2)]})
+    s = score_document(gold, result, blocks)
+    r = lrec_of(s)
+    assert (r["golden_items"], r["retired_items"], r["matched"]) == (1, 1, 1)
+    assert not [c for c in s["list_cells"] if c["item"] == "extra"]
+
+
+def test_list_left_out_with_its_parent_is_no_contract_error():
+    gold = lgolden({L_ITEMS: [A("a", 1.0, 1)]})
+    result, blocks = lresult({L_ITEMS: [A("a", 1.0, 1)]}, status="not_found")
+    result["result"].pop(L_ITEMS)  # nothing verified: a parent object with no verified value is left out
+    assert score_document(gold, result, blocks)["contract_errors"] == []
+
+
+def test_retired_list_is_recorded_and_not_scored():
+    s = lscore({L_ITEMS: [A("a", 1.0, 1)]}, {L_ITEMS: [A("a", 1.0, 1)]}, retired=["line_items"])
+    assert lrec_of(s)["retired"] is True and s["list_cells"] == []
+    assert summarize_lists([s]) is None
+
+
+def test_cell_records_wrong_high_cells_and_absent_cells():
+    gold = {L_ITEMS: [A("a", 1.0, 1), A("b", 2.0)]}  # item 1's quantity is empty
+    pred = {L_ITEMS: [A("a", 1.0, 1), A("b", 2.0, 5), A("x", 7.0, 7)]}  # a value for the empty cell; an extra item
+    s = lscore(gold, pred)
+    cells = {c["path"]: c for c in s["list_cells"]}
+    present = cells["line_items[0].amount"]
+    assert present["item"] == "present" and present["right"] and present["covered"] and present["matched"]
+    assert present["key"] == "line_items.amount" and present["list"] == L_ITEMS and present["tags"] == ["table-cell"]
+    assert present["status"] == "verified" and present["confidence"] == "high" and present["type"] == "number"
+    absent = cells["line_items[1].quantity"]
+    assert absent["item"] == "absent" and absent["given_value"] and absent["given_verified"]
+    assert absent["tags"] == ["absent"]
+    assert sum(c["item"] == "extra" for c in cells.values()) == 3
+    g = summarize_lists([s])["all"]
+    assert (g["cells"], g["right"], g["covered"]) == (5, 5, 5)
+    assert (g["high"], g["high_wrong"]) == (5 + 1 + 3, 1 + 3)  # present, the absent cell given, the extra item's
+    assert g["absent_n"] == 1 and g["given_value"] == 1 and g["given_verified"] == 1
+    assert g["recall"] == 1.0 and g["precision"] == pytest.approx(2 / 3)
+    assert g["high_wrong_ci"] is not None and g["accuracy"] == 1.0
+
+
+def test_unmatched_golden_cells_count_wrong_and_are_not_high():
+    s = lscore({L_ITEMS: [A("a", 1.0, 1)]}, {L_ITEMS: []})
+    g = summarize_lists([s])["all"]
+    assert (g["cells"], g["right"], g["high"]) == (3, 0, 0) and g["accuracy"] == 0.0 and g["precision"] is None
+    assert sum(g["stages"].values()) == 3
+
+
+def test_single_value_list_and_dotted_array_path():
+    lines = [{"code": "k1"}]
+    s = lscore({"tags": ["x", "y"], "order.lines": lines}, {"tags": ["x", "z", "y"], "order.lines": lines})
+    assert s["contract_errors"] == []
+    tags = [c for c in s["list_cells"] if c["list"] == "tags"]
+    assert [(c["path"], c["item"]) for c in tags] == [("tags[0]", "present"), ("tags[1]", "present"),
+                                                      ("tags[1]", "extra")]
+    assert {c["key"] for c in tags} == {"tags.value"}
+    assert lrec_of(s, "tags")["matched"] == 2 and lrec_of(s, "tags")["predicted_items"] == 3
+    extra = [c for c in s["list_cells"] if c["item"] == "extra"]
+    assert [c["path"] for c in extra] == ["tags[1]"]
+    assert lrec_of(s, "order.lines")["matched"] == 1
+    keys = summarize_lists([s])
+    assert "key:order.lines.code" in keys and "key:tags.value" in keys and "list:order.lines" in keys
+
+
+def test_list_record_fields():
+    pred, _ = lresult({L_ITEMS: [A("a", 1.0, 1)]})
+    pred["lists"][L_ITEMS] |= {"truncated": True, "error": {"code": "invalid_reply", "message": "m"},
+                               "checks": [{"status": "passed"}, {"status": "failed"}], "route": "text"}
+    gold = lgolden({L_ITEMS: [A("a", 1.0, 1)]}, variants={L_ITEMS: {"ruled": True, "header_repeated": True,
+                                                                     "info_box": "top", "pages": 3,
+                                                                     "totals_alone": False}})
+    s = score_document(gold, pred, [block("b1", "a 1 1.0")])
+    r = lrec_of(s)
+    assert r == {
+        "list": L_ITEMS, "layout": "classic", "golden_items": 1, "retired_items": 0, "absorbed": 0,
+        "predicted_items": 1,
+        "matched": 1, "route_expected": "table", "route": "text", "truncated": True, "error": "invalid_reply",
+        "tables": 1, "checks": ["passed", "failed"], "variant": gold["lists"][L_ITEMS]["variant"], "retired": False,
+    }
+    g = summarize_lists([s])
+    assert g["all"]["route_right"] == 0 and g["all"]["truncated"] == 1 and g["all"]["errors"] == 1
+    assert g["all"]["error_codes"] == {"invalid_reply": 1}
+    assert (g["all"]["checks"]["passed"], g["all"]["checks"]["failed"]) == (1, 1)
+    assert "variant:ruled, header repeated, box top" in g and "route:table" in g and "layout:classic" in g
+    assert "tier:A" in g and "kind:invoice" in g and "tag:table-cell" in g
+    assert variant_label({"ruled": False, "header_repeated": False, "info_box": None, "totals_alone": True}) == (
+        "unruled, header once, box none, totals alone")
+
+
+def test_list_contract_errors_name_paths_and_checks_only():
+    gold = lgolden({L_ITEMS: [A("a", 1.0, 1), A("b", 2.0, 2)]})
+    good, blocks = lresult({L_ITEMS: [A("a", 1.0, 1), A("b", 2.0, 2)]})
+    assert score_document(gold, good, blocks)["contract_errors"] == []
+
+    def broken(edit):
+        result, _ = lresult({L_ITEMS: [A("a", 1.0, 1), A("b", 2.0, 2)]})
+        edit(result)
+        return score_document(gold, result, blocks)["contract_errors"]
+
+    assert broken(lambda r: r["fields"].pop("line_items[1].amount")) == ["line_items[1].amount: field missing"]
+    length = "line_items: result length differs from the list record"
+    assert length in broken(lambda r: r["result"][L_ITEMS].pop())
+    assert length in broken(lambda r: r["result"].pop(L_ITEMS))
+    assert broken(lambda r: r["result"][L_ITEMS][0].update(amount=5.0)) == [
+        "line_items[0].amount: result differs from verified field"]
+    assert broken(lambda r: r["fields"]["line_items[0].amount"].update(status="low")) == [
+        "line_items[0].amount: result holds an unverified value"]
+    assert broken(lambda r: r["fields"]["line_items[0].amount"].update(evidence=[])) == [
+        "line_items[0].amount: verified without evidence"]
+    assert broken(lambda r: r["fields"]["line_items[0].amount"].update(evidence=[ev("nope")])) == [
+        "line_items[0].amount: evidence cites an unknown block"]
+
+
+def test_summary_has_no_lists_key_without_lists():
+    scored = [score_document(golden(), res({"inv": fld("INV-1")}), BLOCKS)]
+    assert scored[0]["lists"] == [] and scored[0]["list_cells"] == []
+    assert "lists" not in build_summary(scored, [], [], None)
+    assert "items G/P/M" not in "\n".join(format_report(build_summary(scored, [], [], None)))
+
+
+def test_report_and_headline_print_lists_only_when_present():
+    s = lscore({L_ITEMS: [A("a", 1.0, 1)]}, {L_ITEMS: [A("a", 1.0, 1)]})
+    summary = build_summary([s], [], [], None)
+    assert "lists" in summary
+    text = "\n".join(format_report(summary))
+    assert "items G/P/M" in text and "key:line_items.amount" in text and "high cells wrong" in text
+    assert "route right 1/1" in text and "checks " in text
+    assert "item recall 1.000" in headline("x", summary)
+    plain = {k: v for k, v in summary.items() if k != "lists"}
+    assert "item recall" not in headline("x", plain)
+
+
+def listed(stem):
+    return json.loads((LISTS_DIR / f"{stem}.json").read_text())
+
+
+def real_list_result(g):
+    """A perfect result for a real version-2 golden: scalars as perfect_result gives them, every list cell a verified,
+    high field holding the label, a block with its printed text, and the list records."""
+    result, blocks = perfect_result(g)
+    n = 0
+    for path, spec in g["lists"].items():
+        keys = list(_item_keys_of(g, path))
+        shown = []
+        for j, item in enumerate(spec["items"]):
+            row = {}
+            for k in keys:
+                cell = f"{path}[{j}].{k}"
+                if k in item:
+                    n += 1
+                    label_ = item[k]
+                    left, top, right, bottom = label_["bbox"]
+                    result["fields"][cell] = fld(label_["value"], evidence=[
+                        ev(f"c{n}", box=bbox(left, top, right - left, bottom - top, label_["page"]))])
+                    blocks.append(block(f"c{n}", label_["printed"]))
+                    row[k] = label_["value"]
+                else:
+                    result["fields"][cell] = fld(None, status="not_found", evidence=[])
+                    row[k] = None
+            shown.append(row)
+        result["result"][path] = shown
+        result["lists"] = result.get("lists", {}) | {path: {
+            "route": spec["route"], "tables": ["t1"] if spec["route"] == "table" else [], "columns": {},
+            "items": len(shown), "truncated": False, "error": None, "checks": []}}
+    return result, blocks
+
+
+def _item_keys_of(g, path):
+    return g["schema"]["properties"][path]["items"]["properties"]
+
+
+@pytest.mark.parametrize("stem", ["invoice_long_s3", "invoice_compact_s1"])
+def test_real_tier_a_lists_perfect_result(stem):
+    g = listed(stem)
+    result, blocks = real_list_result(g)
+    s = score_document(g, result, blocks)
+    assert s["contract_errors"] == []
+    a = summarize_lists([s])["all"]
+    assert a["recall"] == 1.0 and a["precision"] == 1.0 and a["accuracy"] == 1.0 and a["coverage"] == 1.0
+    assert a["high_wrong"] == 0 and a["high"] > 0 and a["copy_errors"] == 0 and a["given_value"] == 0
+    assert a["evidence_accuracy"] == 1.0 and a["route_right"] == a["lists"] == 1
+    assert summarize([s])["contract_errors"]["n"] == 0
+    assert g["lists"]["line_items"]["route"] == ("text" if stem.endswith("compact_s1") else "table")
+
+
+def test_rescore_of_a_run_against_a_version_2_golden_folder(tmp_path, capsys):
+    g = listed("invoice_compact_s1")
+    result, blocks = real_list_result(g)
+    result |= {"schema_valid": True, "schema_issues": [], "usage": {"calls": 2, "prompt_tokens": 1,
+                                                                     "completion_tokens": 1, "seconds": 1.0},
+               "processing": {"strategy": "document"}, "status": "succeeded"}
+    run_dir, root, golden_dir = tmp_path / "run", tmp_path / "root", tmp_path / "golden-lists"
+    for d in (run_dir / "results", root / "parsed", golden_dir):
+        d.mkdir(parents=True)
+    write_json(golden_dir / "invoice_compact_s1.json", g)
+    write_json(root / "parsed" / "invoice_compact_s1.json", {"result": {"chunks": [{"blocks": blocks}]}})
+    write_json(run_dir / "results" / "invoice_compact_s1.json", {
+        "doc": "invoice_compact_s1", "repeat": 1, "pages": 1, "doc_chars": 10, "auto_strategy": "document",
+        "skipped": None, "index_seconds": None, "seconds": 1.0, "extraction": result})
+    write_json(run_dir / "config.json", {"tier": "A", "root": str(root), "golden_dir": str(golden_dir),
+                                         "constants": {"MAX_MODEL_LEN": 8192}})
+    summary = summarize_run(run_dir)
+    assert summary["lists"]["all"]["recall"] == 1.0 and summary["lists"]["all"]["accuracy"] == 1.0
+    write_json(run_dir / "summary.json", summary)
+    assert rescore([run_dir], None) == 0
+    out = capsys.readouterr().out
+    assert "items G/P/M" in out and "stored summary.json is identical" in out
+
+
+def test_lists_flag_selects_the_version_2_folder(tmp_path):
+    assert make_parser().parse_args(["--tier", "A", "--lists"]).lists is True
+    assert make_parser().parse_args(["--tier", "A"]).lists is False
+    from tools.eval_extract import golden_folder
+
+    assert golden_folder("A", True) == LISTS_DIR and golden_folder("A") == GOLDEN_DIR
+    assert golden_folder("B", True, tmp_path) == tmp_path / "labels-lists"
+    docs = select_documents("A", docs=["invoice_long_s3"], lists=True)
+    assert "lists" in docs[0]["golden"]
+    with pytest.raises(ValueError, match="does not exist"):
+        select_documents("B", "dev", lists=True, data_dir=tmp_path)
+    assert saved_args(make_parser().parse_args(["--tier", "A", "--lists"]))["lists"] is True
+
+
+def test_recorder_kinds_for_list_and_group_prompts():
+    from docintel.extract import lists
+
+    reply = {"choices": [{"finish_reason": "stop"}], "usage": {}}
+    post, _ = fake_post(reply)
+    rec_ = CallRecorder()
+    wrapped = rec_.wrap(post)
+    prompts = (lists.INSTRUCTION + "\n\nTables:\n```\n[t1] Table\n```",
+               lists.TEXT_INSTRUCTION + "\n\nDocument:\n```\n[a] t\n```", None)
+    for prompt in prompts:
+        wrapped("http://x", "/v1/chat/completions", chat_body(prompt) if prompt else chat_body(), 5)
+    assert [c["kind"] for c in rec_.calls] == ["list_map", "list_text", "group"]
+
+
+def test_token_and_time_stats_keep_group_meaning_and_show_list_calls():
+    calls = [call(), call(kind="list_map", fields=0), call(kind="list_text", fields=0)]
+    t = token_stats(calls, 8192)
+    assert t["group_calls"] == 1 and t["with_usage"] == 1 and list(t["completion_by_fields"]) == ["4"]
+    assert t["max_prompt_tokens"] is not None
+    kinds = time_stats([result_of("a", 1, 2.0)], calls)["call_seconds"]
+    assert set(kinds) == {"group", "list_map", "list_text"} and kinds["list_map"]["n"] == 1
+
+
+# ---- lists inside list items (M4 phase 10) ----
+
+NSCHEMA = {
+    "type": "object",
+    "properties": {"panels": {"type": "array", "items": {"type": "object", "properties": {
+        "name": {"type": "string"},
+        "results": {"type": "array", "items": {"type": "object", "properties": {
+            "test": {"type": "string"}, "value": {"type": "number"}, "flag": {"type": ["string", "null"]},
+        }}},
+        "tags": {"type": "array", "items": {"type": "string"}},
+    }}}},
+}
+RESULTS, TAGS_, OUTER = "panels[].results", "panels[].tags", "panels"
+
+
+def P(name, results=(), tags=()):
+    return {"name": name, "results": list(results), "tags": list(tags)}
+
+
+def T(test, value, flag=None):
+    return {"test": test, "value": value, "flag": flag}
+
+
+def ngolden(panels, retired=()):
+    """A golden whose `panels` hold `results` and `tags`, nested in each item, with the inner routes."""
+    def cell(v, tags=("table-cell",)):
+        return label(v, str(v), BOX, tags)
+
+    items = [{
+        "name": cell(p["name"], ("table-cell", "group-row")),
+        "results": [{k: cell(v) for k, v in r.items() if v is not None} for r in p["results"]],
+        "tags": [{"value": cell(t, ("table-cell", "split-cell"))} for t in p["tags"]],
+    } for p in panels]
+    spec = {"route": "table", "items": items, "variant": {"label": "ruled, 1 page"},
+            "inner": {"results": {"route": "table"}, "tags": {"route": "table"}}}
+    g = golden({}, retired=[{"path": p} for p in retired])
+    return {**g, "version": 2, "schema": NSCHEMA, "layout": "standard", "lists": {OUTER: spec}}
+
+
+def nresult(panels, *, status="verified", conf="high", routes=None):
+    """A result for `panels`: every cell a field record (a None cell is not_found), the values in one block."""
+    fields, shown, words = {}, [], []
+
+    def record(path, v):
+        words.append(str(v))
+        fields[path] = (fld(v, status=status, confidence=conf) if v is not None
+                        else fld(None, status="not_found", evidence=[]))
+        return v if status == "verified" else None
+
+    for j, p in enumerate(panels):
+        row = {"name": record(f"panels[{j}].name", p["name"]), "results": [], "tags": []}
+        for n, r in enumerate(p["results"]):
+            row["results"].append({k: record(f"panels[{j}].results[{n}].{k}", r.get(k)) for k in ("test", "value", "flag")})
+        row["tags"] = [record(f"panels[{j}].tags[{n}]", t) for n, t in enumerate(p["tags"])]
+        shown.append(row)
+    total = {RESULTS: sum(len(p["results"]) for p in panels), TAGS_: sum(len(p["tags"]) for p in panels)}
+    result = res(fields, shown={"panels": shown})
+    result["lists"] = {path: {"route": (routes or {}).get(path, "table"), "tables": ["t1"], "columns": {}, "items": n,
+                              "truncated": False, "error": None, "checks": []}
+                       for path, n in {OUTER: len(panels), **total}.items()}
+    return result, [block("b1", " ".join(words))]
+
+
+def nscore(gold, pred, **kw):
+    retired = kw.pop("retired", ())
+    result, blocks = nresult(pred, **kw)
+    return score_document(ngolden(gold, retired=retired), result, blocks)
+
+
+LIPID = P("Lipid", [T("ldl", 3.4, "H"), T("hdl", 1.2), T("trig", 1.9)], ["a", "b"])
+LIVER = P("Liver", [T("alt", 30.0), T("ast", 28.0)], ["c"])
+RENAL = P("Renal", [T("urea", 5.1)])
+
+
+def counts_of(scored, path):
+    r = lrec_of(scored, path)
+    return r["golden_items"], r["predicted_items"], r["matched"]
+
+
+def extras(scored):
+    return sorted(c["path"] for c in scored["list_cells"] if c["item"] == "extra")
+
+
+def test_nested_exact_match_scores_each_template_path():
+    s = nscore([LIPID, LIVER, RENAL], [LIPID, LIVER, RENAL])
+    assert s["contract_errors"] == []
+    assert [r["list"] for r in s["lists"]] == [OUTER, RESULTS, TAGS_]
+    assert counts_of(s, OUTER) == (3, 3, 3) and counts_of(s, RESULTS) == (6, 6, 6) and counts_of(s, TAGS_) == (3, 3, 3)
+    assert all(r["route_expected"] == r["route"] == "table" for r in s["lists"])
+    assert {r["variant"]["label"] for r in s["lists"]} == {"ruled, 1 page"}
+    g = summarize_lists([s])
+    assert g["all"]["recall"] == g["all"]["precision"] == g["all"]["accuracy"] == 1.0 and g["all"]["high_wrong"] == 0
+    assert (g[f"list:{OUTER}"]["cells"], g[f"list:{RESULTS}"]["cells"], g[f"list:{TAGS_}"]["cells"]) == (3, 13, 3)
+    assert g["all"]["absent_n"] == 5 and g["all"]["given_value"] == 0  # the flag of 5 of 6 results is empty
+    assert f"key:{RESULTS}.value" in g and f"key:{OUTER}.name" in g and f"key:{TAGS_}.value" in g
+    assert g["tag:group-row"]["cells"] == 3 and g["tag:split-cell"]["cells"] == 3
+    assert "variant:ruled, 1 page" in g and g[f"list:{RESULTS}"]["route_right"] == 1
+    assert "panels.results.value" not in "".join(g)
+
+
+def test_cells_of_inner_items_are_named_by_concrete_golden_paths():
+    s = nscore([LIPID, LIVER], [LIPID, LIVER])
+    paths = {c["path"] for c in s["list_cells"]}
+    assert {"panels[0].name", "panels[1].results[1].test", "panels[0].results[2].value", "panels[0].tags[1]",
+            "panels[1].tags[0]"} <= paths
+    assert not any(c["path"].endswith("results[1].flag") and c["item"] == "present" for c in s["list_cells"]
+                   if c["path"].startswith("panels[1]"))
+
+
+def test_a_missed_parent_counts_its_inner_items_missed():
+    s = nscore([LIPID, LIVER, RENAL], [LIPID, RENAL])
+    assert counts_of(s, OUTER) == (3, 2, 2)
+    assert counts_of(s, RESULTS) == (6, 4, 4) and counts_of(s, TAGS_) == (3, 2, 2)
+    missed = [c for c in s["list_cells"] if c["path"].startswith("panels[1].") and c["item"] == "present"]
+    assert len(missed) == 1 + 2 * 2 + 1 and not any(c["matched"] or c["right"] for c in missed)
+    assert {c["status"] for c in missed} == {"missing"}
+    g = summarize_lists([s])
+    assert g[f"list:{RESULTS}"]["recall"] == pytest.approx(4 / 6) and g[f"list:{RESULTS}"]["precision"] == 1.0
+    assert g["all"]["high_wrong"] == 0 and s["contract_errors"] == []
+
+
+def test_an_extra_parent_counts_its_inner_items_extra():
+    s = nscore([LIPID, RENAL], [LIPID, LIVER, RENAL])
+    assert counts_of(s, OUTER) == (2, 3, 2) and counts_of(s, RESULTS) == (4, 6, 4)
+    assert counts_of(s, TAGS_) == (2, 3, 2)
+    assert extras(s) == ["panels[1].name", "panels[1].results[0].test", "panels[1].results[0].value",
+                         "panels[1].results[1].test", "panels[1].results[1].value", "panels[1].tags[0]"]
+    g = summarize_lists([s])["all"]
+    assert g["high_wrong"] == 6 and g["high"] > 6  # every value of the extra parent, `high` and wrong
+    assert summarize_lists([s])[f"list:{RESULTS}"]["precision"] == pytest.approx(4 / 6)
+
+
+def test_an_extra_inner_item_inside_a_matched_parent():
+    extra = P("Lipid", [*LIPID["results"][:2], T("vldl", 0.5), LIPID["results"][2]], LIPID["tags"])
+    s = nscore([LIPID], [extra])
+    assert counts_of(s, OUTER) == (1, 1, 1) and counts_of(s, RESULTS) == (3, 4, 3)
+    assert extras(s) == ["panels[0].results[2].test", "panels[0].results[2].value"]
+    g = summarize_lists([s])
+    assert g[f"list:{RESULTS}"]["high_wrong"] == 2 and g[f"list:{OUTER}"]["high_wrong"] == 0
+    assert g[f"list:{RESULTS}"]["recall"] == 1.0
+
+
+def test_inner_items_are_matched_inside_their_parent_only():
+    # both parents hold a "hdl" result; a missing inner item in the first must not borrow the second's
+    a, b = P("A", [T("hdl", 1.0), T("ldl", 2.0)]), P("B", [T("hdl", 1.0)])
+    s = nscore([a, b], [P("A", [T("ldl", 2.0)]), b])
+    assert counts_of(s, RESULTS) == (3, 2, 2)
+    present = {c["path"]: c for c in s["list_cells"] if c["item"] == "present" and c["key"].endswith("results.value")}
+    assert [(p, c["matched"]) for p, c in sorted(present.items())] == [
+        ("panels[0].results[0].value", False), ("panels[0].results[1].value", True),
+        ("panels[1].results[0].value", True)]
+
+
+def test_an_empty_inner_list_scores_nothing_and_a_prediction_into_it_is_extra():
+    gold = [P("Quiet", [], []), LIVER]
+    s = nscore(gold, [P("Quiet", [], []), LIVER])
+    assert counts_of(s, RESULTS) == (2, 2, 2) and counts_of(s, TAGS_) == (1, 1, 1)
+    assert summarize_lists([s])["all"]["accuracy"] == 1.0
+    s = nscore(gold, [P("Quiet", [T("x", 1.0)], ["t"]), LIVER])
+    assert counts_of(s, RESULTS) == (2, 3, 2) and counts_of(s, TAGS_) == (1, 2, 1)
+    assert extras(s) == ["panels[0].results[0].test", "panels[0].results[0].value", "panels[0].tags[0]"]
+    s = nscore(gold, [P("Quiet", [], []), P("Liver", [], [])])  # a parent read with no inner items
+    assert counts_of(s, RESULTS) == (2, 0, 0) and lrec_of(s, RESULTS)["matched"] == 0
+
+
+def test_high_wrong_counts_inner_cells_like_outer_ones():
+    wrong_value = P("Lipid", [T("ldl", 9.9, "H"), LIPID["results"][1], LIPID["results"][2]], LIPID["tags"])
+    gave_flag = P("Liver", [T("alt", 30.0, "H"), LIVER["results"][1]], LIVER["tags"])  # flag was empty: a value
+    s = nscore([LIPID, LIVER], [wrong_value, gave_flag])
+    g = summarize_lists([s])
+    assert g[f"list:{RESULTS}"]["high_wrong"] == 2  # the wrong value, the flag given to an empty cell
+    assert g[f"key:{RESULTS}.value"]["high_wrong"] == 1 and g[f"key:{RESULTS}.flag"]["high_wrong"] == 1
+    assert g[f"list:{OUTER}"]["high_wrong"] == 0 and g["all"]["high_wrong"] == 2
+    assert g[f"key:{RESULTS}.flag"]["given_value"] == 1 and g["all"]["given_value"] == 1
+    # the same cells at confidence low are not counted at `high`
+    s = nscore([LIPID, LIVER], [wrong_value, gave_flag], conf="low")
+    assert summarize_lists([s])["all"]["high_wrong"] == 0
+
+
+def test_an_inner_route_is_scored_apart_from_the_outer_one():
+    result, blocks = nresult([LIPID], routes={OUTER: "text"})
+    s = score_document(ngolden([LIPID]), result, blocks)
+    g = summarize_lists([s])
+    assert g[f"list:{OUTER}"]["route_right"] == 0 and g[f"list:{RESULTS}"]["route_right"] == 1
+    assert g["all"]["route_right"] == 2 and g["all"]["lists"] == 3
+
+
+def test_nested_retired_cells_and_lists_are_left_out():
+    s = nscore([LIPID], [LIPID], retired=["panels[0].results[0].value", "panels[0].tags[1]"])
+    paths = {c["path"] for c in s["list_cells"]}
+    assert "panels[0].results[0].value" not in paths and "panels[0].tags[1]" not in paths
+    assert "panels[0].results[0].test" in paths
+    s = nscore([LIPID], [LIPID], retired=[RESULTS])
+    assert lrec_of(s, RESULTS)["retired"] and not any(c["list"] == RESULTS for c in s["list_cells"])
+    assert counts_of(s, OUTER) == (1, 1, 1) and set(summarize_lists([s])) >= {f"list:{OUTER}", f"list:{TAGS_}"}
+    assert f"list:{RESULTS}" not in summarize_lists([s])
+    s = nscore([LIPID], [LIPID], retired=[OUTER])  # a retired outer list takes its inner lists with it
+    assert [r["list"] for r in s["lists"]] == [OUTER] and summarize_lists([s]) is None
+
+
+def test_nested_contract_errors_name_inner_paths():
+    gold = ngolden([LIPID])
+    result, blocks = nresult([LIPID])
+    result["fields"].pop("panels[0].results[1].value")
+    result["result"]["panels"][0]["tags"].pop()
+    errors = score_document(gold, result, blocks)["contract_errors"]
+    assert "panels[0].results[1].value: field missing" in errors
+    assert "panels[].tags: result length differs from the list record" in errors
+
+
+def real_nested_result(g):
+    """A perfect result for a real nested golden: every cell, at any depth, a verified high field holding its label."""
+    result, blocks = perfect_result(g)
+
+    def build(items, prefix, schema, template, counts):
+        kinds, _, scalar = _item_keys(schema)
+        inner = _array_schemas(schema)
+        counts[template] = counts.get(template, 0) + len(items)
+        shown = []
+        for j, item in enumerate(items):
+            row = {}
+            for k in kinds:
+                cell = _cell_path(prefix, j, k, scalar)
+                if k in item:
+                    n, label_ = len(blocks), item[k]
+                    left, top, right, bottom = label_["bbox"]
+                    result["fields"][cell] = fld(label_["value"], evidence=[
+                        ev(f"c{n}", box=bbox(left, top, right - left, bottom - top, label_["page"]))])
+                    blocks.append(block(f"c{n}", label_["printed"]))
+                    row[k] = label_["value"]
+                else:
+                    result["fields"][cell] = fld(None, status="not_found", evidence=[])
+                    row[k] = None
+            for k, sub in inner.items():
+                row[k] = build(item.get(k, []), f"{prefix}[{j}].{k}", sub, f"{template}[].{k}", counts)
+            shown.append(row["value"] if scalar else row)
+        return shown
+
+    for path, spec in g["lists"].items():
+        counts = {}
+        result["result"][path] = build(spec["items"], path, _array_schemas(g["schema"])[path], path, counts)
+        for template, n in counts.items():
+            key = template.rsplit("].", 1)[-1] if template != path else None
+            route = spec["route"] if key is None else spec["inner"][key]["route"]
+            result["lists"] = result.get("lists", {}) | {template: {
+                "route": route, "tables": [], "columns": {}, "items": n, "truncated": False, "error": None,
+                "checks": []}}
+    return result, blocks
+
+
+@pytest.mark.parametrize("stem", ["lab_report_s3", "lab_report_s4", "bank_statement_s3", "bank_statement_s2",
+                                  "provider_directory_s1", "provider_directory_s5"])
+def test_real_nested_golden_with_a_perfect_result(stem):
+    g = listed(stem)
+    result, blocks = real_nested_result(g)
+    s = score_document(g, result, blocks)
+    assert s["contract_errors"] == []
+    summary = summarize_lists([s])
+    a = summary["all"]
+    assert a["recall"] == 1.0 and a["precision"] == 1.0 and a["accuracy"] == 1.0 and a["coverage"] == 1.0
+    assert a["high_wrong"] == 0 and a["high"] == a["cells"] > 0 and a["copy_errors"] == 0 and a["given_value"] == 0
+    assert a["evidence_accuracy"] == 1.0 and a["route_right"] == a["lists"] == 2
+    outer = next(iter(g["lists"]))
+    assert summary[f"list:{outer}"]["items_golden"] == len(g["lists"][outer]["items"])
+    inner = sum(len(v) for i in g["lists"][outer]["items"] for v in i.values() if isinstance(v, list))
+    assert a["items_golden"] == len(g["lists"][outer]["items"]) + inner
+    assert any(k.startswith(f"list:{outer}[].") for k in summary)
+
+
+def test_nested_lists_get_their_own_report_rows_and_a_labelled_variant():
+    from tools.eval_extract import format_lists
+
+    assert variant_label({"label": "comma, ruled, 2 pages", "pages": 2}) == "comma, ruled, 2 pages"
+    text = "\n".join(format_lists(summarize_lists([nscore([LIPID], [LIPID])])))
+    for name in (f"list:{OUTER}", f"list:{RESULTS}", f"key:{RESULTS}.test", "tag:group-row", "tag:split-cell"):
+        assert name in text

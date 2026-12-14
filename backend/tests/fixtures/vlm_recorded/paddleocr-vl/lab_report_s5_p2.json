@@ -1,0 +1,163 @@
+{
+ "model": "paddleocr-vl",
+ "revision": "7eb299a0d1cc8368566523e2f75a2aea95033bb5",
+ "prompt_name": "layout+crops",
+ "prompt_text": null,
+ "raw": null,
+ "layout": {
+  "image_size": [
+   1700,
+   2200
+  ],
+  "results": [
+   {
+    "res": {
+     "input_path": null,
+     "page_index": null,
+     "boxes": [
+      {
+       "cls_id": 12,
+       "label": "header",
+       "score": 0.804470419883728,
+       "coordinate": [
+        127,
+        104,
+        440,
+        144
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         127.0,
+         104.0
+        ],
+        [
+         440.0,
+         104.0
+        ],
+        [
+         440.0,
+         144.0
+        ],
+        [
+         127.0,
+         144.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 12,
+       "label": "header",
+       "score": 0.8275959491729736,
+       "coordinate": [
+        1202,
+        106,
+        1569,
+        143
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         1202.0,
+         106.0
+        ],
+        [
+         1569.0,
+         106.0
+        ],
+        [
+         1569.0,
+         143.0
+        ],
+        [
+         1202.0,
+         143.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 16,
+       "label": "number",
+       "score": 0.804709255695343,
+       "coordinate": [
+        789,
+        2095,
+        912,
+        2125
+       ],
+       "order": 1,
+       "polygon_points": [
+        [
+         789.0,
+         2095.0
+        ],
+        [
+         912.0,
+         2095.0
+        ],
+        [
+         912.0,
+         2125.0
+        ],
+        [
+         789.0,
+         2125.0
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "crops": [
+  {
+   "box_index": 0,
+   "label": "header",
+   "prompt_text": "OCR:",
+   "raw": "Ironbark Pathology",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 183,
+    "completion": 5
+   }
+  },
+  {
+   "box_index": 1,
+   "label": "header",
+   "prompt_text": "OCR:",
+   "raw": "Report LR-16441 (continued)",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 165,
+    "completion": 13
+   }
+  },
+  {
+   "box_index": 2,
+   "label": "number",
+   "prompt_text": "OCR:",
+   "raw": "Page 2 of 2",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 163,
+    "completion": 7
+   }
+  }
+ ],
+ "layout_seconds": 0.2995766249950975,
+ "seconds": 0.6380426669493318,
+ "tokens": {
+  "prompt": 511,
+  "completion": 25
+ },
+ "layout_model": {
+  "name": "PP-DocLayoutV3",
+  "revision": "241f8bdfc77a7c7bee915a5057aaee58c235a8d3"
+ },
+ "image": {
+  "width": 1700,
+  "height": 2200,
+  "dpi": 200
+ }
+}

@@ -161,6 +161,8 @@ def main() -> None:
     parser.add_argument("data", type=Path)
     parser.add_argument("--limit", type=int)
     parser.add_argument("--json", type=Path)
+    parser.add_argument("--parse-mode", choices=("fast", "vision"), default="fast",
+                        help="fast (Docling) or vision (the document VLM; needs DOCINTEL_VLM_PARSER_URL)")
     args = parser.parse_args()
 
     import pypdfium2 as pdfium
@@ -178,7 +180,7 @@ def main() -> None:
         pages.clear()
         with tempfile.TemporaryDirectory() as workdir:
             response = parse_document(data, sniff(data), Path(workdir), document_id="doc_bench", job_id="job_bench",
-                                      classify_figures=True)
+                                      classify_figures=True, mode=args.parse_mode)
         blocks = [b for c in response.result.chunks for b in c.blocks]
         if references.is_dir():
             markup = (references / f"{name}.html").read_text(errors="replace")

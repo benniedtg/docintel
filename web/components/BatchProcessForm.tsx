@@ -9,7 +9,7 @@ import { IssueList } from "@/components/ExtractRuns";
 import { TemplatePicker } from "@/components/TemplatePicker";
 import { ApiError, startBatch, uploadFile, validateSchema } from "@/lib/api";
 import { MANUAL_SCHEMA_TEXT } from "@/lib/extractTemplates";
-import type { BatchKind, EnhanceConfig, SchemaIssue } from "@/lib/types";
+import type { BatchKind, EnhanceConfig, ParseMode, SchemaIssue } from "@/lib/types";
 
 type StagedFile = {
   id: string;
@@ -36,6 +36,11 @@ const UPLOAD_LABEL: Record<StagedFile["status"], string> = {
   failed: "Upload failed",
 };
 
+const PARSE_MODES: { mode: ParseMode; label: string; hint: string }[] = [
+  { mode: "fast", label: "Fast", hint: "Fastest option. Best for simple, text-only documents." },
+  { mode: "vision", label: "Vision", hint: "A vision model reads every page. Slower; best for scans and complex tables." },
+];
+
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : String(error);
 
 function newKey() {
@@ -53,6 +58,7 @@ export function BatchProcessForm({ kind }: { kind: BatchKind }) {
   const [files, setFiles] = useState<StagedFile[]>([]);
   const [dragging, setDragging] = useState(false);
   const [enhance, setEnhance] = useState<EnhanceConfig>({ summarize_figures: true, correct: [] });
+  const [mode, setMode] = useState<ParseMode>("fast");
   const [schema, setSchema] = useState<string | null>(null);
   const [instructions, setInstructions] = useState("");
   const [checkingAgain, setCheckingAgain] = useState(0);
@@ -138,7 +144,7 @@ export function BatchProcessForm({ kind }: { kind: BatchKind }) {
     setStarting(true);
     setStartError(null);
     const documentIds = files.map((file) => file.documentId);
-    const settings = JSON.stringify({ kind, document_ids: documentIds, enhance, ...(extract && { instructions }) });
+    const settings = JSON.stringify({ kind, document_ids: documentIds, enhance, parsing: { mode }, ...(extract && { instructions }) });
     const body = extract ? settings.slice(0, -1) + ',"schema":' + schema + "}" : settings;
     if (submission.current?.body !== body) submission.current = { body, key: newKey() };
     try {
@@ -216,6 +222,20 @@ export function BatchProcessForm({ kind }: { kind: BatchKind }) {
         <section aria-label="Configuration" className="flex min-h-0 flex-col border-t border-zinc-200 bg-white md:border-l md:border-t-0">
           <h2 className="border-b border-zinc-200 px-4 py-3 font-semibold">Configuration</h2>
           <fieldset disabled={starting} className="min-h-0 flex-1 space-y-4 overflow-auto p-4 text-sm">
+            <div role="radiogroup" aria-labelledby="batch-mode" className="space-y-2">
+              <p id="batch-mode" className="font-medium">Parsing</p>
+              <div className="grid grid-cols-2 gap-2">
+                {PARSE_MODES.map((option) => (
+                  <label key={option.mode} className={"cursor-pointer rounded-md border p-2.5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-indigo-500 " +
+                    (mode === option.mode ? "border-indigo-500 bg-indigo-50" : "border-zinc-300 hover:bg-zinc-50")}>
+                    <input type="radio" name="parse-mode" value={option.mode} checked={mode === option.mode}
+                      onChange={() => setMode(option.mode)} className="sr-only" />
+                    <span className="block font-medium">{option.label}</span>
+                    <span className="block text-xs text-zinc-600">{option.hint}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
             {extract ? (
               <>
                 <div className="flex flex-wrap gap-2">

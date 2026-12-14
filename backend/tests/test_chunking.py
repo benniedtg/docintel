@@ -6,7 +6,7 @@ import pytest
 from docintel.retrieval import chunking
 from docintel.retrieval.chunking import FURNITURE, HEADERS, entries
 from docintel.schema import (
-    BBox, Block, ChartData, Chunk, ChunkOut, FullResult, GranularConfidence, ParseResponse, TableCell, Usage, VLMReading,
+    BBox, Block, ChartData, Chunk, ChunkOut, Cite, FullResult, GranularConfidence, ParseResponse, TableCell, Usage, VLMReading,
 )
 
 SIZE = 200  # chunks of 150-250 characters
@@ -585,3 +585,14 @@ def test_tables_read_by_the_vlm_have_no_boxes_and_do_not_continue_each_other():
     rows = [e for e in entries(response(parts)) if e.kind == "table_row"]
 
     assert [e.block_ids for e in rows] == [["t1"], ["t2"]]
+
+
+def test_cite_of_a_row_with_a_cell_without_a_box_survives_storage():
+    """Rows are stored with exclude_none, so a cell the parse could not place comes back without a bbox key."""
+    parts = [table([["Name", "Qty"], ["North", "9"]], id="t1")]
+    parts[0].cells[2].bbox = None
+    row = next(e for e in entries(response(parts)) if e.kind == "table_row")
+
+    stored = [c.model_dump(exclude_none=True) for c in row.cites]
+
+    assert [Cite.model_validate(c) for c in stored] == row.cites

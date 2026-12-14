@@ -7,7 +7,7 @@ import json
 from docintel.config import settings
 
 # Bumped when the engine's behaviour changes what it returns: prompts, verification, confidence rules.
-EXTRACTOR_VERSION = 3
+EXTRACTOR_VERSION = 5  # 4: lists; 5: lists inside list items
 
 
 def model_id() -> str:

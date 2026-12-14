@@ -31,6 +31,7 @@ def parse_document(
     pool: "ChunkPool | FanOut | None" = None,
     recipe: bool = False,
     classify_figures: bool = False,
+    mode: str = "fast",
 ) -> ParseResponse:
     """Ingest -> split spreads -> orient -> deskew -> Docling (+ quality gate) -> ParseResponse, rendering page images
     alongside.
@@ -43,7 +44,15 @@ def parse_document(
     on_progress gets each stage as it starts, with the work left (eta.py). With a pool, its processes convert the
     chunks (engine.convert) and check their tables (sideways.py), and read every page's orientation and a scan's
     skew first (ingest.prepare); otherwise this process does.
+    mode: "fast" (this pipeline) or "vision" (a document VLM reads the pages: vlmparse/pipeline.py).
     """
+    if mode == "vision":
+        from docintel.vlmparse.pipeline import parse_document_vlm
+
+        return parse_document_vlm(
+            data, content_type, workdir, document_id=document_id, job_id=job_id, deadline_for=deadline_for,
+            on_progress=on_progress, pool=pool, recipe=recipe, classify_figures=classify_figures,
+        )
     started = time.monotonic()
     pdf = ingest.open_pdf(ingest.to_pdf(data, content_type))
     images: PageImages | None = None
@@ -93,6 +102,7 @@ def parse_document(
         )
         timed_out = next((r for r in runs if r.timed_out), None)
         out.processing = Processing(
+            mode="fast",
             budget_s=deadline.budget_s,
             page_count=deadline.pages,
             elapsed_s=round(deadline.elapsed(), 2),

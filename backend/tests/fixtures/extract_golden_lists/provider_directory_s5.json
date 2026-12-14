@@ -1,0 +1,2368 @@
+{
+  "version": 2,
+  "about": "Tier A of M4's list golden set: a generated, fictional document whose scalar labels and list cells were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "provider_directory_s5.pdf",
+  "kind": "provider_directory",
+  "layout": "standard",
+  "seed": 5,
+  "schema": {
+    "type": "object",
+    "title": "Provider directory",
+    "properties": {
+      "directory_name": {
+        "type": "string",
+        "description": "Title of the directory."
+      },
+      "effective_date": {
+        "type": "string",
+        "description": "The date the directory is effective from.",
+        "format": "date"
+      },
+      "providers": {
+        "type": "array",
+        "description": "The providers listed, in the order printed.",
+        "items": {
+          "type": "object",
+          "description": "One provider.",
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "The provider's name."
+            },
+            "phone": {
+              "type": "string",
+              "description": "The provider's phone number."
+            },
+            "address": {
+              "type": "string",
+              "description": "Street address of the provider's rooms."
+            },
+            "specialties": {
+              "type": "array",
+              "description": "The areas of medicine the provider works in.",
+              "items": {
+                "type": "string",
+                "description": "One specialty."
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "fields": {
+    "directory_name": {
+      "value": "Brindle Health Network provider directory",
+      "printed": "Brindle Health Network provider directory",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.0479,
+        0.5322,
+        0.0643
+      ],
+      "tags": []
+    },
+    "effective_date": {
+      "value": "2026-09-30",
+      "printed": "30 September 2026",
+      "page": 1,
+      "bbox": [
+        0.191,
+        0.0844,
+        0.3345,
+        0.096
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    }
+  },
+  "decoys": {},
+  "absent": [],
+  "retired": [],
+  "lists": {
+    "providers": {
+      "route": "table",
+      "items": [
+        {
+          "name": {
+            "value": "Dr Saoirse Abernethy",
+            "printed": "Dr Saoirse Abernethy",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.1615,
+              0.221,
+              0.1714
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(03) 5550 3649",
+            "printed": "(03) 5550 3649",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.1615,
+              0.3883,
+              0.1714
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "182 Foundry Way, Newtown NSW 2042",
+            "printed": "182 Foundry Way, Newtown NSW 2042",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.1615,
+              0.6768,
+              0.1714
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Cardiology",
+                "printed": "Cardiology",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.1615,
+                  0.7984,
+                  0.1714
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Paediatrics",
+                "printed": "Paediatrics",
+                "page": 1,
+                "bbox": [
+                  0.8061,
+                  0.1615,
+                  0.8748,
+                  0.1714
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "General Practice",
+                "printed": "General Practice",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.1754,
+                  0.8355,
+                  0.1853
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Physiotherapy",
+                "printed": "Physiotherapy",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.1893,
+                  0.82,
+                  0.1992
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Henrik Hallworth",
+            "printed": "Dr Henrik Hallworth",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.2095,
+              0.2086,
+              0.2194
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(03) 5550 9904",
+            "printed": "(03) 5550 9904",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.2095,
+              0.3883,
+              0.2194
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "102 Tanner Close, Fitzroy VIC 3065",
+            "printed": "102 Tanner Close, Fitzroy VIC 3065",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.2095,
+              0.6529,
+              0.2194
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Gastroenterology",
+                "printed": "Gastroenterology",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.2095,
+                  0.8386,
+                  0.2194
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "General Practice",
+                "printed": "General Practice",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.2234,
+                  0.8355,
+                  0.2333
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Respiratory Medicine",
+                "printed": "Respiratory Medicine",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.2372,
+                  0.8625,
+                  0.2472
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Emeka Castellan",
+            "printed": "Dr Emeka Castellan",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.2574,
+              0.2117,
+              0.2674
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(02) 5550 3378",
+            "printed": "(02) 5550 3378",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.2574,
+              0.3883,
+              0.2674
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "31 Mill Street, Glenelg SA 5045",
+            "printed": "31 Mill Street, Glenelg SA 5045",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.2574,
+              0.6251,
+              0.2674
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Psychiatry",
+                "printed": "Psychiatry",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.2574,
+                  0.7961,
+                  0.2674
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Dev Sorensen",
+            "printed": "Dr Dev Sorensen",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.2776,
+              0.1947,
+              0.2876
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(07) 5550 7370",
+            "printed": "(07) 5550 7370",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.2776,
+              0.3883,
+              0.2876
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "132 Harbour Drive, Subiaco WA 6008",
+            "printed": "132 Harbour Drive, Subiaco WA 6008",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.2776,
+              0.6637,
+              0.2876
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Gastroenterology",
+                "printed": "Gastroenterology",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.2776,
+                  0.8386,
+                  0.2876
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Cassian Abernethy",
+            "printed": "Dr Cassian Abernethy",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.2978,
+              0.2241,
+              0.3078
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(02) 5550 1046",
+            "printed": "(02) 5550 1046",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.2978,
+              0.3883,
+              0.3078
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "218 Linden Parade, Paddington QLD 4064",
+            "printed": "218 Linden Parade, Paddington QLD 4064",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.2978,
+              0.6939,
+              0.3078
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Orthopaedics",
+                "printed": "Orthopaedics",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.2978,
+                  0.8146,
+                  0.3078
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Respiratory Medicine",
+                "printed": "Respiratory Medicine",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.3117,
+                  0.8625,
+                  0.3217
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Emeka Thackeray",
+            "printed": "Dr Emeka Thackeray",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.3319,
+              0.2187,
+              0.3419
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(02) 5550 8429",
+            "printed": "(02) 5550 8429",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.3319,
+              0.3883,
+              0.3419
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "211 Marlin Street, Paddington QLD 4064",
+            "printed": "211 Marlin Street, Paddington QLD 4064",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.3319,
+              0.6823,
+              0.3419
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Ophthalmology",
+                "printed": "Ophthalmology",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.3319,
+                  0.8254,
+                  0.3419
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Maren Marchetti",
+            "printed": "Dr Maren Marchetti",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.3521,
+              0.2071,
+              0.3621
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(08) 5550 9569",
+            "printed": "(08) 5550 9569",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.3521,
+              0.3883,
+              0.3621
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "62 Mill Street, Battery Point TAS 7004",
+            "printed": "62 Mill Street, Battery Point TAS 7004",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.3521,
+              0.6653,
+              0.3621
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Urology",
+                "printed": "Urology",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.3521,
+                  0.7799,
+                  0.3621
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Noor Okafor",
+            "printed": "Dr Noor Okafor",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.3723,
+              0.1824,
+              0.3823
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(03) 5550 5201",
+            "printed": "(03) 5550 5201",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.3723,
+              0.3883,
+              0.3823
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "129 Ashby Crescent, Newtown NSW 2042",
+            "printed": "129 Ashby Crescent, Newtown NSW 2042",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.3723,
+              0.6923,
+              0.3823
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Rheumatology",
+                "printed": "Rheumatology",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.3723,
+                  0.8216,
+                  0.3823
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Geriatric Medicine",
+                "printed": "Geriatric Medicine",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.3862,
+                  0.8439,
+                  0.3962
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Sports Medicine",
+                "printed": "Sports Medicine",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.4001,
+                  0.8316,
+                  0.41
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Oncology",
+                "printed": "Oncology",
+                "page": 1,
+                "bbox": [
+                  0.8393,
+                  0.4001,
+                  0.898,
+                  0.41
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Emeka Vandermeer",
+            "printed": "Dr Emeka Vandermeer",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.4203,
+              0.2302,
+              0.4303
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(08) 5550 9542",
+            "printed": "(08) 5550 9542",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.4203,
+              0.3883,
+              0.4303
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "51 Mill Street, Balmain NSW 2041",
+            "printed": "51 Mill Street, Balmain NSW 2041",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.4203,
+              0.6413,
+              0.4303
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Internal Medicine",
+                "printed": "Internal Medicine",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.4203,
+                  0.8378,
+                  0.4303
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Odette Verhoeven",
+            "printed": "Dr Odette Verhoeven",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.4405,
+              0.2195,
+              0.4505
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(08) 5550 3567",
+            "printed": "(08) 5550 3567",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.4405,
+              0.3883,
+              0.4505
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "174 Foundry Way, Subiaco WA 6008",
+            "printed": "174 Foundry Way, Subiaco WA 6008",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.4405,
+              0.6599,
+              0.4505
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Neurology",
+                "printed": "Neurology",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.4405,
+                  0.7953,
+                  0.4505
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Ophthalmology",
+                "printed": "Ophthalmology",
+                "page": 1,
+                "bbox": [
+                  0.803,
+                  0.4405,
+                  0.8964,
+                  0.4505
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Rafael Nakamura",
+            "printed": "Dr Rafael Nakamura",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.4607,
+              0.2148,
+              0.4707
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(02) 5550 7453",
+            "printed": "(02) 5550 7453",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.4607,
+              0.3883,
+              0.4707
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "118 Ashby Crescent, Paddington QLD 4064",
+            "printed": "118 Ashby Crescent, Paddington QLD 4064",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.4607,
+              0.7016,
+              0.4707
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Gastroenterology",
+                "printed": "Gastroenterology",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.4607,
+                  0.8386,
+                  0.4707
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Emeka Nakamura",
+            "printed": "Dr Emeka Nakamura",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.4809,
+              0.2179,
+              0.4909
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(02) 5550 6761",
+            "printed": "(02) 5550 6761",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.4809,
+              0.3883,
+              0.4909
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "229 Brewer Lane, Parap NT 0820",
+            "printed": "229 Brewer Lane, Parap NT 0820",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.4809,
+              0.639,
+              0.4909
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Gynaecology",
+                "printed": "Gynaecology",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.4809,
+                  0.8131,
+                  0.4909
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Oncology",
+                "printed": "Oncology",
+                "page": 1,
+                "bbox": [
+                  0.8208,
+                  0.4809,
+                  0.8795,
+                  0.4909
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Cardiology",
+                "printed": "Cardiology",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.4948,
+                  0.7984,
+                  0.5047
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Neurology",
+                "printed": "Neurology",
+                "page": 1,
+                "bbox": [
+                  0.8061,
+                  0.4948,
+                  0.8694,
+                  0.5047
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Saoirse Sorensen",
+            "printed": "Dr Saoirse Sorensen",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.515,
+              0.2171,
+              0.5249
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(03) 5550 3394",
+            "printed": "(03) 5550 3394",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.515,
+              0.3883,
+              0.5249
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "12 Brewer Lane, Fitzroy VIC 3065",
+            "printed": "12 Brewer Lane, Fitzroy VIC 3065",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.515,
+              0.6406,
+              0.5249
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Psychiatry",
+                "printed": "Psychiatry",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.515,
+                  0.7961,
+                  0.5249
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Rafael Verhoeven",
+            "printed": "Dr Rafael Verhoeven",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.5352,
+              0.2179,
+              0.5452
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(03) 5550 9964",
+            "printed": "(03) 5550 9964",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.5352,
+              0.3883,
+              0.5452
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "24 Ashby Crescent, Balmain NSW 2041",
+            "printed": "24 Ashby Crescent, Balmain NSW 2041",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.5352,
+              0.6776,
+              0.5452
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Orthopaedics",
+                "printed": "Orthopaedics",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.5352,
+                  0.8146,
+                  0.5452
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Cardiology",
+                "printed": "Cardiology",
+                "page": 1,
+                "bbox": [
+                  0.8223,
+                  0.5352,
+                  0.8887,
+                  0.5452
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Odette Quiroga",
+            "printed": "Dr Odette Quiroga",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.5554,
+              0.2017,
+              0.5654
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(03) 5550 7162",
+            "printed": "(03) 5550 7162",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.5554,
+              0.3883,
+              0.5654
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "108 Mill Street, Kingston ACT 2604",
+            "printed": "108 Mill Street, Kingston ACT 2604",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.5554,
+              0.6483,
+              0.5654
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Respiratory Medicine",
+                "printed": "Respiratory Medicine",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.5554,
+                  0.8625,
+                  0.5654
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Endocrinology",
+                "printed": "Endocrinology",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.5693,
+                  0.82,
+                  0.5792
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Odette Hallworth",
+            "printed": "Dr Odette Hallworth",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.5895,
+              0.2102,
+              0.5994
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(07) 5550 2066",
+            "printed": "(07) 5550 2066",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.5895,
+              0.3883,
+              0.5994
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "144 Tanner Close, Paddington QLD 4064",
+            "printed": "144 Tanner Close, Paddington QLD 4064",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.5895,
+              0.6869,
+              0.5994
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Sports Medicine",
+                "printed": "Sports Medicine",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.5895,
+                  0.8316,
+                  0.5994
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Neurology",
+                "printed": "Neurology",
+                "page": 1,
+                "bbox": [
+                  0.8393,
+                  0.5895,
+                  0.9026,
+                  0.5994
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Emeka Abernethy",
+            "printed": "Dr Emeka Abernethy",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.6097,
+              0.2171,
+              0.6196
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(07) 5550 3438",
+            "printed": "(07) 5550 3438",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.6097,
+              0.3883,
+              0.6196
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "189 Brewer Lane, Battery Point TAS 7004",
+            "printed": "189 Brewer Lane, Battery Point TAS 7004",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.6097,
+              0.69,
+              0.6196
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Paediatrics",
+                "printed": "Paediatrics",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.6097,
+                  0.8007,
+                  0.6196
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Rafael Okafor",
+            "printed": "Dr Rafael Okafor",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.6299,
+              0.1924,
+              0.6398
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(03) 5550 7929",
+            "printed": "(03) 5550 7929",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.6299,
+              0.3883,
+              0.6398
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "47 Linden Parade, Parap NT 0820",
+            "printed": "47 Linden Parade, Parap NT 0820",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.6299,
+              0.6429,
+              0.6398
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "General Practice",
+                "printed": "General Practice",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.6299,
+                  0.8355,
+                  0.6398
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Orthopaedics",
+                "printed": "Orthopaedics",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.6438,
+                  0.8146,
+                  0.6537
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Neurology",
+                "printed": "Neurology",
+                "page": 1,
+                "bbox": [
+                  0.8223,
+                  0.6438,
+                  0.8856,
+                  0.6537
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Gynaecology",
+                "printed": "Gynaecology",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.6577,
+                  0.8131,
+                  0.6676
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Henrik Abernethy",
+            "printed": "Dr Henrik Abernethy",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.6779,
+              0.214,
+              0.6878
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(07) 5550 6760",
+            "printed": "(07) 5550 6760",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.6779,
+              0.3883,
+              0.6878
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "89 Orchard Place, Glenelg SA 5045",
+            "printed": "89 Orchard Place, Glenelg SA 5045",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.6779,
+              0.6522,
+              0.6878
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Respiratory Medicine",
+                "printed": "Respiratory Medicine",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.6779,
+                  0.8625,
+                  0.6878
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Internal Medicine",
+                "printed": "Internal Medicine",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.6918,
+                  0.8378,
+                  0.7017
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Gynaecology",
+                "printed": "Gynaecology",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.7057,
+                  0.8131,
+                  0.7156
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Urology",
+                "printed": "Urology",
+                "page": 1,
+                "bbox": [
+                  0.8208,
+                  0.7057,
+                  0.8687,
+                  0.7156
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Priya Nakamura",
+            "printed": "Dr Priya Nakamura",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.7259,
+              0.2063,
+              0.7358
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(02) 5550 1525",
+            "printed": "(02) 5550 1525",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.7259,
+              0.3883,
+              0.7358
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "79 Linden Parade, Carlton VIC 3053",
+            "printed": "79 Linden Parade, Carlton VIC 3053",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.7259,
+              0.6553,
+              0.7358
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Paediatrics",
+                "printed": "Paediatrics",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.7259,
+                  0.8007,
+                  0.7358
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Psychiatry",
+                "printed": "Psychiatry",
+                "page": 1,
+                "bbox": [
+                  0.8084,
+                  0.7259,
+                  0.8725,
+                  0.7358
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Oncology",
+                "printed": "Oncology",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.7398,
+                  0.7907,
+                  0.7497
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Lucan Nakamura",
+            "printed": "Dr Lucan Nakamura",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.76,
+              0.2125,
+              0.7699
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(07) 5550 5166",
+            "printed": "(07) 5550 5166",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.76,
+              0.3883,
+              0.7699
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "106 Ashby Crescent, Parap NT 0820",
+            "printed": "106 Ashby Crescent, Parap NT 0820",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.76,
+              0.6583,
+              0.7699
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Geriatric Medicine",
+                "printed": "Geriatric Medicine",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.76,
+                  0.8439,
+                  0.7699
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Maren Okafor",
+            "printed": "Dr Maren Okafor",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.7802,
+              0.1917,
+              0.7901
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(07) 5550 4689",
+            "printed": "(07) 5550 4689",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.7802,
+              0.3883,
+              0.7901
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "72 Linden Parade, Paddington QLD 4064",
+            "printed": "72 Linden Parade, Paddington QLD 4064",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.7802,
+              0.6862,
+              0.7901
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Respiratory Medicine",
+                "printed": "Respiratory Medicine",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.7802,
+                  0.8625,
+                  0.7901
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "General Practice",
+                "printed": "General Practice",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.7941,
+                  0.8355,
+                  0.804
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Marguerite Ibrahim",
+            "printed": "Dr Marguerite Ibrahim",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.8143,
+              0.2233,
+              0.8242
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(08) 5550 6891",
+            "printed": "(08) 5550 6891",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.8143,
+              0.3883,
+              0.8242
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "126 Quarry Road, Battery Point TAS 7004",
+            "printed": "126 Quarry Road, Battery Point TAS 7004",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.8143,
+              0.6908,
+              0.8242
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Oncology",
+                "printed": "Oncology",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.8143,
+                  0.7907,
+                  0.8242
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Rheumatology",
+                "printed": "Rheumatology",
+                "page": 1,
+                "bbox": [
+                  0.7984,
+                  0.8143,
+                  0.888,
+                  0.8242
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Cardiology",
+                "printed": "Cardiology",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.8282,
+                  0.7984,
+                  0.8381
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Internal Medicine",
+                "printed": "Internal Medicine",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.842,
+                  0.8378,
+                  0.852
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Dev Delacroix",
+            "printed": "Dr Dev Delacroix",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.8622,
+              0.1932,
+              0.8722
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(08) 5550 9174",
+            "printed": "(08) 5550 9174",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.8622,
+              0.3883,
+              0.8722
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "9 Marlin Street, Parap NT 0820",
+            "printed": "9 Marlin Street, Parap NT 0820",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.8622,
+              0.6236,
+              0.8722
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Orthopaedics",
+                "printed": "Orthopaedics",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.8622,
+                  0.8146,
+                  0.8722
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Neurology",
+                "printed": "Neurology",
+                "page": 1,
+                "bbox": [
+                  0.8223,
+                  0.8622,
+                  0.8856,
+                  0.8722
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Gynaecology",
+                "printed": "Gynaecology",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.8761,
+                  0.8131,
+                  0.8861
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Cardiology",
+                "printed": "Cardiology",
+                "page": 1,
+                "bbox": [
+                  0.8208,
+                  0.8761,
+                  0.8872,
+                  0.8861
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Emeka Sorensen",
+            "printed": "Dr Emeka Sorensen",
+            "page": 2,
+            "bbox": [
+              0.0882,
+              0.1413,
+              0.2133,
+              0.1512
+            ],
+            "tags": [
+              "table-cell",
+              "continued"
+            ]
+          },
+          "phone": {
+            "value": "(08) 5550 1103",
+            "printed": "(08) 5550 1103",
+            "page": 2,
+            "bbox": [
+              0.2941,
+              0.1413,
+              0.3883,
+              0.1512
+            ],
+            "tags": [
+              "table-cell",
+              "continued"
+            ]
+          },
+          "address": {
+            "value": "144 Quarry Road, Glenelg SA 5045",
+            "printed": "144 Quarry Road, Glenelg SA 5045",
+            "page": 2,
+            "bbox": [
+              0.4314,
+              0.1413,
+              0.6506,
+              0.1512
+            ],
+            "tags": [
+              "table-cell",
+              "continued"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Geriatric Medicine",
+                "printed": "Geriatric Medicine",
+                "page": 2,
+                "bbox": [
+                  0.732,
+                  0.1413,
+                  0.8439,
+                  0.1512
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell",
+                  "continued"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Ophthalmology",
+                "printed": "Ophthalmology",
+                "page": 2,
+                "bbox": [
+                  0.732,
+                  0.1552,
+                  0.8254,
+                  0.1651
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell",
+                  "continued"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Orthopaedics",
+                "printed": "Orthopaedics",
+                "page": 2,
+                "bbox": [
+                  0.732,
+                  0.1691,
+                  0.8146,
+                  0.179
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell",
+                  "continued"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Tobias Lindqvist",
+            "printed": "Dr Tobias Lindqvist",
+            "page": 2,
+            "bbox": [
+              0.0882,
+              0.1893,
+              0.2071,
+              0.1992
+            ],
+            "tags": [
+              "table-cell",
+              "continued"
+            ]
+          },
+          "phone": {
+            "value": "(07) 5550 1545",
+            "printed": "(07) 5550 1545",
+            "page": 2,
+            "bbox": [
+              0.2941,
+              0.1893,
+              0.3883,
+              0.1992
+            ],
+            "tags": [
+              "table-cell",
+              "continued"
+            ]
+          },
+          "address": {
+            "value": "163 Quarry Road, Fitzroy VIC 3065",
+            "printed": "163 Quarry Road, Fitzroy VIC 3065",
+            "page": 2,
+            "bbox": [
+              0.4314,
+              0.1893,
+              0.6491,
+              0.1992
+            ],
+            "tags": [
+              "table-cell",
+              "continued"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Dermatology",
+                "printed": "Dermatology",
+                "page": 2,
+                "bbox": [
+                  0.732,
+                  0.1893,
+                  0.8107,
+                  0.1992
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Maren Lindqvist",
+            "printed": "Dr Maren Lindqvist",
+            "page": 2,
+            "bbox": [
+              0.0882,
+              0.2095,
+              0.2048,
+              0.2194
+            ],
+            "tags": [
+              "table-cell",
+              "continued"
+            ]
+          },
+          "phone": {
+            "value": "(07) 5550 4653",
+            "printed": "(07) 5550 4653",
+            "page": 2,
+            "bbox": [
+              0.2941,
+              0.2095,
+              0.3883,
+              0.2194
+            ],
+            "tags": [
+              "table-cell",
+              "continued"
+            ]
+          },
+          "address": {
+            "value": "2 Signal Road, Glenelg SA 5045",
+            "printed": "2 Signal Road, Glenelg SA 5045",
+            "page": 2,
+            "bbox": [
+              0.4314,
+              0.2095,
+              0.6313,
+              0.2194
+            ],
+            "tags": [
+              "table-cell",
+              "continued"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Urology",
+                "printed": "Urology",
+                "page": 2,
+                "bbox": [
+                  0.732,
+                  0.2095,
+                  0.7799,
+                  0.2194
+                ],
+                "tags": [
+                  "table-cell",
+                  "continued"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "inner": {
+        "specialties": {
+          "route": "table"
+        }
+      },
+      "variant": {
+        "separator": "comma",
+        "ruled": true,
+        "pages": 2,
+        "label": "comma, ruled, 2 pages"
+      }
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+ "model": "ovisocr3",
+ "revision": "5836ee09721235682afe7229595b688e7ba750bb",
+ "prompt_name": "document_structured",
+ "prompt_text": "Analyze the document structure and extract text content. Return a single JSON array in natural reading order.\n\nEach element follows this schema:\n`{\"bbox\": [x_min, y_min, x_max, y_max], \"category\": \"string\", \"content\": \"string\"}`\n\nRules:\n1. The bbox coordinates are integers scaled to [0, 1000).\n2. The category is exactly one of:\n[\"abstract\", \"algorithm\", \"aside_text\", \"chart\", \"content\", \"display_formula\", \"doc_title\", \"figure_title\", \"footer\", \"footer_image\", \"footnote\", \"formula_number\", \"header\", \"header_image\", \"image\", \"inline_formula\", \"number\", \"paragraph_title\", \"reference_content\", \"seal\", \"table\", \"text\", \"vertical_text\", \"vision_footnote\"].\n3. The content formatting depends on category:\n- For \"footer_image\", \"header_image\", \"image\", or \"chart\": write as an HTML image tag <img src=\"images/bbox_{x_min}_{y_min}_{x_max}_{y_max}.jpg\" />.\n- For \"display_formula\" or \"inline_formula\": write in LaTeX.\n- For \"table\": write as a standard HTML `<table>...</table>`.\n- Otherwise: write in Markdown.\n4. Output must be strictly valid JSON. Properly escape quotes and special characters inside content.",
+ "raw": "[\n    {\n        \"bbox\": [\n            77,\n            40,\n            432,\n            66\n        ],\n        \"category\": \"paragraph_title\",\n        \"content\": \"# Membership Registration\"\n    },\n    {\n        \"bbox\": [\n            74,\n            94,\n            765,\n            554\n        ],\n        \"category\": \"table\",\n        \"content\": \"<table><tr><td>Full name</td><td>Ilsa Ibrahim</td></tr><tr><td>Date of birth</td><td>20/04/1950</td></tr><tr><td>Email</td><td>ilsa.ibrahim@mail-larkin.example</td></tr><tr><td>Home address</td><td>223 Signal Road<br>Battery Point TAS 7004</td></tr><tr><td>Membership number</td><td>MBR-795432</td></tr><tr><td>Membership type</td><td>☐ Standard ☐ Family ☐ Concession ☒ Corporate</td></tr><tr><td>Start date</td><td>09/08/2026</td></tr><tr><td>Already a member?</td><td>☐ Yes ☒ No</td></tr><tr><td>Any medical conditions?</td><td>☒ Yes ☐ No</td></tr><tr><td>I accept the terms and conditions</td><td>☒ Yes ☐ No</td></tr><tr><td>Preferred contact</td><td>☒ Email ☐ Phone ☐ Post</td></tr><tr><td>Pay fee</td><td>☒ Monthly ☐ Quarterly ☐ Annual</td></tr><tr><td>Emergency phone</td><td>(02) 5550 8581</td></tr><tr><td>Date signed</td><td>24/07/2026</td></tr></table>\"\n    }\n]",
+ "finish_reason": "stop",
+ "seconds": 3.5968024999601766,
+ "tokens": {
+  "prompt": 3969,
+  "completion": 472
+ },
+ "image": {
+  "width": 1700,
+  "height": 2200,
+  "dpi": 200
+ }
+}

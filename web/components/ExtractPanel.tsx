@@ -82,11 +82,15 @@ function requiredByDefault(schema: unknown): Set<string> {
   const found = new Set<string>();
   const defs = (schema as Json | null)?.$defs;
   const walk = (node: unknown, segs: string[], depth: number) => {
-    if (depth > 8 || node === null || typeof node !== "object" || Array.isArray(node)) return;
+    if (depth > 12 || node === null || typeof node !== "object" || Array.isArray(node)) return;
     const n = node as Json;
     const ref = typeof n.$ref === "string" && n.$ref.startsWith("#/$defs/") ? n.$ref.slice(8) : null;
     if (ref !== null && defs && typeof defs === "object") return walk((defs as Json)[ref], segs, depth + 1);
     if (Array.isArray(n.anyOf)) return n.anyOf.forEach((b) => walk(b, segs, depth + 1));
+    if (n.type === "array" || (Array.isArray(n.type) && n.type.includes("array"))) {
+      const last = segs.length - 1; // an item's properties are paths like `line_items[].amount`
+      return walk(n.items, [...segs.slice(0, last), `${segs[last]}[]`], depth + 1);
+    }
     const props = n.properties;
     if (props === null || typeof props !== "object" || Array.isArray(props)) return;
     if (!("required" in n)) found.add(segs.join("."));
@@ -707,7 +711,7 @@ function Fields({ fields, defaulted }: { fields: SchemaField[]; defaulted: Set<s
             <code className="font-mono text-xs text-zinc-900">{f.path}</code>
             <span className="text-xs text-zinc-500">{typeLabel(f)}</span>
             <span className="ml-auto flex gap-1">
-              {f.required ? (
+              {f.path.endsWith("[]") ? null : f.required ? (
                 <span
                   className="rounded bg-emerald-50 px-1.5 py-0.5 text-xs font-medium text-emerald-800 ring-1 ring-emerald-200"
                   title={

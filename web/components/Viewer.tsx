@@ -338,6 +338,9 @@ export function Viewer({ id, process = false, extract = false, pinned }: {
         </Link>}
         <h1 className="font-semibold">{doc.filename}</h1>
         {!extract && <StatusBadge status={status ?? "uploaded"} />}
+        {parse && !extract && (
+          <span className="text-xs text-zinc-500">{parse.processing?.mode === "vision" ? "Vision" : "Fast"} parse</span>
+        )}
         {stats && !extract && (
           <span className="text-xs text-zinc-500">
             {stats.pages} pages · {stats.reused_from ? "same file as an earlier upload, result reused" : `${stats.duration_s.toFixed(1)} s`} · {stats.blocks} blocks

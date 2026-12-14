@@ -1,0 +1,997 @@
+{
+  "version": 2,
+  "about": "Tier A of M4's list golden set: a generated, fictional document whose scalar labels and list cells were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "provider_directory_s3.pdf",
+  "kind": "provider_directory",
+  "layout": "standard",
+  "seed": 3,
+  "schema": {
+    "type": "object",
+    "title": "Provider directory",
+    "properties": {
+      "directory_name": {
+        "type": "string",
+        "description": "Title of the directory."
+      },
+      "effective_date": {
+        "type": "string",
+        "description": "The date the directory is effective from.",
+        "format": "date"
+      },
+      "providers": {
+        "type": "array",
+        "description": "The providers listed, in the order printed.",
+        "items": {
+          "type": "object",
+          "description": "One provider.",
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "The provider's name."
+            },
+            "phone": {
+              "type": "string",
+              "description": "The provider's phone number."
+            },
+            "address": {
+              "type": "string",
+              "description": "Street address of the provider's rooms."
+            },
+            "specialties": {
+              "type": "array",
+              "description": "The areas of medicine the provider works in.",
+              "items": {
+                "type": "string",
+                "description": "One specialty."
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "fields": {
+    "directory_name": {
+      "value": "Garnet Health Network provider directory",
+      "printed": "Garnet Health Network provider directory",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.0479,
+        0.5272,
+        0.0643
+      ],
+      "tags": []
+    },
+    "effective_date": {
+      "value": "2026-05-23",
+      "printed": "23 May 2026",
+      "page": 1,
+      "bbox": [
+        0.191,
+        0.0844,
+        0.2855,
+        0.096
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    }
+  },
+  "decoys": {},
+  "absent": [],
+  "retired": [],
+  "lists": {
+    "providers": {
+      "route": "table",
+      "items": [
+        {
+          "name": {
+            "value": "Dr Cassian Ibrahim",
+            "printed": "Dr Cassian Ibrahim",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.1615,
+              0.2071,
+              0.1714
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(07) 5550 7021",
+            "printed": "(07) 5550 7021",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.1615,
+              0.3883,
+              0.1714
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "134 Linden Parade, Kingston ACT 2604",
+            "printed": "134 Linden Parade, Kingston ACT 2604",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.1615,
+              0.6769,
+              0.1714
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Endocrinology",
+                "printed": "Endocrinology",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.1615,
+                  0.82,
+                  0.1714
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Noor Ibrahim",
+            "printed": "Dr Noor Ibrahim",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.1817,
+              0.187,
+              0.1916
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(03) 5550 1240",
+            "printed": "(03) 5550 1240",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.1817,
+              0.3883,
+              0.1916
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "31 Ashby Crescent, Parap NT 0820",
+            "printed": "31 Ashby Crescent, Parap NT 0820",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.1817,
+              0.6506,
+              0.1916
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Cardiology",
+                "printed": "Cardiology",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.1817,
+                  0.7984,
+                  0.1916
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Oncology",
+                "printed": "Oncology",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.1956,
+                  0.7907,
+                  0.2055
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Dev Lindqvist",
+            "printed": "Dr Dev Lindqvist",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.2158,
+              0.1901,
+              0.2257
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(07) 5550 4384",
+            "printed": "(07) 5550 4384",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.2158,
+              0.3883,
+              0.2257
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "167 Brewer Lane, Subiaco WA 6008",
+            "printed": "167 Brewer Lane, Subiaco WA 6008",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.2158,
+              0.656,
+              0.2257
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Neurology",
+                "printed": "Neurology",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.2158,
+                  0.7953,
+                  0.2257
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "General Practice",
+                "printed": "General Practice",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.2297,
+                  0.8355,
+                  0.2396
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Cassian Quiroga",
+            "printed": "Dr Cassian Quiroga",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.2499,
+              0.2102,
+              0.2598
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(07) 5550 8748",
+            "printed": "(07) 5550 8748",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.2499,
+              0.3883,
+              0.2598
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "121 Orchard Place, Glenelg SA 5045",
+            "printed": "121 Orchard Place, Glenelg SA 5045",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.2499,
+              0.6599,
+              0.2598
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Orthopaedics",
+                "printed": "Orthopaedics",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.2499,
+                  0.8146,
+                  0.2598
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Ilsa Castellan",
+            "printed": "Dr Ilsa Castellan",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.2701,
+              0.1901,
+              0.28
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(08) 5550 4855",
+            "printed": "(08) 5550 4855",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.2701,
+              0.3883,
+              0.28
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "6 Foundry Way, Paddington QLD 4064",
+            "printed": "6 Foundry Way, Paddington QLD 4064",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.2701,
+              0.6707,
+              0.28
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Gynaecology",
+                "printed": "Gynaecology",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.2701,
+                  0.8131,
+                  0.28
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Sports Medicine",
+                "printed": "Sports Medicine",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.284,
+                  0.8316,
+                  0.2939
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Geriatric Medicine",
+                "printed": "Geriatric Medicine",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.2978,
+                  0.8439,
+                  0.3078
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Saoirse Quiroga",
+            "printed": "Dr Saoirse Quiroga",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.3181,
+              0.2071,
+              0.328
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(07) 5550 9445",
+            "printed": "(07) 5550 9445",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.3181,
+              0.3883,
+              0.328
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "75 Harbour Drive, Newtown NSW 2042",
+            "printed": "75 Harbour Drive, Newtown NSW 2042",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.3181,
+              0.673,
+              0.328
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Dermatology",
+                "printed": "Dermatology",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.3181,
+                  0.8107,
+                  0.328
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Sports Medicine",
+                "printed": "Sports Medicine",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.3319,
+                  0.8316,
+                  0.3419
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Rafael Castellan",
+            "printed": "Dr Rafael Castellan",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.3521,
+              0.2086,
+              0.3621
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(03) 5550 9869",
+            "printed": "(03) 5550 9869",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.3521,
+              0.3883,
+              0.3621
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "21 Foundry Way, Paddington QLD 4064",
+            "printed": "21 Foundry Way, Paddington QLD 4064",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.3521,
+              0.6784,
+              0.3621
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Gastroenterology",
+                "printed": "Gastroenterology",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.3521,
+                  0.8386,
+                  0.3621
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Physiotherapy",
+                "printed": "Physiotherapy",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.366,
+                  0.82,
+                  0.376
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Ophthalmology",
+                "printed": "Ophthalmology",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.3799,
+                  0.8254,
+                  0.3898
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Noor Hallworth",
+            "printed": "Dr Noor Hallworth",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.4001,
+              0.1986,
+              0.41
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(02) 5550 2348",
+            "printed": "(02) 5550 2348",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.4001,
+              0.3883,
+              0.41
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "34 Marlin Street, Paddington QLD 4064",
+            "printed": "34 Marlin Street, Paddington QLD 4064",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.4001,
+              0.6746,
+              0.41
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "General Practice",
+                "printed": "General Practice",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.4001,
+                  0.8355,
+                  0.41
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Respiratory Medicine",
+                "printed": "Respiratory Medicine",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.414,
+                  0.8625,
+                  0.4239
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Paediatrics",
+                "printed": "Paediatrics",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.4279,
+                  0.8007,
+                  0.4378
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Sports Medicine",
+                "printed": "Sports Medicine",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.4418,
+                  0.8316,
+                  0.4517
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Anselm Castellan",
+            "printed": "Dr Anselm Castellan",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.462,
+              0.2148,
+              0.4719
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(03) 5550 7330",
+            "printed": "(03) 5550 7330",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.462,
+              0.3883,
+              0.4719
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "65 Linden Parade, Subiaco WA 6008",
+            "printed": "65 Linden Parade, Subiaco WA 6008",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.462,
+              0.6599,
+              0.4719
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Physiotherapy",
+                "printed": "Physiotherapy",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.462,
+                  0.82,
+                  0.4719
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Dermatology",
+                "printed": "Dermatology",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.4759,
+                  0.8107,
+                  0.4858
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Odette Castellan",
+            "printed": "Dr Odette Castellan",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.4961,
+              0.2102,
+              0.506
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(03) 5550 6256",
+            "printed": "(03) 5550 6256",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.4961,
+              0.3883,
+              0.506
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "164 Mill Street, Subiaco WA 6008",
+            "printed": "164 Mill Street, Subiaco WA 6008",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.4961,
+              0.639,
+              0.506
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Cardiology",
+                "printed": "Cardiology",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.4961,
+                  0.7984,
+                  0.506
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Rheumatology",
+                "printed": "Rheumatology",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.51,
+                  0.8216,
+                  0.5199
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Lucan Vandermeer",
+            "printed": "Dr Lucan Vandermeer",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.5302,
+              0.2249,
+              0.5401
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(03) 5550 6855",
+            "printed": "(03) 5550 6855",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.5302,
+              0.3883,
+              0.5401
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "42 Foundry Way, Subiaco WA 6008",
+            "printed": "42 Foundry Way, Subiaco WA 6008",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.5302,
+              0.6522,
+              0.5401
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Geriatric Medicine",
+                "printed": "Geriatric Medicine",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.5302,
+                  0.8439,
+                  0.5401
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "inner": {
+        "specialties": {
+          "route": "table"
+        }
+      },
+      "variant": {
+        "separator": "line_break",
+        "ruled": true,
+        "pages": 1,
+        "label": "line break, ruled, 1 page"
+      }
+    }
+  }
+}

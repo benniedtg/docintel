@@ -1,0 +1,81 @@
+{
+ "model": "paddleocr-vl",
+ "revision": "7eb299a0d1cc8368566523e2f75a2aea95033bb5",
+ "prompt_name": "layout+crops",
+ "prompt_text": null,
+ "raw": null,
+ "layout": {
+  "image_size": [
+   1700,
+   2200
+  ],
+  "results": [
+   {
+    "res": {
+     "input_path": null,
+     "page_index": null,
+     "boxes": [
+      {
+       "cls_id": 21,
+       "label": "table",
+       "score": 0.9715290069580078,
+       "coordinate": [
+        197,
+        144,
+        1398,
+        895
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         197.0,
+         144.0
+        ],
+        [
+         1398.0,
+         144.0
+        ],
+        [
+         1398.0,
+         895.0
+        ],
+        [
+         197.0,
+         895.0
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "crops": [
+  {
+   "box_index": 0,
+   "label": "table",
+   "prompt_text": "Table Recognition:",
+   "raw": "<fcel>Date<fcel>Reference<fcel>Description<fcel>Amount<nl><fcel>2026-09-17<fcel>TX-10417<fcel>Depot rent<fcel>1,933.18<nl><fcel>2026-09-18<fcel>TX-10418<fcel>Van lease<fcel>2,879.39<nl><fcel>2026-09-19<fcel>TX-10419<fcel>Van lease<fcel>1,628.26<nl><fcel>2026-09-20<fcel>TX-10420<fcel>Parts<fcel>1,822.91<nl><fcel>2026-09-21<fcel>TX-10421<fcel>Tolls<fcel>3,525.16<nl><fcel>2026-09-22<fcel>TX-10422<fcel>Fuel card<fcel>220.68<nl><fcel>2026-09-23<fcel>TX-10423<fcel>Van lease<fcel>930.59<nl><fcel>2026-09-24<fcel>TX-10424<fcel>Van lease<fcel>3,133.57<nl><fcel>2026-09-25<fcel>TX-10425<fcel>Depot rent<fcel>1,730.90<nl><fcel>2026-09-26<fcel>TX-10426<fcel>Van lease<fcel>2,330.17<nl><fcel>2026-09-27<fcel>TX-10427<fcel>Parts<fcel>2,373.49<nl><fcel>2026-09-28<fcel>TX-10428<fcel>Parts<fcel>990.95<nl><fcel>2026-09-29<fcel>TX-10429<fcel>Depot rent<fcel>2,753.37<nl><fcel>2026-09-30<fcel>TX-10430<fcel>Fuel card<fcel>3,437.09<nl>",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 1174,
+    "completion": 455
+   }
+  }
+ ],
+ "layout_seconds": 0.447569084004499,
+ "seconds": 2.1131542089860886,
+ "tokens": {
+  "prompt": 1174,
+  "completion": 455
+ },
+ "image": {
+  "width": 1700,
+  "height": 2200,
+  "dpi": 200
+ },
+ "layout_model": {
+  "name": "PaddlePaddle/PP-DocLayoutV3",
+  "revision": "241f8bdfc77a7c7bee915a5057aaee58c235a8d3"
+ }
+}

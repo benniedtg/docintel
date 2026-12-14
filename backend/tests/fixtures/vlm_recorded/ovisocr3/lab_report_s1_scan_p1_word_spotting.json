@@ -1,0 +1,18 @@
+{
+ "model": "ovisocr3",
+ "revision": "5836ee09721235682afe7229595b688e7ba750bb",
+ "prompt_name": "word_spotting",
+ "prompt_text": "Locate and transcribe every readable word or text token in the image. Return a single JSON array in natural reading order.\n\nEach element follows this schema:\n`{\"bbox\": [x_min, y_min, x_max, y_max], \"text\": \"string\"}`\n\nRules:\n1. Use word-level annotations. Each element must represent exactly one visible word or text token. Do not merge multiple words into a text line, paragraph, label, or table cell.\n2. The bbox coordinates are integers scaled to [0, 1000).\n3. Each bbox must tightly enclose its corresponding visible word or text token and must not include adjacent words or unrelated text regions.\n4. Preserve the original text exactly without translation, paraphrasing, correction, or completion.\n5. Do not add leading or trailing whitespace to text.\n6. Include every readable word or text token and exclude non-text visual content.\n7. Output strictly valid JSON only. Do not output Markdown, explanations, or code fences. Properly escape quotes, backslashes, and other special characters inside text.",
+ "raw": "[{\"bbox\":[78,44,327,65],\"text\":\"Dunmore Pathology\"},{\"bbox\":[605,42,922,62],\"text\":\"PATHOLOGY REPORT\"},{\"bbox\":[78,105,235,119],\"text\":\"Report no: LR-95200\"},{\"bbox\":[78,124,273,137],\"text\":\"Patient: Cassian Marchetti\"},{\"bbox\":[78,143,303,157],\"text\":\"Collected: 23 September 2026\"},{\"bbox\":[78,204,922,583],\"text\":\"Test Result Units Reference range Flag\\nFull Blood Count\\nHaemoglobin 139 g/L 130 - 180\\nRed blood cell count 6.0 10^12/L 4.5 - 6.5\\nLiver Function\\nAspartate aminotransferase 9 U/L 8 - 40\\nGamma-glutamyl transferase 59 U/L 8 - 61\\nAlkaline phosphatase 70 U/L 30 - 110\\nAlbumin 40 g/L 35 - 50\\nThyroid Function\\nThyroid stimulating hormone 1.1 mIU/L 0.4 - 4.0\\nFree thyroxine 19.0 pmol/L 10.0 - 20.0\\nGlucose Control\\nFasting glucose 4.9 mmol/L 3.6 - 5.4\\nHbA1c 3.0 % < 6.0\"},{\"bbox\":[466,954,533,964],\"text\":\"Page 1 of 1\"}]",
+ "finish_reason": "stop",
+ "seconds": 3.587944707949646,
+ "tokens": {
+  "prompt": 3899,
+  "completion": 405
+ },
+ "image": {
+  "width": 1700,
+  "height": 2200,
+  "dpi": 200
+ }
+}

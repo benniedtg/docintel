@@ -88,7 +88,7 @@ def test_other_organizations_files_are_parsed_again(client, orgs, parses):
 def test_a_result_of_another_parse_version_is_not_reused(client, orgs, parses, monkeypatch):
     key, _ = orgs
     first, _ = _parsed(client, key)
-    monkeypatch.setattr(version, "parse_version", lambda: "changed")
+    monkeypatch.setattr(version, "parse_version", lambda mode="fast": "changed")
     second, _ = _parsed(client, key)
     assert parses == [first, second]
 

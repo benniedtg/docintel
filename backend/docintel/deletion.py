@@ -20,7 +20,7 @@ import time
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import and_, delete, func, or_, select, update
+from sqlalchemy import and_, delete, func, literal_column, or_, select, update
 from sqlalchemy.orm import Session
 
 from docintel.auth import Caller
@@ -332,6 +332,54 @@ def _check_retention(session: Session, rec: Deletion) -> None:
               next_check_at=func.now() + UNKNOWN_RETENTION_RECHECK, locked_until=None)
 
 
+EXPIRY_ACTOR = "retention"  # Deletion.actor_key_id of a document deleted because it expired
+EXPIRY_SWEEP_S = 60.0
+EXPIRY_BATCH = 100
+_FINISHED = ("succeeded", "partial", "failed")
+
+
+def expire_due(session: Session) -> int:
+    """Documents expire (config.document_retention_hours): start the clock of each one whose first parse has
+    finished, then request deletion of up to EXPIRY_BATCH that are past their expires_at, as a user's DELETE does.
+    Re-parses and extractions never move the clock. Returns how many deletions were requested."""
+    finished = and_(Job.document_id == Document.id, Job.kind == "parse", Job.status.in_(_FINISHED),
+                    Job.finished_at.is_not(None))
+    first = select(func.min(Job.finished_at)).where(finished).scalar_subquery()
+    session.execute(
+        update(Document)
+        .where(Document.retention_hours.is_not(None), Document.expires_at.is_(None), Document.lifecycle == "active",
+               select(Job.id).where(finished).exists())
+        .values(expires_at=first + Document.retention_hours * literal_column("interval '1 hour'"))
+        .execution_options(synchronize_session=False)
+    )
+    session.commit()
+    due = session.execute(
+        select(Document.id, Document.org_id)
+        .where(Document.retention_hours.is_not(None), Document.lifecycle == "active", Document.expires_at <= func.now())
+        .order_by(Document.expires_at)
+        .limit(EXPIRY_BATCH)
+    ).all()
+    for doc_id, org_id in due:
+        try:
+            request(session, Caller(org_id=org_id, key_id=EXPIRY_ACTOR, scopes=frozenset()), doc_id)
+        except NotFound:  # deleted by hand meanwhile
+            session.rollback()
+    return len(due)
+
+
+def _expire() -> int:
+    with SessionLocal() as session:
+        try:
+            count = expire_due(session)
+        except Exception as e:  # noqa: BLE001 (deletions go on; the next sweep tries again)
+            session.rollback()
+            log.warning("expiry sweep failed: %s", type(e).__name__)
+            return 0
+    if count:
+        log.info("expired %d document(s)", count)
+    return count
+
+
 def run() -> None:
     """The janitor: advance deletions, and revisit the ones waiting for retention, until stopped."""
     stopping = False
@@ -345,6 +393,9 @@ def run() -> None:
     init_db()
     apply_ledger()
     log.info("janitor ready; backup retention: %s", settings.backup_retention)
+    next_expiry = 0.0
     while not stopping:
+        if time.monotonic() >= next_expiry:  # a full batch: more may be due, sweep again at once
+            next_expiry = time.monotonic() + (0 if _expire() == EXPIRY_BATCH else EXPIRY_SWEEP_S)
         if not process_one():
             time.sleep(settings.janitor_poll_s)

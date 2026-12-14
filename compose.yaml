@@ -7,6 +7,7 @@ x-backend-env: &backend-env
   DOCINTEL_DATABASE_URL: postgresql+psycopg://docintel:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/docintel
   DOCINTEL_WORKER_THREADS: ${DOCINTEL_WORKER_THREADS:-4}
   DOCINTEL_BACKUP_RETENTION: ${DOCINTEL_BACKUP_RETENTION:-unknown}
+  DOCINTEL_DOCUMENT_RETENTION_HOURS: ${DOCINTEL_DOCUMENT_RETENTION_HOURS:-48}
   DOCINTEL_PUBLIC_API_URL: ${DOCINTEL_PUBLIC_API_URL:-http://localhost:8000}
   DOCINTEL_STUDIO_URL: ${DOCINTEL_STUDIO_URL:-http://localhost:3000}
   # Retrieval and answers (docs/model-server.md §3): the model server on Modal (docintel-models). The three URLs are

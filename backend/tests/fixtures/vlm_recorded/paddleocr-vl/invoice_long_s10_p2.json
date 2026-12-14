@@ -1,0 +1,204 @@
+{
+ "model": "paddleocr-vl",
+ "revision": "7eb299a0d1cc8368566523e2f75a2aea95033bb5",
+ "prompt_name": "layout+crops",
+ "prompt_text": null,
+ "raw": null,
+ "layout": {
+  "image_size": [
+   1700,
+   2200
+  ],
+  "results": [
+   {
+    "res": {
+     "input_path": null,
+     "page_index": null,
+     "boxes": [
+      {
+       "cls_id": 12,
+       "label": "header",
+       "score": 0.873757541179657,
+       "coordinate": [
+        127,
+        102,
+        631,
+        143
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         127.0,
+         102.0
+        ],
+        [
+         631.0,
+         102.0
+        ],
+        [
+         631.0,
+         143.0
+        ],
+        [
+         127.0,
+         143.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 12,
+       "label": "header",
+       "score": 0.8652217984199524,
+       "coordinate": [
+        1154,
+        106,
+        1570,
+        142
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         1154.0,
+         106.0
+        ],
+        [
+         1570.0,
+         106.0
+        ],
+        [
+         1570.0,
+         142.0
+        ],
+        [
+         1154.0,
+         142.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 21,
+       "label": "table",
+       "score": 0.9851034283638,
+       "coordinate": [
+        129,
+        235,
+        1570,
+        1996
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         129.0,
+         235.0
+        ],
+        [
+         1570.0,
+         235.0
+        ],
+        [
+         1570.0,
+         1996.0
+        ],
+        [
+         129.0,
+         1996.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 16,
+       "label": "number",
+       "score": 0.8331344127655029,
+       "coordinate": [
+        788,
+        2095,
+        912,
+        2124
+       ],
+       "order": 1,
+       "polygon_points": [
+        [
+         788.0,
+         2095.0
+        ],
+        [
+         912.0,
+         2095.0
+        ],
+        [
+         912.0,
+         2124.0
+        ],
+        [
+         788.0,
+         2124.0
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "crops": [
+  {
+   "box_index": 0,
+   "label": "header",
+   "prompt_text": "OCR:",
+   "raw": "Brindle Cabling & Sons Pty Ltd",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 185,
+    "completion": 10
+   }
+  },
+  {
+   "box_index": 1,
+   "label": "header",
+   "prompt_text": "OCR:",
+   "raw": "Tax invoice TX92223 (continued)",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 177,
+    "completion": 13
+   }
+  },
+  {
+   "box_index": 2,
+   "label": "table",
+   "prompt_text": "Table Recognition:",
+   "raw": "<fcel>After hours call-out<ecel><ecel><fcel>$70.24<nl><fcel>Trolley wheel set<fcel>48<fcel>$431.21<fcel>$20,698.08<nl><fcel>Steel shelving unit, boxed in lots of ten, delivered to the loading dock, with fitted base plates, rated for heavy outdoor use<fcel>51<fcel>$104.77<fcel>$5,343.27<nl><fcel>Barcode scanner<fcel>6<fcel>$314.55<fcel>$1,887.30<nl><fcel>Barcode scanner<fcel>7<fcel>$36.74<fcel>$257.18<nl><fcel>Pallet racking bay<fcel>59<fcel>$51.35<fcel>$3,029.65<nl><fcel>Forklift battery, galvanised finish, including mounting hardware, supplied flat packed<fcel>52<fcel>$178.14<fcel>$9,263.28<nl><fcel>Thermal label roll<fcel>19<fcel>$418.55<fcel>$7,952.45<nl><fcel>Forklift battery<fcel>14<fcel>$284.61<fcel>$3,984.54<nl><fcel>Label printer<fcel>23<fcel>$414.18<fcel>$9,526.14<nl><fcel>Forklift battery, rated for heavy outdoor use, with spare keys and a printed manual<fcel>43<fcel>$430.26<fcel>$18,501.18<nl><fcel>Pallet racking bay, replacement for the damaged unit, to the agreed specification, boxed in lots of ten, supplied flat packed<fcel>19<fcel>$294.20<fcel>$5,589.80<nl><fcel>Hi-vis jacket, to the agreed specification, boxed in lots of ten<fcel>31<fcel>$98.37<fcel>$3,049.47<nl><fcel>Thermal label roll<fcel>43<fcel>$170.02<fcel>$7,310.86<nl><fcel>Barcode scanner, with spare keys and a printed manual, supplied flat packed, delivered to the loading dock<fcel>16<fcel>$122.20<fcel>$1,955.20<nl><fcel>Cardboard carton pack<fcel>40<fcel>$138.55<fcel>$5,542.00<nl><fcel>Hi-vis jacket<fcel>47<fcel>$355.87<fcel>$16,725.89<nl><fcel>Barcode scanner, with fitted base plates, supplied flat packed, delivered to the loading dock, with spare keys and a printed manual<fcel>39<fcel>$408.07<fcel>$15,914.73<nl><fcel>Cardboard carton pack<fcel>26<fcel>$278.82<fcel>$7,249.32<nl><fcel>Stretch film roll, with spare keys and a printed manual, galvanised finish, with a twelve month warranty<fcel>21<fcel>$229.17<fcel>$4,812.57<nl><fcel>Hi-vis jacket<fcel>21<fcel>$430.98<fcel>$9,050.58<nl><fcel>Barcode scanner<fcel>27<fcel>$186.42<fcel>$5,033.34<nl><fcel>Site attendance<ecel><ecel><fcel>$309.59<nl><fcel>Hi-vis jacket<fcel>40<fcel>$58.10<fcel>$2,324.00<nl><fcel>Floor marking tape<fcel>30<fcel>$223.27<fcel>$6,698.10<nl>",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 1261,
+    "completion": 787
+   }
+  },
+  {
+   "box_index": 3,
+   "label": "number",
+   "prompt_text": "OCR:",
+   "raw": "Page 2 of 3",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 163,
+    "completion": 7
+   }
+  }
+ ],
+ "layout_seconds": 0.3675407499540597,
+ "seconds": 2.883018166059628,
+ "tokens": {
+  "prompt": 1786,
+  "completion": 817
+ },
+ "layout_model": {
+  "name": "PP-DocLayoutV3",
+  "revision": "241f8bdfc77a7c7bee915a5057aaee58c235a8d3"
+ },
+ "image": {
+  "width": 1700,
+  "height": 2200,
+  "dpi": 200
+ }
+}

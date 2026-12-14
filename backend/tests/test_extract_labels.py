@@ -432,3 +432,275 @@ def test_path_in_two_sets_rejected(tmp_path):
           docx=("1,234.50",), raw_sources={"unlabelled": {"total": "x"}})
     with pytest.raises(ValueError, match="more than one"):
         run(tmp_path)
+
+
+# ---- lists (M4 phase 6c) ----
+
+ROWS = {"type": "array", "items": {"type": "object", "properties": {
+    "name": {"type": "string"}, "amount": {"type": "number"}, "note": {"type": ["string", "null"]}}}}
+NAMES = {"type": "array", "items": {"type": "string"}}
+TOTAL = field(1234.5, "1,234.50", "1,234.50")
+
+
+def setup_lists(tmp_path: Path, pages: list[Page], lists: dict | None, text: str = "", arrays: dict | None = None,
+                doc_id: str = "d1", **kw) -> Path:
+    """A document with the scalar `total` and the given `lists` in its sources (none: no key), and a list schema."""
+    pages = [[(72, 760, "Total 1,234.50"), *pages[0]], *pages[1:]]
+    setup(tmp_path, pages, {"total": TOTAL}, doc_id=doc_id, docx=(f"Total 1,234.50 {text}",), **kw)
+    (tmp_path / "schemas-lists").mkdir(exist_ok=True)
+    (tmp_path / "schemas-lists" / "accounting.json").write_text(
+        json.dumps({**SCHEMA, "properties": {**SCHEMA["properties"], **(arrays or {"rows": ROWS})}}))
+    source = tmp_path / "sources" / f"{doc_id}.json"
+    sources = json.loads(source.read_text())
+    if lists is not None:
+        sources["lists"] = lists
+    source.write_text(json.dumps(sources))
+    return tmp_path
+
+
+def rows(*items, route="table", **kw) -> dict:
+    return {"rows": {"route": route, "items": list(items), **kw}}
+
+
+def row(name, amount, printed=None, **kw) -> dict:
+    return {"name": field(name, name, name), "amount": field(amount, printed or f"{amount:.2f}", printed or
+                                                                f"{amount:.2f}", **kw)}
+
+
+def lists_labels(tmp_path: Path, doc_id="d1", **kw) -> dict | None:
+    run(tmp_path, lists=True, **kw)
+    f = tmp_path / "labels-lists" / f"{doc_id}.json"
+    return json.loads(f.read_text()) if f.exists() else None
+
+
+def run_lists_one(tmp_path: Path, doc_id="d1"):
+    return next(r for r in run(tmp_path, [doc_id], lists=True) if r["entry"]["id"] == doc_id)
+
+
+def item_pages(n: int) -> list[Page]:
+    return [[(72, 740 - 20 * i, f"Item{i} {i + 1}0.00") for i in range(n)]]
+
+
+def item_rows(n: int, **kw) -> list[dict]:
+    return [row(f"Item{i}", (i + 1) * 10.0, **kw) for i in range(n)]
+
+
+ITEM_TEXT = " ".join(f"Item{i} {i + 1}0.00" for i in range(20))
+
+
+def test_list_table_placed_through_anchors(tmp_path):
+    items = [row("Rent", 500.0, anchor="Rent"), row("Fees", 500.0, anchor="Fees")]
+    setup_lists(tmp_path, [[(72, 700, "Rent 500.00"), (72, 680, "Fees 500.00")]], rows(*items),
+                text="Rent Fees 500.00")
+    r = run_lists_one(tmp_path)
+    got = json.loads((tmp_path / "labels-lists" / "d1.json").read_text())["lists"]["rows"]
+    assert got["route"] == "table" and len(got["items"]) == 2
+    first, second = got["items"][0]["amount"], got["items"][1]["amount"]
+    assert first["bbox"][1] == pytest.approx((H - 700 - 9) / H, abs=0.01)
+    assert second["bbox"][1] == pytest.approx((H - 680 - 9) / H, abs=0.01)
+    assert set(first) == {"value", "printed", "page", "bbox", "tags"} and first["tags"] == ["table-cell"]
+    c = r["info"]["counts"]
+    assert (c["cells"], c["placed"], c["ambiguous"], c["lists_kept"]) == (4, 4, 0, 1)
+
+
+def test_list_cell_tags(tmp_path):
+    pages = [[(72, 700, "Rent 10.00"), (72, 680, "Memo line one"), (72, 668, "memo line two")],
+             [(72, 700, "Fees 20.00")]]
+    memo = field("Memo line one memo line two", "Memo line one\nmemo line two", "Memo line one")
+    first = {**row("Rent", 10.0), "note": memo, "name": {**row("Rent", 10.0)["name"], "tags": ["long-string"]}}
+    setup_lists(tmp_path, pages, rows(first, row("Fees", 20.0)), text="Rent Fees 10.00 20.00 Memo line one")
+    cells = lists_labels(tmp_path)["lists"]["rows"]["items"]
+    assert cells[0]["note"]["tags"] == ["table-cell", "long-string"]
+    assert cells[0]["name"]["tags"] == ["table-cell", "long-string"]  # a tag named in sources
+    assert cells[0]["amount"]["tags"] == ["table-cell"]  # not "continued": the first placed cell's page
+    assert cells[1]["name"]["tags"] == ["table-cell", "continued"] and cells[1]["name"]["page"] == 2
+    setup_lists(tmp_path, [[(72, 700, "Rent 10.00")]], rows(row("Rent", 10.0), route="text"), doc_id="d2",
+                text="Rent 10.00")
+    assert lists_labels(tmp_path, "d2")["lists"]["rows"]["items"][0]["name"]["tags"] == []
+
+
+def test_dropped_cell_retired_with_concrete_path_and_counted(tmp_path):
+    items = item_rows(5)
+    items[2]["amount"] = field(30.0, "30.00", "written nowhere at all")
+    setup_lists(tmp_path, item_pages(5), rows(*items), text=ITEM_TEXT)
+    r = run_lists_one(tmp_path)
+    g = json.loads((tmp_path / "labels-lists" / "d1.json").read_text())
+    c = r["info"]["counts"]
+    assert (c["cells"], c["placed"], c["unsourced"], c["retired_dropped"], c["lists_kept"]) == (10, 9, 1, 1, 1)
+    assert {"path": "rows[2].amount", "reason": "dropped: unsourced"} in g["retired"]
+    assert "amount" not in g["lists"]["rows"]["items"][2] and "name" in g["lists"]["rows"]["items"][2]
+
+
+def test_list_under_ninety_percent_retired_whole(tmp_path):
+    items = item_rows(2)
+    items[1]["amount"] = field(20.0, "20.00", "written nowhere at all")
+    setup_lists(tmp_path, item_pages(2), rows(*items), text=ITEM_TEXT)
+    r = run_lists_one(tmp_path)
+    g = json.loads((tmp_path / "labels-lists" / "d1.json").read_text())
+    assert g["lists"]["rows"] == {"route": "table", "items": []}
+    assert g["retired"] == [{"path": "rows", "reason": "under 90% of cells placed"}]
+    c = r["info"]["counts"]
+    assert (c["lists_retired"], c["retired_list"], c["retired_dropped"], c["unsourced"]) == (1, 1, 0, 1)
+
+
+def test_unlabelled_cells_and_lists_retired(tmp_path):
+    items = [row("Item0", 10.0), {"name": field("Item1", "Item1", "Item1")}]
+    setup_lists(tmp_path, item_pages(2), rows(*items, unlabelled={"rows[1].amount": "blurred"}), text=ITEM_TEXT)
+    r = run_lists_one(tmp_path)
+    g = json.loads((tmp_path / "labels-lists" / "d1.json").read_text())
+    assert g["retired"] == [{"path": "rows[1].amount", "reason": "blurred"}]
+    assert list(g["lists"]["rows"]["items"][1]) == ["name"] and r["info"]["counts"]["retired_unlabelled"] == 1
+    setup_lists(tmp_path, [[]], rows(unlabelled={"rows": "the table is an image"}), doc_id="d2")
+    g = lists_labels(tmp_path, "d2")
+    assert g["retired"] == [{"path": "rows", "reason": "the table is an image"}]
+    assert g["lists"]["rows"]["items"] == []
+    setup_lists(tmp_path, [[]], rows(absent_why="the document lists none"), doc_id="d3")
+    g = lists_labels(tmp_path, "d3")
+    assert g["retired"] == [] and g["lists"]["rows"] == {"route": "table", "items": []}
+
+
+def test_list_validation_errors(tmp_path):
+    amount_only = {"amount": field(10.0, "10.00", "10.00")}
+    cases = [
+        (rows({"name": field("Item0", "Item0", "Item0")}), "d1: rows\\[0\\].amount"),  # non-nullable missing
+        (rows({**row("Item0", 10.0), "bogus": field(1, "1", "1")}), "unknown item keys"),
+        (rows(row("Item0", 10.0), extra=1), "unknown keys"),
+        (rows({"name": field("Item0", "Item0", "Item0"), "amount": {**amount_only["amount"], "color": "red"}}),
+         "rows\\[0\\].amount"),
+        (rows(row("Item0", 10.0), unlabelled={"rows[0].amount": "x"}), "both labelled and unlabelled"),
+        (rows(), "d1: rows: an empty list needs an absent_why"),
+        (rows(row("Item0", 10.0), unlabelled={"rows[7].amount": "x"}), "neither the array"),
+        (rows({"name": {**row("Item0", 10.0)["name"], "tags": ["bogus"]}, "amount": amount_only["amount"]}),
+         "unknown tags"),
+    ]
+    for n, (lists, match) in enumerate(cases):
+        sub = tmp_path / f"e{n}"
+        sub.mkdir()
+        setup_lists(sub, item_pages(1), lists, text=ITEM_TEXT)
+        with pytest.raises(ValueError, match=match):
+            run(sub, lists=True)
+    sub = tmp_path / "missing"
+    sub.mkdir()
+    setup_lists(sub, item_pages(1), rows(*item_rows(1)), text=ITEM_TEXT, arrays={"rows": ROWS, "names": NAMES})
+    with pytest.raises(ValueError, match="d1: arrays of the list schema missing from lists: \\['names'\\]"):
+        run(sub, lists=True)
+
+
+def test_list_of_single_values(tmp_path):
+    names = {"names": {"route": "text", "items": [
+        {"value": field("Ada Lovelace", "Ada Lovelace", "Ada Lovelace")}, {},
+        {"value": field("Alan Turing", "Alan Turing", "Alan Turing")}], "unlabelled": {"names[1]": "unreadable"}}}
+    setup_lists(tmp_path, [[(72, 700, "Ada Lovelace"), (72, 688, "Alan Turing")]], names,
+                text="Ada Lovelace Alan Turing", arrays={"names": NAMES})
+    g = lists_labels(tmp_path)
+    items = g["lists"]["names"]["items"]
+    assert [list(i) for i in items] == [["value"], [], ["value"]] and items[2]["value"]["page"] == 1
+    assert items[2]["value"]["tags"] == [] and g["retired"] == [{"path": "names[1]", "reason": "unreadable"}]
+
+
+def test_default_mode_ignores_lists_and_the_list_file_keeps_its_scalar_part(tmp_path):
+    items = item_rows(2)
+    pages = item_pages(2)
+    for name, lists in (("with", rows(*items)), ("without", None)):
+        sub = tmp_path / name
+        sub.mkdir()
+        setup_lists(sub, pages, lists, text=ITEM_TEXT)
+        run(sub)
+    assert not (tmp_path / "with" / "labels-lists").exists()
+    default = (tmp_path / "with" / "labels" / "d1.json").read_bytes()
+    assert default == (tmp_path / "without" / "labels" / "d1.json").read_bytes()
+    g, scalar = lists_labels(tmp_path / "with"), json.loads(default)
+    assert g["version"] == 2 and scalar["version"] == 1 and list(g)[-1] == "lists"
+    for key in ("about", "tier", "doc", "kind", "layout", "seed", "split", "fields", "decoys", "absent", "retired"):
+        assert g[key] == scalar[key]
+    assert set(g["schema"]["properties"]) - set(scalar["schema"]["properties"]) == {"rows"}
+    assert not (tmp_path / "without" / "labels-lists").exists() and lists_labels(tmp_path / "without") is None
+
+
+def test_list_twin_tags_scan_and_reuses_the_pdf(tmp_path):
+    setup_lists(tmp_path, item_pages(2), rows(*item_rows(2)), text=ITEM_TEXT)
+    run(tmp_path, twins=["d1"])
+    twin = tmp_path / "pdfs" / "d1_scan.pdf"
+    before = twin.read_bytes()
+    g = lists_labels(tmp_path, twins=["d1"])
+    t = json.loads((tmp_path / "labels-lists" / "d1_scan.json").read_text())
+    assert twin.read_bytes() == before and t["doc"] == "d1_scan.pdf"
+    assert all("scan" in c["tags"] and c["tags"][-1] == "scan" for i in t["lists"]["rows"]["items"] for c in i.values())
+    assert t["fields"]["total"]["tags"][-1] == "scan"
+    assert {**t, "doc": g["doc"], "fields": g["fields"], "lists": g["lists"]} == g
+    twin.unlink()
+    with pytest.raises(FileNotFoundError, match="d1_scan.pdf"):
+        run(tmp_path, twins=["d1"], lists=True)
+    assert not twin.exists()
+
+
+def result_for(golden: dict) -> tuple[dict, list[dict]]:
+    """A perfect extraction result for a golden file: one block per label, a verified field per cell."""
+    blocks, fields, shown = [], {}, {}
+
+    def put(path, f):
+        l, t, r, b = f["bbox"]
+        box = {"left": l, "top": t, "width": r - l, "height": b - t, "page": f["page"], "original_page": f["page"]}
+        blocks.append({"id": f"b{len(blocks)}", "type": "Text", "content": f["printed"], "bbox": box, "cells": None})
+        ev = [{"block_id": blocks[-1]["id"], "row": None, "type": "Text", "quote": f["printed"], "match": "exact",
+               "value_check": "match", "bbox": box, "cell": None}]
+        fields[path] = {"value": f["value"], "status": "verified", "confidence": "high", "evidence": ev,
+                        "repaired": False}
+
+    def empty(path):
+        fields[path] = {"value": None, "status": "not_found", "confidence": None, "evidence": [], "repaired": False}
+
+    for path, f in golden["fields"].items():
+        put(path, f)
+    for path in golden["absent"]:
+        empty(path)
+    lists = {}
+    for path, spec in golden["lists"].items():
+        shown[path] = []
+        for i, item in enumerate(spec["items"]):
+            shown[path].append({k: c["value"] for k, c in item.items()})
+            for k, c in item.items():
+                put(f"{path}[{i}].{k}", c)
+            for k in ("name", "amount", "note"):
+                if k not in item:
+                    empty(f"{path}[{i}].{k}")
+                    shown[path][-1][k] = None
+        lists[path] = {"route": spec["route"], "items": len(spec["items"])}
+    result = {"fields": fields, "lists": lists, "result": {p: f["value"] for p, f in golden["fields"].items()}}
+    return {**result, "result": {**result["result"], **shown}}, blocks
+
+
+def test_scorer_accepts_a_kept_list_file(tmp_path):
+    setup_lists(tmp_path, item_pages(3), rows(*item_rows(3)), text=ITEM_TEXT)
+    golden = lists_labels(tmp_path)
+    scored = score_document(golden, *result_for(golden))
+    assert scored["contract_errors"] == []
+    cells = [c for c in scored["list_cells"] if c["item"] == "present"]
+    assert len(cells) == 6 and all(c["right"] and c["covered"] for c in cells)
+    assert scored["lists"][0]["matched"] == 3 and scored["lists"][0]["golden_items"] == 3
+    empty = {"fields": {p: {"value": None, "status": "not_found", "confidence": None, "evidence": [],
+                            "repaired": False} for p in [*golden["fields"], *golden["absent"]]},
+             "result": {}, "lists": {}}
+    scored = score_document(golden, empty, [])
+    assert scored["lists"][0]["matched"] == 0 and scored["lists"][0]["predicted_items"] == 0
+
+
+def test_lists_review_page_has_an_entry_per_sampled_item(tmp_path):
+    setup_lists(tmp_path, item_pages(14), rows(*item_rows(14), unlabelled={}), text=ITEM_TEXT)
+    setup_lists(tmp_path, item_pages(3), rows(*item_rows(3)), doc_id="d2", text=ITEM_TEXT)
+    run(tmp_path, review=True, lists=True)
+    page = (tmp_path / "review-lists" / "index.html").read_text()
+    assert page.count("<div>") == 12 + 3  # 4 first, 5 random, 3 last of 14; every one of 3
+    assert all(f"item {i}</b>" in page for i in (0, 1, 2, 3, 11, 12, 13)) and page.count("item 4</b>") <= 2
+    assert len(list((tmp_path / "review-lists").glob("*.png"))) == 2 * (12 + 3)
+    assert not (tmp_path / "review").exists()
+
+
+def test_lists_output_has_numbers_only(tmp_path, capsys):
+    items = item_rows(5)
+    items[2]["amount"] = field(30.0, "30.00", "written nowhere at all")
+    setup_lists(tmp_path, item_pages(5), rows(*items), text=ITEM_TEXT)
+    run(tmp_path, lists=True, review=True)
+    out = capsys.readouterr().out
+    assert "lists kept 1" in out and "unsourced 1" in out and "  rows[2].amount cell unsourced" in out
+    assert "Item" not in out and "written nowhere" not in out and "30.00" not in out

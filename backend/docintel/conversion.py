@@ -64,13 +64,13 @@ def _deadline_for(job: jobs.ClaimedJob, claimed: float):
 
 def request(
     job: jobs.ClaimedJob, claimed: float, content_type: str, prefix: str, reuse: dict | None = None, *,
-    enhance: dict | None = None,
+    enhance: dict | None = None, mode: str = "fast",
 ) -> dict:
     """What the converter needs for one attempt. `claimed` is time.monotonic() at the claim (the clock is
     system-wide, so it means the same in the converter process). reuse: {"id", "prefix", "version"} of a published
-    result of an identical file, to copy instead of parsing."""
+    result of an identical file, to copy instead of parsing. mode: the document's parse mode (fast | vision)."""
     return {"job": asdict(job), "claimed": claimed, "content_type": content_type, "prefix": prefix, "reuse": reuse,
-            "enhance": enhance}
+            "enhance": enhance, "mode": mode}
 
 
 def _write(prefix: str, result: ParseResponse) -> None:
@@ -141,6 +141,7 @@ def convert(req: dict, notify: Callable[[dict], None] | None = None) -> dict:
     prefix = req["prefix"]
     service = None
     warm = None
+    mode = req.get("mode", "fast")
     identity = req.get("enhance") or {}
     config = EnhanceConfig.model_validate(identity)
     enhance = bool(identity.get("model"))
@@ -159,7 +160,9 @@ def convert(req: dict, notify: Callable[[dict], None] | None = None) -> dict:
         if result is None and enhance:
             warm = ThreadPoolExecutor(max_workers=1)
             warmed = warm.submit(vlm_pass.probe, min(5.0, settings.vlm_wait_s))
-        if result is None and settings.parse_service:
+        # Vision is parsed here, never on the GPU parse service: its pages are read by the document VLM's own GPU, and
+        # the service's GPU would only wait on it (docs/m4-plan.md, B5).
+        if result is None and settings.parse_service and mode == "fast":
             result, service = _on_service(data, req["content_type"], workdir, job, deadline_for, notify,
                                           classify_figures=classifier)
         if result is None:
@@ -168,14 +171,15 @@ def convert(req: dict, notify: Callable[[dict], None] | None = None) -> dict:
                 deadline_for=deadline_for,
                 on_progress=progress,
                 **({"classify_figures": True} if classifier else {}),
+                **({"mode": mode} if mode != "fast" else {}),
             )
         on_service = service is not None and service["path"] == "service"
         made_by = (
             req["reuse"]["version"] if reused
             else service["parse_version"] if on_service
-            else version.parse_version()
+            else version.parse_version(mode)
         )
-        if enhance and on_service and made_by != version.parse_version():
+        if enhance and on_service and made_by != version.parse_version(mode):
             log.warning("job %s attempt %d: not enhanced: the GPU service runs another parse version",
                         job.id, job.attempt)
             enhance, identity = False, {**identity, "model": None, "revision": None}

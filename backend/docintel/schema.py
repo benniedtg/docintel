@@ -11,7 +11,7 @@ BlockType = Literal[
 TextSource = Literal["native", "ocr", "mixed", "none"]
 TableFormat = Literal["markdown", "html"]
 EnhanceScope = Literal["text", "table", "figure"]
-PassStage = Literal["primary", "tables", "ocr_fallback", "vlm"]
+PassStage = Literal["primary", "tables", "ocr_fallback", "vlm", "vlm_parse"]
 ChunkKind = Literal["chunk", "table_row", "figure"]
 
 
@@ -91,7 +91,7 @@ class Chunk(BaseModel):
 class CellRef(BaseModel):
     row: int
     col: int
-    bbox: BBox | None
+    bbox: BBox | None = None  # stored without it (exclude_none) for a cell the parse could not place
 
 
 class Cite(BaseModel):
@@ -155,9 +155,17 @@ class EnhanceConfig(BaseModel):
         return self.summarize_figures or "figure" in self.correct
 
 
+class ParseConfig(BaseModel):
+    """How a document's pages are read. fast: the Docling pipeline. vision: a document VLM reads every page (a page
+    it cannot read falls back to Docling)."""
+
+    mode: Literal["fast", "vision"] = "fast"
+
+
 class ParseIn(BaseModel):
     retrieval: RetrievalConfig | None = None  # None keeps the document's saved settings
     enhance: EnhanceConfig | None = None
+    parsing: ParseConfig | None = None
 
 
 class SearchIn(BaseModel):
@@ -268,11 +276,13 @@ class PassInfo(BaseModel):
     elapsed_s: float
     completed_pages: int
     timed_out: bool
+    model: str | None = None  # vlm_parse: the document VLM that read these pages, "<id>@<revision>"
 
 
 class Processing(BaseModel):
     """How the time budget was spent."""
 
+    mode: Literal["fast", "vision"] = "fast"  # the parse mode that made this result (the document's setting can change)
     budget_s: float
     page_count: int
     elapsed_s: float
@@ -313,6 +323,7 @@ class JobOut(BaseModel):
     id: str
     document_id: str
     kind: str
+    mode: Literal["fast", "vision"] | None = None  # parse jobs: the parse mode they were queued with
     status: str
     attempts: int
     error: ErrorOut | None
@@ -338,6 +349,10 @@ class DocumentOut(BaseModel):
     job: JobOut | None  # the latest parse job
     retrieval: RetrievalConfig
     enhance: EnhanceConfig
+    parsing: ParseConfig
+    # When the document is permanently deleted: its first parse's finish plus the retention it was uploaded with.
+    # None: it has no retention, or its first parse has not finished yet.
+    expires_at: datetime | None = None
 
 
 class UploadOut(BaseModel):
@@ -366,7 +381,7 @@ class SchemaSizeOut(BaseModel):
 
 
 class SchemaFieldOut(BaseModel):
-    path: str  # dotted, in schema order
+    path: str  # dotted, in schema order; a list is its own entry (type "array"), then its items as `a[].b` or `a[]`
     type: str
     format: str | None
     enum: list | None
@@ -430,6 +445,7 @@ class ExtractionOut(BaseModel):
     schema_issues: list[SchemaIssueOut] | None
     result: dict | None  # verified values only
     fields: dict[str, dict] | None  # every leaf by dotted path; context_blocks only with ?expand=context
+    lists: dict[str, dict] | None  # per list path: route, tables, columns, items, truncated, error, checks
     usage: dict | None
     processing: dict | None
     job: JobOut

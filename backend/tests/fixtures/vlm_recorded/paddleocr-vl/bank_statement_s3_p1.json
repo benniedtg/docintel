@@ -1,0 +1,491 @@
+{
+ "model": "paddleocr-vl",
+ "revision": "7eb299a0d1cc8368566523e2f75a2aea95033bb5",
+ "prompt_name": "layout+crops",
+ "prompt_text": null,
+ "raw": null,
+ "layout": {
+  "image_size": [
+   1700,
+   2200
+  ],
+  "results": [
+   {
+    "res": {
+     "input_path": null,
+     "page_index": null,
+     "boxes": [
+      {
+       "cls_id": 12,
+       "label": "header",
+       "score": 0.7806971669197083,
+       "coordinate": [
+        128,
+        94,
+        711,
+        143
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         128.0,
+         94.0
+        ],
+        [
+         711.0,
+         94.0
+        ],
+        [
+         711.0,
+         143.0
+        ],
+        [
+         128.0,
+         143.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 12,
+       "label": "header",
+       "score": 0.8348327279090881,
+       "coordinate": [
+        992,
+        88,
+        1570,
+        140
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         992.0,
+         88.0
+        ],
+        [
+         1570.0,
+         88.0
+        ],
+        [
+         1570.0,
+         140.0
+        ],
+        [
+         992.0,
+         140.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.5844248533248901,
+       "coordinate": [
+        127,
+        229,
+        531,
+        264
+       ],
+       "order": 1,
+       "polygon_points": [
+        [
+         127.0,
+         229.0
+        ],
+        [
+         531.0,
+         229.0
+        ],
+        [
+         531.0,
+         264.0
+        ],
+        [
+         127.0,
+         264.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.5551578998565674,
+       "coordinate": [
+        127,
+        271,
+        477,
+        306
+       ],
+       "order": 2,
+       "polygon_points": [
+        [
+         127.0,
+         271.0
+        ],
+        [
+         477.0,
+         271.0
+        ],
+        [
+         477.0,
+         306.0
+        ],
+        [
+         127.0,
+         306.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 17,
+       "label": "paragraph_title",
+       "score": 0.6770050525665283,
+       "coordinate": [
+        126,
+        393,
+        533,
+        430
+       ],
+       "order": 3,
+       "polygon_points": [
+        [
+         126.0,
+         393.0
+        ],
+        [
+         533.0,
+         393.0
+        ],
+        [
+         533.0,
+         430.0
+        ],
+        [
+         126.0,
+         430.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.5895088911056519,
+       "coordinate": [
+        128,
+        440,
+        600,
+        475
+       ],
+       "order": 4,
+       "polygon_points": [
+        [
+         128.0,
+         440.0
+        ],
+        [
+         600.0,
+         440.0
+        ],
+        [
+         600.0,
+         475.0
+        ],
+        [
+         128.0,
+         475.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 21,
+       "label": "table",
+       "score": 0.9665505290031433,
+       "coordinate": [
+        128,
+        501,
+        1569,
+        894
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         128.0,
+         501.0
+        ],
+        [
+         1569.0,
+         501.0
+        ],
+        [
+         1569.0,
+         894.0
+        ],
+        [
+         128.0,
+         894.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 17,
+       "label": "paragraph_title",
+       "score": 0.6825661659240723,
+       "coordinate": [
+        126,
+        966,
+        587,
+        1003
+       ],
+       "order": 5,
+       "polygon_points": [
+        [
+         126.0,
+         966.0
+        ],
+        [
+         587.0,
+         966.0
+        ],
+        [
+         587.0,
+         1003.0
+        ],
+        [
+         126.0,
+         1003.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.5250447988510132,
+       "coordinate": [
+        128,
+        1012,
+        601,
+        1047
+       ],
+       "order": 6,
+       "polygon_points": [
+        [
+         128.0,
+         1012.0
+        ],
+        [
+         601.0,
+         1012.0
+        ],
+        [
+         601.0,
+         1047.0
+        ],
+        [
+         128.0,
+         1047.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 21,
+       "label": "table",
+       "score": 0.9815799593925476,
+       "coordinate": [
+        128,
+        1071,
+        1570,
+        2021
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         128.0,
+         1071.0
+        ],
+        [
+         1570.0,
+         1071.0
+        ],
+        [
+         1570.0,
+         2021.0
+        ],
+        [
+         128.0,
+         2021.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 16,
+       "label": "number",
+       "score": 0.8164948225021362,
+       "coordinate": [
+        810,
+        2096,
+        887,
+        2124
+       ],
+       "order": 7,
+       "polygon_points": [
+        [
+         810.0,
+         2096.0
+        ],
+        [
+         887.0,
+         2096.0
+        ],
+        [
+         887.0,
+         2124.0
+        ],
+        [
+         810.0,
+         2124.0
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "crops": [
+  {
+   "box_index": 0,
+   "label": "header",
+   "prompt_text": "OCR:",
+   "raw": "Tillerman Community Bank",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 181,
+    "completion": 5
+   }
+  },
+  {
+   "box_index": 1,
+   "label": "header",
+   "prompt_text": "OCR:",
+   "raw": "ACCOUNT STATEMENT",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 177,
+    "completion": 4
+   }
+  },
+  {
+   "box_index": 2,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Account holder: Priya Marchetti",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 177,
+    "completion": 9
+   }
+  },
+  {
+   "box_index": 3,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Statement to: 31 Aug 2025",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 165,
+    "completion": 13
+   }
+  },
+  {
+   "box_index": 4,
+   "label": "paragraph_title",
+   "prompt_text": "OCR:",
+   "raw": "Home Loan Offset Account",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 173,
+    "completion": 5
+   }
+  },
+  {
+   "box_index": 5,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Account number: 197-552 4528 6261",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 193,
+    "completion": 22
+   }
+  },
+  {
+   "box_index": 6,
+   "label": "table",
+   "prompt_text": "Table Recognition:",
+   "raw": "<fcel>Date<fcel>Description<fcel>Amount<nl><fcel>1 Aug 2025<fcel>Halden Energy bill<fcel>-307.25<nl><fcel>6 Aug 2025<fcel>Refund Halden Energy<fcel>1,939.14<nl><fcel>14 Aug 2025<fcel>Saltbush Telecom monthly plan<fcel>-125.78<nl><fcel>14 Aug 2025<fcel>Fenwick Water rates<fcel>-171.96<nl><fcel>21 Aug 2025<fcel>Garnet Insurance premium<fcel>-204.10<nl><fcel>26 Aug 2025<fcel>Larkin Cafe Subiaco<fcel>-20.99<nl>",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 727,
+    "completion": 152
+   }
+  },
+  {
+   "box_index": 7,
+   "label": "paragraph_title",
+   "prompt_text": "OCR:",
+   "raw": "Everyday Transaction Account",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 185,
+    "completion": 5
+   }
+  },
+  {
+   "box_index": 8,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Account number: 999-985 1955 2180",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 193,
+    "completion": 22
+   }
+  },
+  {
+   "box_index": 9,
+   "label": "table",
+   "prompt_text": "Table Recognition:",
+   "raw": "<fcel>Date<fcel>Description<fcel>Amount<nl><fcel>2 Aug 2025<fcel>Fenwick Water rates<fcel>-72.50<nl><fcel>2 Aug 2025<fcel>Fenwick Water rates<fcel>-334.86<nl><fcel>4 Aug 2025<fcel>Garnet Insurance premium<fcel>-134.22<nl><fcel>5 Aug 2025<fcel>Interest paid<fcel>1,763.04<nl><fcel>5 Aug 2025<fcel>Dunmore Books<fcel>-227.53<nl><fcel>6 Aug 2025<fcel>Interest paid<fcel>1,539.97<nl><fcel>7 Aug 2025<fcel>Larkin Cafe Subiaco<fcel>-338.30<nl><fcel>7 Aug 2025<fcel>Fenwick Water rates<fcel>-325.03<nl><fcel>13 Aug 2025<fcel>Dunmore Books<fcel>-330.00<nl><fcel>14 Aug 2025<fcel>Dunmore Books<fcel>-166.79<nl><fcel>16 Aug 2025<fcel>Marlow Fuel Fitzroy<fcel>-277.23<nl><fcel>18 Aug 2025<fcel>Salary Kestrel Supply Pty Ltd<fcel>1,621.05<nl><fcel>20 Aug 2025<fcel>Wattle Pharmacy Newtown<fcel>-82.44<nl><fcel>21 Aug 2025<fcel>Ironbark Hardware<fcel>-182.84<nl><fcel>22 Aug 2025<fcel>Halden Energy bill<fcel>-228.11<nl><fcel>23 Aug 2025<fcel>Fenwick Water rates<fcel>-230.86<nl>",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 1289,
+    "completion": 377
+   }
+  },
+  {
+   "box_index": 10,
+   "label": "number",
+   "prompt_text": "OCR:",
+   "raw": "Page 1",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 173,
+    "completion": 4
+   }
+  }
+ ],
+ "layout_seconds": 0.46957674995064735,
+ "seconds": 2.6227248329669237,
+ "tokens": {
+  "prompt": 3633,
+  "completion": 618
+ },
+ "image": {
+  "width": 1700,
+  "height": 2200,
+  "dpi": 200
+ },
+ "layout_model": {
+  "name": "PaddlePaddle/PP-DocLayoutV3",
+  "revision": "241f8bdfc77a7c7bee915a5057aaee58c235a8d3"
+ }
+}

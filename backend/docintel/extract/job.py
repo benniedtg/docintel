@@ -87,6 +87,7 @@ def counts_of(extraction: run.Extraction) -> dict:
             "status": dict(Counter(f["status"] for f in fields)),
             "confidence": dict(Counter(f["confidence"] for f in fields)),
         },
+        "lists": {"total": len(extraction.lists), "items": sum(r["items"] for r in extraction.lists.values())},
         "schema_valid": extraction.schema_valid,
         "usage": extraction.usage,
         "processing": extraction.processing,
@@ -210,7 +211,7 @@ def _run(session: Session, job: jobs.ClaimedJob, lost: threading.Event, started:
     response = ParseResponse.model_validate_json(storage.read_bytes(result.result_key))
 
     search = run.needs_search(response, compiled, instructions)
-    groups = len(group_leaves(compiled))
+    groups = len(group_leaves(compiled)) + 2 * len(compiled.arrays)  # a list takes up to two calls
     jobs.set_budget(session, job, budget_s(groups, search))
     jobs.progress(session, job, "extract", (SET_ESTIMATE_S if search else 0) + groups * CALL_ESTIMATE_S)
 

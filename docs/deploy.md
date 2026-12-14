@@ -15,6 +15,12 @@ memory, `docker compose kill`, a redeploy past the 1 h grace), the janitor can s
 before a deletion purges anything (SPEC §3). Keep it a local volume on this host, never a network filesystem.
 `docker compose up --scale worker=N` is safe: each converter has its own lock.
 
+Documents expire: one uploaded while `DOCINTEL_DOCUMENT_RETENTION_HOURS` is set (48 by default; 0 turns it off) is
+permanently deleted that many hours after its first parse finished, whatever its outcome; re-parses and extractions
+don't extend it, and each document keeps the value it was uploaded with, so documents uploaded before the setting
+existed, or while it was 0, never expire. The janitor sets `expires_at` (shown on the document) and deletes the due
+ones each minute, as a user's `DELETE` would (the deletion's actor is `retention`), so the janitor must be running.
+
 ## 1. The host
 
 Contabo **Cloud VPS 6**: 6 vCPU (AMD EPYC, shared), 12 GB RAM, 100 GB NVMe (SPEC §11.4). 12 GB holds one
@@ -114,6 +120,32 @@ parses it on this host only when no GPU comes within `DOCINTEL_REMOTE_WAIT_S` or
 
 Then `docker compose up -d worker`. Each published parse logs where it ran: `docker compose logs worker | grep
 succeeded` shows `GPU (NVIDIA A10)`, `CPU (<why>)` or `copied from <result>` (an identical file, docs/worker.md).
+
+### Vision parsing (M4)
+
+A document is parsed `fast` (the default: the parse service above) or `vision` (its `parsing` setting, chosen in
+Studio or on the API). Vision runs in this host's worker, which sends each page to the document VLM's own GPU app on
+Modal (OvisOCR3, `backend/docintel/gpu/vlmparse_app.py`); a page the model can't read falls back to the parser on this
+host's CPU. Vision never goes to the parse service, so a vision page bills only the VLM's GPU.
+
+Deploy the app from this Mac under its production name (the default name is the dev app):
+
+```bash
+cd backend && DOCINTEL_VLMPARSE_APP=docintel-vlmparse .venv/bin/modal deploy -m docintel.gpu.vlmparse_app
+```
+
+Its GPU runs in Modal's `ap` region unless `DOCINTEL_MODELS_COMPUTE_REGION` is set (empty: any region) at deploy time.
+`ap` had no free A10 for hours on 2026-12-13; page round trips matter little next to about 4.5 s of model time a
+page, so any region works for speed, but page images then leave the region. In `.env`:
+
+- `DOCINTEL_VLM_PARSER_URL`: the `ovisocr3` server URL the deploy prints.
+- `DOCINTEL_MODEL_API_KEY`: already set for the model server; the VLM app checks the same key.
+
+Without `DOCINTEL_VLM_PARSER_URL`, a vision request is refused (`422 vision_unavailable`). Queuing a vision job wakes
+the app (a cold start took about 4.5 minutes); the worker waits for it up to `DOCINTEL_VLM_PARSER_WAIT_S` (900 s), then
+parses the remaining pages fast. The vision parse version is
+`docker compose exec worker python -c "from docintel.parse import version; print(version.parse_version('vision'))"`;
+it changes with `docintel/vlmparse`, the app file or the model's revision, so deploy the VLM app from the same commit.
 
 ## Updating
 

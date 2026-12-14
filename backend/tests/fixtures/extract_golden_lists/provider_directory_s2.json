@@ -1,0 +1,889 @@
+{
+  "version": 2,
+  "about": "Tier A of M4's list golden set: a generated, fictional document whose scalar labels and list cells were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "provider_directory_s2.pdf",
+  "kind": "provider_directory",
+  "layout": "standard",
+  "seed": 2,
+  "schema": {
+    "type": "object",
+    "title": "Provider directory",
+    "properties": {
+      "directory_name": {
+        "type": "string",
+        "description": "Title of the directory."
+      },
+      "effective_date": {
+        "type": "string",
+        "description": "The date the directory is effective from.",
+        "format": "date"
+      },
+      "providers": {
+        "type": "array",
+        "description": "The providers listed, in the order printed.",
+        "items": {
+          "type": "object",
+          "description": "One provider.",
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "The provider's name."
+            },
+            "phone": {
+              "type": "string",
+              "description": "The provider's phone number."
+            },
+            "address": {
+              "type": "string",
+              "description": "Street address of the provider's rooms."
+            },
+            "specialties": {
+              "type": "array",
+              "description": "The areas of medicine the provider works in.",
+              "items": {
+                "type": "string",
+                "description": "One specialty."
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "fields": {
+    "directory_name": {
+      "value": "Pemberly Health Network provider directory",
+      "printed": "Pemberly Health Network provider directory",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.0479,
+        0.5564,
+        0.0643
+      ],
+      "tags": []
+    },
+    "effective_date": {
+      "value": "2026-08-06",
+      "printed": "2026-08-06",
+      "page": 1,
+      "bbox": [
+        0.191,
+        0.0844,
+        0.2746,
+        0.096
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    }
+  },
+  "decoys": {},
+  "absent": [],
+  "retired": [],
+  "lists": {
+    "providers": {
+      "route": "table",
+      "items": [
+        {
+          "name": {
+            "value": "Dr Cassian Lindqvist",
+            "printed": "Dr Cassian Lindqvist",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.1615,
+              0.2156,
+              0.1714
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(07) 5550 7072",
+            "printed": "(07) 5550 7072",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.1615,
+              0.3883,
+              0.1714
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "231 Harbour Drive, Parap NT 0820",
+            "printed": "231 Harbour Drive, Parap NT 0820",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.1615,
+              0.6467,
+              0.1714
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Sports Medicine",
+                "printed": "Sports Medicine",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.1615,
+                  0.8316,
+                  0.1714
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Priya Vandermeer",
+            "printed": "Dr Priya Vandermeer",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.1817,
+              0.2187,
+              0.1916
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(08) 5550 7403",
+            "printed": "(08) 5550 7403",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.1817,
+              0.3883,
+              0.1916
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "18 Harbour Drive, Kingston ACT 2604",
+            "printed": "18 Harbour Drive, Kingston ACT 2604",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.1817,
+              0.6653,
+              0.1916
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Paediatrics",
+                "printed": "Paediatrics",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.1817,
+                  0.8007,
+                  0.1916
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Rheumatology",
+                "printed": "Rheumatology",
+                "page": 1,
+                "bbox": [
+                  0.8084,
+                  0.1817,
+                  0.898,
+                  0.1916
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Endocrinology",
+                "printed": "Endocrinology",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.1956,
+                  0.82,
+                  0.2055
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Sports Medicine",
+                "printed": "Sports Medicine",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.2095,
+                  0.8316,
+                  0.2194
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Noor Vandermeer",
+            "printed": "Dr Noor Vandermeer",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.2297,
+              0.2171,
+              0.2396
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(07) 5550 4328",
+            "printed": "(07) 5550 4328",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.2297,
+              0.3883,
+              0.2396
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "18 Ashby Crescent, Kingston ACT 2604",
+            "printed": "18 Ashby Crescent, Kingston ACT 2604",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.2297,
+              0.6769,
+              0.2396
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Gynaecology",
+                "printed": "Gynaecology",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.2297,
+                  0.8131,
+                  0.2396
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Internal Medicine",
+                "printed": "Internal Medicine",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.2436,
+                  0.8378,
+                  0.2535
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Orthopaedics",
+                "printed": "Orthopaedics",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.2574,
+                  0.8146,
+                  0.2674
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Neurology",
+                "printed": "Neurology",
+                "page": 1,
+                "bbox": [
+                  0.8223,
+                  0.2574,
+                  0.8856,
+                  0.2674
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Dev Vandermeer",
+            "printed": "Dr Dev Vandermeer",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.2776,
+              0.2117,
+              0.2876
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(07) 5550 1909",
+            "printed": "(07) 5550 1909",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.2776,
+              0.3883,
+              0.2876
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "24 Signal Road, Subiaco WA 6008",
+            "printed": "24 Signal Road, Subiaco WA 6008",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.2776,
+              0.6452,
+              0.2876
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Orthopaedics",
+                "printed": "Orthopaedics",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.2776,
+                  0.8146,
+                  0.2876
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Sports Medicine",
+                "printed": "Sports Medicine",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.2915,
+                  0.8316,
+                  0.3015
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Ophthalmology",
+                "printed": "Ophthalmology",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.3054,
+                  0.8254,
+                  0.3154
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Anselm Sorensen",
+            "printed": "Dr Anselm Sorensen",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.3256,
+              0.2164,
+              0.3356
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(03) 5550 2592",
+            "printed": "(03) 5550 2592",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.3256,
+              0.3883,
+              0.3356
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "97 Tanner Close, Newtown NSW 2042",
+            "printed": "97 Tanner Close, Newtown NSW 2042",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.3256,
+              0.6699,
+              0.3356
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "General Practice",
+                "printed": "General Practice",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.3256,
+                  0.8355,
+                  0.3356
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Paediatrics",
+                "printed": "Paediatrics",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.3395,
+                  0.8007,
+                  0.3494
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Tobias Vandermeer",
+            "printed": "Dr Tobias Vandermeer",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.3597,
+              0.2287,
+              0.3696
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(07) 5550 3244",
+            "printed": "(07) 5550 3244",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.3597,
+              0.3883,
+              0.3696
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "196 Harbour Drive, Paddington QLD 4064",
+            "printed": "196 Harbour Drive, Paddington QLD 4064",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.3597,
+              0.69,
+              0.3696
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Psychiatry",
+                "printed": "Psychiatry",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.3597,
+                  0.7961,
+                  0.3696
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Gastroenterology",
+                "printed": "Gastroenterology",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.3736,
+                  0.8386,
+                  0.3835
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Tobias Verhoeven",
+            "printed": "Dr Tobias Verhoeven",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.3938,
+              0.2195,
+              0.4037
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(02) 5550 4708",
+            "printed": "(02) 5550 4708",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.3938,
+              0.3883,
+              0.4037
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "21 Marlin Street, Fitzroy VIC 3065",
+            "printed": "21 Marlin Street, Fitzroy VIC 3065",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.3938,
+              0.6406,
+              0.4037
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Gastroenterology",
+                "printed": "Gastroenterology",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.3938,
+                  0.8386,
+                  0.4037
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Emeka Thackeray",
+            "printed": "Dr Emeka Thackeray",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.414,
+              0.2187,
+              0.4239
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(08) 5550 7819",
+            "printed": "(08) 5550 7819",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.414,
+              0.3883,
+              0.4239
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "222 Linden Parade, Balmain NSW 2041",
+            "printed": "222 Linden Parade, Balmain NSW 2041",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.414,
+              0.6776,
+              0.4239
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Orthopaedics",
+                "printed": "Orthopaedics",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.414,
+                  0.8146,
+                  0.4239
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Urology",
+                "printed": "Urology",
+                "page": 1,
+                "bbox": [
+                  0.8223,
+                  0.414,
+                  0.8702,
+                  0.4239
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Cardiology",
+                "printed": "Cardiology",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.4279,
+                  0.7984,
+                  0.4378
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": {
+            "value": "Dr Lucan Quiroga",
+            "printed": "Dr Lucan Quiroga",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.4481,
+              0.1978,
+              0.458
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "phone": {
+            "value": "(02) 5550 9621",
+            "printed": "(02) 5550 9621",
+            "page": 1,
+            "bbox": [
+              0.2941,
+              0.4481,
+              0.3883,
+              0.458
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "address": {
+            "value": "15 Foundry Way, Subiaco WA 6008",
+            "printed": "15 Foundry Way, Subiaco WA 6008",
+            "page": 1,
+            "bbox": [
+              0.4314,
+              0.4481,
+              0.6522,
+              0.458
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "specialties": [
+            {
+              "value": {
+                "value": "Geriatric Medicine",
+                "printed": "Geriatric Medicine",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.4481,
+                  0.8439,
+                  0.458
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            },
+            {
+              "value": {
+                "value": "Physiotherapy",
+                "printed": "Physiotherapy",
+                "page": 1,
+                "bbox": [
+                  0.732,
+                  0.462,
+                  0.82,
+                  0.4719
+                ],
+                "tags": [
+                  "table-cell",
+                  "split-cell"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "inner": {
+        "specialties": {
+          "route": "table"
+        }
+      },
+      "variant": {
+        "separator": "semicolon",
+        "ruled": false,
+        "pages": 1,
+        "label": "semicolon, unruled, 1 page"
+      }
+    }
+  }
+}

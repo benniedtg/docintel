@@ -33,6 +33,8 @@ from docintel.retrieval.answer import normalize
 from docintel.schema import RetrievalConfig
 from docintel.storage import attempt_key, storage
 from tests.conftest import add_document
+from tests import test_extract_lists as lists_test
+from tests import test_extract_nested as nested_test
 from tests.test_chunking import block, response
 from tests.test_extract_context import haystack, pages
 
@@ -227,7 +229,9 @@ def test_a_small_document_runs_as_document_and_every_group_reads_the_whole_view(
     assert needs_search(DOC, SIMPLE) is False
     out = extract(DOC, SIMPLE)
 
-    assert out.processing == {"strategy": "document", "groups": 3, "repairs": 0}
+    assert out.processing == {
+        "strategy": "document", "groups": 3, "repairs": 0, "lists": {"table": 0, "text": 0},
+    }
     whole = [line.text for line in document_view(DOC).lines]
     assert [document_lines(prompt_of(b)) for b in chats(model_server)] == [whole] * 3
     assert {tuple(f["context_blocks"]) for f in out.fields.values()} == {("p1-b1", "p1-b2", "p1-b3")}
@@ -725,7 +729,9 @@ def test_usage_and_processing(model_server, monkeypatch):
 
     assert out.schema_valid and out.schema_issues == [] and out.result["total"] == 1234.5
     assert out.usage["calls"] == 2 and out.usage["prompt_tokens"] > 0 and out.usage["completion_tokens"] > 0
-    assert out.usage["seconds"] >= 0 and out.processing == {"strategy": "document", "groups": 2, "repairs": 0}
+    assert out.usage["seconds"] >= 0 and out.processing == {
+        "strategy": "document", "groups": 2, "repairs": 0, "lists": {"table": 0, "text": 0},
+    }
 
 
 # --- the Tier A invoice, end to end ---------------------------------------------------------------------------------
@@ -775,3 +781,428 @@ def test_an_image_upload_has_no_high_field(model_server, monkeypatch):
     assert {f["confidence"] for f in image.fields.values()} == {"low"}
     assert {f["status"] for f in image.fields.values()} == {"verified"}
     assert {f["granular_confidence"]["weakest"] for f in image.fields.values()} == {"parse"}
+
+
+# --- lists (M4 plan, Phase 5) ---------------------------------------------------------------------------------------
+
+LISTED = compile_schema({
+    "type": "object",
+    "properties": {
+        "number": {"type": "string", "description": "The invoice identifier."},
+        "line_items": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "description": {"type": "string"}, "qty": {"type": ["integer", "null"]},
+                    "amount": {"type": "number"},
+                },
+            },
+        },
+        "total": {"type": "number", "x-docintel-sum": "line_items[].amount"},
+    },
+})
+COLUMNS = {"description": 1, "qty": 2, "amount": 4}
+
+
+def two_page_invoice(total: str = "1,254.50", last_amount: str = "9.00"):
+    return lists_test.parse([
+        lists_test.block("p1-b1", "Key Value", "Invoice No: INV-7", top=0.05),
+        lists_test.tbl("t1", [lists_test.HEAD,
+                              ["1", "Alpha widget", "2", "10%", "1,200.50"],
+                              ["2", "Beta gadget", "1", "", "(30.00)"]], page=1),
+        lists_test.tbl("t2", [lists_test.HEAD,
+                              ["3", "Gamma part", "4", "10%", "75.00"],
+                              ["4", "Delta", "1 2", "10%", last_amount]], page=2),
+        lists_test.block("p2-b1", "Key Value", f"Total: {total}", page=2, top=0.9),
+    ])
+
+
+def invoice_chat(monkeypatch, total: str = "1,254.50", mapping=None, items=None, calls=None):
+    """A model that answers the scalar group, the column mapping and the text route of LISTED."""
+
+    def handler(prompt, schema):
+        properties = schema["properties"]
+        if calls is not None:
+            calls.append(list(properties))
+        if "number" in properties:
+            return json.dumps({
+                "number": {"evidence": [{"block": "p1-b1", "quote": "Invoice No: INV-7"}], "value": "INV-7"},
+                "total": {"evidence": [{"block": "p2-b1", "quote": f"Total: {total}"}],
+                          "value": float(total.replace(",", ""))},
+            })
+        if "tables" in properties:
+            if isinstance(mapping, Exception):
+                raise mapping
+            return json.dumps({"tables": [{"table": "t1", "columns": COLUMNS}] if mapping is None else mapping})
+        return json.dumps({"items": items})
+
+    stub_chat(monkeypatch, handler)
+
+
+def test_a_table_list_nests_in_the_result_and_its_fields_take_concrete_paths(monkeypatch):
+    invoice_chat(monkeypatch)
+    out = extract(two_page_invoice(), LISTED)
+
+    assert out.status == "succeeded" and out.schema_valid
+    assert out.result["number"] == "INV-7" and out.result["total"] == 1254.5
+    assert out.result["line_items"] == [
+        {"description": "Alpha widget", "qty": 2, "amount": 1200.5},
+        {"description": "Beta gadget", "qty": 1, "amount": -30},
+        {"description": "Gamma part", "qty": 4, "amount": 75},
+        {"description": "Delta", "qty": None, "amount": 9},  # "1 2" is unreadable: unverified, so null
+    ]
+    assert list(out.fields) == [
+        "number", *(f"line_items[{i}].{k}" for i in range(4) for k in ("description", "qty", "amount")), "total"
+    ]
+    assert out.fields["line_items[3].qty"]["status"] == "unverified"
+    assert out.fields["line_items[0].amount"]["evidence"][0]["quote"] == "1,200.50"
+    assert out.lists["line_items"] == {
+        "route": "table", "tables": ["t1"], "columns": {"t1": COLUMNS}, "items": 4, "truncated": False,
+        "error": None,
+        "checks": [{"field": "total", "sum_of": "line_items[].amount", "value": 1254.5, "sum": 1254.5,
+                    "status": "passed"}],
+    }
+    assert out.usage["calls"] == 2 and out.usage["prompt_tokens"] == 20 and out.usage["completion_tokens"] == 10
+    assert out.processing == {"strategy": "document", "groups": 1, "repairs": 0, "lists": {"table": 1, "text": 0}}
+
+
+def test_a_sum_that_differs_fails_and_never_changes_the_value(monkeypatch):
+    invoice_chat(monkeypatch, total="1,300.00")
+    out = extract(two_page_invoice(total="1,300.00"), LISTED)
+    (check,) = out.lists["line_items"]["checks"]
+    assert (check["status"], check["value"], check["sum"]) == ("failed", 1300, 1254.5)
+    assert out.result["total"] == 1300 and out.status == "succeeded"
+
+
+def test_a_sum_over_an_unverified_item_value_is_incomplete(monkeypatch):
+    invoice_chat(monkeypatch)
+    out = extract(two_page_invoice(last_amount="n/a"), LISTED)
+    (check,) = out.lists["line_items"]["checks"]
+    assert (check["status"], check["sum"]) == ("incomplete", 1245.5)
+    assert out.result["line_items"][3]["amount"] is None
+
+
+def test_a_sum_over_a_total_that_is_not_verified_is_incomplete(monkeypatch):
+    invoice_chat(monkeypatch)
+    doc = two_page_invoice()
+    doc.result.chunks[0].blocks[-1].content = "Total: 1,111.00"  # the quote no longer matches the line
+    (check,) = extract(doc, LISTED).lists["line_items"]["checks"]
+    assert check["status"] == "incomplete" and check["sum"] == 1254.5
+
+
+def test_a_sum_with_no_items_is_incomplete_with_no_sum(monkeypatch):
+    invoice_chat(monkeypatch, mapping=[], items=[])
+    out = extract(lists_test.parse([lists_test.block("p1-b1", "Key Value", "Invoice No: INV-7")]), LISTED)
+    assert out.lists["line_items"]["items"] == 0 and out.result["line_items"] == []
+    (check,) = out.lists["line_items"]["checks"]
+    assert check["status"] == "incomplete" and check["sum"] is None
+
+
+def test_a_refused_list_call_is_an_error_with_no_items_and_the_run_is_partial(monkeypatch):
+    request = httpx.Request("POST", "http://vlm.test/v1/chat/completions")
+    refused = httpx.HTTPStatusError("too long: secret", request=request, response=httpx.Response(400, request=request))
+    invoice_chat(monkeypatch, mapping=refused)
+    out = extract(two_page_invoice(), LISTED)
+
+    record = out.lists["line_items"]
+    assert record["error"] == {"code": "invalid_reply", "message": "The model server refused the prompt (HTTP 400)."}
+    assert record["items"] == 0 and record["tables"] == [] and out.result["line_items"] == []
+    assert "secret" not in json.dumps(out.lists)
+    assert out.status == "partial" and list(out.fields) == ["number", "total"]
+    assert out.fields["total"]["status"] == "verified" and record["checks"][0]["status"] == "incomplete"
+    assert out.usage["calls"] == 2
+
+
+def test_a_list_the_model_finds_in_no_table_is_read_from_the_documents_lines(monkeypatch):
+    doc = lists_test.parse([
+        lists_test.block("p1-b1", "Key Value", "Invoice No: INV-7", top=0.05),
+        lists_test.tbl("t1", [["Code", "Name"], ["x", "y"]], top=0.2, lefts=[0.05, 0.2]),
+        lists_test.block("p1-b2", "List Item", "Widget 10.00", top=0.5),
+        lists_test.block("p1-b3", "List Item", "Gadget 5.50", top=0.6),
+        lists_test.block("p2-b1", "Key Value", "Total: 15.50", page=2, top=0.9),
+    ])
+
+    def item(block_id, quote, name, amount):
+        part = {"evidence": [{"block": block_id, "quote": quote}]}
+        return {"description": {**part, "value": name}, "qty": {"evidence": [], "value": None},
+                "amount": {**part, "value": amount}}
+
+    seen = []
+    invoice_chat(monkeypatch, total="15.50", mapping=[], calls=seen, items=[
+        item("p1-b2", "Widget 10.00", "Widget", 10), item("p1-b3", "Gadget 5.50", "Gadget", 5.5),
+    ])
+    out = extract(doc, LISTED)
+
+    assert seen == [["number", "total"], ["tables"], ["items"]]
+    assert out.result["line_items"] == [
+        {"description": "Widget", "qty": None, "amount": 10}, {"description": "Gadget", "qty": None, "amount": 5.5},
+    ]
+    assert out.fields["line_items[1].amount"]["evidence"][0]["block_id"] == "p1-b3"
+    record = out.lists["line_items"]
+    assert (record["route"], record["tables"], record["columns"], record["items"]) == ("text", [], {}, 2)
+    assert record["checks"][0]["status"] == "passed"
+    assert out.usage["calls"] == 3 and out.processing["lists"] == {"table": 0, "text": 1}
+
+
+def test_a_search_document_gives_the_text_route_a_budgeted_search_context(monkeypatch):
+    seen = []
+
+    def fake_search(session, chunk_set, view, group, budget):
+        seen.append((tuple(leaf.path for leaf in group), budget))
+        return run.document_context(view)
+
+    monkeypatch.setattr(run, "choose_strategy", lambda view, room: "search")
+    monkeypatch.setattr(run, "search_context", fake_search)
+    doc = lists_test.parse([lists_test.block("p1-b1", "Key Value", "Invoice No: INV-7")])
+    invoice_chat(monkeypatch, items=[])
+    extract(doc, LISTED, session=object(), chunk_set=object())
+    assert (("line_items[].description", "line_items[].qty", "line_items[].amount"), run.LIST_CONTEXT_TOKENS) in seen
+
+
+def test_lists_run_at_most_concurrency_at_once(monkeypatch):
+    compiled = compile_schema({"type": "object", "properties": {
+        name: {"type": "array", "items": {"type": "string"}} for name in "abcd"
+    }})
+    doc = lists_test.parse([lists_test.block("p1-b1", "List Item", "one")])
+    lock, state = threading.Lock(), {"now": 0, "peak": 0}
+
+    def handler(prompt, schema):
+        with lock:
+            state["now"] += 1
+            state["peak"] = max(state["peak"], state["now"])
+        time.sleep(0.05)
+        with lock:
+            state["now"] -= 1
+        return json.dumps({"items": []})
+
+    stub_chat(monkeypatch, handler)
+    out = extract(doc, compiled, concurrency=2)
+    assert state["peak"] == 2 and out.usage["calls"] == 4 and out.processing["groups"] == 0
+    assert out.result == {"a": [], "b": [], "c": [], "d": []}
+
+
+# --- lists inside list items (M4 plan, Phase 10) --------------------------------------------------------------------
+
+DIRECTORY = compile_schema({
+    "type": "object",
+    "properties": {
+        "title": {"type": "string"},
+        "providers": {"type": "array", "items": {"type": "object", "properties": {
+            "name": {"type": "string"},
+            "specialties": {"type": "array", "items": {"type": "string"}},
+        }}},
+    },
+})
+
+
+def directory_doc():
+    return lists_test.parse([
+        lists_test.block("p1-b1", "Title", "Provider directory", top=0.05),
+        lists_test.tbl("t1", [["Code", "Name"], ["x", "y"]], top=0.2, lefts=[0.05, 0.2]),
+        lists_test.block("p1-b2", "List Item", "Dr Ada Lowe: Cardiology, Internal Medicine", top=0.5),
+        lists_test.block("p1-b3", "List Item", "Dr Ben Ortiz", top=0.6),
+    ])
+
+
+def test_a_list_with_inner_lists_is_read_in_one_text_call_and_nests_in_the_result(monkeypatch):
+    def item(block_id, name, specialties):
+        def part(quote, value):
+            return {"evidence": [{"block": block_id, "quote": quote}], "value": value}
+
+        return {"name": part(name, name), "specialties": [{"value": part(s, s)} for s in specialties]}
+
+    seen = []
+
+    def handler(prompt, schema):
+        seen.append(list(schema["properties"]))
+        if "title" in schema["properties"]:
+            return json.dumps({"title": {"evidence": [{"block": "p1-b1", "quote": "Provider directory"}],
+                                         "value": "Provider directory"}})
+        if "tables" in schema["properties"]:
+            return json.dumps({"tables": []})
+        return json.dumps({"items": [
+            item("p1-b2", "Dr Ada Lowe", ["Cardiology", "Internal Medicine"]), item("p1-b3", "Dr Ben Ortiz", []),
+        ]})
+
+    stub_chat(monkeypatch, handler)
+    out = extract(directory_doc(), DIRECTORY)
+
+    assert seen == [["title"], ["tables"], ["items"]]  # the mapping names no table: the text route reads all
+    assert out.status == "succeeded" and out.schema_valid
+    assert out.result == {"title": "Provider directory", "providers": [
+        {"name": "Dr Ada Lowe", "specialties": ["Cardiology", "Internal Medicine"]},
+        {"name": "Dr Ben Ortiz", "specialties": []},
+    ]}
+    assert list(out.fields) == [
+        "title", "providers[0].name", "providers[0].specialties[0]", "providers[0].specialties[1]",
+        "providers[1].name",
+    ]
+    assert out.fields["providers[0].specialties[1]"]["evidence"][0]["block_id"] == "p1-b2"
+    assert list(out.lists) == ["providers", "providers[].specialties"]
+    outer, inner = out.lists["providers"], out.lists["providers[].specialties"]
+    assert (outer["route"], outer["items"], outer["truncated"], outer["error"]) == ("text", 2, False, None)
+    assert inner == {
+        "route": "text", "tables": [], "columns": {}, "items": 2, "truncated": False, "error": None, "checks": [],
+    }
+    assert out.usage["calls"] == 3 and out.processing["lists"] == {"table": 0, "text": 2}
+
+
+def test_an_unverified_inner_value_stays_in_the_fields_and_is_null_in_the_result(monkeypatch):
+    def handler(prompt, schema):
+        if "title" in schema["properties"]:
+            return json.dumps({"title": {"evidence": [{"block": "p1-b1", "quote": "Provider directory"}],
+                                         "value": "Provider directory"}})
+        return json.dumps({"items": [{
+            "name": {"evidence": [{"block": "p1-b2", "quote": "Dr Ada Lowe"}], "value": "Dr Ada Lowe"},
+            "specialties": [{"value": {"evidence": [{"block": "p1-b2", "quote": "Cardiology"}], "value": "Cardiology"}},
+                            {"value": {"evidence": [{"block": "p1-b3", "quote": "Dr Ben"}], "value": "Surgery"}}],
+        }]})
+
+    stub_chat(monkeypatch, handler)
+    out = extract(directory_doc(), DIRECTORY)
+    assert out.fields["providers[0].specialties[1]"]["status"] == "unverified"
+    assert out.result["providers"] == [{"name": "Dr Ada Lowe", "specialties": ["Cardiology", None]}]
+    assert out.schema_valid is False and out.schema_issues[0]["path"] == "/providers/0/specialties/1"
+
+
+def test_a_refused_nested_call_gives_both_lists_the_error(monkeypatch):
+    request = httpx.Request("POST", "http://vlm.test/v1/chat/completions")
+    refused = httpx.HTTPStatusError("x", request=request, response=httpx.Response(400, request=request))
+
+    def handler(prompt, schema):
+        if "items" in schema["properties"]:
+            raise refused
+        return json.dumps({"title": {"evidence": [], "value": None}})
+
+    stub_chat(monkeypatch, handler)
+    out = extract(directory_doc(), DIRECTORY)
+    assert out.status == "partial" and out.result["providers"] == []
+    for path in ("providers", "providers[].specialties"):
+        assert out.lists[path]["items"] == 0 and out.lists[path]["error"]["code"] == "invalid_reply"
+
+
+# --- lists inside list items read from tables (M4 plan, Phase 10, D11) ----------------------------------------------
+
+
+def providers_doc():
+    return lists_test.parse([
+        lists_test.block("p1-b1", "Title", "Provider directory", top=0.05),
+        lists_test.tbl("t1", [["Provider", "Phone", "Specialties"],
+                              ["Dr Ada Lowe", "555-0100", "Cardiology, Internal Medicine"],
+                              ["Dr Ben Ortiz", "555-0101", "Neurology"]], lefts=[0.05, 0.4, 0.7]),
+    ])
+
+
+def test_a_table_with_lists_in_its_cells_is_read_by_code_after_one_mapping_call(monkeypatch):
+    seen = []
+
+    def handler(prompt, schema):
+        seen.append(list(schema["properties"]))
+        if "title" in schema["properties"]:
+            return json.dumps({"title": {"evidence": [{"block": "p1-b1", "quote": "Provider directory"}],
+                                         "value": "Provider directory"}})
+        return json.dumps({"tables": [{
+            "table": "t1", "columns": {"name": 0, "specialties": 2}, "group": None,
+            "separator": {"specialties": "comma"},
+        }]})
+
+    stub_chat(monkeypatch, handler)
+    out = extract(providers_doc(), DIRECTORY)
+
+    assert seen == [["title"], ["tables"]] and out.status == "succeeded" and out.schema_valid
+    assert out.result == {"title": "Provider directory", "providers": [
+        {"name": "Dr Ada Lowe", "specialties": ["Cardiology", "Internal Medicine"]},
+        {"name": "Dr Ben Ortiz", "specialties": ["Neurology"]},
+    ]}
+    assert list(out.fields)[1:] == [
+        "providers[0].name", "providers[0].specialties[0]", "providers[0].specialties[1]",
+        "providers[1].name", "providers[1].specialties[0]",
+    ]
+    quote = out.fields["providers[0].specialties[1]"]["evidence"][0]
+    assert (quote["block_id"], quote["quote"], quote["cell"]["col"]) == ("t1", "Internal Medicine", 2)
+    assert out.lists["providers"] == {
+        "route": "table", "tables": ["t1"], "columns": {"t1": {"name": 0}}, "items": 2, "truncated": False,
+        "error": None, "checks": [],
+    }
+    assert out.lists["providers[].specialties"] == {
+        "route": "table", "tables": ["t1"], "columns": {"t1": {"value": 2}}, "items": 3, "truncated": False,
+        "error": None, "checks": [],
+    }
+    assert out.usage["calls"] == 2 and out.processing["lists"] == {"table": 2, "text": 0}
+
+
+STATEMENT = compile_schema({
+    "type": "object",
+    "properties": {
+        "accounts": {"type": "array", "items": {"type": "object", "properties": {
+            "name": {"type": "string"},
+            "transactions": {"type": "array", "items": {"type": "object", "properties": {
+                "description": {"type": "string"}, "amount": {"type": "number"}}}},
+        }}},
+    },
+})
+
+
+def test_a_table_for_each_parent_is_read_after_the_text_route_has_read_the_parents(monkeypatch):
+    doc = nested_test.statement()
+    seen = []
+
+    def handler(prompt, schema):
+        seen.append(list(schema["properties"]))
+        if "tables" in schema["properties"]:
+            columns = {"transactions.description": 1, "transactions.amount": 2}
+            return json.dumps({"tables": [{"table": t, "columns": columns, "group": None} for t in ("t1", "t2")]})
+        return json.dumps(nested_test.PARENTS)
+
+    stub_chat(monkeypatch, handler)
+    out = extract(doc, STATEMENT)
+
+    assert seen == [["tables"], ["items"]]
+    assert out.result["accounts"] == [
+        {"name": "Everyday 1234", "transactions": [
+            {"description": "Coffee", "amount": 4.5}, {"description": "Books", "amount": -20}]},
+        {"name": "Savings 5678", "transactions": [
+            {"description": "Interest", "amount": 1.25}, {"description": "Rent March", "amount": 1200}]},
+        {"name": "Business 9999", "transactions": []},
+    ]
+    assert list(out.fields)[:4] == [
+        "accounts[0].name", "accounts[0].transactions[0].description", "accounts[0].transactions[0].amount",
+        "accounts[0].transactions[1].description",
+    ]
+    assert out.fields["accounts[1].transactions[1].amount"]["evidence"][0]["block_id"] == "t3"
+    outer, inner = out.lists["accounts"], out.lists["accounts[].transactions"]
+    assert (outer["route"], outer["tables"], outer["items"]) == ("text", [], 3)
+    assert inner == {
+        "route": "table", "tables": ["t1", "t2"],
+        "columns": {t: {"description": 1, "amount": 2} for t in ("t1", "t2")},
+        "items": 4, "truncated": False, "error": None, "checks": [],
+    }
+    assert out.usage["calls"] == 2 and out.processing["lists"] == {"table": 1, "text": 1}
+
+
+def test_tables_that_go_to_no_parent_send_the_list_to_the_text_route_whole(monkeypatch):
+    doc = nested_test.statement()
+    seen = []
+    parent_after_tables = {"items": [nested_test.parent("p3-b1", "Account: Business 9999", "Business 9999")]}
+    whole = {"items": [{
+        "name": {"evidence": [{"block": "p3-b1", "quote": "Business 9999"}], "value": "Business 9999"},
+        "transactions": [],
+    }]}
+
+    def handler(prompt, schema):
+        seen.append(list(schema["properties"]))
+        if "tables" in schema["properties"]:
+            columns = {"transactions.description": 1, "transactions.amount": 2}
+            return json.dumps({"tables": [{"table": "t1", "columns": columns, "group": None}]})
+        item = schema["properties"]["items"]["items"]
+        return json.dumps(whole if "transactions" in item["properties"] else parent_after_tables)
+
+    stub_chat(monkeypatch, handler)
+    out = extract(doc, STATEMENT)
+
+    assert seen == [["tables"], ["items"], ["items"]]  # the parents alone, then the whole list
+    assert out.result["accounts"] == [{"name": "Business 9999", "transactions": []}]
+    assert out.lists["accounts"]["route"] == "text" and out.lists["accounts[].transactions"]["route"] == "text"
+    assert out.usage["calls"] == 3
+
