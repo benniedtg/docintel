@@ -132,3 +132,20 @@ def test_a_light_worker_starts_no_converter_and_runs_index_jobs(session, org, mo
 
     assert seen == [["index", "extract"]] * 2
     assert processed == [("index", None)]
+
+
+def test_the_log_says_a_vision_job_was_read_by_the_document_vlm():
+    def vlm(first, last):
+        return {"stage": "vlm_parse", "pages": [first, last], "model": "ovisocr3@abc"}
+
+    def docling(first, last):
+        return {"stage": "primary", "pages": [first, last], "model": None}
+
+    def stats(pages, passes, mode="vision"):
+        return {"pages": pages, "processing": {"mode": mode, "passes": passes}}
+
+    assert worker.ran_on(stats(2, [vlm(1, 2)])) == "document VLM (ovisocr3@abc, 2 of 2 pages)"
+    assert worker.ran_on(stats(3, [vlm(1, 1), docling(2, 2), vlm(3, 3)])) == \
+           "document VLM (ovisocr3@abc, 2 of 3 pages; the rest on the CPU)"
+    assert worker.ran_on(stats(1, [docling(1, 1)])) == "CPU (vision: the document VLM read no page)"
+    assert worker.ran_on(stats(1, [docling(1, 1)], mode="fast")) == "CPU (no parse service set)"  # as before
