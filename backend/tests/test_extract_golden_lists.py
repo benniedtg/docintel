@@ -27,6 +27,7 @@ from tests.fixtures.make_extract_fixtures import (
     build_document,
     build_twin,
 )
+from tests.fixtures.make_fixtures import BOX_FONTS
 from tests.test_extract_golden import KEYS, PAD, load, norm, page_texts
 
 FILES = sorted(GOLDEN_LISTS.glob("*.json"))
@@ -36,6 +37,9 @@ FLAT = [p for p in FILES if p not in NESTED]
 LONG = [p for p in FILES if p.stem.startswith("invoice_long_s") and not p.stem.endswith("_scan")]
 DIGITAL = [p for p in FILES if not p.stem.endswith("_scan")]
 CELL_KEYS = {"value", "printed", "page", "bbox", "tags"}
+# Ballot boxes (☒ ☐) are drawn in the first symbol font the machine has. The stored files were built on macOS with
+# Apple Symbols; another font (DejaVu Sans on Linux CI) gives other PDF bytes and other box positions.
+BOXES_AS_STORED = Path(next((f for f in BOX_FONTS if Path(f).exists()), "")).name == "Apple Symbols.ttf"
 
 
 def nested_cells(items: list[dict], where: str):
@@ -287,7 +291,12 @@ def test_build_is_deterministic(tmp_path):
 @pytest.mark.parametrize("kind,layout", [("invoice", "classic"), ("invoice", "split"), ("invoice", "compact"),
                                          ("purchase_order", "standard")])
 def test_lists_build_shares_the_m3_pdf(tmp_path, kind, layout):
+    (tmp_path / "m3").mkdir()
     g = build_document(kind, layout, 1, tmp_path, lists=True)
+    m3 = build_document(kind, layout, 1, tmp_path / "m3")
+    assert digest(tmp_path / g["doc"]) == digest(tmp_path / "m3" / m3["doc"])
+    if kind == "purchase_order" and not BOXES_AS_STORED:
+        pytest.skip("its ballot boxes are drawn in Apple Symbols in the stored files, a font this machine lacks")
     assert digest(tmp_path / g["doc"]) == digest(OUT / g["doc"])
     assert g == load(GOLDEN_LISTS / f"{Path(g['doc']).stem}.json")
     assert {k: g[k] for k in ("fields", "decoys", "absent", "retired")} == \
