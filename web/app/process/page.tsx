@@ -1,10 +1,11 @@
 import { Suspense } from "react";
 
-import { ProcessView } from "@/components/ProcessView";
+import { BatchProcessForm } from "@/components/BatchProcessForm";
+import { BatchProcessView } from "@/components/BatchProcessView";
 import { Viewer } from "@/components/Viewer";
 
 export default function ProcessPage({ searchParams }: PageProps<"/process">) {
-  // ?document= is only known at request time, so it is read inside Suspense.
+  // The selected batch or document is only known at request time.
   return (
     <Suspense fallback={<p className="p-6 text-sm text-zinc-500">Loading…</p>}>
       <Process searchParams={searchParams} />
@@ -14,6 +15,8 @@ export default function ProcessPage({ searchParams }: PageProps<"/process">) {
 
 /** No document yet: upload and configure. Once its parse has started: its result, in the same two panels. */
 async function Process({ searchParams }: Pick<PageProps<"/process">, "searchParams">) {
-  const { document } = await searchParams;
-  return typeof document === "string" ? <Viewer id={document} process /> : <ProcessView />;
+  const { batch, document } = await searchParams;
+  if (typeof batch === "string") return <BatchProcessView key={batch} id={batch} />;
+  if (typeof document === "string") return <Viewer id={document} process />;
+  return <BatchProcessForm kind="parse" />;
 }

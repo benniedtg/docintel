@@ -7,6 +7,7 @@ x-backend-env: &backend-env
   DOCINTEL_DATABASE_URL: postgresql+psycopg://docintel:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/docintel
   DOCINTEL_WORKER_THREADS: ${DOCINTEL_WORKER_THREADS:-4}
   DOCINTEL_BACKUP_RETENTION: ${DOCINTEL_BACKUP_RETENTION:-unknown}
+  DOCINTEL_DOCUMENT_RETENTION_HOURS: ${DOCINTEL_DOCUMENT_RETENTION_HOURS:-48}
   DOCINTEL_PUBLIC_API_URL: ${DOCINTEL_PUBLIC_API_URL:-http://localhost:8000}
   DOCINTEL_STUDIO_URL: ${DOCINTEL_STUDIO_URL:-http://localhost:3000}
   # Retrieval and answers (docs/model-server.md §3): the model server on Modal (docintel-models). The three URLs are
@@ -16,10 +17,12 @@ x-backend-env: &backend-env
   DOCINTEL_VLM_URL: ${DOCINTEL_VLM_URL:?set DOCINTEL_VLM_URL in .env}
   DOCINTEL_MODEL_API_KEY: ${DOCINTEL_MODEL_API_KEY:?set DOCINTEL_MODEL_API_KEY in .env}
   DOCINTEL_MODELS_MANAGED: "true"
+  # Vision parsing (docs/deploy.md): the OvisOCR3 app's URL. Empty: a vision request is refused (vision_unavailable).
+  DOCINTEL_VLM_PARSER_URL: ${DOCINTEL_VLM_PARSER_URL:-}
 
 x-backend: &backend
   build: ./backend
-  image: docintel-backend
+  image: ${DOCINTEL_BACKEND_IMAGE:-docintel-backend}
   init: true # reaps the worker's converter subprocesses
   restart: unless-stopped
   environment: *backend-env
@@ -83,7 +86,7 @@ services:
 
   web:
     build: ./web
-    image: docintel-web
+    image: ${DOCINTEL_WEB_IMAGE:-docintel-web}
     restart: unless-stopped
     environment:
       DOCINTEL_API_URL: http://api:8000

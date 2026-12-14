@@ -84,6 +84,8 @@ export interface ParseResponse {
   /** "preliminary": base parse while enhancement runs, or a legacy text-first result. */
   phase: "preliminary" | "final";
   pages: PageInfo[];
+  /** Which parse mode made this result; absent on older results (fast). */
+  processing?: { mode?: ParseMode } | null;
   /** Errors for a whole conversion pass, not tied to one page. */
   errors: { code: string; message: string; stage: "primary" | "tables" | "ocr_fallback" | "vlm"; pages: [number, number] }[];
 }
@@ -126,6 +128,40 @@ export interface RetrievalConfig {
 
 export type EnhanceScope = "text" | "table" | "figure";
 
+export interface EnhanceConfig {
+  summarize_figures: boolean;
+  correct: EnhanceScope[];
+}
+
+export type ParseMode = "fast" | "vision";
+export interface ParseConfig {
+  mode: ParseMode;
+}
+
+export type BatchKind = "parse" | "extract";
+export type BatchItemStatus = "queued" | "processing" | "succeeded" | "partial" | "failed" | "unavailable";
+
+export interface BatchItem {
+  id: string;
+  document_id: string | null;
+  filename: string | null;
+  status: BatchItemStatus;
+  stage: string | null;
+  parse_result_id: string | null;
+  extraction_id: string | null;
+  failed_job_id: string | null;
+  failed_stage: BatchKind | null;
+  error: { code: string; message: string } | null;
+}
+
+export interface BatchProcess {
+  id: string;
+  kind: BatchKind;
+  counts: Record<BatchItemStatus, number>;
+  items: BatchItem[];
+  total: number;
+}
+
 /** The model server behind indexing and search. "unmanaged": run by hand, so its state is not known here. */
 export interface ModelServer {
   state: "unmanaged" | "down" | "starting" | "ready" | "stopping" | "failed";
@@ -143,6 +179,7 @@ export interface DocumentInfo {
   created_at: string;
   job: Job | null; // the latest parse job
   retrieval: RetrievalConfig;
+  parsing: ParseConfig;
 }
 
 /** A block a search hit cites, and where to highlight it. Ids and boxes only. */
@@ -211,8 +248,8 @@ export interface SchemaSize {
 }
 
 export interface SchemaField {
-  path: string; // dotted, in schema order
-  type: "string" | "number" | "integer" | "boolean";
+  path: string; // dotted, in schema order; a list is its own entry (type "array"), then its items as `a[].b` or `a[]`
+  type: "string" | "number" | "integer" | "boolean" | "array";
   format: "date" | null;
   enum: (string | number | boolean | null)[] | null; // holds null when the field is nullable
   required: boolean;
@@ -292,6 +329,26 @@ export interface ExtractField {
   signals: Record<string, number | null> | null;
 }
 
+/** A sum a number field declared over a list's item values (`x-docintel-sum`). */
+export interface ListCheck {
+  field: string;
+  sum_of: string; // the list leaf summed, e.g. "line_items[].amount"
+  value: number | null;
+  sum: number | null;
+  status: "passed" | "failed" | "incomplete";
+}
+
+/** One list (array) of the schema, by its path, in ExtractionOut.lists. Column keys are relative to the item. */
+export interface ListRecord {
+  route: "table" | "text";
+  tables: string[];
+  columns: Record<string, Record<string, number | null>>; // table id -> item key -> column index
+  items: number;
+  truncated: boolean;
+  error: { code: string; message: string } | null;
+  checks: ListCheck[];
+}
+
 export interface ExtractionOut {
   extraction_id: string;
   job_id: string;
@@ -307,6 +364,7 @@ export interface ExtractionOut {
   schema_issues: SchemaIssue[] | null;
   result: Record<string, unknown> | null; // verified values only
   fields: Record<string, ExtractField> | null;
+  lists: Record<string, ListRecord> | null; // null while running
   usage: Record<string, unknown> | null;
   processing: Record<string, unknown> | null;
   job: Job;

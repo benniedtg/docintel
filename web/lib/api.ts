@@ -2,6 +2,7 @@
 
 import type {
   AskOut,
+  BatchProcess,
   DocumentInfo,
   ExtractionList,
   ExtractionOut,
@@ -79,10 +80,11 @@ export interface UploadOut {
 }
 
 /** Upload without parsing (the user starts the process afterwards). XHR, because fetch has no upload progress. */
-export function uploadFile(file: File, onProgress: (percent: number) => void): Promise<UploadOut> {
+export function uploadFile(file: File, onProgress: (percent: number) => void, idempotencyKey?: string): Promise<UploadOut> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", "/api/v1/documents?parse=false");
+    if (idempotencyKey) xhr.setRequestHeader("Idempotency-Key", idempotencyKey);
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
     xhr.onload = () => {
       const body = (() => {
@@ -107,6 +109,23 @@ const postJson = (body: unknown): RequestInit => ({
   headers: { "content-type": "application/json" },
   body: JSON.stringify(body),
 });
+
+export const startBatch = (body: string, idempotencyKey: string) =>
+  api<BatchProcess>("/processes", {
+    method: "POST",
+    headers: { "content-type": "application/json", "idempotency-key": idempotencyKey },
+    body,
+  });
+
+export const getBatch = (id: string, offset: number, limit: number, signal?: AbortSignal) =>
+  api<BatchProcess>(`/processes/${encodeURIComponent(id)}?offset=${offset}&limit=${limit}`, { signal });
+
+export const retryBatchItem = (id: string, itemId: string, failedJobId: string) =>
+  api(`/processes/${encodeURIComponent(id)}/items/${encodeURIComponent(itemId)}/retry`, postJson({
+    failed_job_id: failedJobId,
+  }));
+
+export const batchExportUrl = (id: string) => `/api/v1/processes/${encodeURIComponent(id)}/export`;
 
 /** Start (or re-run) a parse. With `retrieval`, the document's settings are replaced; without, they are kept. */
 export const startParse = (docId: string, retrieval?: RetrievalConfig) =>

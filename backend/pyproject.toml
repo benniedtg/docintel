@@ -55,3 +55,5 @@ packages = ["docintel"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# A test still running after 5 minutes prints every thread's stack (it keeps running): CI stops at 30 minutes.
+faulthandler_timeout = 300

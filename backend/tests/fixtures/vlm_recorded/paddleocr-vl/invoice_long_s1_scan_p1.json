@@ -1,0 +1,450 @@
+{
+ "model": "paddleocr-vl",
+ "revision": "7eb299a0d1cc8368566523e2f75a2aea95033bb5",
+ "prompt_name": "layout+crops",
+ "prompt_text": null,
+ "raw": null,
+ "layout": {
+  "image_size": [
+   1700,
+   2200
+  ],
+  "results": [
+   {
+    "res": {
+     "input_path": null,
+     "page_index": null,
+     "boxes": [
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.6735873818397522,
+       "coordinate": [
+        127,
+        154,
+        398,
+        265
+       ],
+       "order": 1,
+       "polygon_points": [
+        [
+         127.0,
+         154.0
+        ],
+        [
+         398.0,
+         154.0
+        ],
+        [
+         398.0,
+         265.0
+        ],
+        [
+         127.0,
+         265.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.6031019687652588,
+       "coordinate": [
+        128,
+        474,
+        353,
+        508
+       ],
+       "order": 2,
+       "polygon_points": [
+        [
+         128.0,
+         474.0
+        ],
+        [
+         353.0,
+         474.0
+        ],
+        [
+         353.0,
+         508.0
+        ],
+        [
+         128.0,
+         508.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.6622188091278076,
+       "coordinate": [
+        127,
+        395,
+        225,
+        428
+       ],
+       "order": 3,
+       "polygon_points": [
+        [
+         127.0,
+         395.0
+        ],
+        [
+         225.0,
+         395.0
+        ],
+        [
+         225.0,
+         428.0
+        ],
+        [
+         127.0,
+         428.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.599373996257782,
+       "coordinate": [
+        129,
+        508,
+        362,
+        540
+       ],
+       "order": 4,
+       "polygon_points": [
+        [
+         129.0,
+         508.0
+        ],
+        [
+         362.0,
+         508.0
+        ],
+        [
+         362.0,
+         540.0
+        ],
+        [
+         129.0,
+         540.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.7079195380210876,
+       "coordinate": [
+        127,
+        433,
+        482,
+        470
+       ],
+       "order": 5,
+       "polygon_points": [
+        [
+         127.0,
+         433.0
+        ],
+        [
+         482.0,
+         433.0
+        ],
+        [
+         482.0,
+         470.0
+        ],
+        [
+         127.0,
+         470.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.7209999561309814,
+       "coordinate": [
+        128,
+        546,
+        429,
+        582
+       ],
+       "order": 6,
+       "polygon_points": [
+        [
+         128.0,
+         546.0
+        ],
+        [
+         429.0,
+         546.0
+        ],
+        [
+         429.0,
+         582.0
+        ],
+        [
+         128.0,
+         582.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.5267488360404968,
+       "coordinate": [
+        1028,
+        356,
+        1418,
+        391
+       ],
+       "order": 7,
+       "polygon_points": [
+        [
+         1028.0,
+         356.0
+        ],
+        [
+         1418.0,
+         356.0
+        ],
+        [
+         1418.0,
+         391.0
+        ],
+        [
+         1028.0,
+         391.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.5328710675239563,
+       "coordinate": [
+        1028,
+        396,
+        1440,
+        435
+       ],
+       "order": 8,
+       "polygon_points": [
+        [
+         1028.0,
+         396.0
+        ],
+        [
+         1440.0,
+         396.0
+        ],
+        [
+         1440.0,
+         435.0
+        ],
+        [
+         1028.0,
+         435.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 21,
+       "label": "table",
+       "score": 0.9794658422470093,
+       "coordinate": [
+        129,
+        651,
+        1571,
+        2016
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         129.0,
+         651.0
+        ],
+        [
+         1571.0,
+         651.0
+        ],
+        [
+         1571.0,
+         2016.0
+        ],
+        [
+         129.0,
+         2016.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 16,
+       "label": "number",
+       "score": 0.8078540563583374,
+       "coordinate": [
+        789,
+        2095,
+        910,
+        2124
+       ],
+       "order": 9,
+       "polygon_points": [
+        [
+         789.0,
+         2095.0
+        ],
+        [
+         910.0,
+         2095.0
+        ],
+        [
+         910.0,
+         2124.0
+        ],
+        [
+         789.0,
+         2124.0
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "crops": [
+  {
+   "box_index": 0,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "147 Signal Road\nFitzroy VIC 3065\nABN: 15 536 664 457",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 165,
+    "completion": 36
+   }
+  },
+  {
+   "box_index": 1,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "94 Harbour Drive",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 168,
+    "completion": 6
+   }
+  },
+  {
+   "box_index": 2,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Bill To",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 160,
+    "completion": 3
+   }
+  },
+  {
+   "box_index": 3,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Subiaco WA 6008",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 178,
+    "completion": 10
+   }
+  },
+  {
+   "box_index": 4,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Ironbark Hydraulics Co.",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 165,
+    "completion": 9
+   }
+  },
+  {
+   "box_index": 5,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Phone: (07) 5550 5787",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 188,
+    "completion": 17
+   }
+  },
+  {
+   "box_index": 6,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "PO Number: PO-46532",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 177,
+    "completion": 11
+   }
+  },
+  {
+   "box_index": 7,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Corinency: NetD14 days",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 173,
+    "completion": 10
+   }
+  },
+  {
+   "box_index": 8,
+   "label": "table",
+   "prompt_text": "Table Recognition:",
+   "raw": "<fcel>Description<fcel>Qty<fcel>Unit price<fcel>Amount<nl><fcel>Packing tape carton<fcel>8<fcel>439.87<fcel>3,518.96<nl><fcel>Pallet racking bay<fcel>32<fcel>310.41<fcel>9,933.12<nl><fcel>Barcode scanner<fcel>6<fcel>70.40<fcel>422.40<nl><fcel>Steel shelving unit, boxed in lots of ten, to the agreed specification, supplied flat packed<fcel>25<fcel>114.98<fcel>2,874.50<nl><fcel>Barcode scanner, supplied flat packed, boxed in lots of ten, to the agreed specification<fcel>27<fcel>207.69<fcel>5,607.63<nl><fcel>Packing tape carton<fcel>31<fcel>467.45<fcel>14,490.95<nl><fcel>Pallet racking bay, in assorted sizes, with fitted base plates, rated for heavy outdoor use<fcel>13<fcel>81.93<fcel>1,065.09<nl><fcel>Pallet racking bay<fcel>10<fcel>342.77<fcel>3,427.70<nl><fcel>Label printer, delivered to the loading dock, supplied flat packed, boxed in lots of ten, in assorted sizes<fcel>55<fcel>52.49<fcel>2,886.95<nl><fcel>LED batten<fcel>22<fcel>470.86<fcel>10,358.92<nl><fcel>Hi-vis jacket, to the agreed specification, with fitted base plates, replacement for the damaged unit, delivered to the loading dock<fcel>46<fcel>193.30<fcel>8,891.80<nl><fcel>Steel shelving unit<fcel>55<fcel>381.68<fcel>20,992.40<nl><fcel>Safety vest<fcel>7<fcel>419.29<fcel>2,935.03<nl><fcel>Installation labour<ecel><ecel><fcel>495.47<nl><fcel>Forklift battery, replacement for the damaged unit, supplied flat packed, for the northern depot<fcel>40<fcel>333.13<fcel>13,325.20<nl><fcel>Stretch film roll<fcel>31<fcel>14.28<fcel>442.68<nl><fcel>LED batten, for the northern depot, including mounting hardware, powder coated in safety yellow, boxed in lots of ten<fcel>25<fcel>15.00<fcel>375.00<nl><fcel>Delivery to the second site<ecel><ecel><fcel>82.39<nl>",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 1237,
+    "completion": 559
+   }
+  },
+  {
+   "box_index": 9,
+   "label": "number",
+   "prompt_text": "OCR:",
+   "raw": "Page 1 of 4",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 163,
+    "completion": 7
+   }
+  }
+ ],
+ "layout_seconds": 2.3016721670283005,
+ "seconds": 6.198195417062379,
+ "tokens": {
+  "prompt": 2774,
+  "completion": 668
+ },
+ "image": {
+  "width": 1700,
+  "height": 2200,
+  "dpi": 200
+ },
+ "layout_model": {
+  "name": "PaddlePaddle/PP-DocLayoutV3",
+  "revision": "241f8bdfc77a7c7bee915a5057aaee58c235a8d3"
+ }
+}

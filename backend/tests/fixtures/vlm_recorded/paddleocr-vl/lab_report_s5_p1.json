@@ -1,0 +1,327 @@
+{
+ "model": "paddleocr-vl",
+ "revision": "7eb299a0d1cc8368566523e2f75a2aea95033bb5",
+ "prompt_name": "layout+crops",
+ "prompt_text": null,
+ "raw": null,
+ "layout": {
+  "image_size": [
+   1700,
+   2200
+  ],
+  "results": [
+   {
+    "res": {
+     "input_path": null,
+     "page_index": null,
+     "boxes": [
+      {
+       "cls_id": 12,
+       "label": "header",
+       "score": 0.8077866435050964,
+       "coordinate": [
+        127,
+        93,
+        543,
+        147
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         127.0,
+         93.0
+        ],
+        [
+         543.0,
+         93.0
+        ],
+        [
+         543.0,
+         147.0
+        ],
+        [
+         127.0,
+         147.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 12,
+       "label": "header",
+       "score": 0.8623328804969788,
+       "coordinate": [
+        1021,
+        86,
+        1571,
+        143
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         1021.0,
+         86.0
+        ],
+        [
+         1571.0,
+         86.0
+        ],
+        [
+         1571.0,
+         143.0
+        ],
+        [
+         1021.0,
+         143.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.7642739415168762,
+       "coordinate": [
+        125,
+        228,
+        406,
+        265
+       ],
+       "order": 1,
+       "polygon_points": [
+        [
+         125.0,
+         228.0
+        ],
+        [
+         406.0,
+         228.0
+        ],
+        [
+         406.0,
+         265.0
+        ],
+        [
+         125.0,
+         265.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.7326792478561401,
+       "coordinate": [
+        126,
+        270,
+        430,
+        307
+       ],
+       "order": 2,
+       "polygon_points": [
+        [
+         126.0,
+         270.0
+        ],
+        [
+         430.0,
+         270.0
+        ],
+        [
+         430.0,
+         307.0
+        ],
+        [
+         126.0,
+         307.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.7135377526283264,
+       "coordinate": [
+        126,
+        310,
+        424,
+        349
+       ],
+       "order": 3,
+       "polygon_points": [
+        [
+         126.0,
+         310.0
+        ],
+        [
+         424.0,
+         310.0
+        ],
+        [
+         424.0,
+         349.0
+        ],
+        [
+         126.0,
+         349.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 21,
+       "label": "table",
+       "score": 0.9747899174690247,
+       "coordinate": [
+        129,
+        448,
+        1570,
+        2008
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         129.0,
+         448.0
+        ],
+        [
+         1570.0,
+         448.0
+        ],
+        [
+         1570.0,
+         2008.0
+        ],
+        [
+         129.0,
+         2008.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 16,
+       "label": "number",
+       "score": 0.8194915652275085,
+       "coordinate": [
+        788,
+        2094,
+        912,
+        2125
+       ],
+       "order": 4,
+       "polygon_points": [
+        [
+         788.0,
+         2094.0
+        ],
+        [
+         912.0,
+         2094.0
+        ],
+        [
+         912.0,
+         2125.0
+        ],
+        [
+         788.0,
+         2125.0
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "crops": [
+  {
+   "box_index": 0,
+   "label": "header",
+   "prompt_text": "OCR:",
+   "raw": "Ironbark Pathology",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 183,
+    "completion": 5
+   }
+  },
+  {
+   "box_index": 1,
+   "label": "header",
+   "prompt_text": "OCR:",
+   "raw": "PATHOLOGY REPORT",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 165,
+    "completion": 5
+   }
+  },
+  {
+   "box_index": 2,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Report no: LR-16441",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 183,
+    "completion": 11
+   }
+  },
+  {
+   "box_index": 3,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Patient: Henrik Ibrahim",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 188,
+    "completion": 5
+   }
+  },
+  {
+   "box_index": 4,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Collected: 2026-02-22",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 183,
+    "completion": 15
+   }
+  },
+  {
+   "box_index": 5,
+   "label": "table",
+   "prompt_text": "Table Recognition:",
+   "raw": "<fcel>Test<fcel>Result<fcel>Units<fcel>Reference range<fcel>Flag<nl><fcel>Full Blood Count<lcel><lcel><lcel><lcel><nl><fcel>Haemoglobin<fcel>192<fcel>g/L<fcel>130 - 180<fcel>H<nl><fcel>Haematocrit<fcel>0.27<fcel>L/L<fcel>0.40 - 0.54<fcel>L<nl><fcel>Red blood cell count<fcel>5.1<fcel>\\(10^{{12}}/L\\)<fcel>4.5 - 6.5<ecel><nl><fcel>Platelets<fcel>520<fcel>\\(10^{{9}}/L\\)<fcel>150 - 400<fcel>H<nl><fcel>Mean cell volume<fcel>88<fcel>fL<fcel>80 - 100<ecel><nl><fcel>Lipid Panel<lcel><lcel><lcel><lcel><nl><fcel>Total cholesterol<fcel>3.6<fcel>mmol/L<fcel>< 5.5<ecel><nl><fcel>HDL cholesterol<fcel>1.1<fcel>mmol/L<fcel>> 1.0<ecel><nl><fcel>Triglycerides<fcel>1.4<fcel>mmol/L<fcel>< 2.0<ecel><nl><fcel>Liver Function<lcel><lcel><lcel><lcel><nl><fcel>Alanine aminotransferase<fcel>37<fcel>U/L<fcel>5 - 40<ecel><nl><fcel>Aspartate aminotransferase<fcel>9<fcel>U/L<fcel>8 - 40<ecel><nl><fcel>Gamma-glutamyl transferase<fcel>67<fcel>U/L<fcel>8 - 61<fcel>H<nl><fcel>Alkaline phosphatase<fcel>59<fcel>U/L<fcel>30 - 110<ecel><nl><fcel>Total bilirubin<fcel>2<fcel>umol/L<fcel>2 - 20<ecel><nl><fcel>Albumin<fcel>36<fcel>g/L<fcel>35 - 50<ecel><nl><fcel>Renal Function<lcel><lcel><lcel><lcel><nl><fcel>Sodium<fcel>140<fcel>mmol/L<fcel>135 - 145<ecel><nl><fcel>Potassium<fcel>3.9<fcel>mmol/L<fcel>3.5 - 5.2<ecel><nl><fcel>Creatinine<fcel>82<fcel>umol/L<fcel>60 - 110<ecel><nl><fcel>eGFR<fcel>67<fcel>mL/min<fcel>> 90<fcel>L<nl><fcel>Thyroid Function<lcel><lcel><lcel><lcel><nl><fcel>Thyroid stimulating hormone<fcel>3.6<fcel>mIU/L<fcel>0.4 - 4.0<ecel><nl><fcel>Free thyroxine<fcel>8.7<fcel>pmol/L<fcel>10.0 - 20.0<fcel>L<nl><fcel>Glucose Control<lcel><lcel><lcel><lcel><nl><fcel>Fasting glucose<fcel>5.3<fcel>mmol/L<fcel>3.6 - 5.4<ecel><nl>",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 1271,
+    "completion": 553
+   }
+  },
+  {
+   "box_index": 6,
+   "label": "number",
+   "prompt_text": "OCR:",
+   "raw": "Page 1 of 2",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 157,
+    "completion": 7
+   }
+  }
+ ],
+ "layout_seconds": 0.31489666702691466,
+ "seconds": 2.277555458014831,
+ "tokens": {
+  "prompt": 2330,
+  "completion": 601
+ },
+ "layout_model": {
+  "name": "PP-DocLayoutV3",
+  "revision": "241f8bdfc77a7c7bee915a5057aaee58c235a8d3"
+ },
+ "image": {
+  "width": 1700,
+  "height": 2200,
+  "dpi": 200
+ }
+}

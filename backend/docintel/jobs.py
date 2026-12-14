@@ -7,11 +7,13 @@ from datetime import timedelta
 from sqlalchemy import and_, extract, func, or_, select, update
 from sqlalchemy.orm import Session, aliased
 
-from docintel.gpu import model_server
 from docintel.config import settings
-from docintel.db import Document, Extraction, Job, ParseResult, new_id
+from docintel.db import Document, Extraction, Job, ParseResult, ProcessItem, new_id
 from docintel.errors import ErrorCode
-from docintel.schema import RetrievalConfig
+from docintel.gpu import model_server
+from docintel.procs import writer_alive
+from docintel.schema import EnhanceConfig, ParseConfig, RetrievalConfig
+from docintel.vlmparse import warm
 
 
 MODEL_RETRY_DELAYS_S = (30, 120)
@@ -29,11 +31,52 @@ class ClaimedJob:
     budget_s: float | None = None  # the job's processing budget, once an earlier attempt established it
 
 
-def enqueue(session: Session, org_id: str, document_id: str, kind: str = "parse") -> Job:
+def enqueue(session: Session, org_id: str, document_id: str, kind: str = "parse", mode: str | None = None) -> Job:
     """Add a job to the session; the caller commits, so enqueue is atomic with its document."""
-    job = Job(id=new_id("job"), org_id=org_id, document_id=document_id, kind=kind, status="queued", attempts=0)
+    job = Job(id=new_id("job"), org_id=org_id, document_id=document_id, kind=kind, status="queued", attempts=0,
+              mode=mode)
     session.add(job)
     return job
+
+
+def enqueue_parse(
+    session: Session, doc: Document, *, enhance: EnhanceConfig | None = None, retrieval: RetrievalConfig | None = None,
+    parsing: ParseConfig | None = None,
+) -> Job:
+    if retrieval is not None:
+        doc.retrieval = retrieval.model_dump()
+    if enhance is not None:
+        doc.enhance = enhance.model_dump()
+    if parsing is not None:
+        doc.parsing = parsing.model_dump()
+    mode = ParseConfig.model_validate(doc.parsing).mode
+    if mode == "vision":
+        warm.start()  # a cold model server takes minutes: start it while the job waits
+    # The job keeps the mode it was queued with (the document's setting can change later), for monitoring. The
+    # worker reads the document's, which cannot change while the job is queued or running (409 already_running).
+    return enqueue(session, doc.org_id, doc.id, mode=mode)
+
+
+def writer_may_be_running(job: Job) -> bool:
+    return job.writer_stopped_at is None and job.writer_pid is not None and writer_alive(
+        job.writer_host, job.writer_pid, job.writer_started, job.writer_lock
+    )
+
+
+def _recoverable_parse_writers(session: Session, expired, max_attempts: int):
+    # Do not overwrite a batch parse's writer identity until the old writer has stopped. In particular, an
+    # expired lease only stops publication; it does not prove the converter stopped writing to its own prefix.
+    pending = select(ProcessItem.id).where(
+        ProcessItem.parse_job_id == Job.id, ProcessItem.status == "processing"
+    ).exists()
+    needs_check = and_(
+        Job.kind == "parse", pending, Job.writer_pid.is_not(None), Job.writer_stopped_at.is_(None),
+    )
+    candidates = session.scalars(
+        select(Job).where(expired, Job.attempts < max_attempts, needs_check).with_for_update(skip_locked=True)
+    )
+    stopped = [job.id for job in candidates if not writer_may_be_running(job)]
+    return or_(~needs_check, Job.id.in_(stopped))
 
 
 def _document_active():
@@ -87,7 +130,10 @@ def claim(
         )
     )
 
-    runnable = or_(ready, and_(expired, Job.attempts < max_attempts))
+    recovering = and_(expired, Job.attempts < max_attempts)
+    if kinds is None or "parse" in kinds:
+        recovering = and_(recovering, _recoverable_parse_writers(session, expired, max_attempts))
+    runnable = or_(ready, recovering)
     if kinds is not None:
         runnable = and_(runnable, Job.kind.in_(kinds))
     parse_failed = _parse_failed()
@@ -259,8 +305,20 @@ def retry_later(
     return True
 
 
+def _lock_publication_document(session: Session, job: ClaimedJob) -> bool:
+    # Deletion takes the document's lock before canceling its jobs. Publish in the same lock order.
+    doc = session.scalar(
+        select(Document.id).where(Document.id == job.document_id, Document.lifecycle == "active").with_for_update()
+    )
+    if doc is None:
+        session.rollback()
+    return doc is not None
+
+
 def publish_preliminary(session: Session, job: ClaimedJob, result: ParseResult, *, page_count: int) -> bool:
     """Publish one immutable base result per job under the live attempt's lease."""
+    if not _lock_publication_document(session, job):
+        return False
     if session.scalar(select(Job.id).where(_owned(job)).with_for_update()) is None:
         session.rollback()
         return False
@@ -289,6 +347,8 @@ def publish(session: Session, job: ClaimedJob, result: ParseResult, *, page_coun
     Returns False, and writes nothing, if this attempt no longer owns the job. Its artifact stays in
     storage, unreferenced, for cleanup.
     """
+    if not _lock_publication_document(session, job):
+        return False
     row = session.execute(
         update(Job)
         .where(_owned(job))

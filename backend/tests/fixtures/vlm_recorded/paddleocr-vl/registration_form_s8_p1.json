@@ -1,0 +1,81 @@
+{
+ "model": "paddleocr-vl",
+ "revision": "7eb299a0d1cc8368566523e2f75a2aea95033bb5",
+ "prompt_name": "layout+crops",
+ "prompt_text": null,
+ "raw": null,
+ "layout": {
+  "image_size": [
+   1700,
+   2200
+  ],
+  "results": [
+   {
+    "res": {
+     "input_path": null,
+     "page_index": null,
+     "boxes": [
+      {
+       "cls_id": 17,
+       "label": "paragraph_title",
+       "score": 0.7086740136146545,
+       "coordinate": [
+        129,
+        89,
+        736,
+        145
+       ],
+       "order": 1,
+       "polygon_points": [
+        [
+         129.0,
+         89.0
+        ],
+        [
+         736.0,
+         89.0
+        ],
+        [
+         736.0,
+         145.0
+        ],
+        [
+         129.0,
+         145.0
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "crops": [
+  {
+   "box_index": 0,
+   "label": "paragraph_title",
+   "prompt_text": "OCR:",
+   "raw": "Membership Registration",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 173,
+    "completion": 3
+   }
+  }
+ ],
+ "layout_seconds": 0.46601241698954254,
+ "seconds": 0.7250820000190288,
+ "tokens": {
+  "prompt": 173,
+  "completion": 3
+ },
+ "layout_model": {
+  "name": "PP-DocLayoutV3",
+  "revision": "241f8bdfc77a7c7bee915a5057aaee58c235a8d3"
+ },
+ "image": {
+  "width": 1700,
+  "height": 2200,
+  "dpi": 200
+ }
+}

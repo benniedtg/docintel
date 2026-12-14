@@ -1,0 +1,204 @@
+{
+ "model": "paddleocr-vl",
+ "revision": "7eb299a0d1cc8368566523e2f75a2aea95033bb5",
+ "prompt_name": "layout+crops",
+ "prompt_text": null,
+ "raw": null,
+ "layout": {
+  "image_size": [
+   1700,
+   2200
+  ],
+  "results": [
+   {
+    "res": {
+     "input_path": null,
+     "page_index": null,
+     "boxes": [
+      {
+       "cls_id": 17,
+       "label": "paragraph_title",
+       "score": 0.8010116219520569,
+       "coordinate": [
+        127,
+        97,
+        1017,
+        146
+       ],
+       "order": 1,
+       "polygon_points": [
+        [
+         127.0,
+         97.0
+        ],
+        [
+         1017.0,
+         97.0
+        ],
+        [
+         1017.0,
+         146.0
+        ],
+        [
+         127.0,
+         146.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.6927095055580139,
+       "coordinate": [
+        127,
+        179,
+        474,
+        216
+       ],
+       "order": 2,
+       "polygon_points": [
+        [
+         127.0,
+         179.0
+        ],
+        [
+         474.0,
+         179.0
+        ],
+        [
+         474.0,
+         216.0
+        ],
+        [
+         127.0,
+         216.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 21,
+       "label": "table",
+       "score": 0.9690790772438049,
+       "coordinate": [
+        130,
+        282,
+        1570,
+        1160
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         130.0,
+         282.0
+        ],
+        [
+         1570.0,
+         282.0
+        ],
+        [
+         1570.0,
+         1160.0
+        ],
+        [
+         130.0,
+         1160.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 16,
+       "label": "number",
+       "score": 0.827325165271759,
+       "coordinate": [
+        789,
+        2094,
+        910,
+        2125
+       ],
+       "order": 3,
+       "polygon_points": [
+        [
+         789.0,
+         2094.0
+        ],
+        [
+         910.0,
+         2094.0
+        ],
+        [
+         910.0,
+         2125.0
+        ],
+        [
+         789.0,
+         2125.0
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "crops": [
+  {
+   "box_index": 0,
+   "label": "paragraph_title",
+   "prompt_text": "OCR:",
+   "raw": "Cobalt Ridge Health Network provider directory",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 169,
+    "completion": 9
+   }
+  },
+  {
+   "box_index": 1,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Effective from: 2026-06-30",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 161,
+    "completion": 15
+   }
+  },
+  {
+   "box_index": 2,
+   "label": "table",
+   "prompt_text": "Table Recognition:",
+   "raw": "<fcel>Provider<fcel>Phone<fcel>Address<fcel>Specialties<nl><fcel>Dr Emeka Nakamura<fcel>(02) 5550 4631<fcel>166 Brewer Lane, Kingston ACT 2604<fcel>• Oncology\\n• Respiratory Medicine\\n• Ophthalmology\\n• Paediatrics<nl><fcel>Dr Anselm Delacroix<fcel>(03) 5550 8333<fcel>13 Orchard Place, Subiaco WA 6008<fcel>• Sleep Medicine\\n• Dermatology<nl><fcel>Dr Marguerite Delacroix<fcel>(03) 5550 9135<fcel>38 Foundry Way, Kingston ACT 2604<fcel>• Psychiatry\\n• Internal Medicine\\n• Paediatrics\\n• Urology<nl><fcel>Dr Cassian Verhoeven<fcel>(02) 5550 7007<fcel>147 Foundry Way, Parap NT 0820<fcel>• Cardiology\\n• Oncology<nl><fcel>Dr Emeka Marchetti<fcel>(02) 5550 8345<fcel>194 Wattle Avenue, Paddington QLD 4064<fcel>• Sleep Medicine<nl><fcel>Dr Rafael Abernethy<fcel>(03) 5550 3518<fcel>65 Harbour Drive, Battery Point TAS 7004<fcel>• Geriatric Medicine\\n• Rheumatology\\n• Physiotherapy\\n• Respiratory Medicine<nl><fcel>Dr Rafael Okafor<fcel>(03) 5550 4695<fcel>31 Marlin Street, Fitzroy VIC 3065<fcel>• Geriatric Medicine\\n• Dermatology\\n• Rheumatology\\n• Ophthalmology<nl><fcel>Dr Anselm Okafor<fcel>(02) 5550 5643<fcel>78 Tanner Close, Glenelg SA 5045<fcel>• Sports Medicine\\n• Orthopaedics<nl>",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 1228,
+    "completion": 459
+   }
+  },
+  {
+   "box_index": 3,
+   "label": "number",
+   "prompt_text": "OCR:",
+   "raw": "Page 1 of 1",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 181,
+    "completion": 7
+   }
+  }
+ ],
+ "layout_seconds": 0.3082107499940321,
+ "seconds": 1.9391265830490738,
+ "tokens": {
+  "prompt": 1739,
+  "completion": 490
+ },
+ "layout_model": {
+  "name": "PP-DocLayoutV3",
+  "revision": "241f8bdfc77a7c7bee915a5057aaee58c235a8d3"
+ },
+ "image": {
+  "width": 1700,
+  "height": 2200,
+  "dpi": 200
+ }
+}

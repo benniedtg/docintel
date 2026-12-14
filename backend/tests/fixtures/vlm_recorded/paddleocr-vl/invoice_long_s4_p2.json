@@ -1,0 +1,204 @@
+{
+ "model": "paddleocr-vl",
+ "revision": "7eb299a0d1cc8368566523e2f75a2aea95033bb5",
+ "prompt_name": "layout+crops",
+ "prompt_text": null,
+ "raw": null,
+ "layout": {
+  "image_size": [
+   1700,
+   2200
+  ],
+  "results": [
+   {
+    "res": {
+     "input_path": null,
+     "page_index": null,
+     "boxes": [
+      {
+       "cls_id": 12,
+       "label": "header",
+       "score": 0.8492775559425354,
+       "coordinate": [
+        128,
+        102,
+        686,
+        143
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         128.0,
+         102.0
+        ],
+        [
+         686.0,
+         102.0
+        ],
+        [
+         686.0,
+         143.0
+        ],
+        [
+         128.0,
+         143.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 12,
+       "label": "header",
+       "score": 0.8493261933326721,
+       "coordinate": [
+        1154,
+        105,
+        1570,
+        143
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         1154.0,
+         105.0
+        ],
+        [
+         1570.0,
+         105.0
+        ],
+        [
+         1570.0,
+         143.0
+        ],
+        [
+         1154.0,
+         143.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 21,
+       "label": "table",
+       "score": 0.9456329941749573,
+       "coordinate": [
+        129,
+        216,
+        1570,
+        1994
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         129.0,
+         216.0
+        ],
+        [
+         1570.0,
+         216.0
+        ],
+        [
+         1570.0,
+         1994.0
+        ],
+        [
+         129.0,
+         1994.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 16,
+       "label": "number",
+       "score": 0.826160728931427,
+       "coordinate": [
+        788,
+        2094,
+        911,
+        2125
+       ],
+       "order": 1,
+       "polygon_points": [
+        [
+         788.0,
+         2094.0
+        ],
+        [
+         911.0,
+         2094.0
+        ],
+        [
+         911.0,
+         2125.0
+        ],
+        [
+         788.0,
+         2125.0
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "crops": [
+  {
+   "box_index": 0,
+   "label": "header",
+   "prompt_text": "OCR:",
+   "raw": "Dunmore Logistics & Sons Pty Ltd",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 193,
+    "completion": 10
+   }
+  },
+  {
+   "box_index": 1,
+   "label": "header",
+   "prompt_text": "OCR:",
+   "raw": "Tax invoice TX42394 (continued)",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 173,
+    "completion": 13
+   }
+  },
+  {
+   "box_index": 2,
+   "label": "table",
+   "prompt_text": "Table Recognition:",
+   "raw": "<fcel>Pallet racking bay<fcel>46<fcel>224.26<fcel>10,315.96<nl><fcel>Cable tie pack<fcel>25<fcel>469.24<fcel>11,731.00<nl><fcel>Cardboard carton pack, including mounting hardware, with fitted base plates, supplied flat packed, galvanised finish<fcel>59<fcel>463.85<fcel>27,367.15<nl><fcel>Trolley wheel set<fcel>45<fcel>184.38<fcel>8,297.10<nl><fcel>Cable tie pack, for the northern depot, including mounting hardware<fcel>37<fcel>344.54<fcel>12,747.98<nl><fcel>Packing tape carton<fcel>26<fcel>469.91<fcel>12,217.66<nl><fcel>Forklift battery<fcel>58<fcel>26.37<fcel>1,529.46<nl><fcel>Cardboard carton pack<fcel>39<fcel>254.75<fcel>9,935.25<nl><fcel>Safety vest, with fitted base plates, to the agreed specification, rated for heavy outdoor use, boxed in lots of ten<fcel>32<fcel>364.20<fcel>11,654.40<nl><fcel>Freight and handling<ecel><ecel><fcel>836.36<nl><fcel>Packing tape carton, to the agreed specification, boxed in lots of ten, powder coated in safety yellow<fcel>14<fcel>351.94<fcel>4,927.16<nl><fcel>LED batten<fcel>3<fcel>478.27<fcel>1,434.81<nl><fcel>Forklift battery<fcel>25<fcel>53.54<fcel>1,338.50<nl><fcel>LED batten, with fitted base plates, with spare keys and a printed manual<fcel>9<fcel>335.42<fcel>3,018.78<nl><fcel>Thermal label roll, with a twelve month warranty, powder coated in safety yellow, boxed in lots of ten, in assorted sizes<fcel>16<fcel>311.98<fcel>4,991.68<nl><fcel>Trolley wheel set<fcel>29<fcel>18.57<fcel>538.53<nl><fcel>Cable tie pack<fcel>13<fcel>294.91<fcel>3,833.83<nl><fcel>Cable tie pack<fcel>39<fcel>307.30<fcel>11,984.70<nl><fcel>Safety vest<fcel>16<fcel>386.82<fcel>6,189.12<nl><fcel>Steel shelving unit<fcel>37<fcel>309.57<fcel>11,454.09<nl><fcel>Stretch film roll, rated for heavy outdoor use, replacement for the damaged unit<fcel>27<fcel>389.88<fcel>10,526.76<nl><fcel>Forklift battery, supplied flat packed, for the northern depot<fcel>16<fcel>464.24<fcel>7,427.84<nl><fcel>Cable tie pack<fcel>39<fcel>95.68<fcel>3,731.52<nl><fcel>Cable tie pack<fcel>20<fcel>396.41<fcel>7,928.20<nl><fcel>Hi-vis jacket<fcel>26<fcel>28.70<fcel>746.20<nl>",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 1261,
+    "completion": 742
+   }
+  },
+  {
+   "box_index": 3,
+   "label": "number",
+   "prompt_text": "OCR:",
+   "raw": "Page 2 of 4",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 181,
+    "completion": 7
+   }
+  }
+ ],
+ "layout_seconds": 0.7501162089174613,
+ "seconds": 4.380848083994351,
+ "tokens": {
+  "prompt": 1808,
+  "completion": 772
+ },
+ "image": {
+  "width": 1700,
+  "height": 2200,
+  "dpi": 200
+ },
+ "layout_model": {
+  "name": "PaddlePaddle/PP-DocLayoutV3",
+  "revision": "241f8bdfc77a7c7bee915a5057aaee58c235a8d3"
+ }
+}

@@ -1,0 +1,5422 @@
+{
+  "version": 2,
+  "about": "Tier A of M4's list golden set: a generated, fictional document whose scalar labels and list cells were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "invoice_long_s1_scan.pdf",
+  "kind": "invoice",
+  "layout": "long",
+  "seed": 1,
+  "schema": {
+    "type": "object",
+    "title": "Invoice",
+    "properties": {
+      "invoice_number": {
+        "type": "string",
+        "description": "Identifier the seller gave this invoice."
+      },
+      "invoice_date": {
+        "type": "string",
+        "description": "Date the invoice was issued.",
+        "format": "date"
+      },
+      "due_date": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Date by which the invoice must be paid.",
+        "format": "date"
+      },
+      "purchase_order_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Purchase order the buyer quoted when ordering, if any."
+      },
+      "payment_terms_days": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Number of days allowed for payment, from the stated payment terms."
+      },
+      "seller": {
+        "type": "object",
+        "description": "The seller.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the seller."
+          },
+          "abn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The seller's Australian Business Number, as printed."
+          },
+          "address": {
+            "type": "string",
+            "description": "Postal or street address of the seller."
+          }
+        }
+      },
+      "buyer": {
+        "type": "object",
+        "description": "The buyer, who is billed.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the buyer."
+          },
+          "address": {
+            "type": "string",
+            "description": "Billing address of the buyer."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Telephone number of the buyer."
+          }
+        }
+      },
+      "currency": {
+        "type": "string",
+        "enum": [
+          "AUD",
+          "NZD",
+          "USD"
+        ],
+        "description": "Currency the amounts are in."
+      },
+      "payment_method": {
+        "type": "string",
+        "enum": [
+          "bank transfer",
+          "credit card",
+          "cheque",
+          "direct debit"
+        ],
+        "description": "How the buyer is asked to pay."
+      },
+      "line_items": {
+        "type": "array",
+        "description": "Each line item billed, in the order printed.",
+        "items": {
+          "type": "object",
+          "description": "One line of the document.",
+          "properties": {
+            "description": {
+              "type": "string",
+              "description": "What was supplied: the item's name or description only, without its quantity or prices."
+            },
+            "quantity": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "Number of units supplied; null when the line gives none."
+            },
+            "unit_price": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "Price of one unit before tax; null when the line gives none."
+            },
+            "amount": {
+              "type": "number",
+              "description": "Line total before tax."
+            }
+          }
+        }
+      },
+      "subtotal": {
+        "type": "number",
+        "description": "Sum of the line items before any discount and tax.",
+        "x-docintel-sum": "line_items[].amount"
+      },
+      "discount": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Discount given, as a negative amount."
+      },
+      "gst_rate": {
+        "type": "number",
+        "description": "Goods and services tax rate as a percentage figure, for example 10 for 10%."
+      },
+      "gst_amount": {
+        "type": "number",
+        "description": "Goods and services tax charged, in currency units."
+      },
+      "total": {
+        "type": "number",
+        "description": "Total amount payable, tax included."
+      }
+    }
+  },
+  "fields": {
+    "invoice_number": {
+      "value": "TX85618",
+      "printed": "TX85618",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.0894,
+        0.8212,
+        0.1011
+      ],
+      "tags": [
+        "exact-token",
+        "decoy",
+        "scan"
+      ]
+    },
+    "invoice_date": {
+      "value": "2026-01-08",
+      "printed": "8 January 2026",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.1084,
+        0.8675,
+        0.12
+      ],
+      "tags": [
+        "exact-token",
+        "decoy",
+        "scan"
+      ]
+    },
+    "due_date": {
+      "value": "2026-01-22",
+      "printed": "22 January 2026",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.1273,
+        0.8766,
+        0.139
+      ],
+      "tags": [
+        "exact-token",
+        "decoy",
+        "scan"
+      ]
+    },
+    "purchase_order_number": {
+      "value": "PO-46532",
+      "printed": "PO-46532",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.1652,
+        0.8294,
+        0.1769
+      ],
+      "tags": [
+        "exact-token",
+        "decoy",
+        "scan"
+      ]
+    },
+    "payment_terms_days": {
+      "value": 14,
+      "printed": "Net 14 days",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.1841,
+        0.8421,
+        0.1958
+      ],
+      "tags": [
+        "scan"
+      ]
+    },
+    "seller.name": {
+      "value": "Yarrow Glassworks Co.",
+      "printed": "Yarrow Glassworks Co.",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.0461,
+        0.3705,
+        0.0648
+      ],
+      "tags": [
+        "decoy",
+        "scan"
+      ]
+    },
+    "seller.abn": {
+      "value": "15 536 664 457",
+      "printed": "15 536 664 457",
+      "page": 1,
+      "bbox": [
+        0.1228,
+        0.1075,
+        0.2307,
+        0.1186
+      ],
+      "tags": [
+        "exact-token",
+        "scan"
+      ]
+    },
+    "seller.address": {
+      "value": "147 Signal Road, Fitzroy VIC 3065",
+      "printed": "147 Signal Road\nFitzroy VIC 3065",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.0735,
+        0.194,
+        0.0997
+      ],
+      "tags": [
+        "decoy",
+        "long-string",
+        "scan"
+      ]
+    },
+    "buyer.name": {
+      "value": "Ironbark Hydraulics Co.",
+      "printed": "Ironbark Hydraulics Co.",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.1996,
+        0.2812,
+        0.2125
+      ],
+      "tags": [
+        "decoy",
+        "scan"
+      ]
+    },
+    "buyer.address": {
+      "value": "94 Harbour Drive, Subiaco WA 6008",
+      "printed": "94 Harbour Drive\nSubiaco WA 6008",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.2182,
+        0.2092,
+        0.245
+      ],
+      "tags": [
+        "decoy",
+        "long-string",
+        "scan"
+      ]
+    },
+    "buyer.phone": {
+      "value": "(07) 5550 5787",
+      "printed": "(07) 5550 5787",
+      "page": 1,
+      "bbox": [
+        0.1384,
+        0.251,
+        0.2492,
+        0.2627
+      ],
+      "tags": [
+        "scan"
+      ]
+    },
+    "currency": {
+      "value": "NZD",
+      "printed": "NZD",
+      "page": 1,
+      "bbox": [
+        0.7549,
+        0.1829,
+        0.7885,
+        0.1945
+      ],
+      "tags": [
+        "exact-token",
+        "scan"
+      ]
+    },
+    "subtotal": {
+      "value": 567333.97,
+      "printed": "567,333.97",
+      "page": 4,
+      "bbox": [
+        0.83,
+        0.2561,
+        0.9118,
+        0.2678
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell",
+        "decoy",
+        "scan"
+      ]
+    },
+    "gst_rate": {
+      "value": 10.0,
+      "printed": "10%",
+      "page": 4,
+      "bbox": [
+        0.6928,
+        0.2813,
+        0.7255,
+        0.293
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell",
+        "scan"
+      ]
+    },
+    "gst_amount": {
+      "value": 56733.4,
+      "printed": "56,733.40",
+      "page": 4,
+      "bbox": [
+        0.8391,
+        0.2813,
+        0.9118,
+        0.293
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell",
+        "decoy",
+        "scan"
+      ]
+    },
+    "total": {
+      "value": 624067.37,
+      "printed": "624,067.37",
+      "page": 4,
+      "bbox": [
+        0.83,
+        0.3066,
+        0.9118,
+        0.3183
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell",
+        "decoy",
+        "scan"
+      ]
+    }
+  },
+  "decoys": {
+    "invoice_number": [
+      {
+        "value": "PO-46532",
+        "printed": "PO-46532",
+        "label": "PO Number",
+        "page": 1,
+        "bbox": [
+          0.7549,
+          0.1652,
+          0.8294,
+          0.1769
+        ]
+      }
+    ],
+    "invoice_date": [
+      {
+        "value": "2026-01-22",
+        "printed": "22 January 2026",
+        "label": "Due Date",
+        "page": 1,
+        "bbox": [
+          0.7549,
+          0.1273,
+          0.8766,
+          0.139
+        ]
+      },
+      {
+        "value": "2026-01-03",
+        "printed": "3 January 2026",
+        "label": "Order Date",
+        "page": 1,
+        "bbox": [
+          0.7549,
+          0.1462,
+          0.8675,
+          0.1579
+        ]
+      }
+    ],
+    "due_date": [
+      {
+        "value": "2026-01-08",
+        "printed": "8 January 2026",
+        "label": "Invoice Date",
+        "page": 1,
+        "bbox": [
+          0.7549,
+          0.1084,
+          0.8675,
+          0.12
+        ]
+      },
+      {
+        "value": "2026-01-03",
+        "printed": "3 January 2026",
+        "label": "Order Date",
+        "page": 1,
+        "bbox": [
+          0.7549,
+          0.1462,
+          0.8675,
+          0.1579
+        ]
+      }
+    ],
+    "purchase_order_number": [
+      {
+        "value": "TX85618",
+        "printed": "TX85618",
+        "label": "Invoice No",
+        "page": 1,
+        "bbox": [
+          0.7549,
+          0.0894,
+          0.8212,
+          0.1011
+        ]
+      }
+    ],
+    "seller.name": [
+      {
+        "value": "Ironbark Hydraulics Co.",
+        "printed": "Ironbark Hydraulics Co.",
+        "label": "Bill To",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.1996,
+          0.2812,
+          0.2125
+        ]
+      }
+    ],
+    "seller.address": [
+      {
+        "value": "94 Harbour Drive, Subiaco WA 6008",
+        "printed": "94 Harbour Drive\nSubiaco WA 6008",
+        "label": "Bill To",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.2182,
+          0.2092,
+          0.245
+        ]
+      }
+    ],
+    "buyer.name": [
+      {
+        "value": "Yarrow Glassworks Co.",
+        "printed": "Yarrow Glassworks Co.",
+        "label": "seller",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.0461,
+          0.3705,
+          0.0648
+        ]
+      }
+    ],
+    "buyer.address": [
+      {
+        "value": "147 Signal Road, Fitzroy VIC 3065",
+        "printed": "147 Signal Road\nFitzroy VIC 3065",
+        "label": "seller",
+        "page": 1,
+        "bbox": [
+          0.0784,
+          0.0735,
+          0.194,
+          0.0997
+        ]
+      }
+    ],
+    "subtotal": [
+      {
+        "value": 56733.4,
+        "printed": "56,733.40",
+        "label": "GST",
+        "page": 4,
+        "bbox": [
+          0.8391,
+          0.2813,
+          0.9118,
+          0.293
+        ]
+      },
+      {
+        "value": 624067.37,
+        "printed": "624,067.37",
+        "label": "Total",
+        "page": 4,
+        "bbox": [
+          0.83,
+          0.3066,
+          0.9118,
+          0.3183
+        ]
+      }
+    ],
+    "gst_amount": [
+      {
+        "value": 567333.97,
+        "printed": "567,333.97",
+        "label": "Subtotal",
+        "page": 4,
+        "bbox": [
+          0.83,
+          0.2561,
+          0.9118,
+          0.2678
+        ]
+      },
+      {
+        "value": 624067.37,
+        "printed": "624,067.37",
+        "label": "Total",
+        "page": 4,
+        "bbox": [
+          0.83,
+          0.3066,
+          0.9118,
+          0.3183
+        ]
+      }
+    ],
+    "total": [
+      {
+        "value": 567333.97,
+        "printed": "567,333.97",
+        "label": "Subtotal",
+        "page": 4,
+        "bbox": [
+          0.83,
+          0.2561,
+          0.9118,
+          0.2678
+        ]
+      },
+      {
+        "value": 56733.4,
+        "printed": "56,733.40",
+        "label": "GST",
+        "page": 4,
+        "bbox": [
+          0.8391,
+          0.2813,
+          0.9118,
+          0.293
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "payment_method",
+    "discount"
+  ],
+  "retired": [],
+  "lists": {
+    "line_items": {
+      "route": "table",
+      "items": [
+        {
+          "description": {
+            "value": "Packing tape carton",
+            "printed": "Packing tape carton",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.3318,
+              0.2326,
+              0.3435
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 8,
+            "printed": "8",
+            "page": 1,
+            "bbox": [
+              0.5824,
+              0.3318,
+              0.5915,
+              0.3435
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 439.87,
+            "printed": "439.87",
+            "page": 1,
+            "bbox": [
+              0.6984,
+              0.3318,
+              0.7484,
+              0.3435
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 3518.96,
+            "printed": "3,518.96",
+            "page": 1,
+            "bbox": [
+              0.8482,
+              0.3318,
+              0.9118,
+              0.3435
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Pallet racking bay",
+            "printed": "Pallet racking bay",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.3571,
+              0.2172,
+              0.3688
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 32,
+            "printed": "32",
+            "page": 1,
+            "bbox": [
+              0.5733,
+              0.3571,
+              0.5915,
+              0.3688
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 310.41,
+            "printed": "310.41",
+            "page": 1,
+            "bbox": [
+              0.6984,
+              0.3571,
+              0.7484,
+              0.3688
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 9933.12,
+            "printed": "9,933.12",
+            "page": 1,
+            "bbox": [
+              0.8482,
+              0.3571,
+              0.9118,
+              0.3688
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Barcode scanner",
+            "printed": "Barcode scanner",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.3823,
+              0.2117,
+              0.394
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 6,
+            "printed": "6",
+            "page": 1,
+            "bbox": [
+              0.5824,
+              0.3823,
+              0.5915,
+              0.394
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 70.4,
+            "printed": "70.40",
+            "page": 1,
+            "bbox": [
+              0.7075,
+              0.3823,
+              0.7484,
+              0.394
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 422.4,
+            "printed": "422.40",
+            "page": 1,
+            "bbox": [
+              0.8618,
+              0.3823,
+              0.9118,
+              0.394
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Steel shelving unit, boxed in lots of ten, to the agreed specification, supplied flat packed",
+            "printed": "Steel shelving unit, boxed in lots of ten, to the agreed\nspecification, supplied flat packed",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.4076,
+              0.4725,
+              0.4344
+            ],
+            "tags": [
+              "table-cell",
+              "long-string",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 25,
+            "printed": "25",
+            "page": 1,
+            "bbox": [
+              0.5733,
+              0.4076,
+              0.5915,
+              0.4193
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 114.98,
+            "printed": "114.98",
+            "page": 1,
+            "bbox": [
+              0.6984,
+              0.4076,
+              0.7484,
+              0.4193
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 2874.5,
+            "printed": "2,874.50",
+            "page": 1,
+            "bbox": [
+              0.8482,
+              0.4076,
+              0.9118,
+              0.4193
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Barcode scanner, supplied flat packed, boxed in lots of ten, to the agreed specification",
+            "printed": "Barcode scanner, supplied flat packed, boxed in lots of\nten, to the agreed specification",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.448,
+              0.4842,
+              0.4748
+            ],
+            "tags": [
+              "table-cell",
+              "long-string",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 27,
+            "printed": "27",
+            "page": 1,
+            "bbox": [
+              0.5733,
+              0.448,
+              0.5915,
+              0.4597
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 207.69,
+            "printed": "207.69",
+            "page": 1,
+            "bbox": [
+              0.6984,
+              0.448,
+              0.7484,
+              0.4597
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 5607.63,
+            "printed": "5,607.63",
+            "page": 1,
+            "bbox": [
+              0.8482,
+              0.448,
+              0.9118,
+              0.4597
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Packing tape carton",
+            "printed": "Packing tape carton",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.4884,
+              0.2326,
+              0.5001
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 31,
+            "printed": "31",
+            "page": 1,
+            "bbox": [
+              0.5733,
+              0.4884,
+              0.5915,
+              0.5001
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 467.45,
+            "printed": "467.45",
+            "page": 1,
+            "bbox": [
+              0.6984,
+              0.4884,
+              0.7484,
+              0.5001
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 14490.95,
+            "printed": "14,490.95",
+            "page": 1,
+            "bbox": [
+              0.8391,
+              0.4884,
+              0.9118,
+              0.5001
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Pallet racking bay, in assorted sizes, with fitted base plates, rated for heavy outdoor use",
+            "printed": "Pallet racking bay, in assorted sizes, with fitted base\nplates, rated for heavy outdoor use",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.5137,
+              0.466,
+              0.5405
+            ],
+            "tags": [
+              "table-cell",
+              "long-string",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 13,
+            "printed": "13",
+            "page": 1,
+            "bbox": [
+              0.5733,
+              0.5137,
+              0.5915,
+              0.5253
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 81.93,
+            "printed": "81.93",
+            "page": 1,
+            "bbox": [
+              0.7075,
+              0.5137,
+              0.7484,
+              0.5253
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 1065.09,
+            "printed": "1,065.09",
+            "page": 1,
+            "bbox": [
+              0.8482,
+              0.5137,
+              0.9118,
+              0.5253
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Pallet racking bay",
+            "printed": "Pallet racking bay",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.5541,
+              0.2172,
+              0.5657
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 10,
+            "printed": "10",
+            "page": 1,
+            "bbox": [
+              0.5733,
+              0.5541,
+              0.5915,
+              0.5657
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 342.77,
+            "printed": "342.77",
+            "page": 1,
+            "bbox": [
+              0.6984,
+              0.5541,
+              0.7484,
+              0.5657
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 3427.7,
+            "printed": "3,427.70",
+            "page": 1,
+            "bbox": [
+              0.8482,
+              0.5541,
+              0.9118,
+              0.5657
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Label printer, delivered to the loading dock, supplied flat packed, boxed in lots of ten, in assorted sizes",
+            "printed": "Label printer, delivered to the loading dock, supplied flat\npacked, boxed in lots of ten, in assorted sizes",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.5793,
+              0.4924,
+              0.6061
+            ],
+            "tags": [
+              "table-cell",
+              "long-string",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 55,
+            "printed": "55",
+            "page": 1,
+            "bbox": [
+              0.5733,
+              0.5793,
+              0.5915,
+              0.591
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 52.49,
+            "printed": "52.49",
+            "page": 1,
+            "bbox": [
+              0.7075,
+              0.5793,
+              0.7484,
+              0.591
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 2886.95,
+            "printed": "2,886.95",
+            "page": 1,
+            "bbox": [
+              0.8482,
+              0.5793,
+              0.9118,
+              0.591
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "LED batten",
+            "printed": "LED batten",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.6197,
+              0.17,
+              0.6314
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 22,
+            "printed": "22",
+            "page": 1,
+            "bbox": [
+              0.5733,
+              0.6197,
+              0.5915,
+              0.6314
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 470.86,
+            "printed": "470.86",
+            "page": 1,
+            "bbox": [
+              0.6984,
+              0.6197,
+              0.7484,
+              0.6314
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 10358.92,
+            "printed": "10,358.92",
+            "page": 1,
+            "bbox": [
+              0.8391,
+              0.6197,
+              0.9118,
+              0.6314
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Hi-vis jacket, to the agreed specification, with fitted base plates, replacement for the damaged unit, delivered to the loading dock",
+            "printed": "Hi-vis jacket, to the agreed specification, with fitted base\nplates, replacement for the damaged unit, delivered to the\nloading dock",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.645,
+              0.506,
+              0.687
+            ],
+            "tags": [
+              "table-cell",
+              "long-string",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 46,
+            "printed": "46",
+            "page": 1,
+            "bbox": [
+              0.5733,
+              0.645,
+              0.5915,
+              0.6567
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 193.3,
+            "printed": "193.30",
+            "page": 1,
+            "bbox": [
+              0.6984,
+              0.645,
+              0.7484,
+              0.6567
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 8891.8,
+            "printed": "8,891.80",
+            "page": 1,
+            "bbox": [
+              0.8482,
+              0.645,
+              0.9118,
+              0.6567
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Steel shelving unit",
+            "printed": "Steel shelving unit",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.7005,
+              0.2208,
+              0.7122
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 55,
+            "printed": "55",
+            "page": 1,
+            "bbox": [
+              0.5733,
+              0.7005,
+              0.5915,
+              0.7122
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 381.68,
+            "printed": "381.68",
+            "page": 1,
+            "bbox": [
+              0.6984,
+              0.7005,
+              0.7484,
+              0.7122
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 20992.4,
+            "printed": "20,992.40",
+            "page": 1,
+            "bbox": [
+              0.8391,
+              0.7005,
+              0.9118,
+              0.7122
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Safety vest",
+            "printed": "Safety vest",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.7258,
+              0.1691,
+              0.7375
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 7,
+            "printed": "7",
+            "page": 1,
+            "bbox": [
+              0.5824,
+              0.7258,
+              0.5915,
+              0.7375
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 419.29,
+            "printed": "419.29",
+            "page": 1,
+            "bbox": [
+              0.6984,
+              0.7258,
+              0.7484,
+              0.7375
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 2935.03,
+            "printed": "2,935.03",
+            "page": 1,
+            "bbox": [
+              0.8482,
+              0.7258,
+              0.9118,
+              0.7375
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Installation labour",
+            "printed": "Installation labour",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.751,
+              0.2163,
+              0.7627
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 495.47,
+            "printed": "495.47",
+            "page": 1,
+            "bbox": [
+              0.8618,
+              0.751,
+              0.9118,
+              0.7627
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Forklift battery, replacement for the damaged unit, supplied flat packed, for the northern depot",
+            "printed": "Forklift battery, replacement for the damaged unit,\nsupplied flat packed, for the northern depot",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.7763,
+              0.4497,
+              0.8031
+            ],
+            "tags": [
+              "table-cell",
+              "long-string",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 40,
+            "printed": "40",
+            "page": 1,
+            "bbox": [
+              0.5733,
+              0.7763,
+              0.5915,
+              0.788
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 333.13,
+            "printed": "333.13",
+            "page": 1,
+            "bbox": [
+              0.6984,
+              0.7763,
+              0.7484,
+              0.788
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 13325.2,
+            "printed": "13,325.20",
+            "page": 1,
+            "bbox": [
+              0.8391,
+              0.7763,
+              0.9118,
+              0.788
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Stretch film roll",
+            "printed": "Stretch film roll",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.8167,
+              0.1963,
+              0.8284
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 31,
+            "printed": "31",
+            "page": 1,
+            "bbox": [
+              0.5733,
+              0.8167,
+              0.5915,
+              0.8284
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 14.28,
+            "printed": "14.28",
+            "page": 1,
+            "bbox": [
+              0.7075,
+              0.8167,
+              0.7484,
+              0.8284
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 442.68,
+            "printed": "442.68",
+            "page": 1,
+            "bbox": [
+              0.8618,
+              0.8167,
+              0.9118,
+              0.8284
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "LED batten, for the northern depot, including mounting hardware, powder coated in safety yellow, boxed in lots of ten",
+            "printed": "LED batten, for the northern depot, including mounting\nhardware, powder coated in safety yellow, boxed in lots of\nten",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.8419,
+              0.5069,
+              0.8839
+            ],
+            "tags": [
+              "table-cell",
+              "long-string",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 25,
+            "printed": "25",
+            "page": 1,
+            "bbox": [
+              0.5733,
+              0.8419,
+              0.5915,
+              0.8536
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 15.0,
+            "printed": "15.00",
+            "page": 1,
+            "bbox": [
+              0.7075,
+              0.8419,
+              0.7484,
+              0.8536
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 375.0,
+            "printed": "375.00",
+            "page": 1,
+            "bbox": [
+              0.8618,
+              0.8419,
+              0.9118,
+              0.8536
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Delivery to the second site",
+            "printed": "Delivery to the second site",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.8975,
+              0.2799,
+              0.9092
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 82.39,
+            "printed": "82.39",
+            "page": 1,
+            "bbox": [
+              0.8709,
+              0.8975,
+              0.9118,
+              0.9092
+            ],
+            "tags": [
+              "table-cell",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Floor marking tape",
+            "printed": "Floor marking tape",
+            "page": 2,
+            "bbox": [
+              0.0882,
+              0.1424,
+              0.2244,
+              0.1541
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 15,
+            "printed": "15",
+            "page": 2,
+            "bbox": [
+              0.5733,
+              0.1424,
+              0.5915,
+              0.1541
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 197.53,
+            "printed": "197.53",
+            "page": 2,
+            "bbox": [
+              0.6984,
+              0.1424,
+              0.7484,
+              0.1541
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 2962.95,
+            "printed": "2,962.95",
+            "page": 2,
+            "bbox": [
+              0.8482,
+              0.1424,
+              0.9118,
+              0.1541
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Hi-vis jacket",
+            "printed": "Hi-vis jacket",
+            "page": 2,
+            "bbox": [
+              0.0882,
+              0.1677,
+              0.1763,
+              0.1794
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 9,
+            "printed": "9",
+            "page": 2,
+            "bbox": [
+              0.5824,
+              0.1677,
+              0.5915,
+              0.1794
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 150.49,
+            "printed": "150.49",
+            "page": 2,
+            "bbox": [
+              0.6984,
+              0.1677,
+              0.7484,
+              0.1794
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 1354.41,
+            "printed": "1,354.41",
+            "page": 2,
+            "bbox": [
+              0.8482,
+              0.1677,
+              0.9118,
+              0.1794
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Pallet racking bay",
+            "printed": "Pallet racking bay",
+            "page": 2,
+            "bbox": [
+              0.0882,
+              0.193,
+              0.2172,
+              0.2046
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 23,
+            "printed": "23",
+            "page": 2,
+            "bbox": [
+              0.5733,
+              0.193,
+              0.5915,
+              0.2046
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 197.53,
+            "printed": "197.53",
+            "page": 2,
+            "bbox": [
+              0.6984,
+              0.193,
+              0.7484,
+              0.2046
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 4543.19,
+            "printed": "4,543.19",
+            "page": 2,
+            "bbox": [
+              0.8482,
+              0.193,
+              0.9118,
+              0.2046
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Cardboard carton pack",
+            "printed": "Cardboard carton pack",
+            "page": 2,
+            "bbox": [
+              0.0882,
+              0.2182,
+              0.2544,
+              0.2299
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 26,
+            "printed": "26",
+            "page": 2,
+            "bbox": [
+              0.5733,
+              0.2182,
+              0.5915,
+              0.2299
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 279.99,
+            "printed": "279.99",
+            "page": 2,
+            "bbox": [
+              0.6984,
+              0.2182,
+              0.7484,
+              0.2299
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 7279.74,
+            "printed": "7,279.74",
+            "page": 2,
+            "bbox": [
+              0.8482,
+              0.2182,
+              0.9118,
+              0.2299
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Safety vest",
+            "printed": "Safety vest",
+            "page": 2,
+            "bbox": [
+              0.0882,
+              0.2435,
+              0.1691,
+              0.2551
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 36,
+            "printed": "36",
+            "page": 2,
+            "bbox": [
+              0.5733,
+              0.2435,
+              0.5915,
+              0.2551
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 181.65,
+            "printed": "181.65",
+            "page": 2,
+            "bbox": [
+              0.6984,
+              0.2435,
+              0.7484,
+              0.2551
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 6539.4,
+            "printed": "6,539.40",
+            "page": 2,
+            "bbox": [
+              0.8482,
+              0.2435,
+              0.9118,
+              0.2551
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Cable tie pack",
+            "printed": "Cable tie pack",
+            "page": 2,
+            "bbox": [
+              0.0882,
+              0.2687,
+              0.1918,
+              0.2804
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 16,
+            "printed": "16",
+            "page": 2,
+            "bbox": [
+              0.5733,
+              0.2687,
+              0.5915,
+              0.2804
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 259.21,
+            "printed": "259.21",
+            "page": 2,
+            "bbox": [
+              0.6984,
+              0.2687,
+              0.7484,
+              0.2804
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 4147.36,
+            "printed": "4,147.36",
+            "page": 2,
+            "bbox": [
+              0.8482,
+              0.2687,
+              0.9118,
+              0.2804
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Stretch film roll",
+            "printed": "Stretch film roll",
+            "page": 2,
+            "bbox": [
+              0.0882,
+              0.294,
+              0.1963,
+              0.3056
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 54,
+            "printed": "54",
+            "page": 2,
+            "bbox": [
+              0.5733,
+              0.294,
+              0.5915,
+              0.3056
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 156.1,
+            "printed": "156.10",
+            "page": 2,
+            "bbox": [
+              0.6984,
+              0.294,
+              0.7484,
+              0.3056
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 8429.4,
+            "printed": "8,429.40",
+            "page": 2,
+            "bbox": [
+              0.8482,
+              0.294,
+              0.9118,
+              0.3056
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Floor marking tape, in assorted sizes, replacement for the damaged unit, boxed in lots of ten, galvanised finish",
+            "printed": "Floor marking tape, in assorted sizes, replacement for the\ndamaged unit, boxed in lots of ten, galvanised finish",
+            "page": 2,
+            "bbox": [
+              0.0882,
+              0.3192,
+              0.5051,
+              0.346
+            ],
+            "tags": [
+              "table-cell",
+              "long-string",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 50,
+            "printed": "50",
+            "page": 2,
+            "bbox": [
+              0.5733,
+              0.3192,
+              0.5915,
+              0.3309
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 131.63,
+            "printed": "131.63",
+            "page": 2,
+            "bbox": [
+              0.6984,
+              0.3192,
+              0.7484,
+              0.3309
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 6581.5,
+            "printed": "6,581.50",
+            "page": 2,
+            "bbox": [
+              0.8482,
+              0.3192,
+              0.9118,
+              0.3309
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Label printer",
+            "printed": "Label printer",
+            "page": 2,
+            "bbox": [
+              0.0882,
+              0.3596,
+              0.1791,
+              0.3713
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 58,
+            "printed": "58",
+            "page": 2,
+            "bbox": [
+              0.5733,
+              0.3596,
+              0.5915,
+              0.3713
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 239.93,
+            "printed": "239.93",
+            "page": 2,
+            "bbox": [
+              0.6984,
+              0.3596,
+              0.7484,
+              0.3713
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 13915.94,
+            "printed": "13,915.94",
+            "page": 2,
+            "bbox": [
+              0.8391,
+              0.3596,
+              0.9118,
+              0.3713
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Safety vest, including mounting hardware, galvanised finish, for the northern depot, with fitted base plates",
+            "printed": "Safety vest, including mounting hardware, galvanised\nfinish, for the northern depot, with fitted base plates",
+            "page": 2,
+            "bbox": [
+              0.0882,
+              0.3849,
+              0.4742,
+              0.4117
+            ],
+            "tags": [
+              "table-cell",
+              "long-string",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 26,
+            "printed": "26",
+            "page": 2,
+            "bbox": [
+              0.5733,
+              0.3849,
+              0.5915,
+              0.3966
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 395.98,
+            "printed": "395.98",
+            "page": 2,
+            "bbox": [
+              0.6984,
+              0.3849,
+              0.7484,
+              0.3966
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 10295.48,
+            "printed": "10,295.48",
+            "page": 2,
+            "bbox": [
+              0.8391,
+              0.3849,
+              0.9118,
+              0.3966
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Trolley wheel set",
+            "printed": "Trolley wheel set",
+            "page": 2,
+            "bbox": [
+              0.0882,
+              0.4253,
+              0.2108,
+              0.437
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 13,
+            "printed": "13",
+            "page": 2,
+            "bbox": [
+              0.5733,
+              0.4253,
+              0.5915,
+              0.437
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 4.63,
+            "printed": "4.63",
+            "page": 2,
+            "bbox": [
+              0.7166,
+              0.4253,
+              0.7484,
+              0.437
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 60.19,
+            "printed": "60.19",
+            "page": 2,
+            "bbox": [
+              0.8709,
+              0.4253,
+              0.9118,
+              0.437
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Cardboard carton pack",
+            "printed": "Cardboard carton pack",
+            "page": 2,
+            "bbox": [
+              0.0882,
+              0.4505,
+              0.2544,
+              0.4622
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 40,
+            "printed": "40",
+            "page": 2,
+            "bbox": [
+              0.5733,
+              0.4505,
+              0.5915,
+              0.4622
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 370.46,
+            "printed": "370.46",
+            "page": 2,
+            "bbox": [
+              0.6984,
+              0.4505,
+              0.7484,
+              0.4622
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 14818.4,
+            "printed": "14,818.40",
+            "page": 2,
+            "bbox": [
+              0.8391,
+              0.4505,
+              0.9118,
+              0.4622
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Trolley wheel set, with a twelve month warranty, including mounting hardware",
+            "printed": "Trolley wheel set, with a twelve month warranty, including\nmounting hardware",
+            "page": 2,
+            "bbox": [
+              0.0882,
+              0.4758,
+              0.5041,
+              0.5026
+            ],
+            "tags": [
+              "table-cell",
+              "long-string",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 36,
+            "printed": "36",
+            "page": 2,
+            "bbox": [
+              0.5733,
+              0.4758,
+              0.5915,
+              0.4875
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 296.05,
+            "printed": "296.05",
+            "page": 2,
+            "bbox": [
+              0.6984,
+              0.4758,
+              0.7484,
+              0.4875
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 10657.8,
+            "printed": "10,657.80",
+            "page": 2,
+            "bbox": [
+              0.8391,
+              0.4758,
+              0.9118,
+              0.4875
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Forklift battery",
+            "printed": "Forklift battery",
+            "page": 2,
+            "bbox": [
+              0.0882,
+              0.5162,
+              0.1917,
+              0.5279
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 12,
+            "printed": "12",
+            "page": 2,
+            "bbox": [
+              0.5733,
+              0.5162,
+              0.5915,
+              0.5279
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 453.29,
+            "printed": "453.29",
+            "page": 2,
+            "bbox": [
+              0.6984,
+              0.5162,
+              0.7484,
+              0.5279
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 5439.48,
+            "printed": "5,439.48",
+            "page": 2,
+            "bbox": [
+              0.8482,
+              0.5162,
+              0.9118,
+              0.5279
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Barcode scanner",
+            "printed": "Barcode scanner",
+            "page": 2,
+            "bbox": [
+              0.0882,
+              0.5414,
+              0.2117,
+              0.5531
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 15,
+            "printed": "15",
+            "page": 2,
+            "bbox": [
+              0.5733,
+              0.5414,
+              0.5915,
+              0.5531
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 16.48,
+            "printed": "16.48",
+            "page": 2,
+            "bbox": [
+              0.7075,
+              0.5414,
+              0.7484,
+              0.5531
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 247.2,
+            "printed": "247.20",
+            "page": 2,
+            "bbox": [
+              0.8618,
+              0.5414,
+              0.9118,
+              0.5531
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Forklift battery, for the northern depot, including mounting hardware, delivered to the loading dock, with fitted base plates",
+            "printed": "Forklift battery, for the northern depot, including mounting\nhardware, delivered to the loading dock, with fitted base\nplates",
+            "page": 2,
+            "bbox": [
+              0.0882,
+              0.5667,
+              0.5033,
+              0.6087
+            ],
+            "tags": [
+              "table-cell",
+              "long-string",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 57,
+            "printed": "57",
+            "page": 2,
+            "bbox": [
+              0.5733,
+              0.5667,
+              0.5915,
+              0.5784
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 422.86,
+            "printed": "422.86",
+            "page": 2,
+            "bbox": [
+              0.6984,
+              0.5667,
+              0.7484,
+              0.5784
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 24103.02,
+            "printed": "24,103.02",
+            "page": 2,
+            "bbox": [
+              0.8391,
+              0.5667,
+              0.9118,
+              0.5784
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Forklift battery",
+            "printed": "Forklift battery",
+            "page": 2,
+            "bbox": [
+              0.0882,
+              0.6222,
+              0.1917,
+              0.6339
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 53,
+            "printed": "53",
+            "page": 2,
+            "bbox": [
+              0.5733,
+              0.6222,
+              0.5915,
+              0.6339
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 450.55,
+            "printed": "450.55",
+            "page": 2,
+            "bbox": [
+              0.6984,
+              0.6222,
+              0.7484,
+              0.6339
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 23879.15,
+            "printed": "23,879.15",
+            "page": 2,
+            "bbox": [
+              0.8391,
+              0.6222,
+              0.9118,
+              0.6339
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Safety vest",
+            "printed": "Safety vest",
+            "page": 2,
+            "bbox": [
+              0.0882,
+              0.6475,
+              0.1691,
+              0.6592
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 21,
+            "printed": "21",
+            "page": 2,
+            "bbox": [
+              0.5733,
+              0.6475,
+              0.5915,
+              0.6592
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 371.75,
+            "printed": "371.75",
+            "page": 2,
+            "bbox": [
+              0.6984,
+              0.6475,
+              0.7484,
+              0.6592
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 7806.75,
+            "printed": "7,806.75",
+            "page": 2,
+            "bbox": [
+              0.8482,
+              0.6475,
+              0.9118,
+              0.6592
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Steel shelving unit",
+            "printed": "Steel shelving unit",
+            "page": 2,
+            "bbox": [
+              0.0882,
+              0.6728,
+              0.2208,
+              0.6844
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 57,
+            "printed": "57",
+            "page": 2,
+            "bbox": [
+              0.5733,
+              0.6728,
+              0.5915,
+              0.6844
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 327.27,
+            "printed": "327.27",
+            "page": 2,
+            "bbox": [
+              0.6984,
+              0.6728,
+              0.7484,
+              0.6844
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 18654.39,
+            "printed": "18,654.39",
+            "page": 2,
+            "bbox": [
+              0.8391,
+              0.6728,
+              0.9118,
+              0.6844
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Barcode scanner",
+            "printed": "Barcode scanner",
+            "page": 2,
+            "bbox": [
+              0.0882,
+              0.698,
+              0.2117,
+              0.7097
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 28,
+            "printed": "28",
+            "page": 2,
+            "bbox": [
+              0.5733,
+              0.698,
+              0.5915,
+              0.7097
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 220.67,
+            "printed": "220.67",
+            "page": 2,
+            "bbox": [
+              0.6984,
+              0.698,
+              0.7484,
+              0.7097
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 6178.76,
+            "printed": "6,178.76",
+            "page": 2,
+            "bbox": [
+              0.8482,
+              0.698,
+              0.9118,
+              0.7097
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "LED batten, including mounting hardware, to the agreed specification, with spare keys and a printed manual",
+            "printed": "LED batten, including mounting hardware, to the agreed\nspecification, with spare keys and a printed manual",
+            "page": 2,
+            "bbox": [
+              0.0882,
+              0.7233,
+              0.4933,
+              0.7501
+            ],
+            "tags": [
+              "table-cell",
+              "long-string",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 58,
+            "printed": "58",
+            "page": 2,
+            "bbox": [
+              0.5733,
+              0.7233,
+              0.5915,
+              0.7349
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 64.99,
+            "printed": "64.99",
+            "page": 2,
+            "bbox": [
+              0.7075,
+              0.7233,
+              0.7484,
+              0.7349
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 3769.42,
+            "printed": "3,769.42",
+            "page": 2,
+            "bbox": [
+              0.8482,
+              0.7233,
+              0.9118,
+              0.7349
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Floor marking tape",
+            "printed": "Floor marking tape",
+            "page": 2,
+            "bbox": [
+              0.0882,
+              0.7637,
+              0.2244,
+              0.7753
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 23,
+            "printed": "23",
+            "page": 2,
+            "bbox": [
+              0.5733,
+              0.7637,
+              0.5915,
+              0.7753
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 144.7,
+            "printed": "144.70",
+            "page": 2,
+            "bbox": [
+              0.6984,
+              0.7637,
+              0.7484,
+              0.7753
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 3328.1,
+            "printed": "3,328.10",
+            "page": 2,
+            "bbox": [
+              0.8482,
+              0.7637,
+              0.9118,
+              0.7753
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Hi-vis jacket",
+            "printed": "Hi-vis jacket",
+            "page": 2,
+            "bbox": [
+              0.0882,
+              0.7889,
+              0.1763,
+              0.8006
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 6,
+            "printed": "6",
+            "page": 2,
+            "bbox": [
+              0.5824,
+              0.7889,
+              0.5915,
+              0.8006
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 45.59,
+            "printed": "45.59",
+            "page": 2,
+            "bbox": [
+              0.7075,
+              0.7889,
+              0.7484,
+              0.8006
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 273.54,
+            "printed": "273.54",
+            "page": 2,
+            "bbox": [
+              0.8618,
+              0.7889,
+              0.9118,
+              0.8006
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "LED batten",
+            "printed": "LED batten",
+            "page": 2,
+            "bbox": [
+              0.0882,
+              0.8142,
+              0.17,
+              0.8258
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 46,
+            "printed": "46",
+            "page": 2,
+            "bbox": [
+              0.5733,
+              0.8142,
+              0.5915,
+              0.8258
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 275.82,
+            "printed": "275.82",
+            "page": 2,
+            "bbox": [
+              0.6984,
+              0.8142,
+              0.7484,
+              0.8258
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 12687.72,
+            "printed": "12,687.72",
+            "page": 2,
+            "bbox": [
+              0.8391,
+              0.8142,
+              0.9118,
+              0.8258
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Thermal label roll",
+            "printed": "Thermal label roll",
+            "page": 2,
+            "bbox": [
+              0.0882,
+              0.8394,
+              0.2135,
+              0.8511
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 45,
+            "printed": "45",
+            "page": 2,
+            "bbox": [
+              0.5733,
+              0.8394,
+              0.5915,
+              0.8511
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 56.0,
+            "printed": "56.00",
+            "page": 2,
+            "bbox": [
+              0.7075,
+              0.8394,
+              0.7484,
+              0.8511
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 2520.0,
+            "printed": "2,520.00",
+            "page": 2,
+            "bbox": [
+              0.8482,
+              0.8394,
+              0.9118,
+              0.8511
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Stretch film roll",
+            "printed": "Stretch film roll",
+            "page": 2,
+            "bbox": [
+              0.0882,
+              0.8647,
+              0.1963,
+              0.8764
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 38,
+            "printed": "38",
+            "page": 2,
+            "bbox": [
+              0.5733,
+              0.8647,
+              0.5915,
+              0.8764
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 295.06,
+            "printed": "295.06",
+            "page": 2,
+            "bbox": [
+              0.6984,
+              0.8647,
+              0.7484,
+              0.8764
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 11212.28,
+            "printed": "11,212.28",
+            "page": 2,
+            "bbox": [
+              0.8391,
+              0.8647,
+              0.9118,
+              0.8764
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Hi-vis jacket",
+            "printed": "Hi-vis jacket",
+            "page": 2,
+            "bbox": [
+              0.0882,
+              0.8899,
+              0.1763,
+              0.9016
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 23,
+            "printed": "23",
+            "page": 2,
+            "bbox": [
+              0.5733,
+              0.8899,
+              0.5915,
+              0.9016
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 110.38,
+            "printed": "110.38",
+            "page": 2,
+            "bbox": [
+              0.6984,
+              0.8899,
+              0.7484,
+              0.9016
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 2538.74,
+            "printed": "2,538.74",
+            "page": 2,
+            "bbox": [
+              0.8482,
+              0.8899,
+              0.9118,
+              0.9016
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Floor marking tape",
+            "printed": "Floor marking tape",
+            "page": 3,
+            "bbox": [
+              0.0882,
+              0.1424,
+              0.2244,
+              0.1541
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 55,
+            "printed": "55",
+            "page": 3,
+            "bbox": [
+              0.5733,
+              0.1424,
+              0.5915,
+              0.1541
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 103.5,
+            "printed": "103.50",
+            "page": 3,
+            "bbox": [
+              0.6984,
+              0.1424,
+              0.7484,
+              0.1541
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 5692.5,
+            "printed": "5,692.50",
+            "page": 3,
+            "bbox": [
+              0.8482,
+              0.1424,
+              0.9118,
+              0.1541
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Thermal label roll, in assorted sizes, with spare keys and a printed manual, galvanised finish, boxed in lots of ten",
+            "printed": "Thermal label roll, in assorted sizes, with spare keys and\na printed manual, galvanised finish, boxed in lots of ten",
+            "page": 3,
+            "bbox": [
+              0.0882,
+              0.1677,
+              0.4978,
+              0.1945
+            ],
+            "tags": [
+              "table-cell",
+              "long-string",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 51,
+            "printed": "51",
+            "page": 3,
+            "bbox": [
+              0.5733,
+              0.1677,
+              0.5915,
+              0.1794
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 339.02,
+            "printed": "339.02",
+            "page": 3,
+            "bbox": [
+              0.6984,
+              0.1677,
+              0.7484,
+              0.1794
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 17290.02,
+            "printed": "17,290.02",
+            "page": 3,
+            "bbox": [
+              0.8391,
+              0.1677,
+              0.9118,
+              0.1794
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Packing tape carton",
+            "printed": "Packing tape carton",
+            "page": 3,
+            "bbox": [
+              0.0882,
+              0.2081,
+              0.2326,
+              0.2198
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 7,
+            "printed": "7",
+            "page": 3,
+            "bbox": [
+              0.5824,
+              0.2081,
+              0.5915,
+              0.2198
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 130.07,
+            "printed": "130.07",
+            "page": 3,
+            "bbox": [
+              0.6984,
+              0.2081,
+              0.7484,
+              0.2198
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 910.49,
+            "printed": "910.49",
+            "page": 3,
+            "bbox": [
+              0.8618,
+              0.2081,
+              0.9118,
+              0.2198
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Steel shelving unit",
+            "printed": "Steel shelving unit",
+            "page": 3,
+            "bbox": [
+              0.0882,
+              0.2334,
+              0.2208,
+              0.245
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 2,
+            "printed": "2",
+            "page": 3,
+            "bbox": [
+              0.5824,
+              0.2334,
+              0.5915,
+              0.245
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 419.3,
+            "printed": "419.30",
+            "page": 3,
+            "bbox": [
+              0.6984,
+              0.2334,
+              0.7484,
+              0.245
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 838.6,
+            "printed": "838.60",
+            "page": 3,
+            "bbox": [
+              0.8618,
+              0.2334,
+              0.9118,
+              0.245
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Cable tie pack",
+            "printed": "Cable tie pack",
+            "page": 3,
+            "bbox": [
+              0.0882,
+              0.2586,
+              0.1918,
+              0.2703
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 36,
+            "printed": "36",
+            "page": 3,
+            "bbox": [
+              0.5733,
+              0.2586,
+              0.5915,
+              0.2703
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 306.84,
+            "printed": "306.84",
+            "page": 3,
+            "bbox": [
+              0.6984,
+              0.2586,
+              0.7484,
+              0.2703
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 11046.24,
+            "printed": "11,046.24",
+            "page": 3,
+            "bbox": [
+              0.8391,
+              0.2586,
+              0.9118,
+              0.2703
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Pallet racking bay",
+            "printed": "Pallet racking bay",
+            "page": 3,
+            "bbox": [
+              0.0882,
+              0.2839,
+              0.2172,
+              0.2955
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 38,
+            "printed": "38",
+            "page": 3,
+            "bbox": [
+              0.5733,
+              0.2839,
+              0.5915,
+              0.2955
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 202.39,
+            "printed": "202.39",
+            "page": 3,
+            "bbox": [
+              0.6984,
+              0.2839,
+              0.7484,
+              0.2955
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 7690.82,
+            "printed": "7,690.82",
+            "page": 3,
+            "bbox": [
+              0.8482,
+              0.2839,
+              0.9118,
+              0.2955
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "After hours call-out",
+            "printed": "After hours call-out",
+            "page": 3,
+            "bbox": [
+              0.0882,
+              0.3091,
+              0.2254,
+              0.3208
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 658.67,
+            "printed": "658.67",
+            "page": 3,
+            "bbox": [
+              0.8618,
+              0.3091,
+              0.9118,
+              0.3208
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Packing tape carton",
+            "printed": "Packing tape carton",
+            "page": 3,
+            "bbox": [
+              0.0882,
+              0.3344,
+              0.2326,
+              0.346
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 21,
+            "printed": "21",
+            "page": 3,
+            "bbox": [
+              0.5733,
+              0.3344,
+              0.5915,
+              0.346
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 415.83,
+            "printed": "415.83",
+            "page": 3,
+            "bbox": [
+              0.6984,
+              0.3344,
+              0.7484,
+              0.346
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 8732.43,
+            "printed": "8,732.43",
+            "page": 3,
+            "bbox": [
+              0.8482,
+              0.3344,
+              0.9118,
+              0.346
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Safety vest",
+            "printed": "Safety vest",
+            "page": 3,
+            "bbox": [
+              0.0882,
+              0.3596,
+              0.1691,
+              0.3713
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 28,
+            "printed": "28",
+            "page": 3,
+            "bbox": [
+              0.5733,
+              0.3596,
+              0.5915,
+              0.3713
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 204.6,
+            "printed": "204.60",
+            "page": 3,
+            "bbox": [
+              0.6984,
+              0.3596,
+              0.7484,
+              0.3713
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 5728.8,
+            "printed": "5,728.80",
+            "page": 3,
+            "bbox": [
+              0.8482,
+              0.3596,
+              0.9118,
+              0.3713
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Cardboard carton pack, with a twelve month warranty, boxed in lots of ten, rated for heavy outdoor use, in assorted sizes",
+            "printed": "Cardboard carton pack, with a twelve month warranty,\nboxed in lots of ten, rated for heavy outdoor use, in\nassorted sizes",
+            "page": 3,
+            "bbox": [
+              0.0882,
+              0.3849,
+              0.4787,
+              0.4269
+            ],
+            "tags": [
+              "table-cell",
+              "long-string",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 33,
+            "printed": "33",
+            "page": 3,
+            "bbox": [
+              0.5733,
+              0.3849,
+              0.5915,
+              0.3966
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 417.04,
+            "printed": "417.04",
+            "page": 3,
+            "bbox": [
+              0.6984,
+              0.3849,
+              0.7484,
+              0.3966
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 13762.32,
+            "printed": "13,762.32",
+            "page": 3,
+            "bbox": [
+              0.8391,
+              0.3849,
+              0.9118,
+              0.3966
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Floor marking tape",
+            "printed": "Floor marking tape",
+            "page": 3,
+            "bbox": [
+              0.0882,
+              0.4404,
+              0.2244,
+              0.4521
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 37,
+            "printed": "37",
+            "page": 3,
+            "bbox": [
+              0.5733,
+              0.4404,
+              0.5915,
+              0.4521
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 304.43,
+            "printed": "304.43",
+            "page": 3,
+            "bbox": [
+              0.6984,
+              0.4404,
+              0.7484,
+              0.4521
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 11263.91,
+            "printed": "11,263.91",
+            "page": 3,
+            "bbox": [
+              0.8391,
+              0.4404,
+              0.9118,
+              0.4521
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "LED batten",
+            "printed": "LED batten",
+            "page": 3,
+            "bbox": [
+              0.0882,
+              0.4657,
+              0.17,
+              0.4774
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 51,
+            "printed": "51",
+            "page": 3,
+            "bbox": [
+              0.5733,
+              0.4657,
+              0.5915,
+              0.4774
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 419.23,
+            "printed": "419.23",
+            "page": 3,
+            "bbox": [
+              0.6984,
+              0.4657,
+              0.7484,
+              0.4774
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 21380.73,
+            "printed": "21,380.73",
+            "page": 3,
+            "bbox": [
+              0.8391,
+              0.4657,
+              0.9118,
+              0.4774
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Hi-vis jacket",
+            "printed": "Hi-vis jacket",
+            "page": 3,
+            "bbox": [
+              0.0882,
+              0.4909,
+              0.1763,
+              0.5026
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 22,
+            "printed": "22",
+            "page": 3,
+            "bbox": [
+              0.5733,
+              0.4909,
+              0.5915,
+              0.5026
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 229.91,
+            "printed": "229.91",
+            "page": 3,
+            "bbox": [
+              0.6984,
+              0.4909,
+              0.7484,
+              0.5026
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 5058.02,
+            "printed": "5,058.02",
+            "page": 3,
+            "bbox": [
+              0.8482,
+              0.4909,
+              0.9118,
+              0.5026
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Hi-vis jacket",
+            "printed": "Hi-vis jacket",
+            "page": 3,
+            "bbox": [
+              0.0882,
+              0.5162,
+              0.1763,
+              0.5279
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 28,
+            "printed": "28",
+            "page": 3,
+            "bbox": [
+              0.5733,
+              0.5162,
+              0.5915,
+              0.5279
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 175.13,
+            "printed": "175.13",
+            "page": 3,
+            "bbox": [
+              0.6984,
+              0.5162,
+              0.7484,
+              0.5279
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 4903.64,
+            "printed": "4,903.64",
+            "page": 3,
+            "bbox": [
+              0.8482,
+              0.5162,
+              0.9118,
+              0.5279
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Barcode scanner",
+            "printed": "Barcode scanner",
+            "page": 3,
+            "bbox": [
+              0.0882,
+              0.5414,
+              0.2117,
+              0.5531
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 24,
+            "printed": "24",
+            "page": 3,
+            "bbox": [
+              0.5733,
+              0.5414,
+              0.5915,
+              0.5531
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 78.03,
+            "printed": "78.03",
+            "page": 3,
+            "bbox": [
+              0.7075,
+              0.5414,
+              0.7484,
+              0.5531
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 1872.72,
+            "printed": "1,872.72",
+            "page": 3,
+            "bbox": [
+              0.8482,
+              0.5414,
+              0.9118,
+              0.5531
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Label printer",
+            "printed": "Label printer",
+            "page": 3,
+            "bbox": [
+              0.0882,
+              0.5667,
+              0.1791,
+              0.5784
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 52,
+            "printed": "52",
+            "page": 3,
+            "bbox": [
+              0.5733,
+              0.5667,
+              0.5915,
+              0.5784
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 233.17,
+            "printed": "233.17",
+            "page": 3,
+            "bbox": [
+              0.6984,
+              0.5667,
+              0.7484,
+              0.5784
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 12124.84,
+            "printed": "12,124.84",
+            "page": 3,
+            "bbox": [
+              0.8391,
+              0.5667,
+              0.9118,
+              0.5784
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Label printer",
+            "printed": "Label printer",
+            "page": 3,
+            "bbox": [
+              0.0882,
+              0.5919,
+              0.1791,
+              0.6036
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 49,
+            "printed": "49",
+            "page": 3,
+            "bbox": [
+              0.5733,
+              0.5919,
+              0.5915,
+              0.6036
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 284.25,
+            "printed": "284.25",
+            "page": 3,
+            "bbox": [
+              0.6984,
+              0.5919,
+              0.7484,
+              0.6036
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 13928.25,
+            "printed": "13,928.25",
+            "page": 3,
+            "bbox": [
+              0.8391,
+              0.5919,
+              0.9118,
+              0.6036
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Label printer",
+            "printed": "Label printer",
+            "page": 3,
+            "bbox": [
+              0.0882,
+              0.6172,
+              0.1791,
+              0.6289
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 52,
+            "printed": "52",
+            "page": 3,
+            "bbox": [
+              0.5733,
+              0.6172,
+              0.5915,
+              0.6289
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 211.43,
+            "printed": "211.43",
+            "page": 3,
+            "bbox": [
+              0.6984,
+              0.6172,
+              0.7484,
+              0.6289
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 10994.36,
+            "printed": "10,994.36",
+            "page": 3,
+            "bbox": [
+              0.8391,
+              0.6172,
+              0.9118,
+              0.6289
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Trolley wheel set",
+            "printed": "Trolley wheel set",
+            "page": 3,
+            "bbox": [
+              0.0882,
+              0.6424,
+              0.2108,
+              0.6541
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 57,
+            "printed": "57",
+            "page": 3,
+            "bbox": [
+              0.5733,
+              0.6424,
+              0.5915,
+              0.6541
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 20.05,
+            "printed": "20.05",
+            "page": 3,
+            "bbox": [
+              0.7075,
+              0.6424,
+              0.7484,
+              0.6541
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 1142.85,
+            "printed": "1,142.85",
+            "page": 3,
+            "bbox": [
+              0.8482,
+              0.6424,
+              0.9118,
+              0.6541
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Barcode scanner",
+            "printed": "Barcode scanner",
+            "page": 3,
+            "bbox": [
+              0.0882,
+              0.6677,
+              0.2117,
+              0.6794
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 58,
+            "printed": "58",
+            "page": 3,
+            "bbox": [
+              0.5733,
+              0.6677,
+              0.5915,
+              0.6794
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 121.36,
+            "printed": "121.36",
+            "page": 3,
+            "bbox": [
+              0.6984,
+              0.6677,
+              0.7484,
+              0.6794
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 7038.88,
+            "printed": "7,038.88",
+            "page": 3,
+            "bbox": [
+              0.8482,
+              0.6677,
+              0.9118,
+              0.6794
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Hi-vis jacket",
+            "printed": "Hi-vis jacket",
+            "page": 3,
+            "bbox": [
+              0.0882,
+              0.693,
+              0.1763,
+              0.7046
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 15,
+            "printed": "15",
+            "page": 3,
+            "bbox": [
+              0.5733,
+              0.693,
+              0.5915,
+              0.7046
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 261.55,
+            "printed": "261.55",
+            "page": 3,
+            "bbox": [
+              0.6984,
+              0.693,
+              0.7484,
+              0.7046
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 3923.25,
+            "printed": "3,923.25",
+            "page": 3,
+            "bbox": [
+              0.8482,
+              0.693,
+              0.9118,
+              0.7046
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Thermal label roll",
+            "printed": "Thermal label roll",
+            "page": 3,
+            "bbox": [
+              0.0882,
+              0.7182,
+              0.2135,
+              0.7299
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 17,
+            "printed": "17",
+            "page": 3,
+            "bbox": [
+              0.5733,
+              0.7182,
+              0.5915,
+              0.7299
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 354.33,
+            "printed": "354.33",
+            "page": 3,
+            "bbox": [
+              0.6984,
+              0.7182,
+              0.7484,
+              0.7299
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 6023.61,
+            "printed": "6,023.61",
+            "page": 3,
+            "bbox": [
+              0.8482,
+              0.7182,
+              0.9118,
+              0.7299
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Stretch film roll, with a twelve month warranty, to the agreed specification",
+            "printed": "Stretch film roll, with a twelve month warranty, to the\nagreed specification",
+            "page": 3,
+            "bbox": [
+              0.0882,
+              0.7435,
+              0.466,
+              0.7703
+            ],
+            "tags": [
+              "table-cell",
+              "long-string",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 57,
+            "printed": "57",
+            "page": 3,
+            "bbox": [
+              0.5733,
+              0.7435,
+              0.5915,
+              0.7551
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 226.41,
+            "printed": "226.41",
+            "page": 3,
+            "bbox": [
+              0.6984,
+              0.7435,
+              0.7484,
+              0.7551
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 12905.37,
+            "printed": "12,905.37",
+            "page": 3,
+            "bbox": [
+              0.8391,
+              0.7435,
+              0.9118,
+              0.7551
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Forklift battery",
+            "printed": "Forklift battery",
+            "page": 3,
+            "bbox": [
+              0.0882,
+              0.7839,
+              0.1917,
+              0.7955
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 29,
+            "printed": "29",
+            "page": 3,
+            "bbox": [
+              0.5733,
+              0.7839,
+              0.5915,
+              0.7955
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 191.66,
+            "printed": "191.66",
+            "page": 3,
+            "bbox": [
+              0.6984,
+              0.7839,
+              0.7484,
+              0.7955
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 5558.14,
+            "printed": "5,558.14",
+            "page": 3,
+            "bbox": [
+              0.8482,
+              0.7839,
+              0.9118,
+              0.7955
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "LED batten, including mounting hardware, with spare keys and a printed manual, with a twelve month warranty, supplied flat packed",
+            "printed": "LED batten, including mounting hardware, with spare keys\nand a printed manual, with a twelve month warranty,\nsupplied flat packed",
+            "page": 3,
+            "bbox": [
+              0.0882,
+              0.8091,
+              0.5096,
+              0.8511
+            ],
+            "tags": [
+              "table-cell",
+              "long-string",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 41,
+            "printed": "41",
+            "page": 3,
+            "bbox": [
+              0.5733,
+              0.8091,
+              0.5915,
+              0.8208
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 394.08,
+            "printed": "394.08",
+            "page": 3,
+            "bbox": [
+              0.6984,
+              0.8091,
+              0.7484,
+              0.8208
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 16157.28,
+            "printed": "16,157.28",
+            "page": 3,
+            "bbox": [
+              0.8391,
+              0.8091,
+              0.9118,
+              0.8208
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Hi-vis jacket",
+            "printed": "Hi-vis jacket",
+            "page": 3,
+            "bbox": [
+              0.0882,
+              0.8647,
+              0.1763,
+              0.8764
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 18,
+            "printed": "18",
+            "page": 3,
+            "bbox": [
+              0.5733,
+              0.8647,
+              0.5915,
+              0.8764
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 297.73,
+            "printed": "297.73",
+            "page": 3,
+            "bbox": [
+              0.6984,
+              0.8647,
+              0.7484,
+              0.8764
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 5359.14,
+            "printed": "5,359.14",
+            "page": 3,
+            "bbox": [
+              0.8482,
+              0.8647,
+              0.9118,
+              0.8764
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Cardboard carton pack",
+            "printed": "Cardboard carton pack",
+            "page": 3,
+            "bbox": [
+              0.0882,
+              0.8899,
+              0.2544,
+              0.9016
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 31,
+            "printed": "31",
+            "page": 3,
+            "bbox": [
+              0.5733,
+              0.8899,
+              0.5915,
+              0.9016
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 362.25,
+            "printed": "362.25",
+            "page": 3,
+            "bbox": [
+              0.6984,
+              0.8899,
+              0.7484,
+              0.9016
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 11229.75,
+            "printed": "11,229.75",
+            "page": 3,
+            "bbox": [
+              0.8391,
+              0.8899,
+              0.9118,
+              0.9016
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Floor marking tape",
+            "printed": "Floor marking tape",
+            "page": 4,
+            "bbox": [
+              0.0882,
+              0.1424,
+              0.2244,
+              0.1541
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 49,
+            "printed": "49",
+            "page": 4,
+            "bbox": [
+              0.5733,
+              0.1424,
+              0.5915,
+              0.1541
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 283.89,
+            "printed": "283.89",
+            "page": 4,
+            "bbox": [
+              0.6984,
+              0.1424,
+              0.7484,
+              0.1541
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 13910.61,
+            "printed": "13,910.61",
+            "page": 4,
+            "bbox": [
+              0.8391,
+              0.1424,
+              0.9118,
+              0.1541
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Installation labour",
+            "printed": "Installation labour",
+            "page": 4,
+            "bbox": [
+              0.0882,
+              0.1677,
+              0.2163,
+              0.1794
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 722.63,
+            "printed": "722.63",
+            "page": 4,
+            "bbox": [
+              0.8618,
+              0.1677,
+              0.9118,
+              0.1794
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        },
+        {
+          "description": {
+            "value": "Hi-vis jacket, with fitted base plates, powder coated in safety yellow, rated for heavy outdoor use",
+            "printed": "Hi-vis jacket, with fitted base plates, powder coated in\nsafety yellow, rated for heavy outdoor use",
+            "page": 4,
+            "bbox": [
+              0.0882,
+              0.193,
+              0.476,
+              0.2198
+            ],
+            "tags": [
+              "table-cell",
+              "long-string",
+              "continued",
+              "scan"
+            ]
+          },
+          "quantity": {
+            "value": 45,
+            "printed": "45",
+            "page": 4,
+            "bbox": [
+              0.5733,
+              0.193,
+              0.5915,
+              0.2046
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "unit_price": {
+            "value": 291.88,
+            "printed": "291.88",
+            "page": 4,
+            "bbox": [
+              0.6984,
+              0.193,
+              0.7484,
+              0.2046
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          },
+          "amount": {
+            "value": 13134.6,
+            "printed": "13,134.60",
+            "page": 4,
+            "bbox": [
+              0.8391,
+              0.193,
+              0.9118,
+              0.2046
+            ],
+            "tags": [
+              "table-cell",
+              "continued",
+              "scan"
+            ]
+          }
+        }
+      ],
+      "variant": {
+        "ruled": true,
+        "header_repeated": true,
+        "info_box": "none",
+        "pages": 4,
+        "totals_alone": false
+      }
+    }
+  }
+}

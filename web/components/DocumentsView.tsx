@@ -96,8 +96,8 @@ export function DocumentsView() {
             </div>
             <div className="flex items-center gap-2">
               <ViewToggle view={view} onChange={changeView} />
-              {/* Parse is the only process available: it opens the new parse page. */}
-              <CreateProcessMenu onPick={() => router.push("/process")} />
+              {/* Parse and Extract each open their own start page. */}
+              <CreateProcessMenu onPick={(kind) => router.push(kind === "extract" ? "/extract" : "/process")} />
             </div>
           </div>
 

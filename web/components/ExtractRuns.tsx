@@ -124,7 +124,9 @@ export function RunList({
       <h3 className="text-xs font-medium text-zinc-600">Earlier runs ({runs.length})</h3>
       <ul className="divide-y divide-zinc-100 rounded-md border border-zinc-200">
         {runs.map((r) => {
-          const fields = (r.counts as { fields?: { total?: number; status?: Record<string, number> } } | null)?.fields;
+          const c = r.counts as { fields?: { total?: number; status?: Record<string, number> }; lists?: { total: number; items: number } } | null;
+          const fields = c?.fields;
+          const lists = c?.lists;
           return (
             <li key={r.extraction_id}>
               <button
@@ -137,6 +139,11 @@ export function RunList({
                 <span className="tabular-nums text-zinc-700">{new Date(r.created_at).toLocaleString()}</span>
                 <StatusPill status={r.status} />
                 {fields?.status && <span className="text-zinc-500">{joined(fields.status)}</span>}
+                {lists && lists.total > 0 && (
+                  <span className="text-zinc-500">
+                    {lists.total} {lists.total === 1 ? "list" : "lists"}, {lists.items} {lists.items === 1 ? "item" : "items"}
+                  </span>
+                )}
                 <span className="ml-auto flex gap-1">
                   {origin[r.extraction_id] && (
                     <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-zinc-600">{origin[r.extraction_id]}</span>
@@ -161,9 +168,11 @@ export function ResultSummary({
   out,
   view,
   onView,
+  showConfidence,
   results,
   json,
 }: {
+  showConfidence: boolean;
   results: ReactNode;
   json: ReactNode;
   out: ExtractionOut;
@@ -171,6 +180,10 @@ export function ResultSummary({
   onView: (v: "results" | "json") => void;
 }) {
   const counts = fieldCounts(out.fields);
+  const listEntries = Object.entries(out.lists ?? {});
+  const lists = listEntries.filter(([path]) => !path.includes("[]")).map(([, l]) => l); // lists inside items count apart
+  const listItems = lists.reduce((n, l) => n + l.items, 0);
+  const innerItems = listEntries.reduce((n, [path, l]) => n + (path.includes("[]") ? l.items : 0), 0);
   const issues = out.schema_issues ?? [];
   return (
     <section className="space-y-3">
@@ -200,25 +213,37 @@ export function ResultSummary({
             <dt className="text-zinc-500">{counts.total} fields by status</dt>
             <dd className="text-zinc-800">{joined(counts.status)}</dd>
           </div>
-          <div className="rounded-md border border-zinc-200 px-2.5 py-1.5">
-            <dt className="text-zinc-500">By confidence</dt>
-            <dd className="text-zinc-800">{joined(counts.confidence)}</dd>
-          </div>
+          {lists.length > 0 && (
+            <div className="rounded-md border border-zinc-200 px-2.5 py-1.5">
+              <dt className="text-zinc-500">{lists.length === 1 ? "1 list" : `${lists.length} lists`}</dt>
+              <dd className="text-zinc-800">
+                {listItems} {listItems === 1 ? "item" : "items"}
+                {innerItems > 0 && `, ${innerItems} inside items`}
+              </dd>
+            </div>
+          )}
+          {showConfidence && (
+            <div className="rounded-md border border-zinc-200 px-2.5 py-1.5">
+              <dt className="text-zinc-500">By confidence</dt>
+              <dd className="text-zinc-800">{joined(counts.confidence)}</dd>
+            </div>
+          )}
         </dl>
       )}
       <div>
-        <div role="tablist" className="flex gap-1 border-b border-zinc-200">
+        <div role="radiogroup" aria-label="Result view" className="inline-flex rounded-md bg-zinc-100 p-0.5 text-xs">
           {(["results", "json"] as const).map((v) => (
             <button
               key={v}
-              role="tab"
-              aria-selected={view === v}
+              type="button"
+              role="radio"
+              aria-checked={view === v}
               onClick={() => onView(v)}
-              className={`-mb-px border-b-2 px-3 py-1 text-sm ${
-                view === v ? "border-indigo-600 font-medium text-zinc-900" : "border-transparent text-zinc-500"
+              className={`rounded px-2.5 py-1 font-medium ${
+                view === v ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-500 hover:text-zinc-800"
               }`}
             >
-              {v === "results" ? "Results" : "JSON"}
+              {v === "results" ? "Extract Result" : "JSON"}
             </button>
           ))}
         </div>

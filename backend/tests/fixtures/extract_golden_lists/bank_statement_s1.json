@@ -1,0 +1,700 @@
+{
+  "version": 2,
+  "about": "Tier A of M4's list golden set: a generated, fictional document whose scalar labels and list cells were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "bank_statement_s1.pdf",
+  "kind": "bank_statement",
+  "layout": "standard",
+  "seed": 1,
+  "schema": {
+    "type": "object",
+    "title": "Bank statement",
+    "properties": {
+      "customer_name": {
+        "type": "string",
+        "description": "Name of the account holder."
+      },
+      "statement_end": {
+        "type": "string",
+        "description": "The last day the statement covers.",
+        "format": "date"
+      },
+      "accounts": {
+        "type": "array",
+        "description": "The accounts on the statement, in the order printed.",
+        "items": {
+          "type": "object",
+          "description": "One account.",
+          "properties": {
+            "account_name": {
+              "type": "string",
+              "description": "Name of the account, such as Everyday Account."
+            },
+            "account_number": {
+              "type": "string",
+              "description": "The account number, as printed."
+            },
+            "transactions": {
+              "type": "array",
+              "description": "The transactions listed for this account, in the order printed.",
+              "items": {
+                "type": "object",
+                "description": "One transaction.",
+                "properties": {
+                  "date": {
+                    "type": "string",
+                    "description": "Date of the transaction.",
+                    "format": "date"
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "What the transaction was for."
+                  },
+                  "amount": {
+                    "type": "number",
+                    "description": "Amount of the transaction; money going out is negative."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "fields": {
+    "customer_name": {
+      "value": "Priya Quiroga",
+      "printed": "Priya Quiroga",
+      "page": 1,
+      "bbox": [
+        0.2001,
+        0.1071,
+        0.3,
+        0.1188
+      ],
+      "tags": []
+    },
+    "statement_end": {
+      "value": "2026-09-30",
+      "printed": "30 September 2026",
+      "page": 1,
+      "bbox": [
+        0.1838,
+        0.126,
+        0.3273,
+        0.1377
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    }
+  },
+  "decoys": {},
+  "absent": [],
+  "retired": [],
+  "lists": {
+    "accounts": {
+      "route": "text",
+      "items": [
+        {
+          "account_name": {
+            "value": "Business Cheque Account",
+            "printed": "Business Cheque Account",
+            "page": 1,
+            "bbox": [
+              0.0784,
+              0.1819,
+              0.3061,
+              0.1948
+            ],
+            "tags": []
+          },
+          "account_number": {
+            "value": "311-270 6208 3240",
+            "printed": "311-270 6208 3240",
+            "page": 1,
+            "bbox": [
+              0.2101,
+              0.2031,
+              0.3518,
+              0.2147
+            ],
+            "tags": []
+          },
+          "transactions": [
+            {
+              "date": {
+                "value": "2026-09-01",
+                "printed": "1 Sep 2026",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.2637,
+                  0.1718,
+                  0.2753
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Interest paid",
+                "printed": "Interest paid",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.2637,
+                  0.3416,
+                  0.2753
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": 1646.19,
+                "printed": "1,646.19",
+                "page": 1,
+                "bbox": [
+                  0.8482,
+                  0.2637,
+                  0.9118,
+                  0.2753
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-09-01",
+                "printed": "1 Sep 2026",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.2889,
+                  0.1718,
+                  0.3006
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Salary Kestrel Supply Pty Ltd",
+                "printed": "Salary Kestrel Supply Pty Ltd",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.2889,
+                  0.4632,
+                  0.3006
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": 2162.26,
+                "printed": "2,162.26",
+                "page": 1,
+                "bbox": [
+                  0.8482,
+                  0.2889,
+                  0.9118,
+                  0.3006
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-09-05",
+                "printed": "5 Sep 2026",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.3142,
+                  0.1718,
+                  0.3258
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Ironbark Hardware",
+                "printed": "Ironbark Hardware",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.3142,
+                  0.3869,
+                  0.3258
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -297.93,
+                "printed": "-297.93",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.3142,
+                  0.9118,
+                  0.3258
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-09-06",
+                "printed": "6 Sep 2026",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.3394,
+                  0.1718,
+                  0.3511
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Cash deposit Carlton branch",
+                "printed": "Cash deposit Carlton branch",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.3394,
+                  0.4587,
+                  0.3511
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": 2456.05,
+                "printed": "2,456.05",
+                "page": 1,
+                "bbox": [
+                  0.8482,
+                  0.3394,
+                  0.9118,
+                  0.3511
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-09-10",
+                "printed": "10 Sep 2026",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.3647,
+                  0.1809,
+                  0.3764
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Yarrow Bakehouse",
+                "printed": "Yarrow Bakehouse",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.3647,
+                  0.3897,
+                  0.3764
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -179.24,
+                "printed": "-179.24",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.3647,
+                  0.9118,
+                  0.3764
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-09-10",
+                "printed": "10 Sep 2026",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.3899,
+                  0.1809,
+                  0.4016
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Larkin Cafe Subiaco",
+                "printed": "Larkin Cafe Subiaco",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.3899,
+                  0.3988,
+                  0.4016
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -206.23,
+                "printed": "-206.23",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.3899,
+                  0.9118,
+                  0.4016
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-09-14",
+                "printed": "14 Sep 2026",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.4152,
+                  0.1809,
+                  0.4269
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Halden Energy bill",
+                "printed": "Halden Energy bill",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.4152,
+                  0.3842,
+                  0.4269
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -167.4,
+                "printed": "-167.40",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.4152,
+                  0.9118,
+                  0.4269
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-09-25",
+                "printed": "25 Sep 2026",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.4404,
+                  0.1809,
+                  0.4521
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Salary Kestrel Supply Pty Ltd",
+                "printed": "Salary Kestrel Supply Pty Ltd",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.4404,
+                  0.4632,
+                  0.4521
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": 2264.41,
+                "printed": "2,264.41",
+                "page": 1,
+                "bbox": [
+                  0.8482,
+                  0.4404,
+                  0.9118,
+                  0.4521
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "account_name": {
+            "value": "Holiday Fund Account",
+            "printed": "Holiday Fund Account",
+            "page": 1,
+            "bbox": [
+              0.0784,
+              0.4926,
+              0.2692,
+              0.5054
+            ],
+            "tags": []
+          },
+          "account_number": {
+            "value": "495-465 6452 8697",
+            "printed": "495-465 6452 8697",
+            "page": 1,
+            "bbox": [
+              0.2101,
+              0.5137,
+              0.3518,
+              0.5253
+            ],
+            "tags": []
+          },
+          "transactions": [
+            {
+              "date": {
+                "value": "2026-09-04",
+                "printed": "4 Sep 2026",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.5743,
+                  0.1718,
+                  0.5859
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Salary Kestrel Supply Pty Ltd",
+                "printed": "Salary Kestrel Supply Pty Ltd",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.5743,
+                  0.4632,
+                  0.5859
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": 1608.56,
+                "printed": "1,608.56",
+                "page": 1,
+                "bbox": [
+                  0.8482,
+                  0.5743,
+                  0.9118,
+                  0.5859
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-09-13",
+                "printed": "13 Sep 2026",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.5995,
+                  0.1809,
+                  0.6112
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Wattle Pharmacy Newtown",
+                "printed": "Wattle Pharmacy Newtown",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.5995,
+                  0.4478,
+                  0.6112
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -182.27,
+                "printed": "-182.27",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.5995,
+                  0.9118,
+                  0.6112
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-09-16",
+                "printed": "16 Sep 2026",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.6248,
+                  0.1809,
+                  0.6365
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Ironbark Hardware",
+                "printed": "Ironbark Hardware",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.6248,
+                  0.3869,
+                  0.6365
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -294.65,
+                "printed": "-294.65",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.6248,
+                  0.9118,
+                  0.6365
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            },
+            {
+              "date": {
+                "value": "2026-09-17",
+                "printed": "17 Sep 2026",
+                "page": 1,
+                "bbox": [
+                  0.0882,
+                  0.65,
+                  0.1809,
+                  0.6617
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "description": {
+                "value": "Marlow Fuel Fitzroy",
+                "printed": "Marlow Fuel Fitzroy",
+                "page": 1,
+                "bbox": [
+                  0.2516,
+                  0.65,
+                  0.3942,
+                  0.6617
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              },
+              "amount": {
+                "value": -305.57,
+                "printed": "-305.57",
+                "page": 1,
+                "bbox": [
+                  0.8564,
+                  0.65,
+                  0.9118,
+                  0.6617
+                ],
+                "tags": [
+                  "table-cell"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "inner": {
+        "transactions": {
+          "route": "table"
+        }
+      },
+      "variant": {
+        "accounts": 2,
+        "ruled": true,
+        "empty_account": false,
+        "pages": 1,
+        "continued_accounts": [],
+        "label": "2 accounts, ruled, 1 page"
+      }
+    }
+  }
+}

@@ -12,7 +12,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship, sessionmaker
 
 from docintel.config import settings
-from docintel.schema import EnhanceConfig, RetrievalConfig
+from docintel.schema import EnhanceConfig, ParseConfig, RetrievalConfig
 
 engine = create_engine(settings.database_url, pool_pre_ping=True)
 SessionLocal = sessionmaker(engine, expire_on_commit=False)
@@ -30,6 +30,7 @@ def get_session() -> Iterator[Session]:
 # json.dumps writes ": " (a bare ":1000" would read as a bind parameter in text()).
 _DEFAULT_RETRIEVAL = json.dumps(RetrievalConfig().model_dump())
 _DEFAULT_ENHANCE = json.dumps(EnhanceConfig().model_dump())
+_DEFAULT_PARSING = json.dumps(ParseConfig().model_dump())
 
 # Columns added to tables that already existed: (table, column, definition). create_all only creates missing
 # tables; Alembic replaces this before the first customer deploy (SPEC.md).
@@ -52,11 +53,22 @@ _ADDED_COLUMNS = [
     ("parse_results", "phase", "VARCHAR(20) NOT NULL DEFAULT 'final'"),
     ("documents", "retrieval", f"JSONB NOT NULL DEFAULT '{_DEFAULT_RETRIEVAL}'::jsonb"),
     ("documents", "enhance", f"JSONB NOT NULL DEFAULT '{_DEFAULT_ENHANCE}'::jsonb"),
+    ("documents", "parsing", f"JSONB NOT NULL DEFAULT '{_DEFAULT_PARSING}'::jsonb"),
     ("chunk_sets", "chunker", "INTEGER NOT NULL DEFAULT 1"),
     ("chunk_sets", "summary_model", "VARCHAR(200)"),
     ("parse_results", "parse_version", "VARCHAR(64)"),
     ("parse_results", "enhance_identity", "JSONB"),
+    ("documents", "upload_key", "VARCHAR(200)"),
+    ("documents", "upload_fingerprint", "VARCHAR(64)"),
+    ("jobs", "mode", "VARCHAR(10)"),
+    ("documents", "retention_hours", "DOUBLE PRECISION"),
+    ("documents", "expires_at", "TIMESTAMP WITH TIME ZONE"),
 ]
+# Fills a column for the rows that existed before it was added, run once in the same change: (table, column) -> SQL.
+# Every parse before parse modes was fast; a vision parse made since names its mode in its stats.
+_BACKFILLS = {
+    ("jobs", "mode"): "UPDATE jobs SET mode = COALESCE(stats->'processing'->>'mode', 'fast') WHERE kind = 'parse'",
+}
 # Constraints dropped since their table was created: (table, name). An attempt now publishes a preliminary and
 # a final result, which share the attempt's job and storage prefix. A chunk set's identity now includes its chunker
 # and summary model (uq_chunk_sets_identity).
@@ -71,14 +83,19 @@ _ADDED_INDEXES = [
     ("uq_chunk_sets_identity", "CREATE UNIQUE INDEX uq_chunk_sets_identity ON chunk_sets "
      "(parse_result_id, mode, chunk_size, embedding_model, chunker, summary_model) NULLS NOT DISTINCT"),
     ("ix_documents_org_sha256", "CREATE INDEX ix_documents_org_sha256 ON documents (org_id, sha256)"),
+    ("uq_documents_upload_key",
+     "CREATE UNIQUE INDEX IF NOT EXISTS uq_documents_upload_key ON documents (org_id, upload_key)"),
+    ("ix_documents_expiry",
+     "CREATE INDEX IF NOT EXISTS ix_documents_expiry ON documents (expires_at) WHERE retention_hours IS NOT NULL"),
 ]
 
 
 def init_db() -> None:
-    Base.metadata.create_all(engine)
-    # ALTER TABLE takes an exclusive lock even when the column exists, so only alter what is missing:
-    # otherwise any open transaction (a long read) would stall every process starting up.
-    with engine.connect() as conn:
+    with engine.begin() as conn:
+        # The API and workers can start together during deployment. Only one may create or migrate the schema.
+        conn.execute(text("SELECT pg_advisory_xact_lock(hashtextextended('docintel:schema:' || current_schema(), 0))"))
+        Base.metadata.create_all(conn)
+        # ALTER TABLE takes an exclusive lock even when the column exists. Only alter what is missing.
         present = {(table, column) for table, column in conn.execute(text(
             "SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = current_schema()"
         ))}
@@ -89,15 +106,15 @@ def init_db() -> None:
         indexes = {name for (name,) in conn.execute(text(
             "SELECT indexname FROM pg_indexes WHERE schemaname = current_schema()"
         ))}
-    changes = [
-        *(f"ALTER TABLE {t} ADD COLUMN IF NOT EXISTS {c} {d}" for t, c, d in _ADDED_COLUMNS if (t, c) not in present),
-        *(f"ALTER TABLE {t} DROP CONSTRAINT {name}" for t, name in _DROPPED_CONSTRAINTS if (t, name) in constraints),
-        *(definition for name, definition in _ADDED_INDEXES if name not in indexes),
-    ]
-    if changes:
-        with engine.begin() as conn:
-            for change in changes:
-                conn.execute(text(change))
+        changes = [
+            *(f"ALTER TABLE {t} ADD COLUMN IF NOT EXISTS {c} {d}"
+              for t, c, d in _ADDED_COLUMNS if (t, c) not in present),
+            *(sql for column, sql in _BACKFILLS.items() if column not in present),
+            *(f"ALTER TABLE {t} DROP CONSTRAINT {name}" for t, name in _DROPPED_CONSTRAINTS if (t, name) in constraints),
+            *(definition for name, definition in _ADDED_INDEXES if name not in indexes),
+        ]
+        for change in changes:
+            conn.execute(text(change))
 
 
 class Base(DeclarativeBase):
@@ -131,7 +148,11 @@ class ApiKey(Base):
 
 class Document(Base):
     __tablename__ = "documents"
-    __table_args__ = (Index("ix_documents_org_sha256", "org_id", "sha256"),)  # identical files (worker: reuse)
+    __table_args__ = (
+        Index("ix_documents_org_sha256", "org_id", "sha256"),  # identical files (worker: reuse)
+        Index("uq_documents_upload_key", "org_id", "upload_key", unique=True),
+        Index("ix_documents_expiry", "expires_at", postgresql_where=text("retention_hours IS NOT NULL")),
+    )
 
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
     org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
@@ -139,6 +160,8 @@ class Document(Base):
     content_type: Mapped[str] = mapped_column(String(100))
     size_bytes: Mapped[int] = mapped_column(BigInteger)
     sha256: Mapped[str] = mapped_column(String(64))
+    upload_key: Mapped[str | None] = mapped_column(String(200))
+    upload_fingerprint: Mapped[str | None] = mapped_column(String(64))
     page_count: Mapped[int | None] = mapped_column(Integer)
     # The newest published parse result. Results themselves never change; only this pointer moves.
     latest_parse_result_id: Mapped[str | None] = mapped_column(
@@ -158,7 +181,51 @@ class Document(Base):
         JSONB, default=lambda: EnhanceConfig().model_dump(),
         server_default=text(f"'{_DEFAULT_ENHANCE}'::jsonb"),
     )
+    parsing: Mapped[dict] = mapped_column(  # schema.ParseConfig: fast (Docling) or vision (a document VLM)
+        JSONB, default=lambda: ParseConfig().model_dump(),
+        server_default=text(f"'{_DEFAULT_PARSING}'::jsonb"),
+    )
+    # Hours after its first parse finished that the document is deleted (config.document_retention_hours when it was
+    # uploaded; None: kept until deleted by hand), and the time that makes once that parse has finished.
+    retention_hours: Mapped[float | None] = mapped_column(Float)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Process(Base):
+    """The immutable settings and current document for one sequential batch."""
+
+    __tablename__ = "processes"
+    __table_args__ = (UniqueConstraint("org_id", "submission_key", name="uq_processes_submission"),)
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    # Preserve the schema's field order, as on Extraction.
+    settings: Mapped[dict] = mapped_column(JSON)
+    submission_key: Mapped[str | None] = mapped_column(String(200))
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    active_item_id: Mapped[str | None] = mapped_column(String(40))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ProcessItem(Base):
+    __tablename__ = "process_items"
+    __table_args__ = (
+        UniqueConstraint("process_id", "position", name="uq_process_items_position"),
+        Index("ix_process_items_queue", "process_id", "status", "queue_position"),
+    )
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    process_id: Mapped[str] = mapped_column(ForeignKey("processes.id", ondelete="CASCADE"))
+    position: Mapped[int] = mapped_column(Integer)
+    queue_position: Mapped[int] = mapped_column(Integer)
+    document_id: Mapped[str | None] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"), index=True)
+    status: Mapped[str] = mapped_column(String(20))
+    # Only the current attempts are referenced. Retrying preserves the previous job/result histories.
+    parse_job_id: Mapped[str | None] = mapped_column(ForeignKey("jobs.id", ondelete="SET NULL"), index=True)
+    extract_job_id: Mapped[str | None] = mapped_column(ForeignKey("jobs.id", ondelete="SET NULL"), index=True)
+    retried_job_ids: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
 
 
 class Job(Base):
@@ -171,6 +238,7 @@ class Job(Base):
     kind: Mapped[str] = mapped_column(String(20))
     # queued | running | succeeded | partial | failed | canceled
     status: Mapped[str] = mapped_column(String(20), default="queued")
+    mode: Mapped[str | None] = mapped_column(String(10))  # parse jobs: fast | vision, as queued; None for other kinds
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     error_code: Mapped[str | None] = mapped_column(String(40))

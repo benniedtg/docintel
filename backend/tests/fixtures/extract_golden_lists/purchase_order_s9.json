@@ -1,0 +1,896 @@
+{
+  "version": 2,
+  "about": "Tier A of M4's list golden set: a generated, fictional document whose scalar labels and list cells were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "purchase_order_s9.pdf",
+  "kind": "purchase_order",
+  "layout": "standard",
+  "seed": 9,
+  "schema": {
+    "type": "object",
+    "title": "Purchase order",
+    "properties": {
+      "po_number": {
+        "type": "string",
+        "description": "Identifier of this purchase order."
+      },
+      "requisition_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Internal requisition the order was raised from."
+      },
+      "order_date": {
+        "type": "string",
+        "description": "Date the order was placed.",
+        "format": "date"
+      },
+      "delivery_date": {
+        "type": "string",
+        "description": "Date the goods are required.",
+        "format": "date"
+      },
+      "buyer": {
+        "type": "object",
+        "description": "The organisation placing the order.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the buyer."
+          },
+          "address": {
+            "type": "string",
+            "description": "Address of the buyer."
+          }
+        }
+      },
+      "supplier": {
+        "type": "object",
+        "description": "The supplier.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the supplier."
+          },
+          "abn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The supplier's Australian Business Number, as printed."
+          },
+          "address": {
+            "type": "string",
+            "description": "Postal or street address of the supplier."
+          }
+        }
+      },
+      "shipping_method": {
+        "type": "string",
+        "enum": [
+          "road",
+          "air",
+          "sea",
+          "courier"
+        ],
+        "description": "How the goods are to be sent."
+      },
+      "payment_terms_days": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Number of days allowed for payment."
+      },
+      "currency": {
+        "type": "string",
+        "enum": [
+          "AUD",
+          "NZD",
+          "USD"
+        ],
+        "description": "Currency the amounts are in."
+      },
+      "line_items": {
+        "type": "array",
+        "description": "Each line item billed, in the order printed.",
+        "items": {
+          "type": "object",
+          "description": "One line of the document.",
+          "properties": {
+            "item_code": {
+              "type": "string",
+              "description": "The supplier's code for the item."
+            },
+            "description": {
+              "type": "string",
+              "description": "What was supplied: the item's name or description only, without its quantity or prices."
+            },
+            "quantity": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "Number of units supplied; null when the line gives none."
+            },
+            "unit_price": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "Price of one unit before tax; null when the line gives none."
+            },
+            "amount": {
+              "type": "number",
+              "description": "Line total before tax."
+            }
+          }
+        }
+      },
+      "gst_amount": {
+        "type": "number",
+        "description": "Goods and services tax on the order, in currency units."
+      },
+      "total_amount": {
+        "type": "number",
+        "description": "Total value of the order, tax included."
+      },
+      "is_urgent": {
+        "type": "boolean",
+        "description": "Whether the order is marked urgent."
+      },
+      "accepts_partial_delivery": {
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "description": "Whether the buyer accepts the goods in more than one delivery."
+      },
+      "approved_by": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Name of the person who approved the order."
+      }
+    }
+  },
+  "fields": {
+    "po_number": {
+      "value": "PO-396514",
+      "printed": "PO-396514",
+      "page": 1,
+      "bbox": [
+        0.2124,
+        0.0919,
+        0.296,
+        0.1036
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "order_date": {
+      "value": "2025-10-11",
+      "printed": "11 Oct 2025",
+      "page": 1,
+      "bbox": [
+        0.2124,
+        0.1121,
+        0.3014,
+        0.1238
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "delivery_date": {
+      "value": "2025-11-06",
+      "printed": "6 Nov 2025",
+      "page": 1,
+      "bbox": [
+        0.2124,
+        0.1323,
+        0.296,
+        0.144
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "buyer.name": {
+      "value": "Brindle Cabling Pty Ltd",
+      "printed": "Brindle Cabling Pty Ltd",
+      "page": 1,
+      "bbox": [
+        0.5392,
+        0.1084,
+        0.7199,
+        0.12
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "buyer.address": {
+      "value": "84 Foundry Way, Carlton VIC 3053",
+      "printed": "84 Foundry Way\nCarlton VIC 3053",
+      "page": 1,
+      "bbox": [
+        0.5392,
+        0.1252,
+        0.6583,
+        0.1515
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "supplier.name": {
+      "value": "Brindle Supply Ltd",
+      "printed": "Brindle Supply Ltd",
+      "page": 1,
+      "bbox": [
+        0.5392,
+        0.1866,
+        0.6845,
+        0.1983
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "supplier.abn": {
+      "value": "15 152 567 886",
+      "printed": "15 152 567 886",
+      "page": 1,
+      "bbox": [
+        0.5793,
+        0.2363,
+        0.6872,
+        0.2474
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "supplier.address": {
+      "value": "8 Signal Road, Battery Point TAS 7004",
+      "printed": "8 Signal Road\nBattery Point TAS 7004",
+      "page": 1,
+      "bbox": [
+        0.5392,
+        0.2035,
+        0.7014,
+        0.2298
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "shipping_method": {
+      "value": "courier",
+      "printed": "Courier",
+      "page": 1,
+      "bbox": [
+        0.2124,
+        0.1728,
+        0.266,
+        0.1844
+      ],
+      "tags": []
+    },
+    "payment_terms_days": {
+      "value": 45,
+      "printed": "45 days net",
+      "page": 1,
+      "bbox": [
+        0.2124,
+        0.193,
+        0.2969,
+        0.2046
+      ],
+      "tags": []
+    },
+    "currency": {
+      "value": "AUD",
+      "printed": "AUD",
+      "page": 1,
+      "bbox": [
+        0.2124,
+        0.2132,
+        0.2469,
+        0.2248
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "gst_amount": {
+      "value": 1308.34,
+      "printed": "$1,308.34",
+      "page": 1,
+      "bbox": [
+        0.8391,
+        0.5579,
+        0.9118,
+        0.5695
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell",
+        "decoy"
+      ]
+    },
+    "total_amount": {
+      "value": 14391.72,
+      "printed": "$14,391.72",
+      "page": 1,
+      "bbox": [
+        0.83,
+        0.5831,
+        0.9118,
+        0.5948
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell",
+        "decoy"
+      ]
+    },
+    "is_urgent": {
+      "value": false,
+      "printed": "☐ Urgent order",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.3089,
+        0.1916,
+        0.3217
+      ],
+      "tags": [
+        "checkbox"
+      ]
+    }
+  },
+  "decoys": {
+    "order_date": [
+      {
+        "value": "2025-11-06",
+        "printed": "6 Nov 2025",
+        "label": "Deliver by",
+        "page": 1,
+        "bbox": [
+          0.2124,
+          0.1323,
+          0.296,
+          0.144
+        ]
+      },
+      {
+        "value": "2025-10-01",
+        "printed": "1 Oct 2025",
+        "label": "Quote date",
+        "page": 1,
+        "bbox": [
+          0.2124,
+          0.1526,
+          0.2924,
+          0.1642
+        ]
+      }
+    ],
+    "delivery_date": [
+      {
+        "value": "2025-10-11",
+        "printed": "11 Oct 2025",
+        "label": "Order date",
+        "page": 1,
+        "bbox": [
+          0.2124,
+          0.1121,
+          0.3014,
+          0.1238
+        ]
+      },
+      {
+        "value": "2025-10-01",
+        "printed": "1 Oct 2025",
+        "label": "Quote date",
+        "page": 1,
+        "bbox": [
+          0.2124,
+          0.1526,
+          0.2924,
+          0.1642
+        ]
+      }
+    ],
+    "buyer.name": [
+      {
+        "value": "Brindle Supply Ltd",
+        "printed": "Brindle Supply Ltd",
+        "label": "SUPPLIER",
+        "page": 1,
+        "bbox": [
+          0.5392,
+          0.1866,
+          0.6845,
+          0.1983
+        ]
+      }
+    ],
+    "buyer.address": [
+      {
+        "value": "8 Signal Road, Battery Point TAS 7004",
+        "printed": "8 Signal Road\nBattery Point TAS 7004",
+        "label": "SUPPLIER",
+        "page": 1,
+        "bbox": [
+          0.5392,
+          0.2035,
+          0.7014,
+          0.2298
+        ]
+      }
+    ],
+    "supplier.name": [
+      {
+        "value": "Brindle Cabling Pty Ltd",
+        "printed": "Brindle Cabling Pty Ltd",
+        "label": "BUYER",
+        "page": 1,
+        "bbox": [
+          0.5392,
+          0.1084,
+          0.7199,
+          0.12
+        ]
+      }
+    ],
+    "supplier.address": [
+      {
+        "value": "84 Foundry Way, Carlton VIC 3053",
+        "printed": "84 Foundry Way\nCarlton VIC 3053",
+        "label": "BUYER",
+        "page": 1,
+        "bbox": [
+          0.5392,
+          0.1252,
+          0.6583,
+          0.1515
+        ]
+      }
+    ],
+    "gst_amount": [
+      {
+        "value": 13083.38,
+        "printed": "$13,083.38",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.83,
+          0.5326,
+          0.9118,
+          0.5443
+        ]
+      },
+      {
+        "value": 14391.72,
+        "printed": "$14,391.72",
+        "label": "Total",
+        "page": 1,
+        "bbox": [
+          0.83,
+          0.5831,
+          0.9118,
+          0.5948
+        ]
+      }
+    ],
+    "total_amount": [
+      {
+        "value": 13083.38,
+        "printed": "$13,083.38",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.83,
+          0.5326,
+          0.9118,
+          0.5443
+        ]
+      },
+      {
+        "value": 1308.34,
+        "printed": "$1,308.34",
+        "label": "GST",
+        "page": 1,
+        "bbox": [
+          0.8391,
+          0.5579,
+          0.9118,
+          0.5695
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "requisition_number",
+    "accepts_partial_delivery",
+    "approved_by"
+  ],
+  "retired": [],
+  "lists": {
+    "line_items": {
+      "route": "table",
+      "items": [
+        {
+          "item_code": {
+            "value": "F822",
+            "printed": "F822",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.3836,
+              0.1255,
+              0.3953
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "description": {
+            "value": "Safety vest",
+            "printed": "Safety vest",
+            "page": 1,
+            "bbox": [
+              0.1863,
+              0.3836,
+              0.2671,
+              0.3953
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "quantity": {
+            "value": 35,
+            "printed": "35",
+            "page": 1,
+            "bbox": [
+              0.606,
+              0.3836,
+              0.6242,
+              0.3953
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "unit_price": {
+            "value": 293.49,
+            "printed": "$293.49",
+            "page": 1,
+            "bbox": [
+              0.6958,
+              0.3836,
+              0.7549,
+              0.3953
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "amount": {
+            "value": 10272.15,
+            "printed": "$10,272.15",
+            "page": 1,
+            "bbox": [
+              0.83,
+              0.3836,
+              0.9118,
+              0.3953
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          }
+        },
+        {
+          "item_code": {
+            "value": "G277",
+            "printed": "G277",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.4089,
+              0.1282,
+              0.4205
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "description": {
+            "value": "Trolley wheel set",
+            "printed": "Trolley wheel set",
+            "page": 1,
+            "bbox": [
+              0.1863,
+              0.4089,
+              0.3089,
+              0.4205
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "quantity": {
+            "value": 6,
+            "printed": "6",
+            "page": 1,
+            "bbox": [
+              0.6151,
+              0.4089,
+              0.6242,
+              0.4205
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "unit_price": {
+            "value": 288.11,
+            "printed": "$288.11",
+            "page": 1,
+            "bbox": [
+              0.6958,
+              0.4089,
+              0.7549,
+              0.4205
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "amount": {
+            "value": 1728.66,
+            "printed": "$1,728.66",
+            "page": 1,
+            "bbox": [
+              0.8391,
+              0.4089,
+              0.9118,
+              0.4205
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          }
+        },
+        {
+          "item_code": {
+            "value": "F369",
+            "printed": "F369",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.4341,
+              0.1255,
+              0.4458
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "description": {
+            "value": "Forklift battery",
+            "printed": "Forklift battery",
+            "page": 1,
+            "bbox": [
+              0.1863,
+              0.4341,
+              0.2898,
+              0.4458
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "quantity": {
+            "value": 29,
+            "printed": "29",
+            "page": 1,
+            "bbox": [
+              0.606,
+              0.4341,
+              0.6242,
+              0.4458
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "unit_price": {
+            "value": 9.61,
+            "printed": "$9.61",
+            "page": 1,
+            "bbox": [
+              0.714,
+              0.4341,
+              0.7549,
+              0.4458
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "amount": {
+            "value": 278.69,
+            "printed": "$278.69",
+            "page": 1,
+            "bbox": [
+              0.8527,
+              0.4341,
+              0.9118,
+              0.4458
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          }
+        },
+        {
+          "item_code": {
+            "value": "G863",
+            "printed": "G863",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.4594,
+              0.1282,
+              0.471
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "description": {
+            "value": "Safety vest",
+            "printed": "Safety vest",
+            "page": 1,
+            "bbox": [
+              0.1863,
+              0.4594,
+              0.2671,
+              0.471
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "quantity": {
+            "value": 28,
+            "printed": "28",
+            "page": 1,
+            "bbox": [
+              0.606,
+              0.4594,
+              0.6242,
+              0.471
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "unit_price": {
+            "value": 20.39,
+            "printed": "$20.39",
+            "page": 1,
+            "bbox": [
+              0.7049,
+              0.4594,
+              0.7549,
+              0.471
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "amount": {
+            "value": 570.92,
+            "printed": "$570.92",
+            "page": 1,
+            "bbox": [
+              0.8527,
+              0.4594,
+              0.9118,
+              0.471
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          }
+        },
+        {
+          "item_code": {
+            "value": "C185",
+            "printed": "C185",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.4846,
+              0.1273,
+              0.4963
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "description": {
+            "value": "Packing tape carton",
+            "printed": "Packing tape carton",
+            "page": 1,
+            "bbox": [
+              0.1863,
+              0.4846,
+              0.3307,
+              0.4963
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "quantity": {
+            "value": 13,
+            "printed": "13",
+            "page": 1,
+            "bbox": [
+              0.606,
+              0.4846,
+              0.6242,
+              0.4963
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "unit_price": {
+            "value": 17.92,
+            "printed": "$17.92",
+            "page": 1,
+            "bbox": [
+              0.7049,
+              0.4846,
+              0.7549,
+              0.4963
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "amount": {
+            "value": 232.96,
+            "printed": "$232.96",
+            "page": 1,
+            "bbox": [
+              0.8527,
+              0.4846,
+              0.9118,
+              0.4963
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

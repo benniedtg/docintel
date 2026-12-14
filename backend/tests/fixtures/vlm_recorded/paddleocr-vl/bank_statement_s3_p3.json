@@ -1,0 +1,204 @@
+{
+ "model": "paddleocr-vl",
+ "revision": "7eb299a0d1cc8368566523e2f75a2aea95033bb5",
+ "prompt_name": "layout+crops",
+ "prompt_text": null,
+ "raw": null,
+ "layout": {
+  "image_size": [
+   1700,
+   2200
+  ],
+  "results": [
+   {
+    "res": {
+     "input_path": null,
+     "page_index": null,
+     "boxes": [
+      {
+       "cls_id": 12,
+       "label": "header",
+       "score": 0.8414496779441833,
+       "coordinate": [
+        128,
+        103,
+        569,
+        142
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         128.0,
+         103.0
+        ],
+        [
+         569.0,
+         103.0
+        ],
+        [
+         569.0,
+         142.0
+        ],
+        [
+         128.0,
+         142.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 12,
+       "label": "header",
+       "score": 0.8745421171188354,
+       "coordinate": [
+        1092,
+        107,
+        1570,
+        142
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         1092.0,
+         107.0
+        ],
+        [
+         1570.0,
+         107.0
+        ],
+        [
+         1570.0,
+         142.0
+        ],
+        [
+         1092.0,
+         142.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 21,
+       "label": "table",
+       "score": 0.9240342974662781,
+       "coordinate": [
+        129,
+        236,
+        1570,
+        350
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         129.0,
+         236.0
+        ],
+        [
+         1570.0,
+         236.0
+        ],
+        [
+         1570.0,
+         350.0
+        ],
+        [
+         129.0,
+         350.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 16,
+       "label": "number",
+       "score": 0.8108124732971191,
+       "coordinate": [
+        811,
+        2096,
+        889,
+        2124
+       ],
+       "order": 1,
+       "polygon_points": [
+        [
+         811.0,
+         2096.0
+        ],
+        [
+         889.0,
+         2096.0
+        ],
+        [
+         889.0,
+         2124.0
+        ],
+        [
+         811.0,
+         2124.0
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "crops": [
+  {
+   "box_index": 0,
+   "label": "header",
+   "prompt_text": "OCR:",
+   "raw": "Tillerman Community Bank",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 177,
+    "completion": 5
+   }
+  },
+  {
+   "box_index": 1,
+   "label": "header",
+   "prompt_text": "OCR:",
+   "raw": "Statement to 31 Aug 2025 (continued)",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 193,
+    "completion": 16
+   }
+  },
+  {
+   "box_index": 2,
+   "label": "table",
+   "prompt_text": "Table Recognition:",
+   "raw": "<fcel>Date<fcel>Description<fcel>Amount<nl><fcel>24 Aug 2025<fcel>Halden Energy bill<fcel>-276.58<nl>",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 217,
+    "completion": 31
+   }
+  },
+  {
+   "box_index": 3,
+   "label": "number",
+   "prompt_text": "OCR:",
+   "raw": "Page 3",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 181,
+    "completion": 4
+   }
+  }
+ ],
+ "layout_seconds": 0.442408874980174,
+ "seconds": 0.9771297909319401,
+ "tokens": {
+  "prompt": 768,
+  "completion": 56
+ },
+ "image": {
+  "width": 1700,
+  "height": 2200,
+  "dpi": 200
+ },
+ "layout_model": {
+  "name": "PaddlePaddle/PP-DocLayoutV3",
+  "revision": "241f8bdfc77a7c7bee915a5057aaee58c235a8d3"
+ }
+}

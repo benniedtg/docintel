@@ -223,3 +223,14 @@ def test_compiled_schema_is_unchanged():
     for group in group_leaves(c):
         reply_schema(group, ids)
     assert (c.normalized, c.leaves, c.root, c.submitted) == (normalized, leaves, root, submitted)
+
+
+def test_lists_are_not_scalar_groups():
+    c = compile_schema(obj({
+        "a": {"type": "string"},
+        "rows": {"type": "array", "items": obj({"x": {"type": "string"}, "y": {"type": "number"}})},
+        "box": obj({"b": {"type": "string"}, "tags": {"type": "array", "items": {"type": "string"}}}),
+    }))
+    assert paths(group_leaves(c)) == [["a", "box.b"]]
+    only = compile_schema(obj({"rows": {"type": "array", "items": {"type": "string"}}}))
+    assert group_leaves(only) == []

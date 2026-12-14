@@ -494,6 +494,8 @@ def main() -> None:
     parser.add_argument("--quantize-tables", action="store_true")
     parser.add_argument("--images-after", action="store_true")
     parser.add_argument("--why", action="store_true")
+    parser.add_argument("--parse-mode", choices=("fast", "vision"), default="fast",
+                        help="fast (Docling) or vision (the document VLM; needs DOCINTEL_VLM_PARSER_URL)")
     args = parser.parse_args()
     if args.threads and (len(args.threads) != 3 or min(args.threads) < 1):
         parser.error("--threads takes three positive counts: LAYOUT,TABLES,OCR")
@@ -543,7 +545,8 @@ def main() -> None:
             profile.s.clear()
         started, cpu = time.perf_counter(), time.process_time()
         with tempfile.TemporaryDirectory() as workdir:
-            response = parse_document(data, sniff(data), Path(workdir), document_id="doc_bench", job_id="job_bench")
+            response = parse_document(data, sniff(data), Path(workdir), document_id="doc_bench", job_id="job_bench",
+                                      mode=args.parse_mode)
         blocks = [b for c in response.result.chunks for b in c.blocks]
         table_blocks = [b for b in blocks if b.type == "Table"]
         tables = [b for b in table_blocks if b.cells]

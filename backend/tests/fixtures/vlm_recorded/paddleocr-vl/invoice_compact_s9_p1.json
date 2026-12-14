@@ -1,0 +1,245 @@
+{
+ "model": "paddleocr-vl",
+ "revision": "7eb299a0d1cc8368566523e2f75a2aea95033bb5",
+ "prompt_name": "layout+crops",
+ "prompt_text": null,
+ "raw": null,
+ "layout": {
+  "image_size": [
+   1700,
+   2200
+  ],
+  "results": [
+   {
+    "res": {
+     "input_path": null,
+     "page_index": null,
+     "boxes": [
+      {
+       "cls_id": 17,
+       "label": "paragraph_title",
+       "score": 0.5987017750740051,
+       "coordinate": [
+        131,
+        100,
+        269,
+        143
+       ],
+       "order": 1,
+       "polygon_points": [
+        [
+         131.0,
+         100.0
+        ],
+        [
+         269.0,
+         100.0
+        ],
+        [
+         269.0,
+         143.0
+        ],
+        [
+         131.0,
+         143.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 21,
+       "label": "table",
+       "score": 0.8994186520576477,
+       "coordinate": [
+        129,
+        182,
+        1559,
+        1184
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         129.0,
+         182.0
+        ],
+        [
+         1559.0,
+         182.0
+        ],
+        [
+         1559.0,
+         1184.0
+        ],
+        [
+         129.0,
+         1184.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 17,
+       "label": "paragraph_title",
+       "score": 0.6000756621360779,
+       "coordinate": [
+        129,
+        1233,
+        203,
+        1263
+       ],
+       "order": 2,
+       "polygon_points": [
+        [
+         129.0,
+         1233.0
+        ],
+        [
+         203.0,
+         1233.0
+        ],
+        [
+         203.0,
+         1263.0
+        ],
+        [
+         129.0,
+         1263.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 24,
+       "label": "vision_footnote",
+       "score": 0.5409210920333862,
+       "coordinate": [
+        130,
+        1303,
+        582,
+        1337
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         130.0,
+         1303.0
+        ],
+        [
+         582.0,
+         1303.0
+        ],
+        [
+         582.0,
+         1337.0
+        ],
+        [
+         130.0,
+         1337.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 24,
+       "label": "vision_footnote",
+       "score": 0.527468740940094,
+       "coordinate": [
+        130,
+        1339,
+        532,
+        1373
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         130.0,
+         1339.0
+        ],
+        [
+         532.0,
+         1339.0
+        ],
+        [
+         532.0,
+         1373.0
+        ],
+        [
+         130.0,
+         1373.0
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "crops": [
+  {
+   "box_index": 0,
+   "label": "paragraph_title",
+   "prompt_text": "OCR:",
+   "raw": "Invoice",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 167,
+    "completion": 2
+   }
+  },
+  {
+   "box_index": 1,
+   "label": "table",
+   "prompt_text": "Table Recognition:",
+   "raw": "<fcel>Invoice numberINV-67369<fcel>Invoice date26/08/2026<fcel>Due date09/09/2026<nl><fcel>Order date31/07/2026<fcel>PO numberPO-77374<fcel>Payment terms14 days<nl><fcel>Payment methodBank transfer<fcel>SellerMarlow Stationers & Sons Pty Ltd<lcel><nl><fcel>Seller ABN49 787 198 613<ecel><lcel><nl><fcel>Seller address2 Linden Parade, Balmain NSW 2041<lcel><lcel><nl><fcel>BuyerPemberly Print & Sons Pty Ltd<lcel><fcel>Buyer phone(03) 5550 4523<nl><fcel>Buyer address20 Linden Parade, Balmain NSW 2041<lcel><lcel><nl><fcel>Subtotal$2,162.53<fcel>Discount($216.25)<fcel>GST rate10%<nl><fcel>GST amount$194.63<fcel>Total due$2,140.91<ecel><nl>",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 1231,
+    "completion": 239
+   }
+  },
+  {
+   "box_index": 2,
+   "label": "paragraph_title",
+   "prompt_text": "OCR:",
+   "raw": "Items",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 165,
+    "completion": 2
+   }
+  },
+  {
+   "box_index": 3,
+   "label": "vision_footnote",
+   "prompt_text": "OCR:",
+   "raw": "8 x Label printer at $211.45 = $1,691.60",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 189,
+    "completion": 23
+   }
+  },
+  {
+   "box_index": 4,
+   "label": "vision_footnote",
+   "prompt_text": "OCR:",
+   "raw": "5 x Hi-vis jacket at $15.05 = $75.25",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 181,
+    "completion": 21
+   }
+  }
+ ],
+ "layout_seconds": 91.999978958047,
+ "seconds": 93.82806025003083,
+ "tokens": {
+  "prompt": 1933,
+  "completion": 287
+ },
+ "layout_model": {
+  "name": "PP-DocLayoutV3",
+  "revision": "241f8bdfc77a7c7bee915a5057aaee58c235a8d3"
+ },
+ "image": {
+  "width": 1700,
+  "height": 2200,
+  "dpi": 200
+ }
+}

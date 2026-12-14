@@ -43,6 +43,29 @@ export function pydanticExample(normalized: Json): string {
     return name;
   };
 
+  /** The `$defs` schema a `$ref` names, else the schema itself. */
+  const resolve = (node: Json): Json => {
+    const ref = typeof node.$ref === "string" && node.$ref.startsWith("#/$defs/") ? node.$ref.slice(8) : null;
+    return ref !== null ? ((((normalized.$defs as Json | undefined) ?? {})[ref] as Json | undefined) ?? {}) : node;
+  };
+  const itemOf = (list: Json): Json => resolve((list.items as Json | undefined) ?? {});
+  const itemBase = (node: Json) => (Array.isArray(node.type) ? (node.type.find((t) => t !== "null") as string) : (node.type as string));
+
+  /** The Python type of one schema node, other than a list: an object becomes a class of its own. */
+  function typeOf(node: Json, base: string, key: string, parent: string): string {
+    if (base === "object") return buildClass(node, className(key, parent));
+    if (Array.isArray(node.enum)) {
+      const members = (node.enum as (EnumMember | null)[]).filter((m): m is EnumMember => m !== null);
+      uses.literal = true;
+      return `Literal[${members.map(literal).join(", ")}]`;
+    }
+    if (node.format === "date") {
+      uses.date = true;
+      return "date";
+    }
+    return { string: "str", number: "float", integer: "int", boolean: "bool" }[base] ?? "str";
+  }
+
   /** Writes the class for an object schema, after those of the objects inside it, and returns its name. */
   function buildClass(node: Json, name: string): string {
     const required = new Set((node.required as string[] | undefined) ?? []);
@@ -53,19 +76,8 @@ export function pydanticExample(normalized: Json): string {
       const child = raw as Json;
       const nullable = Array.isArray(child.type) && child.type.includes("null");
       const base = Array.isArray(child.type) ? (child.type.find((t) => t !== "null") as string) : (child.type as string);
-      let type: string;
-      if (base === "object") {
-        type = buildClass(child, className(key, name));
-      } else if (Array.isArray(child.enum)) {
-        const members = (child.enum as (EnumMember | null)[]).filter((m): m is EnumMember => m !== null);
-        uses.literal = true;
-        type = `Literal[${members.map(literal).join(", ")}]`;
-      } else if (child.format === "date") {
-        uses.date = true;
-        type = "date";
-      } else {
-        type = { string: "str", number: "float", integer: "int", boolean: "bool" }[base] ?? "str";
-      }
+      const item = base === "array" ? itemOf(child) : null;
+      let type = item ? `list[${typeOf(item, itemBase(item), key, name)}]` : typeOf(child, base, key, name);
       const isRequired = required.has(key);
       if (nullable || !isRequired) {
         uses.optional = true;

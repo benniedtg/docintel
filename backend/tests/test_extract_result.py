@@ -334,3 +334,154 @@ def test_agrees_with_a_standard_validator():
             assert (issues == []) == validator.is_valid(r), (compiled.normalized, r, issues)
             checked += 1
     assert checked > 500
+
+
+ROWS = compile_schema(obj({
+    "rows": {"type": ["array", "null"], "items": obj({"amount": {"type": "number"}, "note": {"type": "string"}},
+                                                      ["amount"])},
+    "tags": {"type": "array", "items": {"type": "string"}},
+}, required=["tags"]))
+
+
+def test_arrays_in_validate_result():
+    assert validate_result(ROWS, {"rows": [{"amount": 1, "note": "a"}, {"amount": 2.5}], "tags": ["x", "y"]}) == []
+    assert validate_result(ROWS, {"rows": [], "tags": []}) == []  # an empty list is valid
+    assert validate_result(ROWS, {"rows": None, "tags": []}) == []  # a nullable list may be null
+    assert triples(validate_result(ROWS, {"rows": {}, "tags": []})) == [("/rows", "type", INVALID_VALUE)]
+    assert triples(validate_result(ROWS, {"rows": [], "tags": None})) == [("/tags", "type", MISSING_REQUIRED_VALUE)]
+    assert triples(validate_result(ROWS, {"rows": [], "tags": "x"})) == [("/tags", "type", INVALID_VALUE)]
+    got = validate_result(ROWS, {"rows": [{"amount": 1}, {"amount": 1}, {"amount": 1}, {"amount": "9"}], "tags": []})
+    assert triples(got) == [("/rows/3/amount", "type", INVALID_VALUE)]
+    got = validate_result(ROWS, {"rows": [{"amount": 1, "extra": 2}], "tags": []})
+    assert triples(got) == [("/rows/0/extra", "additionalProperties", "unexpected_key")]
+    got = validate_result(ROWS, {"rows": [{"note": "n"}], "tags": []})
+    assert triples(got) == [("/rows/0/amount", "required", MISSING_REQUIRED_VALUE)]
+    got = validate_result(ROWS, {"rows": [None], "tags": []})
+    assert triples(got) == [("/rows/0", "type", MISSING_REQUIRED_VALUE)]
+    got = validate_result(ROWS, {"rows": [], "tags": ["a", 2, "c"]})
+    assert triples(got) == [("/tags/1", "type", INVALID_VALUE)]
+
+
+# --- lists (M4 plan, D2) --------------------------------------------------------------------------------------------
+
+LISTED = compile_schema(obj({
+    "rows": {
+        "type": "array",
+        "items": obj({
+            "name": {"type": "string"},
+            "qty": {"type": ["integer", "null"]},
+            "unit": obj({"code": {"type": "string"}}, required=[]),
+        }, required=["name", "qty"]),
+    },
+    "tags": {"type": "array", "items": {"type": "string"}},
+}))
+
+
+def counts(rows=0, tags=0, rows_error=None):
+    return {"rows": {"items": rows, "error": rows_error}, "tags": {"items": tags, "error": None}}
+
+
+def test_a_list_assembles_item_by_item_from_the_records_at_concrete_paths():
+    fields = {
+        "rows[0].name": verified("A"), "rows[0].qty": verified(2), "rows[0].unit.code": verified("kg"),
+        "rows[1].name": verified("B"),
+        "tags[0]": verified("x"), "tags[1]": {"value": "y", "status": "unverified"}, "tags[2]": verified("z"),
+    }
+    got = assemble_result(LISTED, fields, counts(rows=2, tags=3))
+    assert got == {
+        "rows": [{"name": "A", "qty": 2, "unit": {"code": "kg"}}, {"name": "B", "qty": None}],
+        "tags": ["x", None, "z"],
+    }
+    assert triples(validate_result(LISTED, got)) == [("/tags/1", "type", MISSING_REQUIRED_VALUE)]
+
+
+def test_an_item_object_is_always_there_even_with_nothing_verified():
+    got = assemble_result(LISTED, {}, counts(rows=2))
+    assert got["rows"] == [{"name": None, "qty": None}, {"name": None, "qty": None}]  # the optional unit is omitted
+
+
+def test_a_list_with_no_items_or_an_error_is_empty():
+    assert assemble_result(LISTED, {}) == {"rows": [], "tags": []}
+    assert assemble_result(LISTED, {}, counts()) == {"rows": [], "tags": []}
+    fields = {"rows[0].name": verified("A")}
+    assert assemble_result(LISTED, fields, counts(rows=1, rows_error={"code": "invalid_reply"}))["rows"] == []
+
+
+def test_a_list_counts_as_verified_content_when_any_item_value_is():
+    schema = compile_schema(obj({
+        "box": {"type": ["object", "null"], "properties": {"tags": {"type": "array", "items": {"type": "string"}}}},
+        "keep": obj({"tags": {"type": "array", "items": {"type": "string"}}}, required=[]),
+    }, required=["box"]))
+    none = assemble_result(schema, {"box.tags[0]": {"value": "x", "status": "unverified"}},
+                           {"box.tags": {"items": 1, "error": None}, "keep.tags": {"items": 0, "error": None}})
+    assert none == {"box": None}  # nothing verified: M3's rules for the enclosing objects
+    some = assemble_result(schema, {"box.tags[0]": verified("x")},
+                           {"box.tags": {"items": 1, "error": None}, "keep.tags": {"items": 0, "error": None}})
+    assert some == {"box": {"tags": ["x"]}}
+
+
+# --- lists inside list items (M4 plan, D11) ---------------------------------------------------------------------------
+
+NESTED = compile_schema(obj({
+    "providers": {
+        "type": "array",
+        "items": obj({
+            "name": {"type": "string"},
+            "specialties": {"type": "array", "items": {"type": "string"}},
+            "visits": {"type": "array", "items": obj({"day": {"type": "string"}, "fee": {"type": ["number", "null"]}})},
+        }),
+    },
+}))
+
+
+def test_an_inner_list_nests_in_its_item_and_is_empty_when_the_parent_has_none():
+    fields = {
+        "providers[0].name": verified("Dr Ada"), "providers[0].specialties[0]": verified("Cardiology"),
+        "providers[0].specialties[1]": verified("Internal Medicine"),
+        "providers[0].visits[0].day": verified("Mon"), "providers[0].visits[0].fee": verified(40),
+        "providers[1].name": verified("Dr Ben"),
+        "providers[2].name": verified("Dr Cy"), "providers[2].specialties[0]": verified("Neurology"),
+        "providers[2].visits[0].day": verified("Tue"),
+        "providers[2].visits[0].fee": {"value": None, "status": "not_found"},
+        "providers[2].visits[1].day": verified("Wed"), "providers[2].visits[1].fee": verified(55.5),
+    }
+    got = assemble_result(NESTED, fields, {"providers": {"items": 3, "error": None}})
+    assert got == {"providers": [
+        {"name": "Dr Ada", "specialties": ["Cardiology", "Internal Medicine"], "visits": [{"day": "Mon", "fee": 40}]},
+        {"name": "Dr Ben", "specialties": [], "visits": []},
+        {"name": "Dr Cy", "specialties": ["Neurology"],
+         "visits": [{"day": "Tue", "fee": None}, {"day": "Wed", "fee": 55.5}]},
+    ]}
+    assert validate_result(NESTED, got) == []
+
+
+def test_an_unverified_inner_value_is_null_and_validation_reaches_the_inner_items():
+    fields = {
+        "providers[0].name": verified("Dr Ada"), "providers[0].specialties[0]": verified("Cardiology"),
+        "providers[0].specialties[1]": {"value": "Surgery", "status": "unverified"},
+        "providers[0].visits[0].day": {"value": "Mon", "status": "unverified"},
+        "providers[0].visits[0].fee": verified(40),
+    }
+    got = assemble_result(NESTED, fields, {"providers": {"items": 1, "error": None}})
+    assert got == {"providers": [
+        {"name": "Dr Ada", "specialties": ["Cardiology", None], "visits": [{"day": None, "fee": 40}]},
+    ]}
+    assert triples(validate_result(NESTED, got)) == [
+        ("/providers/0/specialties/1", "type", MISSING_REQUIRED_VALUE),
+        ("/providers/0/visits/0/day", "type", MISSING_REQUIRED_VALUE),
+    ]
+
+
+def test_a_failed_outer_list_builds_no_inner_items_and_validation_checks_inner_shapes():
+    fields = {"providers[0].name": verified("Dr Ada"), "providers[0].specialties[0]": verified("x")}
+    assert assemble_result(NESTED, fields, {"providers": {"items": 1, "error": {"code": "invalid_reply"}}}) == {
+        "providers": [],
+    }
+    bad = {"providers": [{"name": "A", "specialties": "x", "visits": [{"day": "d", "fee": 1, "extra": 2}]}]}
+    assert triples(validate_result(NESTED, bad)) == [
+        ("/providers/0/specialties", "type", INVALID_VALUE),
+        ("/providers/0/visits/0/extra", "additionalProperties", UNEXPECTED_KEY),
+    ]
+    assert triples(validate_result(NESTED, {"providers": [{"name": "A", "visits": []}]})) == [
+        ("/providers/0/specialties", "required", MISSING_REQUIRED_VALUE),
+    ]

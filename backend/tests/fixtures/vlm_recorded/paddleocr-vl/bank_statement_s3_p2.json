@@ -1,0 +1,450 @@
+{
+ "model": "paddleocr-vl",
+ "revision": "7eb299a0d1cc8368566523e2f75a2aea95033bb5",
+ "prompt_name": "layout+crops",
+ "prompt_text": null,
+ "raw": null,
+ "layout": {
+  "image_size": [
+   1700,
+   2200
+  ],
+  "results": [
+   {
+    "res": {
+     "input_path": null,
+     "page_index": null,
+     "boxes": [
+      {
+       "cls_id": 12,
+       "label": "header",
+       "score": 0.8659074306488037,
+       "coordinate": [
+        129,
+        103,
+        568,
+        142
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         129.0,
+         103.0
+        ],
+        [
+         568.0,
+         103.0
+        ],
+        [
+         568.0,
+         142.0
+        ],
+        [
+         129.0,
+         142.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 12,
+       "label": "header",
+       "score": 0.8714087009429932,
+       "coordinate": [
+        1093,
+        107,
+        1569,
+        142
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         1093.0,
+         107.0
+        ],
+        [
+         1569.0,
+         107.0
+        ],
+        [
+         1569.0,
+         142.0
+        ],
+        [
+         1093.0,
+         142.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 21,
+       "label": "table",
+       "score": 0.9728184938430786,
+       "coordinate": [
+        128,
+        236,
+        1570,
+        681
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         128.0,
+         236.0
+        ],
+        [
+         1570.0,
+         236.0
+        ],
+        [
+         1570.0,
+         681.0
+        ],
+        [
+         128.0,
+         681.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 17,
+       "label": "paragraph_title",
+       "score": 0.8021858334541321,
+       "coordinate": [
+        127,
+        755,
+        463,
+        792
+       ],
+       "order": 1,
+       "polygon_points": [
+        [
+         127.0,
+         755.0
+        ],
+        [
+         463.0,
+         755.0
+        ],
+        [
+         463.0,
+         792.0
+        ],
+        [
+         127.0,
+         792.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.7324168682098389,
+       "coordinate": [
+        128,
+        801,
+        602,
+        836
+       ],
+       "order": 2,
+       "polygon_points": [
+        [
+         128.0,
+         801.0
+        ],
+        [
+         602.0,
+         801.0
+        ],
+        [
+         602.0,
+         836.0
+        ],
+        [
+         128.0,
+         836.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 21,
+       "label": "table",
+       "score": 0.9744176864624023,
+       "coordinate": [
+        128,
+        863,
+        1569,
+        1368
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         128.0,
+         863.0
+        ],
+        [
+         1569.0,
+         863.0
+        ],
+        [
+         1569.0,
+         1368.0
+        ],
+        [
+         128.0,
+         1368.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 17,
+       "label": "paragraph_title",
+       "score": 0.8216592073440552,
+       "coordinate": [
+        128,
+        1439,
+        526,
+        1475
+       ],
+       "order": 3,
+       "polygon_points": [
+        [
+         128.0,
+         1439.0
+        ],
+        [
+         526.0,
+         1439.0
+        ],
+        [
+         526.0,
+         1475.0
+        ],
+        [
+         128.0,
+         1475.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.6987770795822144,
+       "coordinate": [
+        128,
+        1484,
+        602,
+        1519
+       ],
+       "order": 4,
+       "polygon_points": [
+        [
+         128.0,
+         1484.0
+        ],
+        [
+         602.0,
+         1484.0
+        ],
+        [
+         602.0,
+         1519.0
+        ],
+        [
+         128.0,
+         1519.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 21,
+       "label": "table",
+       "score": 0.9770549535751343,
+       "coordinate": [
+        128,
+        1546,
+        1569,
+        1994
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         128.0,
+         1546.0
+        ],
+        [
+         1569.0,
+         1546.0
+        ],
+        [
+         1569.0,
+         1994.0
+        ],
+        [
+         128.0,
+         1994.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 16,
+       "label": "number",
+       "score": 0.8363671898841858,
+       "coordinate": [
+        810,
+        2096,
+        889,
+        2125
+       ],
+       "order": 5,
+       "polygon_points": [
+        [
+         810.0,
+         2096.0
+        ],
+        [
+         889.0,
+         2096.0
+        ],
+        [
+         889.0,
+         2125.0
+        ],
+        [
+         810.0,
+         2125.0
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "crops": [
+  {
+   "box_index": 0,
+   "label": "header",
+   "prompt_text": "OCR:",
+   "raw": "Tillerman Community Bank",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 177,
+    "completion": 5
+   }
+  },
+  {
+   "box_index": 1,
+   "label": "header",
+   "prompt_text": "OCR:",
+   "raw": "Statement to 31 Aug 2025 (continued)",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 193,
+    "completion": 16
+   }
+  },
+  {
+   "box_index": 2,
+   "label": "table",
+   "prompt_text": "Table Recognition:",
+   "raw": "<fcel>Date<fcel>Description<fcel>Amount<nl><fcel>24 Aug 2025<fcel>Dunmore Books<fcel>-53.20<nl><fcel>24 Aug 2025<fcel>Refund Halden Energy<fcel>1,624.01<nl><fcel>27 Aug 2025<fcel>Halden Energy bill<fcel>-69.19<nl><fcel>28 Aug 2025<fcel>Marlow Fuel Fitzroy<fcel>-191.41<nl><fcel>29 Aug 2025<fcel>Transfer to Goal Saver<fcel>-332.84<nl><fcel>29 Aug 2025<fcel>Pemberly Gym membership<fcel>-245.61<nl><fcel>31 Aug 2025<fcel>Saltbush Telecom monthly plan<fcel>-137.21<nl>",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 845,
+    "completion": 175
+   }
+  },
+  {
+   "box_index": 3,
+   "label": "paragraph_title",
+   "prompt_text": "OCR:",
+   "raw": "Holiday Fund Account",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 161,
+    "completion": 4
+   }
+  },
+  {
+   "box_index": 4,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Account number: 197-474 9713 9617",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 193,
+    "completion": 22
+   }
+  },
+  {
+   "box_index": 5,
+   "label": "table",
+   "prompt_text": "Table Recognition:",
+   "raw": "<fcel>Date<fcel>Description<fcel>Amount<nl><fcel>2 Aug 2025<fcel>Tillerman Transport top up<fcel>-8.22<nl><fcel>11 Aug 2025<fcel>Dunmore Books<fcel>-227.53<nl><fcel>14 Aug 2025<fcel>Fenwick Water rates<fcel>-352.98<nl><fcel>16 Aug 2025<fcel>Yarrow Bakehouse<fcel>-146.05<nl><fcel>20 Aug 2025<fcel>Garnet Insurance premium<fcel>-192.41<nl><fcel>21 Aug 2025<fcel>Dunmore Books<fcel>-293.25<nl><fcel>23 Aug 2025<fcel>Garnet Insurance premium<fcel>-386.76<nl><fcel>26 Aug 2025<fcel>Refund Halden Energy<fcel>2,900.80<nl>",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 931,
+    "completion": 192
+   }
+  },
+  {
+   "box_index": 6,
+   "label": "paragraph_title",
+   "prompt_text": "OCR:",
+   "raw": "Business Cheque Account",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 173,
+    "completion": 5
+   }
+  },
+  {
+   "box_index": 7,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Account number: 395-866 8636 5924",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 193,
+    "completion": 22
+   }
+  },
+  {
+   "box_index": 8,
+   "label": "table",
+   "prompt_text": "Table Recognition:",
+   "raw": "<fcel>Date<fcel>Description<fcel>Amount<nl><fcel>3 Aug 2025<fcel>Refund Halden Energy<fcel>2,145.49<nl><fcel>5 Aug 2025<fcel>Yarrow Bakehouse<fcel>-367.62<nl><fcel>8 Aug 2025<fcel>Saltbush Telecom monthly plan<fcel>-245.62<nl><fcel>11 Aug 2025<fcel>Refund Halden Energy<fcel>2,398.29<nl><fcel>17 Aug 2025<fcel>Refund Halden Energy<fcel>2,893.46<nl><fcel>19 Aug 2025<fcel>Larkin Cafe Subiaco<fcel>-263.27<nl><fcel>20 Aug 2025<fcel>Ironbark Hardware<fcel>-12.28<nl>",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 829,
+    "completion": 178
+   }
+  },
+  {
+   "box_index": 9,
+   "label": "number",
+   "prompt_text": "OCR:",
+   "raw": "Page 2",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 173,
+    "completion": 4
+   }
+  }
+ ],
+ "layout_seconds": 0.4660326250595972,
+ "seconds": 2.2243325000163168,
+ "tokens": {
+  "prompt": 3868,
+  "completion": 623
+ },
+ "image": {
+  "width": 1700,
+  "height": 2200,
+  "dpi": 200
+ },
+ "layout_model": {
+  "name": "PaddlePaddle/PP-DocLayoutV3",
+  "revision": "241f8bdfc77a7c7bee915a5057aaee58c235a8d3"
+ }
+}

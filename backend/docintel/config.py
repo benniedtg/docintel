@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -39,6 +40,10 @@ class Settings(BaseSettings):
     # a backup of those cannot bring a deleted document back (deletion.apply_ledger runs at startup).
     deletion_ledger: Path = REPO_ROOT / "ledger" / "deletions.jsonl"
     janitor_poll_s: float = 2.0
+    # Documents uploaded while this is set are permanently deleted this many hours after their first parse finished,
+    # whatever its outcome and whatever happened since (deletion.expire_due); 0 keeps them until deleted by hand. Each
+    # document keeps the value it was uploaded with.
+    document_retention_hours: float = 48
     # Each converter process holds a lock on a file here while it may write (procs.hold_writer_lock), so the
     # janitor can prove it gone from another container. The worker and janitor must share it on one host's local
     # disk: on a network filesystem a lock is a lease, which proves nothing. Not backed up or restored.
@@ -85,6 +90,16 @@ class Settings(BaseSettings):
     # only part of the CPU busy. 1: one page at a time.
     table_threads: int = 2
     render_scale: float = 2.0
+
+    # The document VLM that reads the pages of a document parsed in vision mode (schema.ParseConfig; docintel/vlmparse),
+    # on our own model server. A page it cannot read is parsed by Docling. vlm_parser_model: "ovisocr3" (vision mode;
+    # "paddleocr-vl" stays for evals). Vision needs vlm_parser_url. The server is unavailable when it does not answer
+    # within vlm_parser_wait_s of the first refusal.
+    vlm_parser_model: Literal["ovisocr3", "paddleocr-vl"] = "ovisocr3"
+    vlm_parser_url: str = ""
+    vlm_parser_page_timeout_s: float = 120.0
+    vlm_parser_pages_in_flight: int = 4
+    vlm_parser_wait_s: float = 900.0
 
     # Absolute links put into parse results.
     public_api_url: str = "http://localhost:8000"

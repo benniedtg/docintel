@@ -1,6 +1,7 @@
 """The extract routes (M3 plan, Phase 7): schema validation, queuing and reuse, the stored result, staleness, the
 list, and org isolation. The job itself runs in tests/test_extract_job.py; here one test runs it to read a result."""
 
+import json
 import logging
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -100,10 +101,12 @@ def test_validate_schema_failures_list_pointer_paths(client, session, setup):
     assert {i["path"] for i in issues} >= {"/properties/a", "/properties/b"}
     assert all(set(i) == {"path", "keyword", "code", "message"} and i["path"].startswith("/") for i in issues)
 
-    array = {"type": "object", "properties": {"items": {"type": "array", "items": {"type": "string"}}}}
-    r = validate(client, key, array)
+    for bad_array in ({"type": "array"}, {"type": "array", "items": [{"type": "string"}]}):
+        r = validate(client, key, {"type": "object", "properties": {"items": bad_array}})
+        assert (r.status_code, r.json()["error"]["code"]) == (400, "invalid_schema")
+        assert r.json()["error"]["issues"][0]["path"] == "/properties/items"
+    r = validate(client, key, {"type": "array", "items": {"type": "string"}})
     assert (r.status_code, r.json()["error"]["code"]) == (400, "unsupported_schema")
-    assert r.json()["error"]["issues"][0]["path"] == "/properties/items"
 
     long = {"type": "object", "properties": {"a": {"type": "string", "description": "x" * 1001}}}
     r = validate(client, key, long)
@@ -274,8 +277,105 @@ def test_an_invalid_schema_queues_nothing(client, session, setup):
     r = run(client, key, document_id=doc.id, schema={"type": "object", "properties": {"a": {"type": "colour"}}})
     assert (r.status_code, r.json()["error"]["code"]) == (400, "invalid_schema") and r.json()["error"]["issues"]
     r = run(client, key, document_id=doc.id, schema={"type": "object", "properties": {"a": {"type": "array"}}})
-    assert (r.status_code, r.json()["error"]["code"]) == (400, "unsupported_schema")
+    assert (r.status_code, r.json()["error"]["code"]) == (400, "invalid_schema")
     assert counts(session) == (0, 0)
+
+
+LISTS = {"type": "object", "properties": {
+    "total": {"type": "number"},
+    "line_items": {"type": ["array", "null"], "items": {"type": "object", "properties": {
+        "description": {"type": "string"}, "amount": {"type": "number"}}, "required": ["amount"]}},
+    "tags": {"type": "array", "items": {"type": "string"}},
+    "buyer": {"type": "object", "properties": {"name": {"type": "string"}}},
+}}
+
+
+def test_validate_schema_lists_the_item_paths_in_order(client, setup):
+    r = validate(client, setup[0], LISTS)
+    assert r.status_code == 200
+    got = [(f["path"], f["type"], f["required"], f["nullable"]) for f in r.json()["fields"]]
+    assert got == [
+        ("total", "number", True, False),
+        ("line_items", "array", True, True),
+        ("line_items[].description", "string", False, False),
+        ("line_items[].amount", "number", True, False),
+        ("tags", "array", True, False),
+        ("tags[]", "string", True, False),
+        ("buyer.name", "string", True, False),
+    ]
+    array = r.json()["fields"][1]
+    assert array["format"] is None and array["enum"] is None
+
+
+NESTED = {"type": "object", "properties": {
+    "title": {"type": "string"},
+    "providers": {"type": "array", "items": {"type": "object", "properties": {
+        "name": {"type": "string"},
+        "specialties": {"type": "array", "items": {"type": "string"}},
+        "city": {"type": ["string", "null"]},
+    }, "required": ["name"]}},
+    "notes": {"type": "array", "items": {"type": "string"}},
+}}
+
+
+def test_validate_schema_lists_each_inner_list_after_its_outer_items(client, setup):
+    r = validate(client, setup[0], NESTED)
+    assert r.status_code == 200
+    got = [(f["path"], f["type"], f["required"]) for f in r.json()["fields"]]
+    assert got == [
+        ("title", "string", True),
+        ("providers", "array", True),
+        ("providers[].name", "string", True),
+        ("providers[].city", "string", False),
+        ("providers[].specialties", "array", False),
+        ("providers[].specialties[]", "string", True),
+        ("notes", "array", True),
+        ("notes[]", "string", True),
+    ]
+
+
+def test_extract_accepts_lists_inside_list_items_and_records_each_list(client, session, setup, model_server):
+    key, doc, _ = setup
+    model_server.reply = lambda body: (
+        json.dumps({"items": []}) if "items" in body["structured_outputs"]["json"]["properties"]
+        else reply_for(body, {})
+    )
+    r = run(client, key, document_id=doc.id, schema=NESTED)
+    assert r.status_code == 202 and counts(session) == (1, 1)
+    url = f"/v1/extractions/{r.json()['extraction']['extraction_id']}"
+
+    finish(session)
+    done = client.get(url, headers=auth(key)).json()
+    assert done["status"] == "succeeded"
+    assert done["result"]["providers"] == [] and done["result"]["notes"] == []
+    assert list(done["lists"]) == ["providers", "providers[].specialties", "notes"]
+    assert done["lists"]["providers[].specialties"]["items"] == 0
+    assert done["processing"]["lists"] == {"table": 0, "text": 3}
+
+
+def test_extract_accepts_lists_and_get_returns_their_records(client, session, setup, model_server):
+    key, doc, _ = setup
+    model_server.reply = lambda body: (
+        json.dumps({"items": []}) if "items" in body["structured_outputs"]["json"]["properties"]
+        else reply_for(body, GOOD)
+    )
+    r = run(client, key, document_id=doc.id, schema=LISTS)
+    assert r.status_code == 202 and r.json()["extraction"]["status"] == "queued"
+    assert counts(session) == (1, 1)
+    url = f"/v1/extractions/{r.json()['extraction']['extraction_id']}"
+    assert client.get(url, headers=auth(key)).json()["lists"] is None
+
+    finish(session)
+    done = client.get(url, headers=auth(key)).json()
+    assert done["status"] == "succeeded"
+    assert done["result"]["line_items"] == [] and done["result"]["tags"] == []
+    assert list(done["lists"]) == ["line_items", "tags"]
+    assert done["lists"]["tags"] == {
+        "route": "text", "tables": [], "columns": {}, "items": 0, "truncated": False, "error": None, "checks": [],
+    }
+    assert done["processing"]["lists"] == {"table": 0, "text": 2}
+    listed = client.get(f"/v1/documents/{doc.id}/extractions", headers=auth(key)).json()["extractions"]
+    assert listed[0]["counts"]["lists"] == {"total": 2, "items": 0}
 
 
 def test_without_a_model_server_nothing_is_created(client, session, setup, monkeypatch):
@@ -316,7 +416,7 @@ def test_get_before_and_after_the_job_finishes(client, session, setup):
     assert (waiting["extraction_id"], waiting["document_id"], waiting["parse_result_id"]) == (
         ext["extraction_id"], doc.id, result.id)
     assert waiting["job"]["id"] == ext["job_id"]
-    for name in ("result", "fields", "usage", "processing", "schema_valid", "schema_issues"):
+    for name in ("result", "fields", "lists", "usage", "processing", "schema_valid", "schema_issues"):
         assert waiting[name] is None, name
 
     finish(session)

@@ -1,0 +1,327 @@
+{
+ "model": "paddleocr-vl",
+ "revision": "7eb299a0d1cc8368566523e2f75a2aea95033bb5",
+ "prompt_name": "layout+crops",
+ "prompt_text": null,
+ "raw": null,
+ "layout": {
+  "image_size": [
+   1700,
+   2200
+  ],
+  "results": [
+   {
+    "res": {
+     "input_path": null,
+     "page_index": null,
+     "boxes": [
+      {
+       "cls_id": 12,
+       "label": "header",
+       "score": 0.6065311431884766,
+       "coordinate": [
+        128,
+        93,
+        564,
+        148
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         128.0,
+         93.0
+        ],
+        [
+         564.0,
+         93.0
+        ],
+        [
+         564.0,
+         148.0
+        ],
+        [
+         128.0,
+         148.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 12,
+       "label": "header",
+       "score": 0.8631080985069275,
+       "coordinate": [
+        1022,
+        86,
+        1571,
+        142
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         1022.0,
+         86.0
+        ],
+        [
+         1571.0,
+         86.0
+        ],
+        [
+         1571.0,
+         142.0
+        ],
+        [
+         1022.0,
+         142.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.796907365322113,
+       "coordinate": [
+        126,
+        228,
+        405,
+        265
+       ],
+       "order": 1,
+       "polygon_points": [
+        [
+         126.0,
+         228.0
+        ],
+        [
+         405.0,
+         228.0
+        ],
+        [
+         405.0,
+         265.0
+        ],
+        [
+         126.0,
+         265.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.8002023100852966,
+       "coordinate": [
+        126,
+        270,
+        429,
+        306
+       ],
+       "order": 2,
+       "polygon_points": [
+        [
+         126.0,
+         270.0
+        ],
+        [
+         429.0,
+         270.0
+        ],
+        [
+         429.0,
+         306.0
+        ],
+        [
+         126.0,
+         306.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.80449378490448,
+       "coordinate": [
+        127,
+        311,
+        485,
+        349
+       ],
+       "order": 3,
+       "polygon_points": [
+        [
+         127.0,
+         311.0
+        ],
+        [
+         485.0,
+         311.0
+        ],
+        [
+         485.0,
+         349.0
+        ],
+        [
+         127.0,
+         349.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 21,
+       "label": "table",
+       "score": 0.9692704081535339,
+       "coordinate": [
+        129,
+        444,
+        1571,
+        1435
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         129.0,
+         444.0
+        ],
+        [
+         1571.0,
+         444.0
+        ],
+        [
+         1571.0,
+         1435.0
+        ],
+        [
+         129.0,
+         1435.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 16,
+       "label": "number",
+       "score": 0.8178091049194336,
+       "coordinate": [
+        789,
+        2094,
+        910,
+        2126
+       ],
+       "order": 4,
+       "polygon_points": [
+        [
+         789.0,
+         2094.0
+        ],
+        [
+         910.0,
+         2094.0
+        ],
+        [
+         910.0,
+         2126.0
+        ],
+        [
+         789.0,
+         2126.0
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "crops": [
+  {
+   "box_index": 0,
+   "label": "header",
+   "prompt_text": "OCR:",
+   "raw": "Pemberly Pathology",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 183,
+    "completion": 5
+   }
+  },
+  {
+   "box_index": 1,
+   "label": "header",
+   "prompt_text": "OCR:",
+   "raw": "PATHOLOGY REPORT",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 165,
+    "completion": 5
+   }
+  },
+  {
+   "box_index": 2,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Report no: LR-64361",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 178,
+    "completion": 11
+   }
+  },
+  {
+   "box_index": 3,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Patient: Emeka Okafor",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 188,
+    "completion": 8
+   }
+  },
+  {
+   "box_index": 4,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Collected: 16 October 2025",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 161,
+    "completion": 13
+   }
+  },
+  {
+   "box_index": 5,
+   "label": "table",
+   "prompt_text": "Table Recognition:",
+   "raw": "<fcel>Test<fcel>Result<fcel>Units<fcel>Reference range<fcel>Flag<nl><fcel>Full Blood Count<lcel><lcel><lcel><lcel><nl><fcel>Haemoglobin<fcel>156<fcel>g/L<fcel>130 - 180<ecel><nl><fcel>Haematocrit<fcel>0.74<fcel>L/L<fcel>0.40 - 0.54<fcel>H<nl><fcel>Red blood cell count<fcel>6.4<fcel>\\(10^{{12}}/L\\)<fcel>4.5 - 6.5<ecel><nl><fcel>Liver Function<lcel><lcel><lcel><lcel><nl><fcel>Gamma-glutamyl transferase<fcel>53<fcel>U/L<fcel>8 - 61<ecel><nl><fcel>Alkaline phosphatase<fcel>37<fcel>U/L<fcel>30 - 110<ecel><nl><fcel>Total bilirubin<fcel>2<fcel>umol/L<fcel>2 - 20<ecel><nl><fcel>Albumin<fcel>39<fcel>g/L<fcel>35 - 50<ecel><nl><fcel>Renal Function<lcel><lcel><lcel><lcel><nl><fcel>Creatinine<fcel>83<fcel>umol/L<fcel>60 - 110<ecel><nl><fcel>Urea<fcel>4.4<fcel>mmol/L<fcel>3.0 - 8.0<ecel><nl><fcel>eGFR<fcel>113<fcel>mL/min<fcel>> 90<ecel><nl><fcel>Glucose Control<lcel><lcel><lcel><lcel><nl><fcel>Fasting glucose<fcel>3.9<fcel>mmol/L<fcel>3.6 - 5.4<ecel><nl><fcel>HbA1c<fcel>3.7<fcel>%<fcel>< 6.0<ecel><nl>",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 1260,
+    "completion": 321
+   }
+  },
+  {
+   "box_index": 6,
+   "label": "number",
+   "prompt_text": "OCR:",
+   "raw": "Page 1 of 1",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 181,
+    "completion": 7
+   }
+  }
+ ],
+ "layout_seconds": 0.318091708002612,
+ "seconds": 1.7149547080043703,
+ "tokens": {
+  "prompt": 2316,
+  "completion": 370
+ },
+ "layout_model": {
+  "name": "PP-DocLayoutV3",
+  "revision": "241f8bdfc77a7c7bee915a5057aaee58c235a8d3"
+ },
+ "image": {
+  "width": 1700,
+  "height": 2200,
+  "dpi": 200
+ }
+}

@@ -6,7 +6,7 @@ export type ProcessKind = "parse" | "extract" | "split";
 
 const PROCESSES: { kind: ProcessKind; label: string; shortcut: string; description: string; available: boolean }[] = [
   { kind: "parse", label: "Parse", shortcut: "P", description: "Layout, text, tables and positions", available: true },
-  { kind: "extract", label: "Extract", shortcut: "E", description: "Schema fields with evidence", available: false },
+  { kind: "extract", label: "Extract", shortcut: "E", description: "Schema fields with evidence", available: true },
   { kind: "split", label: "Split", shortcut: "S", description: "Separate a packet into documents", available: false },
 ];
 

@@ -1,0 +1,939 @@
+{
+  "version": 2,
+  "about": "Tier A of M4's list golden set: a generated, fictional document whose scalar labels and list cells were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "purchase_order_s10.pdf",
+  "kind": "purchase_order",
+  "layout": "standard",
+  "seed": 10,
+  "schema": {
+    "type": "object",
+    "title": "Purchase order",
+    "properties": {
+      "po_number": {
+        "type": "string",
+        "description": "Identifier of this purchase order."
+      },
+      "requisition_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Internal requisition the order was raised from."
+      },
+      "order_date": {
+        "type": "string",
+        "description": "Date the order was placed.",
+        "format": "date"
+      },
+      "delivery_date": {
+        "type": "string",
+        "description": "Date the goods are required.",
+        "format": "date"
+      },
+      "buyer": {
+        "type": "object",
+        "description": "The organisation placing the order.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the buyer."
+          },
+          "address": {
+            "type": "string",
+            "description": "Address of the buyer."
+          }
+        }
+      },
+      "supplier": {
+        "type": "object",
+        "description": "The supplier.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the supplier."
+          },
+          "abn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The supplier's Australian Business Number, as printed."
+          },
+          "address": {
+            "type": "string",
+            "description": "Postal or street address of the supplier."
+          }
+        }
+      },
+      "shipping_method": {
+        "type": "string",
+        "enum": [
+          "road",
+          "air",
+          "sea",
+          "courier"
+        ],
+        "description": "How the goods are to be sent."
+      },
+      "payment_terms_days": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Number of days allowed for payment."
+      },
+      "currency": {
+        "type": "string",
+        "enum": [
+          "AUD",
+          "NZD",
+          "USD"
+        ],
+        "description": "Currency the amounts are in."
+      },
+      "line_items": {
+        "type": "array",
+        "description": "Each line item billed, in the order printed.",
+        "items": {
+          "type": "object",
+          "description": "One line of the document.",
+          "properties": {
+            "item_code": {
+              "type": "string",
+              "description": "The supplier's code for the item."
+            },
+            "description": {
+              "type": "string",
+              "description": "What was supplied: the item's name or description only, without its quantity or prices."
+            },
+            "quantity": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "Number of units supplied; null when the line gives none."
+            },
+            "unit_price": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "Price of one unit before tax; null when the line gives none."
+            },
+            "amount": {
+              "type": "number",
+              "description": "Line total before tax."
+            }
+          }
+        }
+      },
+      "gst_amount": {
+        "type": "number",
+        "description": "Goods and services tax on the order, in currency units."
+      },
+      "total_amount": {
+        "type": "number",
+        "description": "Total value of the order, tax included."
+      },
+      "is_urgent": {
+        "type": "boolean",
+        "description": "Whether the order is marked urgent."
+      },
+      "accepts_partial_delivery": {
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "description": "Whether the buyer accepts the goods in more than one delivery."
+      },
+      "approved_by": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Name of the person who approved the order."
+      }
+    }
+  },
+  "fields": {
+    "po_number": {
+      "value": "PO-392076",
+      "printed": "PO-392076",
+      "page": 1,
+      "bbox": [
+        0.2124,
+        0.0919,
+        0.296,
+        0.1036
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "requisition_number": {
+      "value": "REQ-1418",
+      "printed": "REQ-1418",
+      "page": 1,
+      "bbox": [
+        0.2124,
+        0.1728,
+        0.2896,
+        0.1844
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "order_date": {
+      "value": "2026-06-28",
+      "printed": "28 Jun 2026",
+      "page": 1,
+      "bbox": [
+        0.2124,
+        0.1121,
+        0.3024,
+        0.1238
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "delivery_date": {
+      "value": "2026-08-09",
+      "printed": "9 Aug 2026",
+      "page": 1,
+      "bbox": [
+        0.2124,
+        0.1323,
+        0.296,
+        0.144
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "buyer.name": {
+      "value": "Ostrava Timber Co.",
+      "printed": "Ostrava Timber Co.",
+      "page": 1,
+      "bbox": [
+        0.5392,
+        0.1084,
+        0.69,
+        0.12
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "buyer.address": {
+      "value": "13 Marlin Street, Balmain NSW 2041",
+      "printed": "13 Marlin Street\nBalmain NSW 2041",
+      "page": 1,
+      "bbox": [
+        0.5392,
+        0.1252,
+        0.6747,
+        0.1515
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "supplier.name": {
+      "value": "Cobalt Ridge Fabrication Pty Ltd",
+      "printed": "Cobalt Ridge Fabrication Pty Ltd",
+      "page": 1,
+      "bbox": [
+        0.5392,
+        0.1866,
+        0.7925,
+        0.1983
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "supplier.abn": {
+      "value": "68 760 936 226",
+      "printed": "68 760 936 226",
+      "page": 1,
+      "bbox": [
+        0.5793,
+        0.2363,
+        0.6872,
+        0.2474
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "supplier.address": {
+      "value": "190 Mill Street, Newtown NSW 2042",
+      "printed": "190 Mill Street\nNewtown NSW 2042",
+      "page": 1,
+      "bbox": [
+        0.5392,
+        0.2035,
+        0.6824,
+        0.2298
+      ],
+      "tags": [
+        "decoy",
+        "long-string"
+      ]
+    },
+    "shipping_method": {
+      "value": "sea",
+      "printed": "Sea freight",
+      "page": 1,
+      "bbox": [
+        0.2124,
+        0.193,
+        0.2914,
+        0.2046
+      ],
+      "tags": []
+    },
+    "currency": {
+      "value": "AUD",
+      "printed": "AUD",
+      "page": 1,
+      "bbox": [
+        0.2124,
+        0.2132,
+        0.2469,
+        0.2248
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "gst_amount": {
+      "value": 342.09,
+      "printed": "$342.09",
+      "page": 1,
+      "bbox": [
+        0.8527,
+        0.5579,
+        0.9118,
+        0.5695
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell",
+        "decoy"
+      ]
+    },
+    "total_amount": {
+      "value": 3762.98,
+      "printed": "$3,762.98",
+      "page": 1,
+      "bbox": [
+        0.8391,
+        0.5831,
+        0.9118,
+        0.5948
+      ],
+      "tags": [
+        "exact-token",
+        "table-cell",
+        "decoy"
+      ]
+    },
+    "is_urgent": {
+      "value": true,
+      "printed": "☒ Urgent order",
+      "page": 1,
+      "bbox": [
+        0.0784,
+        0.3089,
+        0.1916,
+        0.3217
+      ],
+      "tags": [
+        "checkbox"
+      ]
+    },
+    "approved_by": {
+      "value": "Henrik Vandermeer",
+      "printed": "Henrik Vandermeer",
+      "page": 1,
+      "bbox": [
+        0.1829,
+        0.6412,
+        0.3245,
+        0.6529
+      ],
+      "tags": []
+    }
+  },
+  "decoys": {
+    "po_number": [
+      {
+        "value": "REQ-1418",
+        "printed": "REQ-1418",
+        "label": "Requisition",
+        "page": 1,
+        "bbox": [
+          0.2124,
+          0.1728,
+          0.2896,
+          0.1844
+        ]
+      }
+    ],
+    "requisition_number": [
+      {
+        "value": "PO-392076",
+        "printed": "PO-392076",
+        "label": "PO number",
+        "page": 1,
+        "bbox": [
+          0.2124,
+          0.0919,
+          0.296,
+          0.1036
+        ]
+      }
+    ],
+    "order_date": [
+      {
+        "value": "2026-08-09",
+        "printed": "9 Aug 2026",
+        "label": "Deliver by",
+        "page": 1,
+        "bbox": [
+          0.2124,
+          0.1323,
+          0.296,
+          0.144
+        ]
+      },
+      {
+        "value": "2026-06-13",
+        "printed": "13 Jun 2026",
+        "label": "Quote date",
+        "page": 1,
+        "bbox": [
+          0.2124,
+          0.1526,
+          0.3024,
+          0.1642
+        ]
+      }
+    ],
+    "delivery_date": [
+      {
+        "value": "2026-06-28",
+        "printed": "28 Jun 2026",
+        "label": "Order date",
+        "page": 1,
+        "bbox": [
+          0.2124,
+          0.1121,
+          0.3024,
+          0.1238
+        ]
+      },
+      {
+        "value": "2026-06-13",
+        "printed": "13 Jun 2026",
+        "label": "Quote date",
+        "page": 1,
+        "bbox": [
+          0.2124,
+          0.1526,
+          0.3024,
+          0.1642
+        ]
+      }
+    ],
+    "buyer.name": [
+      {
+        "value": "Cobalt Ridge Fabrication Pty Ltd",
+        "printed": "Cobalt Ridge Fabrication Pty Ltd",
+        "label": "SUPPLIER",
+        "page": 1,
+        "bbox": [
+          0.5392,
+          0.1866,
+          0.7925,
+          0.1983
+        ]
+      }
+    ],
+    "buyer.address": [
+      {
+        "value": "190 Mill Street, Newtown NSW 2042",
+        "printed": "190 Mill Street\nNewtown NSW 2042",
+        "label": "SUPPLIER",
+        "page": 1,
+        "bbox": [
+          0.5392,
+          0.2035,
+          0.6824,
+          0.2298
+        ]
+      }
+    ],
+    "supplier.name": [
+      {
+        "value": "Ostrava Timber Co.",
+        "printed": "Ostrava Timber Co.",
+        "label": "BUYER",
+        "page": 1,
+        "bbox": [
+          0.5392,
+          0.1084,
+          0.69,
+          0.12
+        ]
+      }
+    ],
+    "supplier.address": [
+      {
+        "value": "13 Marlin Street, Balmain NSW 2041",
+        "printed": "13 Marlin Street\nBalmain NSW 2041",
+        "label": "BUYER",
+        "page": 1,
+        "bbox": [
+          0.5392,
+          0.1252,
+          0.6747,
+          0.1515
+        ]
+      }
+    ],
+    "gst_amount": [
+      {
+        "value": 3420.89,
+        "printed": "$3,420.89",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.8391,
+          0.5326,
+          0.9118,
+          0.5443
+        ]
+      },
+      {
+        "value": 3762.98,
+        "printed": "$3,762.98",
+        "label": "Total",
+        "page": 1,
+        "bbox": [
+          0.8391,
+          0.5831,
+          0.9118,
+          0.5948
+        ]
+      }
+    ],
+    "total_amount": [
+      {
+        "value": 3420.89,
+        "printed": "$3,420.89",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.8391,
+          0.5326,
+          0.9118,
+          0.5443
+        ]
+      },
+      {
+        "value": 342.09,
+        "printed": "$342.09",
+        "label": "GST",
+        "page": 1,
+        "bbox": [
+          0.8527,
+          0.5579,
+          0.9118,
+          0.5695
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "payment_terms_days",
+    "accepts_partial_delivery"
+  ],
+  "retired": [],
+  "lists": {
+    "line_items": {
+      "route": "table",
+      "items": [
+        {
+          "item_code": {
+            "value": "C132",
+            "printed": "C132",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.3836,
+              0.1273,
+              0.3953
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "description": {
+            "value": "Label printer",
+            "printed": "Label printer",
+            "page": 1,
+            "bbox": [
+              0.1863,
+              0.3836,
+              0.2771,
+              0.3953
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "quantity": {
+            "value": 7,
+            "printed": "7",
+            "page": 1,
+            "bbox": [
+              0.6151,
+              0.3836,
+              0.6242,
+              0.3953
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "unit_price": {
+            "value": 47.06,
+            "printed": "$47.06",
+            "page": 1,
+            "bbox": [
+              0.7049,
+              0.3836,
+              0.7549,
+              0.3953
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "amount": {
+            "value": 329.42,
+            "printed": "$329.42",
+            "page": 1,
+            "bbox": [
+              0.8527,
+              0.3836,
+              0.9118,
+              0.3953
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          }
+        },
+        {
+          "item_code": {
+            "value": "F987",
+            "printed": "F987",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.4089,
+              0.1255,
+              0.4205
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "description": {
+            "value": "Safety vest",
+            "printed": "Safety vest",
+            "page": 1,
+            "bbox": [
+              0.1863,
+              0.4089,
+              0.2671,
+              0.4205
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "quantity": {
+            "value": 39,
+            "printed": "39",
+            "page": 1,
+            "bbox": [
+              0.606,
+              0.4089,
+              0.6242,
+              0.4205
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "unit_price": {
+            "value": 21.8,
+            "printed": "$21.80",
+            "page": 1,
+            "bbox": [
+              0.7049,
+              0.4089,
+              0.7549,
+              0.4205
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "amount": {
+            "value": 850.2,
+            "printed": "$850.20",
+            "page": 1,
+            "bbox": [
+              0.8527,
+              0.4089,
+              0.9118,
+              0.4205
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          }
+        },
+        {
+          "item_code": {
+            "value": "E598",
+            "printed": "E598",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.4341,
+              0.1264,
+              0.4458
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "description": {
+            "value": "Cardboard carton pack",
+            "printed": "Cardboard carton pack",
+            "page": 1,
+            "bbox": [
+              0.1863,
+              0.4341,
+              0.3525,
+              0.4458
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "quantity": {
+            "value": 12,
+            "printed": "12",
+            "page": 1,
+            "bbox": [
+              0.606,
+              0.4341,
+              0.6242,
+              0.4458
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "unit_price": {
+            "value": 28.07,
+            "printed": "$28.07",
+            "page": 1,
+            "bbox": [
+              0.7049,
+              0.4341,
+              0.7549,
+              0.4458
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "amount": {
+            "value": 336.84,
+            "printed": "$336.84",
+            "page": 1,
+            "bbox": [
+              0.8527,
+              0.4341,
+              0.9118,
+              0.4458
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          }
+        },
+        {
+          "item_code": {
+            "value": "B645",
+            "printed": "B645",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.4594,
+              0.1264,
+              0.471
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "description": {
+            "value": "Label printer",
+            "printed": "Label printer",
+            "page": 1,
+            "bbox": [
+              0.1863,
+              0.4594,
+              0.2771,
+              0.471
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "quantity": {
+            "value": 23,
+            "printed": "23",
+            "page": 1,
+            "bbox": [
+              0.606,
+              0.4594,
+              0.6242,
+              0.471
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "unit_price": {
+            "value": 34.54,
+            "printed": "$34.54",
+            "page": 1,
+            "bbox": [
+              0.7049,
+              0.4594,
+              0.7549,
+              0.471
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "amount": {
+            "value": 794.42,
+            "printed": "$794.42",
+            "page": 1,
+            "bbox": [
+              0.8527,
+              0.4594,
+              0.9118,
+              0.471
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          }
+        },
+        {
+          "item_code": {
+            "value": "E135",
+            "printed": "E135",
+            "page": 1,
+            "bbox": [
+              0.0882,
+              0.4846,
+              0.1264,
+              0.4963
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "description": {
+            "value": "Cable tie pack",
+            "printed": "Cable tie pack",
+            "page": 1,
+            "bbox": [
+              0.1863,
+              0.4846,
+              0.2898,
+              0.4963
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "quantity": {
+            "value": 11,
+            "printed": "11",
+            "page": 1,
+            "bbox": [
+              0.606,
+              0.4846,
+              0.6242,
+              0.4963
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "unit_price": {
+            "value": 100.91,
+            "printed": "$100.91",
+            "page": 1,
+            "bbox": [
+              0.6958,
+              0.4846,
+              0.7549,
+              0.4963
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          },
+          "amount": {
+            "value": 1110.01,
+            "printed": "$1,110.01",
+            "page": 1,
+            "bbox": [
+              0.8391,
+              0.4846,
+              0.9118,
+              0.4963
+            ],
+            "tags": [
+              "table-cell"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

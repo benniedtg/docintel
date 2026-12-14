@@ -1,0 +1,18 @@
+{
+ "model": "ovisocr3",
+ "revision": "5836ee09721235682afe7229595b688e7ba750bb",
+ "prompt_name": "word_spotting",
+ "prompt_text": "Locate and transcribe every readable word or text token in the image. Return a single JSON array in natural reading order.\n\nEach element follows this schema:\n`{\"bbox\": [x_min, y_min, x_max, y_max], \"text\": \"string\"}`\n\nRules:\n1. Use word-level annotations. Each element must represent exactly one visible word or text token. Do not merge multiple words into a text line, paragraph, label, or table cell.\n2. The bbox coordinates are integers scaled to [0, 1000).\n3. Each bbox must tightly enclose its corresponding visible word or text token and must not include adjacent words or unrelated text regions.\n4. Preserve the original text exactly without translation, paraphrasing, correction, or completion.\n5. Do not add leading or trailing whitespace to text.\n6. Include every readable word or text token and exclude non-text visual content.\n7. Output strictly valid JSON only. Do not output Markdown, explanations, or code fences. Properly escape quotes, backslashes, and other special characters inside text.",
+ "raw": "[{\"bbox\":[423,105,576,117],\"text\":\"ANNUAL REPORT\"},{\"bbox\":[173,168,827,198],\"text\":\"Fenwick Glassworks Group Pty Ltd\"},{\"bbox\":[418,224,583,240],\"text\":\"Garnet Stationers\"},{\"bbox\":[468,210,532,222],\"text\":\"trading as\"},{\"bbox\":[347,299,653,323],\"text\":\"Annual Report 2025\"},{\"bbox\":[343,346,658,358],\"text\":\"For the financial year ended 28 March 2025\"},{\"bbox\":[343,367,657,379],\"text\":\"Comparative figures: year ended 28 March 2024\"},{\"bbox\":[424,387,576,398],\"text\":\"Published 26 May 2025\"},{\"bbox\":[117,510,251,521],\"text\":\"ACN 916 774 548\"},{\"bbox\":[117,539,228,550],\"text\":\"Registered office\"},{\"bbox\":[117,555,254,567],\"text\":\"200 Orchard Place\"},{\"bbox\":[117,571,241,583],\"text\":\"Glenelg SA 5045\"},{\"bbox\":[117,594,165,605],\"text\":\"Auditor\"},{\"bbox\":[246,594,422,606],\"text\":\"Halloran Quigg Chartered\"},{\"bbox\":[427,594,525,606],\"text\":\"Accountants\"},{\"bbox\":[117,614,203,626],\"text\":\"Audit opinion\"},{\"bbox\":[246,613,309,625],\"text\":\"Qualified\"},{\"bbox\":[117,635,153,645],\"text\":\"Chair\"},{\"bbox\":[311,634,438,647],\"text\":\"Odette Abernethy\"},{\"bbox\":[117,654,196,666],\"text\":\"All figures in\"},{\"bbox\":[245,654,279,666],\"text\":\"NZD\"},{\"bbox\":[117,681,196,692],\"text\":\"Listed entity\"},{\"bbox\":[246,680,295,691],\"text\":\"Yes\"},{\"bbox\":[321,680,363,691],\"text\":\"No\"},{\"bbox\":[338,838,661,852],\"text\":\"www.fenwick-glassworks-group.example\"}]",
+ "finish_reason": "stop",
+ "seconds": 4.115098917041905,
+ "tokens": {
+  "prompt": 3899,
+  "completion": 665
+ },
+ "image": {
+  "width": 1700,
+  "height": 2200,
+  "dpi": 200
+ }
+}

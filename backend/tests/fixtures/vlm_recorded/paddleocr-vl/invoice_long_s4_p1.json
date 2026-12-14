@@ -1,0 +1,368 @@
+{
+ "model": "paddleocr-vl",
+ "revision": "7eb299a0d1cc8368566523e2f75a2aea95033bb5",
+ "prompt_name": "layout+crops",
+ "prompt_text": null,
+ "raw": null,
+ "layout": {
+  "image_size": [
+   1700,
+   2200
+  ],
+  "results": [
+   {
+    "res": {
+     "input_path": null,
+     "page_index": null,
+     "boxes": [
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.6705268621444702,
+       "coordinate": [
+        126,
+        154,
+        369,
+        226
+       ],
+       "order": 1,
+       "polygon_points": [
+        [
+         126.0,
+         154.0
+        ],
+        [
+         369.0,
+         154.0
+        ],
+        [
+         369.0,
+         226.0
+        ],
+        [
+         126.0,
+         226.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.5644010901451111,
+       "coordinate": [
+        127,
+        394,
+        226,
+        428
+       ],
+       "order": 2,
+       "polygon_points": [
+        [
+         127.0,
+         394.0
+        ],
+        [
+         226.0,
+         394.0
+        ],
+        [
+         226.0,
+         428.0
+        ],
+        [
+         127.0,
+         428.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.5002913475036621,
+       "coordinate": [
+        1280,
+        272,
+        1525,
+        309
+       ],
+       "order": 3,
+       "polygon_points": [
+        [
+         1280.0,
+         272.0
+        ],
+        [
+         1525.0,
+         272.0
+        ],
+        [
+         1525.0,
+         309.0
+        ],
+        [
+         1280.0,
+         309.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.5683888792991638,
+       "coordinate": [
+        127,
+        433,
+        531,
+        471
+       ],
+       "order": 4,
+       "polygon_points": [
+        [
+         127.0,
+         433.0
+        ],
+        [
+         531.0,
+         433.0
+        ],
+        [
+         531.0,
+         471.0
+        ],
+        [
+         127.0,
+         471.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.5098070502281189,
+       "coordinate": [
+        127,
+        474,
+        338,
+        508
+       ],
+       "order": 5,
+       "polygon_points": [
+        [
+         127.0,
+         474.0
+        ],
+        [
+         338.0,
+         474.0
+        ],
+        [
+         338.0,
+         508.0
+        ],
+        [
+         127.0,
+         508.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.5097100138664246,
+       "coordinate": [
+        127,
+        508,
+        396,
+        542
+       ],
+       "order": 6,
+       "polygon_points": [
+        [
+         127.0,
+         508.0
+        ],
+        [
+         396.0,
+         508.0
+        ],
+        [
+         396.0,
+         542.0
+        ],
+        [
+         127.0,
+         542.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 21,
+       "label": "table",
+       "score": 0.9773452281951904,
+       "coordinate": [
+        129,
+        655,
+        1571,
+        2024
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         129.0,
+         655.0
+        ],
+        [
+         1571.0,
+         655.0
+        ],
+        [
+         1571.0,
+         2024.0
+        ],
+        [
+         129.0,
+         2024.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 16,
+       "label": "number",
+       "score": 0.8036567568778992,
+       "coordinate": [
+        788,
+        2094,
+        911,
+        2125
+       ],
+       "order": 7,
+       "polygon_points": [
+        [
+         788.0,
+         2094.0
+        ],
+        [
+         911.0,
+         2094.0
+        ],
+        [
+         911.0,
+         2125.0
+        ],
+        [
+         788.0,
+         2125.0
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "crops": [
+  {
+   "box_index": 0,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "61 Orchard Place\nKingston ACT 2604",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 174,
+    "completion": 15
+   }
+  },
+  {
+   "box_index": 1,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Bill To",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 181,
+    "completion": 3
+   }
+  },
+  {
+   "box_index": 2,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "13 December 2025",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 168,
+    "completion": 9
+   }
+  },
+  {
+   "box_index": 3,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Quillon Fabrication Pty Ltd",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 173,
+    "completion": 8
+   }
+  },
+  {
+   "box_index": 4,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "68 Marlin Street",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 163,
+    "completion": 6
+   }
+  },
+  {
+   "box_index": 5,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Newtown NSW 2042",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 183,
+    "completion": 10
+   }
+  },
+  {
+   "box_index": 6,
+   "label": "table",
+   "prompt_text": "Table Recognition:",
+   "raw": "<fcel>Description<fcel>Qty<fcel>Unit price<fcel>Amount<nl><fcel>Stretch film roll<fcel>25<fcel>119.14<fcel>2,978.50<nl><fcel>Cable tie pack<fcel>25<fcel>411.03<fcel>10,275.75<nl><fcel>Floor marking tape<fcel>29<fcel>131.91<fcel>3,825.39<nl><fcel>Packing tape carton<fcel>53<fcel>234.89<fcel>12,449.17<nl><fcel>Safety vest<fcel>17<fcel>227.37<fcel>3,865.29<nl><fcel>Barcode scanner<fcel>30<fcel>11.06<fcel>331.80<nl><fcel>Cardboard carton pack<fcel>5<fcel>231.71<fcel>1,158.55<nl><fcel>Hi-vis jacket<fcel>7<fcel>460.89<fcel>3,226.23<nl><fcel>Cardboard carton pack, with a twelve month warranty, supplied flat packed<fcel>32<fcel>401.73<fcel>12,855.36<nl><fcel>Trolley wheel set<fcel>11<fcel>399.58<fcel>4,395.38<nl><fcel>Commissioning and testing<ecel><ecel><fcel>331.24<nl><fcel>Pallet racking bay<fcel>56<fcel>259.92<fcel>14,555.52<nl><fcel>Label printer<fcel>42<fcel>392.68<fcel>16,492.56<nl><fcel>Cardboard carton pack<fcel>10<fcel>41.19<fcel>411.90<nl><fcel>LED batten<fcel>55<fcel>49.87<fcel>2,742.85<nl><fcel>Floor marking tape, with fitted base plates, galvanised finish, supplied flat packed, delivered to the loading dock<fcel>17<fcel>132.07<fcel>2,245.19<nl><fcel>Floor marking tape<fcel>50<fcel>479.04<fcel>23,952.00<nl><fcel>Cardboard carton pack, replacement for the damaged unit, supplied flat packed, delivered to the loading dock, rated for heavy outdoor use<fcel>23<fcel>376.22<fcel>8,653.06<nl><fcel>Cardboard carton pack, to the agreed specification, powder coated in safety yellow, delivered to the loading dock<fcel>57<fcel>124.37<fcel>7,089.09<nl><fcel>Cable tie pack<fcel>44<fcel>4.06<fcel>178.64<nl>",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 1237,
+    "completion": 563
+   }
+  },
+  {
+   "box_index": 7,
+   "label": "number",
+   "prompt_text": "OCR:",
+   "raw": "Page 1 of 4",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 181,
+    "completion": 7
+   }
+  }
+ ],
+ "layout_seconds": 1.6311248750425875,
+ "seconds": 3.98127700004261,
+ "tokens": {
+  "prompt": 2460,
+  "completion": 621
+ },
+ "image": {
+  "width": 1700,
+  "height": 2200,
+  "dpi": 200
+ },
+ "layout_model": {
+  "name": "PaddlePaddle/PP-DocLayoutV3",
+  "revision": "241f8bdfc77a7c7bee915a5057aaee58c235a8d3"
+ }
+}

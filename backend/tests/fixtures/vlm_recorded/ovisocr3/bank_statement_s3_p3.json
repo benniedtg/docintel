@@ -1,0 +1,18 @@
+{
+ "model": "ovisocr3",
+ "revision": "5836ee09721235682afe7229595b688e7ba750bb",
+ "prompt_name": "document_structured",
+ "prompt_text": "Analyze the document structure and extract text content. Return a single JSON array in natural reading order.\n\nEach element follows this schema:\n`{\"bbox\": [x_min, y_min, x_max, y_max], \"category\": \"string\", \"content\": \"string\"}`\n\nRules:\n1. The bbox coordinates are integers scaled to [0, 1000).\n2. The category is exactly one of:\n[\"abstract\", \"algorithm\", \"aside_text\", \"chart\", \"content\", \"display_formula\", \"doc_title\", \"figure_title\", \"footer\", \"footer_image\", \"footnote\", \"formula_number\", \"header\", \"header_image\", \"image\", \"inline_formula\", \"number\", \"paragraph_title\", \"reference_content\", \"seal\", \"table\", \"text\", \"vertical_text\", \"vision_footnote\"].\n3. The content formatting depends on category:\n- For \"footer_image\", \"header_image\", \"image\", or \"chart\": write as an HTML image tag <img src=\"images/bbox_{x_min}_{y_min}_{x_max}_{y_max}.jpg\" />.\n- For \"display_formula\" or \"inline_formula\": write in LaTeX.\n- For \"table\": write as a standard HTML `<table>...</table>`.\n- Otherwise: write in Markdown.\n4. Output must be strictly valid JSON. Properly escape quotes and special characters inside content.",
+ "raw": "[\n    {\n        \"bbox\": [\n            76,\n            46,\n            335,\n            65\n        ],\n        \"category\": \"header\",\n        \"content\": \"Tillerman Community Bank\"\n    },\n    {\n        \"bbox\": [\n            643,\n            48,\n            924,\n            65\n        ],\n        \"category\": \"header\",\n        \"content\": \"Statement to 31 Aug 2025 (continued)\"\n    },\n    {\n        \"bbox\": [\n            76,\n            107,\n            924,\n            160\n        ],\n        \"category\": \"table\",\n        \"content\": \"<table border=1><tr><td>Date</td><td>Description</td><td>Amount</td></tr><tr><td>24 Aug 2025</td><td>Halden Energy bill</td><td>-276.58</td></tr></table>\"\n    },\n    {\n        \"bbox\": [\n            477,\n            952,\n            523,\n            966\n        ],\n        \"category\": \"number\",\n        \"content\": \"Page 3\"\n    }\n]",
+ "finish_reason": "stop",
+ "seconds": 2.0570129579864442,
+ "tokens": {
+  "prompt": 3969,
+  "completion": 310
+ },
+ "image": {
+  "width": 1700,
+  "height": 2200,
+  "dpi": 200
+ }
+}

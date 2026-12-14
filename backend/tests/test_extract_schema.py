@@ -12,12 +12,16 @@ from pydantic import BaseModel, Field
 from docintel.extract import schema as schema_mod
 from docintel.extract.schema import (
     COMPILER_VERSION,
+    ITEM,
     MAX_DESCRIPTION_CHARACTERS,
     MAX_LEAF_FIELDS,
     MAX_RAW_SCHEMA_BYTES,
     MAX_STRING_CHARACTERS,
+    LeafNode,
+    ObjectNode,
     SchemaError,
     compile_schema,
+    join_path,
     load_schema_json,
     matches_type,
     schema_from_model,
@@ -248,25 +252,241 @@ def test_rejects_cycles_and_unsupported_keywords():
     assert [(i.path, i.keyword) for i in rejected(shared).issues] == [("/$defs/X/properties/v", "pattern")]
 
 
-def test_arrays_are_unsupported():
+def test_arrays_accepted_shapes():
+    node = {"type": "array", "items": obj({"amount": {"type": "number"}})}
+    ref = {**obj({"x": {"$ref": "#/$defs/L"}, "y": {"type": "array", "items": {"$ref": "#/$defs/Row"}}}),
+           "$defs": {"L": {"type": "array", "items": s()}, "Row": obj({"v": s()})}}
+    for schema in [
+        obj({"rows": node}),
+        obj({"tags": {"type": "array", "items": s()}}),
+        obj({"rows": {**node, "type": ["array", "null"]}}),
+        obj({"rows": {"anyOf": [node, {"type": "null"}]}}),
+        ref,
+        obj({"a": obj({"rows": node})}),
+    ]:
+        assert compile_schema(schema).arrays
+    c = compile_schema(obj({"rows": {**node, "type": ["array", "null"], "title": "Line rows"}}))
+    assert c.normalized["properties"]["rows"] == {
+        "type": ["array", "null"], "title": "Line rows",
+        "items": {"type": "object", "properties": {"amount": {"type": "number"}}, "required": ["amount"],
+                  "additionalProperties": False},
+    }
+    assert compile_schema(ref).arrays[0].path == "x"
+
+
+def test_join_path():
+    assert join_path(("line_items", ITEM, "amount")) == "line_items[].amount"
+    assert join_path(("tags", ITEM)) == "tags[]"
+    assert join_path(("a", "b")) == "a.b" and join_path(()) == ""
+
+
+def test_array_nodes_and_leaves():
+    c = compile_schema({**obj({
+        "id": s(),
+        "line_items": {"type": ["array", "null"], "description": "Rows.", "items": {"$ref": "#/$defs/Row"}},
+        "tags": {"type": "array", "items": s(enum=["a", "b"])},
+        "a": obj({"rows": {"type": "array", "items": obj({"v": {"type": ["integer", "null"]}, "w": s()}, ["w"])}}),
+    }, ["id", "tags"]), "$defs": {"Row": obj({"amount": {"type": "number"}, "note": s()}, ["amount"])}})
+    assert [x.path for x in c.leaves] == ["id"]
+    assert [x.path for x in c.arrays] == ["line_items", "tags", "a.rows"]
+    items, tags, rows = c.arrays
+    assert items.pointer == "/properties/line_items" and items.segments == ("line_items",)
+    assert (items.required, items.nullable, items.description) == (False, True, "Rows.")
+    assert (tags.required, tags.nullable) == (True, False)
+    assert isinstance(items.item, ObjectNode) and items.item.segments == ("line_items", ITEM)
+    assert items.item.path == "line_items[]" and items.item.pointer == "/properties/line_items/items"
+    assert (items.item.required, items.item.nullable) == (True, False)
+    assert [x.path for x in items.leaves] == ["line_items[].amount", "line_items[].note"]
+    assert items.leaves[0].pointer == "/properties/line_items/items/properties/amount"
+    assert [x.required for x in items.leaves] == [True, False]
+    assert items.item.children == items.leaves
+    assert isinstance(tags.item, LeafNode) and tags.leaves == (tags.item,)
+    assert (tags.item.path, tags.item.pointer, tags.item.enum) == ("tags[]", "/properties/tags/items", ("a", "b"))
+    assert (tags.item.required, tags.item.nullable) == (True, False)
+    assert [(x.path, x.required, x.nullable) for x in rows.leaves] == [("a.rows[].v", False, True),
+                                                                      ("a.rows[].w", True, False)]
+    assert c.root.children[1] is items and c.root.children[3].children[0] is rows
+
+
+def test_array_size_accounting():
+    item = obj({f"f{i}": s() for i in range(10)})
+    c = compile_schema(obj({**{f"s{i}": s() for i in range(30)}, "rows": {"type": "array", "items": item}}))
+    assert (c.size.leaf_fields, c.size.properties, c.size.object_depth) == (40, 41, 2)
+    scalar = compile_schema(obj({"tags": {"type": "array", "items": s(description="abc")}}))
+    assert (scalar.size.leaf_fields, scalar.size.properties) == (1, 1)
+    assert scalar.size.string_characters == len("tags") + len("abc")
+    annotated = compile_schema(obj({"rows": {"type": "array", "description": "xx", "items": obj({"a": s()},
+                                                                                                title="Row")}}))
+    assert annotated.size.string_characters == len("rows") + 2 + len("Row") + len("a")
+    # 91 leaves outside + 10 in the item pass the 100-leaf limit: the item counts once, however many rows come back
+    err = rejected(obj({**{f"s{i}": s() for i in range(91)}, "rows": {"type": "array", "items": item}}))
+    assert any(i.keyword == "leaf_fields" for i in err.issues)
+    deep = obj({"a": obj({"b": {"type": "array", "items": obj({"c": s()})}})})
+    assert compile_schema(deep).size.object_depth == 3
+    assert ("/properties/a/properties/b/items/properties/c", "object_depth") in keys(
+        rejected(obj({"a": obj({"b": {"type": "array", "items": obj({"c": obj({"d": s()})})}})})))
+    # root -> rows[] -> item object is depth 2; a nested object in the item is depth 3: allowed
+    assert compile_schema(obj({"rows": {"type": "array", "items": obj({"c": obj({"d": s()})})}})).size.object_depth == 3
+
+
+def test_array_rejections():
     arr = {"type": "array", "items": s()}
+    for root in (arr, {**arr, "type": ["array", "null"]}):
+        err = rejected(root)
+        assert err.code == "unsupported_schema" and keys(err) == {("", "type")}
+        assert "M4" not in err.issues[0].message and "never forms the root" in err.issues[0].message
+    # items missing or not one object
+    for bad in ({"type": "array"}, {"type": "array", "items": [s()]}, {"type": "array", "items": "string"}):
+        err = rejected(obj({"a": bad}))
+        assert err.code == "invalid_schema" and keys(err) == {("/properties/a", "items")}
+    # keywords on an array, and items / array keywords on other types
+    for kw in ("prefixItems", "contains", "minItems", "maxItems", "uniqueItems"):
+        err = rejected(obj({"a": {**arr, kw: 1}}))
+        assert err.code == "invalid_schema" and keys(err) == {("/properties/a", kw)}
+        assert err.issues[0].message == "keyword is not supported on type array"
+        err = rejected(obj({"a": s(**{kw: 1})}))
+        assert err.code == "invalid_schema" and keys(err) == {("/properties/a", kw)}
+    err = rejected(obj({"a": s(items=s())}))
+    assert err.code == "invalid_schema" and err.issues[0].message == "keyword is not supported on type string"
+    # items can't be null
+    for item in ({"type": ["string", "null"]}, {"anyOf": [s(), {"type": "null"}]}, {"$ref": "#/$defs/N"}):
+        err = rejected({**obj({"a": {"type": "array", "items": item}}), "$defs": {"N": {"type": ["string", "null"]}}})
+        assert err.code == "unsupported_schema" and err.issues[0].message == "list items cannot be null"
+        assert err.issues[0].path in ("/properties/a/items",), item
+    # a list inside a list inside a list item, and a list whose items are a list
+    inner = {"type": "array", "items": s()}
+    deep = "lists more than two levels deep are not supported"
     for schema, path in [
-        (obj({"tags": arr}), "/properties/tags"),
-        (obj({"a": obj({"rows": {"type": ["array", "null"], "items": s()}})}), "/properties/a/properties/rows"),
-        (obj({"a": s(items=s())}), "/properties/a"),
-        ({**obj({"x": {"$ref": "#/$defs/L"}}), "$defs": {"L": arr}}, "/$defs/L"),
-        (obj({"x": {"anyOf": [arr, {"type": "null"}]}}), "/properties/x/anyOf/0"),
+        (obj({"a": {"type": "array", "items": obj({"b": {"type": "array", "items": obj({"c": inner})}})}}),
+         "/properties/a/items/properties/b/items/properties/c"),
+        (obj({"a": {"type": "array", "items": obj({"b": {"type": "array", "items": obj({"x": s(), "c": inner})}})}}),
+         "/properties/a/items/properties/b/items/properties/c"),
     ]:
         err = rejected(schema)
-        assert err.code == "unsupported_schema"
-        assert any(i.path == path and "M4" in i.message for i in err.issues)
-    for kw in ("prefixItems", "contains", "minItems", "maxItems", "uniqueItems", "items"):
-        err = rejected(obj({"a": s(**{kw: 1})}))
-        assert err.code == "unsupported_schema" and keys(err) == {("/properties/a", kw)}
-    assert rejected({"type": "array", "items": obj({"a": s()})}).code == "unsupported_schema"
-    mixed = rejected(obj({"a": arr, "b": {"type": "bogus"}}))
-    assert mixed.code == "invalid_schema"
-    assert [i.code for i in mixed.issues] == ["unsupported_schema", "invalid_schema"]
+        assert err.code == "unsupported_schema" and keys(err) == {(path, "type")}
+        assert err.issues[0].message == deep
+    err = rejected(obj({"a": {"type": "array", "items": inner}}))
+    assert err.code == "unsupported_schema" and keys(err) == {("/properties/a/items", "type")}
+    assert err.issues[0].message == "a list's items cannot be a list: put the inner list in a property of the item"
+    # brackets in names
+    for name in ("a[0]", "a[", "]b"):
+        err = rejected(obj({name: s()}))
+        assert err.code == "invalid_schema" and keys(err) == {(f"/properties/{name}", "properties")}
+        assert err.issues[0].message == ("property names cannot contain [ or ], "
+                                         "which field paths use for list positions")
+    # an array's own path collides with a scalar of the same dotted path
+    err = rejected(obj({"a.b": s(), "a": obj({"b": {"type": "array", "items": s()}})}))
+    assert err.code == "invalid_schema" and err.issues[0].keyword == "properties"
+    assert "collides" in err.issues[0].message
+    mixed = rejected(obj({"a": s(pattern="x"), "b": {"type": "bogus"}}))
+    assert [i.code for i in mixed.issues] == ["invalid_schema", "invalid_schema"]
+
+
+def test_pydantic_lists_compile():
+    class LineItem(BaseModel):
+        description: str
+        amount: float | None = None
+
+    class Doc(BaseModel):
+        rows: list[LineItem]
+        names: list[str]
+        maybe: list[LineItem] | None = None
+
+    c = compile_schema(Doc)
+    assert [a.path for a in c.arrays] == ["rows", "names", "maybe"]
+    assert [a.nullable for a in c.arrays] == [False, False, True]
+    assert [x.path for x in c.arrays[0].leaves] == ["rows[].description", "rows[].amount"]
+    assert c.arrays[1].leaves[0].path == "names[]"
+    assert c.leaves == ()
+
+
+PROVIDERS = obj({"providers": {"type": "array", "items": obj({
+    "name": s(), "address": {"type": ["string", "null"]}, "specialties": {"type": "array", "items": s()},
+}, ["name"])}})
+LAB_REPORT = obj({"panels": {"type": "array", "items": obj({
+    "name": s(),
+    "results": {"type": "array", "items": obj({
+        "test": s(), "value": {"type": "number"}, "units": {"type": ["string", "null"]},
+        "reference_range": {"type": ["string", "null"]}, "flag": s(enum=["low", "normal", "high"]),
+    }, ["test", "value"])},
+})}})
+STATEMENT = obj({"accounts": {"type": "array", "items": obj({
+    "number": s(), "name": s(),
+    "transactions": {"type": "array", "items": obj({
+        "date": s(format="date"), "description": s(), "amount": {"type": "number"},
+    })},
+    "details": obj({"notes": {"type": "array", "items": s()}}),
+})}})
+
+
+def test_a_list_inside_a_list_item_compiles_for_the_shapes_of_the_plan():
+    c = compile_schema(PROVIDERS)
+    (providers,) = c.arrays
+    assert [x.path for x in providers.leaves] == ["providers[].name", "providers[].address"]
+    (specialties,) = providers.arrays
+    assert (specialties.path, specialties.segments) == ("providers[].specialties", ("providers", ITEM, "specialties"))
+    assert specialties.pointer == "/properties/providers/items/properties/specialties"
+    assert isinstance(specialties.item, LeafNode) and specialties.item.path == "providers[].specialties[]"
+    assert specialties.leaves == (specialties.item,) and specialties.arrays == ()
+    assert providers.item.children[-1] is specialties
+    assert [a.path for a in c.arrays] == ["providers"]  # only the top-level lists
+    assert (c.size.leaf_fields, c.size.properties, c.size.object_depth) == (3, 4, 2)
+
+    panels = compile_schema(LAB_REPORT).arrays[0]
+    results = panels.arrays[0]
+    assert [x.path for x in panels.leaves] == ["panels[].name"]
+    assert [x.path for x in results.leaves] == [
+        f"panels[].results[].{k}" for k in ("test", "value", "units", "reference_range", "flag")
+    ]
+    assert results.leaves[4].enum == ("low", "normal", "high")
+
+    accounts = compile_schema(STATEMENT).arrays[0]
+    transactions, notes = accounts.arrays  # the second one sits in an object of the item
+    assert transactions.path == "accounts[].transactions"
+    assert [x.path for x in transactions.leaves][-1] == "accounts[].transactions[].amount"
+    assert notes.path == "accounts[].details.notes" and notes.leaves[0].path == "accounts[].details.notes[]"
+    assert [x.path for x in accounts.leaves] == ["accounts[].number", "accounts[].name"]
+
+
+def test_inner_lists_count_their_item_schema_once_and_keep_the_limits():
+    c = compile_schema(PROVIDERS)
+    assert c.size.string_characters == sum(len(n) for n in ("providers", "name", "address", "specialties"))
+    wide = obj({f"f{i}": s() for i in range(49)})
+    two = obj({**{f"s{i}": s() for i in range(2)}, "rows": {"type": "array", "items": obj({
+        **{f"g{i}": s() for i in range(48)}, "inner": {"type": "array", "items": wide}})}})
+    assert compile_schema(two).size.leaf_fields == 2 + 48 + 49  # 99: no more for any number of rows
+    err = rejected(obj({**{f"s{i}": s() for i in range(4)}, "rows": two["properties"]["rows"]}))
+    assert any(i.keyword == "leaf_fields" for i in err.issues)
+
+
+def test_inner_list_paths_collide_like_other_paths():
+    err = rejected(obj({"rows": {"type": "array", "items": obj({"a.b": s(), "a": obj({"b": {"type": "array",
+                                                                                           "items": s()}})})}}))
+    assert err.code == "invalid_schema" and "collides" in err.issues[0].message
+
+
+def test_one_level_schemas_have_no_inner_lists_and_hash_as_before():
+    plain = obj({"rows": {"type": "array", "items": obj({"amount": {"type": "number"}})}})
+    assert compile_schema(plain).arrays[0].arrays == ()
+    assert compile_schema(plain).normalized == {
+        "type": "object", "properties": {"rows": {"type": "array", "items": {
+            "type": "object", "properties": {"amount": {"type": "number"}}, "required": ["amount"],
+            "additionalProperties": False}}},
+        "required": ["rows"], "additionalProperties": False,
+    }
+    assert COMPILER_VERSION == 1
+
+
+def test_array_free_schemas_hash_as_before():
+    # Hashes from the compiler before lists were added (golden fixtures, which never change in place).
+    golden = json.loads((GOLDEN / "annual_report_cover_s1.json").read_text())["schema"]
+    invoice = json.loads((GOLDEN / "invoice_classic_s1.json").read_text())["schema"]
+    assert compile_schema(golden).schema_hash == (
+        "sha256:500d9108bc2ca2a97cfa966d944d4a027d01f414afa21d7db9cd79cfdc52b829")
+    assert compile_schema(invoice).schema_hash == (
+        "sha256:16ef1af1956d3f245b87bff6b24d6960e4c6e05344db828ab3c9d55b4e06cab4")
+    assert compile_schema(InvoiceFields).schema_hash == (
+        "sha256:cc80ed9e0a27b12f8877aeee38b1b27ff471e7e00bc652dead07db590a842d46")
 
 
 def test_enums_and_types():
@@ -618,3 +838,58 @@ def test_deep_nesting_never_raises_recursion_error():
         except SchemaError:
             pass
     assert compile_schema(nested(50)).leaves[0].examples is not None
+
+
+# --- x-docintel-sum (M4 plan, D7) -----------------------------------------------------------------------------------
+
+
+def with_sum(value, leaf_schema=None, amount=None):
+    return {
+        "type": "object",
+        "properties": {
+            "total": {**(leaf_schema or {"type": "number"}), "x-docintel-sum": value},
+            "rows": {"type": "array", "items": {"type": "object", "properties": {
+                "amount": amount or {"type": "number"}, "name": s(),
+            }}},
+        },
+    }
+
+
+def test_a_sum_names_a_number_leaf_of_a_list_and_is_kept_in_the_normalized_schema():
+    c = compile_schema(with_sum("rows[].amount"))
+    assert leaf(c, "total").sum_of == "rows[].amount"
+    assert c.normalized["properties"]["total"] == {"type": "number", "x-docintel-sum": "rows[].amount"}
+    other = with_sum("rows[].amount")
+    del other["properties"]["total"]["x-docintel-sum"]
+    assert compile_schema(other).schema_hash != c.schema_hash
+    assert compile_schema(other).leaves[0].sum_of is None
+    nullable = compile_schema(with_sum("rows[].amount", {"type": ["integer", "null"]}))
+    assert leaf(nullable, "total").sum_of == "rows[].amount"
+
+
+@pytest.mark.parametrize("value", [5, None, ["rows[].amount"], "rows[].missing", "total", "rows[].name", "rows",
+                                   "rows[]", "amount"])
+def test_a_sum_must_name_a_number_leaf_of_a_list(value):
+    err = rejected(with_sum(value))
+    assert keys(err) == {("/properties/total", "x-docintel-sum")} and err.code == "invalid_schema"
+
+
+def test_a_sum_names_an_integer_leaf_but_not_a_string_one():
+    ok = compile_schema(with_sum("rows[].amount", amount={"type": "integer"}))
+    assert leaf(ok, "total").sum_of == "rows[].amount"
+    assert "not a number or integer" in rejected(with_sum("rows[].name")).issues[0].message
+
+
+@pytest.mark.parametrize("leaf_schema", [s(), {"type": "boolean"}, {"type": "object", "properties": {"a": s()}}])
+def test_a_sum_is_only_allowed_on_a_number_or_integer_leaf(leaf_schema):
+    err = rejected(with_sum("rows[].amount", leaf_schema))
+    assert keys(err) == {("/properties/total", "x-docintel-sum")} and "number or integer" in err.issues[0].message
+
+
+def test_a_sum_inside_a_list_item_is_refused():
+    schema = {"type": "object", "properties": {"rows": {"type": "array", "items": {"type": "object", "properties": {
+        "amount": {"type": "number"}, "part": {"type": "number", "x-docintel-sum": "rows[].amount"},
+    }}}}}
+    err = rejected(schema)
+    assert keys(err) == {("/properties/rows/items/properties/part", "x-docintel-sum")}
+    assert "inside a list item" in err.issues[0].message

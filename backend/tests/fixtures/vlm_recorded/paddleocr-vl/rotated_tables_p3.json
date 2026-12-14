@@ -1,0 +1,163 @@
+{
+ "model": "paddleocr-vl",
+ "revision": "7eb299a0d1cc8368566523e2f75a2aea95033bb5",
+ "prompt_name": "layout+crops",
+ "prompt_text": null,
+ "raw": null,
+ "layout": {
+  "image_size": [
+   1700,
+   2200
+  ],
+  "results": [
+   {
+    "res": {
+     "input_path": null,
+     "page_index": null,
+     "boxes": [
+      {
+       "cls_id": 17,
+       "label": "paragraph_title",
+       "score": 0.8787844777107239,
+       "coordinate": [
+        193,
+        166,
+        815,
+        212
+       ],
+       "order": 1,
+       "polygon_points": [
+        [
+         193.0,
+         166.0
+        ],
+        [
+         815.0,
+         166.0
+        ],
+        [
+         815.0,
+         212.0
+        ],
+        [
+         193.0,
+         212.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.9451019763946533,
+       "coordinate": [
+        191,
+        240,
+        1315,
+        435
+       ],
+       "order": 2,
+       "polygon_points": [
+        [
+         191.0,
+         240.0
+        ],
+        [
+         1315.0,
+         240.0
+        ],
+        [
+         1315.0,
+         435.0
+        ],
+        [
+         191.0,
+         435.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 21,
+       "label": "table",
+       "score": 0.9678016901016235,
+       "coordinate": [
+        667,
+        714,
+        993,
+        1757
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         667.0,
+         714.0
+        ],
+        [
+         993.0,
+         714.0
+        ],
+        [
+         993.0,
+         1757.0
+        ],
+        [
+         667.0,
+         1757.0
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "crops": [
+  {
+   "box_index": 0,
+   "label": "paragraph_title",
+   "prompt_text": "OCR:",
+   "raw": "Appendix B: Workforce statistics",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 193,
+    "completion": 7
+   }
+  },
+  {
+   "box_index": 1,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Tables B1 to B3 show workforce statistics for 2025-26, including staffing numbers and employment type (ongoing, non-ongoing or casual), substantive classification, gender, location and diversity information. Please note: workforce data tables exclude the Secretary and statutory office holders, whose positions were occupied by public office holders. Figures are headcounts at 30 June and include staff on leave.",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 293,
+    "completion": 86
+   }
+  },
+  {
+   "box_index": 2,
+   "label": "table",
+   "prompt_text": "Table Recognition:",
+   "raw": "<ecel><fcel>Ongoing<lcel><lcel><fcel>Casual<lcel><lcel><ecel><nl><fcel>Classification<fcel>Male<fcel>Female<fcel>Non-binary<fcel>Male<fcel>Female<fcel>Non-binary<fcel>Grand total<nl><fcel>SES1<fcel>22<fcel>36<fcel>-<fcel>-<fcel>-<fcel>-<fcel>58<nl><fcel>EL2<fcel>114<fcel>152<fcel>1<fcel>-<fcel>1<fcel>-<fcel>268<nl><fcel>APS2<fcel>11<fcel>13<fcel>1<fcel>1,252<fcel>44<fcel>-<fcel>1,321<nl><fcel>TOTAL<fcel>147<fcel>201<fcel>2<fcel>1,252<fcel>45<fcel>-<fcel>1,647<nl>",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 457,
+    "completion": 141
+   }
+  }
+ ],
+ "layout_seconds": 0.4520607079612091,
+ "seconds": 1.2746378330048174,
+ "tokens": {
+  "prompt": 943,
+  "completion": 234
+ },
+ "image": {
+  "width": 1700,
+  "height": 2200,
+  "dpi": 200
+ },
+ "layout_model": {
+  "name": "PaddlePaddle/PP-DocLayoutV3",
+  "revision": "241f8bdfc77a7c7bee915a5057aaee58c235a8d3"
+ }
+}

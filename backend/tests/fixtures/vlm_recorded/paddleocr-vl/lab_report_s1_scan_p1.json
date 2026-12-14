@@ -1,0 +1,286 @@
+{
+ "model": "paddleocr-vl",
+ "revision": "7eb299a0d1cc8368566523e2f75a2aea95033bb5",
+ "prompt_name": "layout+crops",
+ "prompt_text": null,
+ "raw": null,
+ "layout": {
+  "image_size": [
+   1700,
+   2200
+  ],
+  "results": [
+   {
+    "res": {
+     "input_path": null,
+     "page_index": null,
+     "boxes": [
+      {
+       "cls_id": 12,
+       "label": "header",
+       "score": 0.7961892485618591,
+       "coordinate": [
+        1023,
+        87,
+        1570,
+        142
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         1023.0,
+         87.0
+        ],
+        [
+         1570.0,
+         87.0
+        ],
+        [
+         1570.0,
+         142.0
+        ],
+        [
+         1023.0,
+         142.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.7880184054374695,
+       "coordinate": [
+        126,
+        229,
+        406,
+        265
+       ],
+       "order": 1,
+       "polygon_points": [
+        [
+         126.0,
+         229.0
+        ],
+        [
+         406.0,
+         229.0
+        ],
+        [
+         406.0,
+         265.0
+        ],
+        [
+         126.0,
+         265.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.7883150577545166,
+       "coordinate": [
+        126,
+        270,
+        472,
+        306
+       ],
+       "order": 2,
+       "polygon_points": [
+        [
+         126.0,
+         270.0
+        ],
+        [
+         472.0,
+         270.0
+        ],
+        [
+         472.0,
+         306.0
+        ],
+        [
+         126.0,
+         306.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.7875955104827881,
+       "coordinate": [
+        127,
+        311,
+        522,
+        349
+       ],
+       "order": 3,
+       "polygon_points": [
+        [
+         127.0,
+         311.0
+        ],
+        [
+         522.0,
+         311.0
+        ],
+        [
+         522.0,
+         349.0
+        ],
+        [
+         127.0,
+         349.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 21,
+       "label": "table",
+       "score": 0.973345160484314,
+       "coordinate": [
+        129,
+        443,
+        1571,
+        1290
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         129.0,
+         443.0
+        ],
+        [
+         1571.0,
+         443.0
+        ],
+        [
+         1571.0,
+         1290.0
+        ],
+        [
+         129.0,
+         1290.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 16,
+       "label": "number",
+       "score": 0.8076114654541016,
+       "coordinate": [
+        789,
+        2095,
+        910,
+        2125
+       ],
+       "order": 4,
+       "polygon_points": [
+        [
+         789.0,
+         2095.0
+        ],
+        [
+         910.0,
+         2095.0
+        ],
+        [
+         910.0,
+         2125.0
+        ],
+        [
+         789.0,
+         2125.0
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "crops": [
+  {
+   "box_index": 0,
+   "label": "header",
+   "prompt_text": "OCR:",
+   "raw": "PATHOLOGY REPORT",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 165,
+    "completion": 5
+   }
+  },
+  {
+   "box_index": 1,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Report no: LR-95200",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 183,
+    "completion": 11
+   }
+  },
+  {
+   "box_index": 2,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Patient: Cassian Marchetti",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 165,
+    "completion": 8
+   }
+  },
+  {
+   "box_index": 3,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Collected: 23 September 2026",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 169,
+    "completion": 13
+   }
+  },
+  {
+   "box_index": 4,
+   "label": "table",
+   "prompt_text": "Table Recognition:",
+   "raw": "<fcel>Test<fcel>Result<fcel>Units<fcel>Reference range<fcel>Flag<nl><fcel>Full Blood Count<ecel><ecel><ecel><ecel><nl><fcel>Haemoglobin<fcel>139<fcel>g/L<fcel>130 - 180<ecel><nl><fcel>Red blood cell count<fcel>6.0<fcel>\\(10^{{12}}/L\\)<fcel>4.5 - 6.5<ecel><nl><fcel>Liver Function<ecel><ecel><ecel><ecel><nl><fcel>Aspartate aminotransferase<fcel>9<fcel>U/L<fcel>8 - 40<ecel><nl><fcel>Gamma-glutamyl transferase<fcel>59<fcel>U/L<fcel>8 - 61<ecel><nl><fcel>Alkaline phosphatase<fcel>70<fcel>U/L<fcel>30 - 110<ecel><nl><fcel>Albumin<fcel>40<fcel>g/L<fcel>35 - 50<ecel><nl><fcel>Thyroid Function<ecel><ecel><ecel><ecel><nl><fcel>Thyroid stimulating hormone<fcel>1.1<fcel>mIU/L<fcel>0.4 - 4.0<ecel><nl><fcel>Free thyroxine<fcel>19.0<fcel>pmol/L<fcel>10.0 - 20.0<ecel><nl><fcel>Glucose Control<ecel><ecel><ecel><ecel><nl><fcel>Fasting glucose<fcel>4.9<fcel>mmol/L<fcel>3.6 - 5.4<ecel><nl><fcel>HbA1c<fcel>3.0<fcel>%<fcel>< 6.0<ecel><nl>",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 1255,
+    "completion": 287
+   }
+  },
+  {
+   "box_index": 5,
+   "label": "number",
+   "prompt_text": "OCR:",
+   "raw": "Page 1 of 1",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 163,
+    "completion": 7
+   }
+  }
+ ],
+ "layout_seconds": 2.5674400840653107,
+ "seconds": 4.539735292084515,
+ "tokens": {
+  "prompt": 2100,
+  "completion": 331
+ },
+ "image": {
+  "width": 1700,
+  "height": 2200,
+  "dpi": 200
+ },
+ "layout_model": {
+  "name": "PaddlePaddle/PP-DocLayoutV3",
+  "revision": "241f8bdfc77a7c7bee915a5057aaee58c235a8d3"
+ }
+}

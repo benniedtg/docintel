@@ -1,0 +1,532 @@
+{
+ "model": "paddleocr-vl",
+ "revision": "7eb299a0d1cc8368566523e2f75a2aea95033bb5",
+ "prompt_name": "layout+crops",
+ "prompt_text": null,
+ "raw": null,
+ "layout": {
+  "image_size": [
+   1700,
+   2200
+  ],
+  "results": [
+   {
+    "res": {
+     "input_path": null,
+     "page_index": null,
+     "boxes": [
+      {
+       "cls_id": 17,
+       "label": "paragraph_title",
+       "score": 0.588923990726471,
+       "coordinate": [
+        128,
+        94,
+        534,
+        144
+       ],
+       "order": 1,
+       "polygon_points": [
+        [
+         128.0,
+         94.0
+        ],
+        [
+         534.0,
+         94.0
+        ],
+        [
+         534.0,
+         144.0
+        ],
+        [
+         128.0,
+         144.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.5872774124145508,
+       "coordinate": [
+        127,
+        155,
+        399,
+        266
+       ],
+       "order": 2,
+       "polygon_points": [
+        [
+         127.0,
+         155.0
+        ],
+        [
+         399.0,
+         155.0
+        ],
+        [
+         399.0,
+         266.0
+        ],
+        [
+         127.0,
+         266.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.7391679883003235,
+       "coordinate": [
+        127,
+        433,
+        616,
+        472
+       ],
+       "order": 3,
+       "polygon_points": [
+        [
+         127.0,
+         433.0
+        ],
+        [
+         616.0,
+         433.0
+        ],
+        [
+         616.0,
+         472.0
+        ],
+        [
+         127.0,
+         472.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.5813721418380737,
+       "coordinate": [
+        129,
+        475,
+        353,
+        509
+       ],
+       "order": 4,
+       "polygon_points": [
+        [
+         129.0,
+         475.0
+        ],
+        [
+         353.0,
+         475.0
+        ],
+        [
+         353.0,
+         509.0
+        ],
+        [
+         129.0,
+         509.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.6742265224456787,
+       "coordinate": [
+        127,
+        395,
+        225,
+        428
+       ],
+       "order": 5,
+       "polygon_points": [
+        [
+         127.0,
+         395.0
+        ],
+        [
+         225.0,
+         395.0
+        ],
+        [
+         225.0,
+         428.0
+        ],
+        [
+         127.0,
+         428.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.6033804416656494,
+       "coordinate": [
+        129,
+        509,
+        362,
+        541
+       ],
+       "order": 6,
+       "polygon_points": [
+        [
+         129.0,
+         509.0
+        ],
+        [
+         362.0,
+         509.0
+        ],
+        [
+         362.0,
+         541.0
+        ],
+        [
+         129.0,
+         541.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 17,
+       "label": "paragraph_title",
+       "score": 0.6247153878211975,
+       "coordinate": [
+        1208,
+        84,
+        1569,
+        142
+       ],
+       "order": 7,
+       "polygon_points": [
+        [
+         1208.0,
+         84.0
+        ],
+        [
+         1569.0,
+         84.0
+        ],
+        [
+         1569.0,
+         142.0
+        ],
+        [
+         1208.0,
+         142.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.7357425093650818,
+       "coordinate": [
+        128,
+        546,
+        430,
+        583
+       ],
+       "order": 8,
+       "polygon_points": [
+        [
+         128.0,
+         546.0
+        ],
+        [
+         430.0,
+         546.0
+        ],
+        [
+         430.0,
+         583.0
+        ],
+        [
+         128.0,
+         583.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.5750044584274292,
+       "coordinate": [
+        1027,
+        190,
+        1423,
+        225
+       ],
+       "order": 9,
+       "polygon_points": [
+        [
+         1027.0,
+         190.0
+        ],
+        [
+         1423.0,
+         190.0
+        ],
+        [
+         1423.0,
+         225.0
+        ],
+        [
+         1027.0,
+         225.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.6607904434204102,
+       "coordinate": [
+        1028,
+        437,
+        1428,
+        475
+       ],
+       "order": 10,
+       "polygon_points": [
+        [
+         1028.0,
+         437.0
+        ],
+        [
+         1428.0,
+         437.0
+        ],
+        [
+         1428.0,
+         475.0
+        ],
+        [
+         1028.0,
+         475.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 21,
+       "label": "table",
+       "score": 0.9589547514915466,
+       "coordinate": [
+        129,
+        654,
+        1570,
+        877
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         129.0,
+         654.0
+        ],
+        [
+         1570.0,
+         654.0
+        ],
+        [
+         1570.0,
+         877.0
+        ],
+        [
+         129.0,
+         877.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 21,
+       "label": "table",
+       "score": 0.9364256858825684,
+       "coordinate": [
+        853,
+        926,
+        1569,
+        1095
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         853.0,
+         926.0
+        ],
+        [
+         1569.0,
+         926.0
+        ],
+        [
+         1569.0,
+         1095.0
+        ],
+        [
+         853.0,
+         1095.0
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "crops": [
+  {
+   "box_index": 0,
+   "label": "paragraph_title",
+   "prompt_text": "OCR:",
+   "raw": "Brindle Freight Ltd",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 188,
+    "completion": 6
+   }
+  },
+  {
+   "box_index": 1,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "114 Brewer Lane\nKingston ACT 2604\nABN: 72 928 533 602",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 165,
+    "completion": 35
+   }
+  },
+  {
+   "box_index": 2,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Halden Packaging Group Pty Ltd",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 185,
+    "completion": 9
+   }
+  },
+  {
+   "box_index": 3,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "121 Brewer Lane",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 168,
+    "completion": 7
+   }
+  },
+  {
+   "box_index": 4,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Bill To",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 160,
+    "completion": 3
+   }
+  },
+  {
+   "box_index": 5,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Subiaco WA 6008",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 178,
+    "completion": 10
+   }
+  },
+  {
+   "box_index": 6,
+   "label": "paragraph_title",
+   "prompt_text": "OCR:",
+   "raw": "TAX INVOICE",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 163,
+    "completion": 6
+   }
+  },
+  {
+   "box_index": 7,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Phone: (03) 5550 8739",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 188,
+    "completion": 17
+   }
+  },
+  {
+   "box_index": 8,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Invoice No: INV-44545",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 177,
+    "completion": 11
+   }
+  },
+  {
+   "box_index": 9,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Payment method: Credit card",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 169,
+    "completion": 6
+   }
+  },
+  {
+   "box_index": 10,
+   "label": "table",
+   "prompt_text": "Table Recognition:",
+   "raw": "<fcel>Description<fcel>Qty<fcel>Unit price<fcel>Amount<nl><fcel>Cable tie pack<fcel>2<fcel>$209.54<fcel>$419.08<nl><fcel>Safety vest<fcel>12<fcel>$31.84<fcel>$382.08<nl><fcel>Floor marking tape<fcel>9<fcel>$22.04<fcel>$198.36<nl>",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 421,
+    "completion": 81
+   }
+  },
+  {
+   "box_index": 11,
+   "label": "table",
+   "prompt_text": "Table Recognition:",
+   "raw": "<fcel>Subtotal<ecel><fcel>$999.52<nl><fcel>GST<fcel>10%<fcel>$99.95<nl><fcel>Total<ecel><fcel>$1,099.47<nl>",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 169,
+    "completion": 42
+   }
+  }
+ ],
+ "layout_seconds": 0.31909933395218104,
+ "seconds": 1.3438733340008184,
+ "tokens": {
+  "prompt": 2331,
+  "completion": 233
+ },
+ "layout_model": {
+  "name": "PP-DocLayoutV3",
+  "revision": "241f8bdfc77a7c7bee915a5057aaee58c235a8d3"
+ },
+ "image": {
+  "width": 1700,
+  "height": 2200,
+  "dpi": 200
+ }
+}

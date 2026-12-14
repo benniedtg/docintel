@@ -1,0 +1,532 @@
+{
+ "model": "paddleocr-vl",
+ "revision": "7eb299a0d1cc8368566523e2f75a2aea95033bb5",
+ "prompt_name": "layout+crops",
+ "prompt_text": null,
+ "raw": null,
+ "layout": {
+  "image_size": [
+   1700,
+   2200
+  ],
+  "results": [
+   {
+    "res": {
+     "input_path": null,
+     "page_index": null,
+     "boxes": [
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.7721262574195862,
+       "coordinate": [
+        714,
+        226,
+        984,
+        264
+       ],
+       "order": 1,
+       "polygon_points": [
+        [
+         714.0,
+         226.0
+        ],
+        [
+         984.0,
+         226.0
+        ],
+        [
+         984.0,
+         264.0
+        ],
+        [
+         714.0,
+         264.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.7925862669944763,
+       "coordinate": [
+        703,
+        458,
+        998,
+        536
+       ],
+       "order": 2,
+       "polygon_points": [
+        [
+         703.0,
+         458.0
+        ],
+        [
+         998.0,
+         458.0
+        ],
+        [
+         998.0,
+         536.0
+        ],
+        [
+         703.0,
+         536.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 6,
+       "label": "doc_title",
+       "score": 0.6951900720596313,
+       "coordinate": [
+        582,
+        651,
+        1116,
+        713
+       ],
+       "order": 3,
+       "polygon_points": [
+        [
+         582.0,
+         651.0
+        ],
+        [
+         1116.0,
+         651.0
+        ],
+        [
+         1116.0,
+         713.0
+        ],
+        [
+         582.0,
+         713.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.5652007460594177,
+       "coordinate": [
+        576,
+        754,
+        1125,
+        794
+       ],
+       "order": 4,
+       "polygon_points": [
+        [
+         576.0,
+         754.0
+        ],
+        [
+         1125.0,
+         754.0
+        ],
+        [
+         1125.0,
+         794.0
+        ],
+        [
+         576.0,
+         794.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.5492041110992432,
+       "coordinate": [
+        577,
+        802,
+        1124,
+        839
+       ],
+       "order": 5,
+       "polygon_points": [
+        [
+         577.0,
+         802.0
+        ],
+        [
+         1124.0,
+         802.0
+        ],
+        [
+         1124.0,
+         839.0
+        ],
+        [
+         577.0,
+         839.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.5302705764770508,
+       "coordinate": [
+        712,
+        847,
+        990,
+        882
+       ],
+       "order": 6,
+       "polygon_points": [
+        [
+         712.0,
+         847.0
+        ],
+        [
+         990.0,
+         847.0
+        ],
+        [
+         990.0,
+         882.0
+        ],
+        [
+         712.0,
+         882.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.7166191935539246,
+       "coordinate": [
+        194,
+        1118,
+        432,
+        1152
+       ],
+       "order": 7,
+       "polygon_points": [
+        [
+         194.0,
+         1118.0
+        ],
+        [
+         432.0,
+         1118.0
+        ],
+        [
+         432.0,
+         1152.0
+        ],
+        [
+         194.0,
+         1152.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.7327054142951965,
+       "coordinate": [
+        194,
+        1301,
+        900,
+        1338
+       ],
+       "order": 8,
+       "polygon_points": [
+        [
+         194.0,
+         1301.0
+        ],
+        [
+         900.0,
+         1301.0
+        ],
+        [
+         900.0,
+         1338.0
+        ],
+        [
+         194.0,
+         1338.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.6702407002449036,
+       "coordinate": [
+        194,
+        1346,
+        533,
+        1382
+       ],
+       "order": 9,
+       "polygon_points": [
+        [
+         194.0,
+         1346.0
+        ],
+        [
+         533.0,
+         1346.0
+        ],
+        [
+         533.0,
+         1382.0
+        ],
+        [
+         194.0,
+         1382.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.7540984749794006,
+       "coordinate": [
+        195,
+        1435,
+        482,
+        1470
+       ],
+       "order": 10,
+       "polygon_points": [
+        [
+         195.0,
+         1435.0
+        ],
+        [
+         482.0,
+         1435.0
+        ],
+        [
+         482.0,
+         1470.0
+        ],
+        [
+         195.0,
+         1470.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.7731095552444458,
+       "coordinate": [
+        196,
+        1490,
+        623,
+        1527
+       ],
+       "order": 11,
+       "polygon_points": [
+        [
+         196.0,
+         1490.0
+        ],
+        [
+         623.0,
+         1490.0
+        ],
+        [
+         623.0,
+         1527.0
+        ],
+        [
+         196.0,
+         1527.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 22,
+       "label": "text",
+       "score": 0.7978041768074036,
+       "coordinate": [
+        571,
+        1840,
+        1129,
+        1877
+       ],
+       "order": 12,
+       "polygon_points": [
+        [
+         571.0,
+         1840.0
+        ],
+        [
+         1129.0,
+         1840.0
+        ],
+        [
+         1129.0,
+         1877.0
+        ],
+        [
+         571.0,
+         1877.0
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "crops": [
+  {
+   "box_index": 0,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "ANNUAL REPORT",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 173,
+    "completion": 5
+   }
+  },
+  {
+   "box_index": 1,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "trading as Garnet Stationers",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 181,
+    "completion": 7
+   }
+  },
+  {
+   "box_index": 2,
+   "label": "doc_title",
+   "prompt_text": "OCR:",
+   "raw": "Annual Report 2025",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 193,
+    "completion": 9
+   }
+  },
+  {
+   "box_index": 3,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "For the financial year ended 28 March 2025",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 193,
+    "completion": 15
+   }
+  },
+  {
+   "box_index": 4,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Comparative figures: year ended 28 March 2024",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 201,
+    "completion": 16
+   }
+  },
+  {
+   "box_index": 5,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Published 26 May 2025",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 183,
+    "completion": 11
+   }
+  },
+  {
+   "box_index": 6,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "ACN 916 774 548",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 173,
+    "completion": 15
+   }
+  },
+  {
+   "box_index": 7,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Auditor Halloran Quigg Chartered Accountants",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 172,
+    "completion": 11
+   }
+  },
+  {
+   "box_index": 8,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Audit opinion Qualified",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 161,
+    "completion": 5
+   }
+  },
+  {
+   "box_index": 9,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "All figures in NZD",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 188,
+    "completion": 6
+   }
+  },
+  {
+   "box_index": 10,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "Listed entity ☐ Yes ☒ No",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 177,
+    "completion": 14
+   }
+  },
+  {
+   "box_index": 11,
+   "label": "text",
+   "prompt_text": "OCR:",
+   "raw": "www.fenwick-glassworks-group.example",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 201,
+    "completion": 12
+   }
+  }
+ ],
+ "layout_seconds": 1.5722263749921694,
+ "seconds": 2.6881874590180814,
+ "tokens": {
+  "prompt": 2196,
+  "completion": 126
+ },
+ "layout_model": {
+  "name": "PP-DocLayoutV3",
+  "revision": "241f8bdfc77a7c7bee915a5057aaee58c235a8d3"
+ },
+ "image": {
+  "width": 1700,
+  "height": 2200,
+  "dpi": 200
+ }
+}

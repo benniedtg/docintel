@@ -4,20 +4,22 @@ the job, the storage and the chunk set's existence are Phase 7's."""
 
 import json
 import math
-import re
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
-from json.decoder import scanstring
+from functools import partial
 from typing import Any, Literal
 
 import httpx
 from sqlalchemy.orm import Session
 
 from docintel.db import ChunkSet
+from docintel.extract import lists, nested
 from docintel.extract.context import (
     CONTEXT_TOKENS,
+    MAX_MODEL_LEN,
+    PROMPT_OVERHEAD,
     TOKENS_PER_CHAR,
     DocumentView,
     GroupContext,
@@ -26,20 +28,20 @@ from docintel.extract.context import (
     document_view,
     search_context,
 )
-from docintel.extract.groups import MAX_EVIDENCE, MAX_QUOTE, group_leaves, reply_schema
+from docintel.extract.groups import MAX_EVIDENCE, MAX_QUOTE, _example, _kind, group_leaves, reply_schema
+from docintel.extract.reply import _LITERAL, _SPECIAL, _Node, _probability, _scan, _spans  # noqa: F401
 from docintel.extract.result import assemble_result, validate_result
-from docintel.extract.schema import CompiledSchema, LeafNode, ObjectNode
+from docintel.extract.schema import ArrayNode, CompiledSchema, LeafNode, ObjectNode
 from docintel.extract.verify import error_field, verify_field
 from docintel.gpu import models
 from docintel.schema import Block, ParseResponse
 
-MAX_MODEL_LEN = 8192  # the model server's --max-model-len
 REPLY_TOKENS = 2048  # max_tokens of a group's reply: at G 8 replies reach 1,747 (docs/m3-eval.md, "G")
-PROMPT_OVERHEAD = 362  # M2c's fixed prompt tokens (chat template and the like)
 CONCURRENCY = 4  # C: the cap on calls in flight per extraction; IN_FLIGHT_TOKENS sizes it per batch of calls
 # prompt + reply tokens of one extraction's calls in flight: the A10's KV cache holds 13,777 and ask needs the rest
 # (docs/m3-eval.md, step 3)
 IN_FLIGHT_TOKENS = 8_192
+LIST_CONTEXT_TOKENS = 4_000  # a list's search context: leaves the text route room to reply
 TIMEOUT_S = 120.0  # one group's call: a full reply at the slowest measured 22.9 tokens/s takes 89 s
 REPAIR = False  # N6: repaired fields were right 7 of 11; it shortens split addresses (docs/m3-eval.md, "repair")
 
@@ -64,22 +66,12 @@ class Extraction:
     schema_valid: bool
     schema_issues: list[dict]  # validate_result's issues as {path, keyword, code, message}
     usage: dict  # {"calls", "prompt_tokens", "completion_tokens", "seconds"}
-    processing: dict  # {"strategy", "groups", "repairs"}
+    processing: dict  # {"strategy", "groups", "repairs", "lists": {"table", "text"}}
+    # per list path: {"route", "tables", "columns", "items", "truncated", "error", "checks"}
+    lists: dict[str, dict]
 
 
 # --- the prompt -----------------------------------------------------------------------------------------------------
-
-
-def _kind(leaf: LeafNode) -> str:
-    if leaf.enum is not None:
-        return "one of: " + ", ".join(_example(m) for m in leaf.enum if m is not None)
-    if leaf.type == "string":
-        return "date YYYY-MM-DD" if leaf.format == "date" else "text"
-    return {"number": "number", "integer": "whole number", "boolean": "true or false"}[leaf.type]
-
-
-def _example(value: Any) -> str:
-    return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
 
 
 def _parents(compiled: CompiledSchema) -> dict[str, list[ObjectNode]]:
@@ -90,7 +82,7 @@ def _parents(compiled: CompiledSchema) -> dict[str, list[ObjectNode]]:
         for child in node.children:
             if isinstance(child, ObjectNode):
                 walk(child, (child, *above))
-            else:
+            elif isinstance(child, LeafNode):
                 out[child.path] = list(above)
 
     walk(compiled.root, ())
@@ -200,100 +192,18 @@ def _entries(text: str, group: Sequence[LeafNode]) -> dict[str, dict] | None:
 
 # --- signals (D7) ---------------------------------------------------------------------------------------------------
 
-_LITERAL = re.compile(r"-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null")
-
-
-@dataclass
-class _Node:
-    start: int  # a string's span leaves out its quotes
-    end: int
-    null: bool = False
-    items: "dict[str, _Node] | list[_Node] | None" = None
-
-
-def _scan(text: str) -> _Node:
-    """The spans of every value in a JSON text: a position-tracking scan, since json.loads keeps no offsets."""
-
-    def skip(i: int) -> int:
-        while text[i] in " \t\r\n":
-            i += 1
-        return i
-
-    def value(i: int) -> tuple[_Node, int]:
-        i = skip(i)
-        c = text[i]
-        if c == '"':
-            _, end = scanstring(text, i + 1)
-            return _Node(i + 1, end - 1), end
-        if c in "{[":
-            close = "}" if c == "{" else "]"
-            fields: dict[str, _Node] = {}
-            elements: list[_Node] = []
-            j = skip(i + 1)
-            if text[j] == close:
-                return _Node(i, j + 1, items=fields if c == "{" else elements), j + 1
-            while True:
-                j = skip(j)
-                if c == "{":
-                    if text[j] != '"':
-                        raise ValueError("key")
-                    key, j = scanstring(text, j + 1)
-                    j = skip(j)
-                    if text[j] != ":":
-                        raise ValueError("colon")
-                    fields[key], j = value(j + 1)
-                else:
-                    node, j = value(j)
-                    elements.append(node)
-                j = skip(j)
-                if text[j] == ",":
-                    j += 1
-                elif text[j] == close:
-                    return _Node(i, j + 1, items=fields if c == "{" else elements), j + 1
-                else:
-                    raise ValueError("separator")
-        m = _LITERAL.match(text, i)
-        if m is None:
-            raise ValueError("value")
-        return _Node(i, m.end(), null=m[0] == "null"), m.end()
-
-    try:
-        return value(0)[0]
-    except IndexError:
-        raise ValueError("truncated") from None
-
-
-def _probability(spans: list[tuple[int, int, float]], node: _Node | None) -> float | None:
-    """exp of the logprobs of the tokens that overlap the node's span; None without a span."""
-    if node is None or node.null or node.end <= node.start:
-        return None
-    hit = [lp for a, b, lp in spans if a < node.end and b > node.start]
-    return min(1.0, math.exp(sum(hit))) if hit else None
-
-
-_SPECIAL = re.compile(r"<\|.*\|>", re.DOTALL)
-
-
 def _signals(reply: models.Reply, paths: Sequence[str]) -> dict[str, dict[str, float | None]]:
     """Per path, {"block", "value"}: the probability of the first evidence item's block id and of the value, both
     None when the tokens don't add up to the reply's text, a span is missing (no evidence, a null value) or the text
     can't be scanned."""
     none = {p: {"block": None, "value": None} for p in paths}
-    tokens, logprobs = list(reply.tokens), list(reply.token_logprobs)
-    # vLLM lists the stop token (such as <|im_end|>) after the text
-    while len(tokens) == len(logprobs) and "".join(tokens) != reply.text and tokens and _SPECIAL.fullmatch(tokens[-1]):
-        tokens.pop()
-        logprobs.pop()
-    if len(tokens) != len(logprobs) or "".join(tokens) != reply.text:
+    spans = _spans(reply)
+    if spans is None:
         return none
     try:
         root = _scan(reply.text)
     except ValueError:
         return none
-    spans, at = [], 0
-    for token, logprob in zip(tokens, logprobs, strict=True):
-        spans.append((at, at + len(token), logprob))
-        at += len(token)
     out = {}
     for path in paths:
         entry = root.items.get(path) if isinstance(root.items, dict) else None
@@ -422,15 +332,218 @@ def extract(
             if again["status"] == "verified":
                 records[leaf.path] = again
 
-    fields = {leaf.path: records[leaf.path] for leaf in compiled.leaves}
-    result = assemble_result(compiled, fields)
+    list_records, list_items, inner_items = _read_lists(
+        compiled, response, view, strategy, blocks, instructions, session, chunk_set, concurrency, image, usage
+    )
+    fields = _ordered(compiled.root, records, list_items, inner_items)
+    _check_sums(compiled, fields, list_records, list_items)
+    result = assemble_result(compiled, fields, list_records)
     issues = validate_result(compiled, result)
+    by_route = [r["route"] for r in list_records.values()]
     return Extraction(
-        status="partial" if any(r["status"] == "error" for r in fields.values()) else "succeeded",
+        status="partial" if any(r["status"] == "error" for r in fields.values())
+        or any(r["error"] for r in list_records.values()) else "succeeded",
         result=result, fields=fields, schema_valid=not issues, schema_issues=[asdict(i) for i in issues],
         usage={**usage, "seconds": round(time.perf_counter() - started, 2)},
-        processing={"strategy": strategy, "groups": len(groups), "repairs": repairs},
+        processing={
+            "strategy": strategy, "groups": len(groups), "repairs": repairs,
+            "lists": {"table": by_route.count("table"), "text": by_route.count("text")},
+        },
+        lists=list_records,
     )
+
+
+# --- lists ----------------------------------------------------------------------------------------------------------
+
+
+def _at(path: str, template: str, index: int) -> str:
+    """`path` of a list's leaf with the list's `[]` replaced by `[index]`."""
+    return path.replace(f"{template}[]", f"{template}[{index}]", 1)
+
+
+def _guard(task: Callable[[], lists.ListReading]) -> lists.ListReading | httpx.HTTPStatusError:
+    try:
+        return task()
+    except httpx.HTTPStatusError as e:
+        return e
+
+
+def _run_all(
+    tasks: list[Callable[[], lists.ListReading]], concurrency: int
+) -> list[lists.ListReading | httpx.HTTPStatusError]:
+    """The tasks' results in order, at most `concurrency` at once. models.ModelServerUnavailable propagates."""
+    pool = ThreadPoolExecutor(max_workers=max(1, concurrency))
+    try:
+        futures = [pool.submit(_guard, task) for task in tasks]
+        return [f.result() for f in futures]
+    finally:
+        pool.shutdown(wait=True, cancel_futures=True)
+
+
+def _list_call(prompt: str, schema: dict, max_tokens: int) -> models.Reply:
+    return models.chat(None, prompt, json_schema=schema, max_tokens=max_tokens, timeout_s=TIMEOUT_S)
+
+
+def _list_record(array: ArrayNode, reading: lists.ListReading | None, route: str, error: dict | None = None) -> dict:
+    """The list's own record: what was read and how. `reading` is None when the call was refused."""
+    mappings = reading.mappings if reading is not None else ()
+    return {
+        "route": route,
+        "tables": [m.table.id for m in mappings],
+        "columns": {
+            m.table.id: {lists._key(array, leaf): m.columns[leaf.path] for leaf in array.leaves} for m in mappings
+        },
+        "items": len(reading.items) if reading is not None else 0,
+        "truncated": reading.truncated if reading is not None else False,
+        "error": error if error is not None else reading.error if reading is not None else None,
+        "checks": [],
+    }
+
+
+def _refused(e: httpx.HTTPStatusError) -> dict:
+    return {
+        "code": "invalid_reply",
+        "message": f"The model server refused the prompt (HTTP {e.response.status_code}).",
+    }
+
+
+def _whole_text(
+    array: ArrayNode, ctx: Any, blocks: dict[str, Block], kwargs: dict[str, Any], spent: dict
+) -> lists.ListReading | None:
+    """The nested text route for `array`, its usage added to `spent`; None when the call is refused."""
+    try:
+        reading = lists.read_text_list(array, ctx, blocks, _list_call, **kwargs)
+    except httpx.HTTPStatusError:
+        spent["calls"] += 1
+        return None
+    for key, n in reading.usage.items():
+        spent[key] += n
+    return reading
+
+
+def _read_lists(
+    compiled: CompiledSchema, response: ParseResponse, view: DocumentView, strategy: str, blocks: dict[str, Block],
+    instructions: str | None, session: Session | None, chunk_set: ChunkSet | None, concurrency: int, image: bool,
+    usage: dict,
+) -> tuple[dict[str, dict], dict[str, tuple[dict[str, dict], ...]], dict[str, tuple[tuple[dict[str, dict], ...], ...]]]:
+    """Reads every list: the table route for all, then the text route for those whose model named no table. A list
+    with lists inside its items maps their columns in the same call; when a table gives each parent's inner list
+    (D11) the text route reads the parents only, then the tables are given to them. Returns the records of the lists
+    (and of the lists inside them, by template path), their items (leaf template path -> field record), and each
+    inner list's items per outer item; adds the calls to `usage`."""
+    arrays = compiled.arrays
+    kwargs: dict[str, Any] = {"instructions": instructions, "image": image}
+    first = _run_all(
+        [
+            partial(nested.read_nested_table_list if a.arrays else lists.read_table_list, a, response, _list_call,
+                    **kwargs)
+            for a in arrays
+        ],
+        concurrency,
+    )
+    final: dict[str, tuple[lists.ListReading | None, str, dict | None]] = {}
+    spent: dict[str, dict] = {}
+    for array, reading in zip(arrays, first, strict=True):
+        spent[array.path] = {"calls": 1, "prompt_tokens": 0, "completion_tokens": 0}
+        if isinstance(reading, httpx.HTTPStatusError):
+            final[array.path] = (None, "table", _refused(reading))
+        else:
+            spent[array.path] = dict(reading.usage)
+            final[array.path] = (reading, reading.route, reading.error)
+    unread = [a for a in arrays if final[a.path][0] is not None and final[a.path][1] == "text"]
+    if unread:  # contexts are built here, one after another: a session isn't thread-safe
+        whole = document_context(view) if strategy == "document" else None
+        contexts = [
+            whole if whole is not None
+            else search_context(session, chunk_set, view, lists.all_leaves(a), budget=LIST_CONTEXT_TOKENS)
+            for a in unread
+        ]
+        second = _run_all(
+            [
+                partial(lists.read_text_list, nested.outer_only(a) if final[a.path][0].by_parent else a, ctx, blocks,
+                        _list_call, **kwargs)
+                for a, ctx in zip(unread, contexts, strict=True)
+            ],
+            concurrency,
+        )
+        for array, reading, ctx in zip(unread, second, contexts, strict=True):
+            if isinstance(reading, httpx.HTTPStatusError):
+                spent[array.path]["calls"] += 1
+                final[array.path] = (None, "text", _refused(reading))
+            else:
+                for key, n in reading.usage.items():
+                    spent[array.path][key] += n
+                if final[array.path][0].by_parent:
+                    reading = nested.read_by_parent(array, final[array.path][0], reading, response, blocks, image)
+                    if reading.error is None and not any(any(r.items) for r in reading.inner.values()):
+                        # the tables went to no parent (none came after one): read the items and their lists from
+                        # the text instead, one more call, rather than give every parent an empty list
+                        reading = _whole_text(array, ctx, blocks, kwargs, spent[array.path]) or reading
+                final[array.path] = (reading, "text", reading.error)
+    records, items, inner_items = {}, {}, {}
+    for array in arrays:
+        reading, route, error = final[array.path]
+        records[array.path] = _list_record(array, reading, route, error)
+        items[array.path] = reading.items if reading is not None else ()
+        for inner in array.arrays:
+            read = reading.inner.get(inner.path) if reading is not None else None
+            flattened = None if read is None else lists.ListReading(
+                read.route, read.mappings, tuple(i for rows in read.items for i in rows), read.truncated, {}
+            )
+            records[inner.path] = _list_record(inner, flattened, flattened.route if flattened else route, error)
+            inner_items[inner.path] = read.items if read is not None else ()
+        for key, n in spent[array.path].items():
+            usage[key] += n
+    return records, items, inner_items
+
+
+def _ordered(
+    node: ObjectNode, records: dict[str, dict], list_items: dict[str, tuple[dict[str, dict], ...]],
+    inner_items: dict[str, tuple[tuple[dict[str, dict], ...], ...]],
+) -> dict[str, dict]:
+    """Every field record in schema order: a list's items' records, at concrete paths, where the list stands; after
+    each item's own fields, those of the lists inside it (`providers[2].specialties[0]`)."""
+    out: dict[str, dict] = {}
+    for child in node.children:
+        if isinstance(child, ObjectNode):
+            out.update(_ordered(child, records, list_items, inner_items))
+        elif isinstance(child, ArrayNode):
+            for index, item in enumerate(list_items[child.path]):
+                for leaf in child.leaves:
+                    out[_at(leaf.path, child.path, index)] = item[leaf.path]
+                for inner in child.arrays:
+                    where = _at(inner.path, child.path, index)
+                    for j, sub in enumerate(inner_items[inner.path][index]):
+                        for leaf in inner.leaves:
+                            out[_at(_at(leaf.path, child.path, index), where, j)] = sub[leaf.path]
+        else:
+            out[child.path] = records[child.path]
+    return out
+
+
+def _check_sums(
+    compiled: CompiledSchema, fields: dict[str, dict], list_records: dict[str, dict],
+    list_items: dict[str, tuple[dict[str, dict], ...]],
+) -> None:
+    """D7: for each field that declares a sum, adds the check to the record of the list it names. Changes no value."""
+    owner = {leaf.path: array for array in compiled.arrays for leaf in array.leaves}
+    for leaf in compiled.leaves:
+        if leaf.sum_of is None:
+            continue
+        array = owner[leaf.sum_of]
+        records = [item[leaf.sum_of] for item in list_items[array.path]]
+        good = [r["value"] for r in records if _is_verified(r)]
+        value = fields[leaf.path]["value"]
+        total = math.fsum(good) if records else None
+        complete = _is_verified(fields[leaf.path]) and bool(records) and len(good) == len(records)
+        status = "incomplete" if not complete else "passed" if math.isclose(total, value, abs_tol=0.005) else "failed"
+        list_records[array.path]["checks"].append(
+            {"field": leaf.path, "sum_of": leaf.sum_of, "value": value, "sum": total, "status": status}
+        )
+
+
+def _is_verified(record: dict) -> bool:
+    return record["status"] == "verified" and record["value"] is not None
 
 
 def _contexts(

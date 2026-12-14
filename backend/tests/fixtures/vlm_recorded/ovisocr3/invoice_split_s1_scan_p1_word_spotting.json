@@ -1,0 +1,18 @@
+{
+ "model": "ovisocr3",
+ "revision": "5836ee09721235682afe7229595b688e7ba750bb",
+ "prompt_name": "word_spotting",
+ "prompt_text": "Locate and transcribe every readable word or text token in the image. Return a single JSON array in natural reading order.\n\nEach element follows this schema:\n`{\"bbox\": [x_min, y_min, x_max, y_max], \"text\": \"string\"}`\n\nRules:\n1. Use word-level annotations. Each element must represent exactly one visible word or text token. Do not merge multiple words into a text line, paragraph, label, or table cell.\n2. The bbox coordinates are integers scaled to [0, 1000).\n3. Each bbox must tightly enclose its corresponding visible word or text token and must not include adjacent words or unrelated text regions.\n4. Preserve the original text exactly without translation, paraphrasing, correction, or completion.\n5. Do not add leading or trailing whitespace to text.\n6. Include every readable word or text token and exclude non-text visual content.\n7. Output strictly valid JSON only. Do not output Markdown, explanations, or code fences. Properly escape quotes, backslashes, and other special characters inside text.",
+ "raw": "[{\"bbox\":[79,44,543,65],\"text\":\"Cobalt Ridge Hydraulics & Sons Pty Ltd\"},{\"bbox\":[79,72,203,83],\"text\":\"157 Linden Parade\"},{\"bbox\":[79,85,233,97],\"text\":\"Battery Point TAS 7004\"},{\"bbox\":[79,106,219,117],\"text\":\"ABN 31 942 982 799\"},{\"bbox\":[760,37,920,62],\"text\":\"INVOICE\"},{\"bbox\":[620,86,680,97],\"text\":\"Invoice #\"},{\"bbox\":[850,86,921,97],\"text\":\"INV-74777\"},{\"bbox\":[620,104,676,115],\"text\":\"Issued\"},{\"bbox\":[846,104,921,115],\"text\":\"2026-04-18\"},{\"bbox\":[620,122,676,133],\"text\":\"Ordered\"},{\"bbox\":[846,122,921,133],\"text\":\"2026-04-13\"},{\"bbox\":[620,139,666,150],\"text\":\"PO ref\"},{\"bbox\":[853,139,921,150],\"text\":\"PO-53338\"},{\"bbox\":[620,157,665,169],\"text\":\"Terms\"},{\"bbox\":[868,157,921,169],\"text\":\"60 days\"},{\"bbox\":[90,233,136,244],\"text\":\"BILL TO\"},{\"bbox\":[100,249,294,263],\"text\":\"Saltbush Cleaning Pty Ltd\"},{\"bbox\":[100,268,210,279],\"text\":\"229 Harbour Drive\"},{\"bbox\":[100,282,218,293],\"text\":\"Balmain NSW 2041\"},{\"bbox\":[542,233,586,244],\"text\":\"SHIP TO\"},{\"bbox\":[542,249,680,263],\"text\":\"Tobias Thackeray\"},{\"bbox\":[542,268,661,279],\"text\":\"190 Harbour Drive\"},{\"bbox\":[542,282,648,293],\"text\":\"Glenelg SA 5045\"},{\"bbox\":[79,382,921,499],\"text\":\"Item Qty Price Total\"},{\"bbox\":[80,499,921,597],\"text\":\"Pay by: Direct debit Subtotal $3,965.33 Discount ($396.53) GST 10% $356.88 Total $3,925.68\"}]",
+ "finish_reason": "stop",
+ "seconds": 6.75273145805113,
+ "tokens": {
+  "prompt": 3899,
+  "completion": 693
+ },
+ "image": {
+  "width": 1700,
+  "height": 2200,
+  "dpi": 200
+ }
+}

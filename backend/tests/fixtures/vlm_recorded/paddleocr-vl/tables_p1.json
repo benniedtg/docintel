@@ -1,0 +1,163 @@
+{
+ "model": "paddleocr-vl",
+ "revision": "7eb299a0d1cc8368566523e2f75a2aea95033bb5",
+ "prompt_name": "layout+crops",
+ "prompt_text": null,
+ "raw": null,
+ "layout": {
+  "image_size": [
+   1700,
+   2200
+  ],
+  "results": [
+   {
+    "res": {
+     "input_path": null,
+     "page_index": null,
+     "boxes": [
+      {
+       "cls_id": 17,
+       "label": "paragraph_title",
+       "score": 0.7635491490364075,
+       "coordinate": [
+        196,
+        139,
+        575,
+        189
+       ],
+       "order": 1,
+       "polygon_points": [
+        [
+         196.0,
+         139.0
+        ],
+        [
+         575.0,
+         139.0
+        ],
+        [
+         575.0,
+         189.0
+        ],
+        [
+         196.0,
+         189.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 21,
+       "label": "table",
+       "score": 0.9487334489822388,
+       "coordinate": [
+        197,
+        252,
+        1285,
+        606
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         197.0,
+         252.0
+        ],
+        [
+         1285.0,
+         252.0
+        ],
+        [
+         1285.0,
+         606.0
+        ],
+        [
+         197.0,
+         606.0
+        ]
+       ]
+      },
+      {
+       "cls_id": 21,
+       "label": "table",
+       "score": 0.9472023844718933,
+       "coordinate": [
+        207,
+        715,
+        1358,
+        1060
+       ],
+       "order": null,
+       "polygon_points": [
+        [
+         207.0,
+         715.0
+        ],
+        [
+         1358.0,
+         715.0
+        ],
+        [
+         1358.0,
+         1060.0
+        ],
+        [
+         207.0,
+         1060.0
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "crops": [
+  {
+   "box_index": 0,
+   "label": "paragraph_title",
+   "prompt_text": "OCR:",
+   "raw": "Quarterly Results",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 183,
+    "completion": 5
+   }
+  },
+  {
+   "box_index": 1,
+   "label": "table",
+   "prompt_text": "Table Recognition:",
+   "raw": "<fcel>Region<fcel>2025<lcel><fcel>2026<lcel><nl><ucel><fcel>Q1<fcel>Q2<fcel>Q1<fcel>Q2<nl><fcel>North<fcel>1,204<fcel>1,310<fcel>1,422<fcel>1,501<nl><fcel>South<fcel>982<fcel>1,045<fcel>1,101<fcel>1,187<nl><fcel>East<fcel>1,560<fcel>1,602<fcel>1,688<fcel>1,742<nl><fcel>West<fcel>870<fcel>901<fcel>955<fcel>1,010<nl><fcel>Total<fcel>4,616<fcel>4,858<fcel>5,166<fcel>5,440<nl>",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 520,
+    "completion": 157
+   }
+  },
+  {
+   "box_index": 2,
+   "label": "table",
+   "prompt_text": "Table Recognition:",
+   "raw": "<fcel>Item<fcel>Qty<fcel>Unit price<fcel>Amount<nl><fcel>Pallet wrap<fcel>40<fcel>18.50<fcel>740.00<nl><fcel>Barcode labels<fcel>12<fcel>42.00<fcel>504.00<nl><fcel>Hand scanner<fcel>3<fcel>389.00<fcel>1,167.00<nl><fcel>Safety vests<fcel>25<fcel>14.90<fcel>372.50<nl><fcel>Tape dispensers<fcel>10<fcel>22.75<fcel>227.50<nl><fcel>Cable ties<fcel>200<fcel>0.35<fcel>70.00<nl>",
+   "finish_reason": "stop",
+   "tokens": {
+    "prompt": 505,
+    "completion": 141
+   }
+  }
+ ],
+ "layout_seconds": 0.44654749997425824,
+ "seconds": 1.3563652079319581,
+ "tokens": {
+  "prompt": 1208,
+  "completion": 303
+ },
+ "image": {
+  "width": 1700,
+  "height": 2200,
+  "dpi": 200
+ },
+ "layout_model": {
+  "name": "PaddlePaddle/PP-DocLayoutV3",
+  "revision": "241f8bdfc77a7c7bee915a5057aaee58c235a8d3"
+ }
+}

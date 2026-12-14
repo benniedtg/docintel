@@ -1,0 +1,665 @@
+{
+  "version": 2,
+  "about": "Tier A of M4's list golden set: a generated, fictional document whose scalar labels and list cells were recorded by the generator that drew it, never by a parser.",
+  "tier": "A",
+  "doc": "invoice_compact_s2.pdf",
+  "kind": "invoice",
+  "layout": "compact",
+  "seed": 2,
+  "schema": {
+    "type": "object",
+    "title": "Invoice",
+    "properties": {
+      "invoice_number": {
+        "type": "string",
+        "description": "Identifier the seller gave this invoice."
+      },
+      "invoice_date": {
+        "type": "string",
+        "description": "Date the invoice was issued.",
+        "format": "date"
+      },
+      "due_date": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Date by which the invoice must be paid.",
+        "format": "date"
+      },
+      "purchase_order_number": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Purchase order the buyer quoted when ordering, if any."
+      },
+      "payment_terms_days": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Number of days allowed for payment, from the stated payment terms."
+      },
+      "seller": {
+        "type": "object",
+        "description": "The seller.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the seller."
+          },
+          "abn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The seller's Australian Business Number, as printed."
+          },
+          "address": {
+            "type": "string",
+            "description": "Postal or street address of the seller."
+          }
+        }
+      },
+      "buyer": {
+        "type": "object",
+        "description": "The buyer, who is billed.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Legal name of the buyer."
+          },
+          "address": {
+            "type": "string",
+            "description": "Billing address of the buyer."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Telephone number of the buyer."
+          }
+        }
+      },
+      "currency": {
+        "type": "string",
+        "enum": [
+          "AUD",
+          "NZD",
+          "USD"
+        ],
+        "description": "Currency the amounts are in."
+      },
+      "payment_method": {
+        "type": "string",
+        "enum": [
+          "bank transfer",
+          "credit card",
+          "cheque",
+          "direct debit"
+        ],
+        "description": "How the buyer is asked to pay."
+      },
+      "line_items": {
+        "type": "array",
+        "description": "Each line item billed, in the order printed.",
+        "items": {
+          "type": "object",
+          "description": "One line of the document.",
+          "properties": {
+            "description": {
+              "type": "string",
+              "description": "What was supplied: the item's name or description only, without its quantity or prices."
+            },
+            "quantity": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "Number of units supplied; null when the line gives none."
+            },
+            "unit_price": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "Price of one unit before tax; null when the line gives none."
+            },
+            "amount": {
+              "type": "number",
+              "description": "Line total before tax."
+            }
+          }
+        }
+      },
+      "subtotal": {
+        "type": "number",
+        "description": "Sum of the line items before any discount and tax.",
+        "x-docintel-sum": "line_items[].amount"
+      },
+      "discount": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Discount given, as a negative amount."
+      },
+      "gst_rate": {
+        "type": "number",
+        "description": "Goods and services tax rate as a percentage figure, for example 10 for 10%."
+      },
+      "gst_amount": {
+        "type": "number",
+        "description": "Goods and services tax charged, in currency units."
+      },
+      "total": {
+        "type": "number",
+        "description": "Total amount payable, tax included."
+      }
+    }
+  },
+  "fields": {
+    "invoice_number": {
+      "value": "INV-77440",
+      "printed": "INV-77440",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.1092,
+        0.167,
+        0.1214
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "invoice_date": {
+      "value": "2025-09-02",
+      "printed": "02/09/2025",
+      "page": 1,
+      "bbox": [
+        0.366,
+        0.1092,
+        0.4519,
+        0.1214
+      ],
+      "tags": [
+        "exact-token",
+        "decoy",
+        "ambiguous-date"
+      ]
+    },
+    "seller.name": {
+      "value": "Pemberly Stationers Group Pty Ltd",
+      "printed": "Pemberly Stationers Group Pty Ltd",
+      "page": 1,
+      "bbox": [
+        0.366,
+        0.1597,
+        0.6311,
+        0.1719
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "seller.abn": {
+      "value": "17 475 936 278",
+      "printed": "17 475 936 278",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.2102,
+        0.2042,
+        0.2224
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "seller.address": {
+      "value": "231 Brewer Lane, Battery Point TAS 7004",
+      "printed": "231 Brewer Lane, Battery Point TAS 7004",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.2607,
+        0.4044,
+        0.2729
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "buyer.name": {
+      "value": "Tillerman Cleaning Pty Ltd",
+      "printed": "Tillerman Cleaning Pty Ltd",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.3112,
+        0.2861,
+        0.3235
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "buyer.address": {
+      "value": "8 Ashby Crescent, Balmain NSW 2041",
+      "printed": "8 Ashby Crescent, Balmain NSW 2041",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.3617,
+        0.3796,
+        0.374
+      ],
+      "tags": [
+        "decoy"
+      ]
+    },
+    "buyer.phone": {
+      "value": "(02) 5550 6313",
+      "printed": "(02) 5550 6313",
+      "page": 1,
+      "bbox": [
+        0.6471,
+        0.3112,
+        0.7634,
+        0.3235
+      ],
+      "tags": []
+    },
+    "currency": {
+      "value": "AUD",
+      "printed": "AUD",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.1597,
+        0.1212,
+        0.1719
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "subtotal": {
+      "value": 1190.04,
+      "printed": "$1,190.04",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.4122,
+        0.1613,
+        0.4245
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "gst_rate": {
+      "value": 10.0,
+      "printed": "10%",
+      "page": 1,
+      "bbox": [
+        0.366,
+        0.4122,
+        0.4003,
+        0.4245
+      ],
+      "tags": [
+        "exact-token"
+      ]
+    },
+    "gst_amount": {
+      "value": 119.0,
+      "printed": "$119.00",
+      "page": 1,
+      "bbox": [
+        0.6471,
+        0.4122,
+        0.7091,
+        0.4245
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    },
+    "total": {
+      "value": 1309.04,
+      "printed": "$1,309.04",
+      "page": 1,
+      "bbox": [
+        0.085,
+        0.4627,
+        0.1613,
+        0.475
+      ],
+      "tags": [
+        "exact-token",
+        "decoy"
+      ]
+    }
+  },
+  "decoys": {
+    "invoice_date": [
+      {
+        "value": "2025-08-25",
+        "printed": "25/08/2025",
+        "label": "Order date",
+        "page": 1,
+        "bbox": [
+          0.6471,
+          0.1092,
+          0.7329,
+          0.1214
+        ]
+      }
+    ],
+    "seller.name": [
+      {
+        "value": "Tillerman Cleaning Pty Ltd",
+        "printed": "Tillerman Cleaning Pty Ltd",
+        "label": "Buyer",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.3112,
+          0.2861,
+          0.3235
+        ]
+      }
+    ],
+    "seller.address": [
+      {
+        "value": "8 Ashby Crescent, Balmain NSW 2041",
+        "printed": "8 Ashby Crescent, Balmain NSW 2041",
+        "label": "Buyer address",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.3617,
+          0.3796,
+          0.374
+        ]
+      }
+    ],
+    "buyer.name": [
+      {
+        "value": "Pemberly Stationers Group Pty Ltd",
+        "printed": "Pemberly Stationers Group Pty Ltd",
+        "label": "Seller",
+        "page": 1,
+        "bbox": [
+          0.366,
+          0.1597,
+          0.6311,
+          0.1719
+        ]
+      }
+    ],
+    "buyer.address": [
+      {
+        "value": "231 Brewer Lane, Battery Point TAS 7004",
+        "printed": "231 Brewer Lane, Battery Point TAS 7004",
+        "label": "Seller address",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.2607,
+          0.4044,
+          0.2729
+        ]
+      }
+    ],
+    "subtotal": [
+      {
+        "value": 119.0,
+        "printed": "$119.00",
+        "label": "GST amount",
+        "page": 1,
+        "bbox": [
+          0.6471,
+          0.4122,
+          0.7091,
+          0.4245
+        ]
+      },
+      {
+        "value": 1309.04,
+        "printed": "$1,309.04",
+        "label": "Total due",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.4627,
+          0.1613,
+          0.475
+        ]
+      }
+    ],
+    "gst_amount": [
+      {
+        "value": 1190.04,
+        "printed": "$1,190.04",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.4122,
+          0.1613,
+          0.4245
+        ]
+      },
+      {
+        "value": 1309.04,
+        "printed": "$1,309.04",
+        "label": "Total due",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.4627,
+          0.1613,
+          0.475
+        ]
+      }
+    ],
+    "total": [
+      {
+        "value": 1190.04,
+        "printed": "$1,190.04",
+        "label": "Subtotal",
+        "page": 1,
+        "bbox": [
+          0.085,
+          0.4122,
+          0.1613,
+          0.4245
+        ]
+      },
+      {
+        "value": 119.0,
+        "printed": "$119.00",
+        "label": "GST amount",
+        "page": 1,
+        "bbox": [
+          0.6471,
+          0.4122,
+          0.7091,
+          0.4245
+        ]
+      }
+    ]
+  },
+  "absent": [
+    "due_date",
+    "purchase_order_number",
+    "payment_terms_days",
+    "payment_method",
+    "discount"
+  ],
+  "retired": [],
+  "lists": {
+    "line_items": {
+      "route": "text",
+      "items": [
+        {
+          "description": {
+            "value": "Forklift battery",
+            "printed": "Forklift battery",
+            "page": 1,
+            "bbox": [
+              0.1021,
+              0.5285,
+              0.1953,
+              0.539
+            ],
+            "tags": []
+          },
+          "quantity": {
+            "value": 6,
+            "printed": "6",
+            "page": 1,
+            "bbox": [
+              0.0784,
+              0.5285,
+              0.0866,
+              0.539
+            ],
+            "tags": []
+          },
+          "unit_price": {
+            "value": 116.04,
+            "printed": "$116.04",
+            "page": 1,
+            "bbox": [
+              0.2157,
+              0.5285,
+              0.2689,
+              0.539
+            ],
+            "tags": []
+          },
+          "amount": {
+            "value": 696.24,
+            "printed": "$696.24",
+            "page": 1,
+            "bbox": [
+              0.2857,
+              0.5285,
+              0.3388,
+              0.539
+            ],
+            "tags": []
+          }
+        },
+        {
+          "description": {
+            "value": "Pallet racking bay",
+            "printed": "Pallet racking bay",
+            "page": 1,
+            "bbox": [
+              0.1021,
+              0.5449,
+              0.2182,
+              0.5554
+            ],
+            "tags": []
+          },
+          "quantity": {
+            "value": 4,
+            "printed": "4",
+            "page": 1,
+            "bbox": [
+              0.0784,
+              0.5449,
+              0.0866,
+              0.5554
+            ],
+            "tags": []
+          },
+          "unit_price": {
+            "value": 8.4,
+            "printed": "$8.40",
+            "page": 1,
+            "bbox": [
+              0.2386,
+              0.5449,
+              0.2754,
+              0.5554
+            ],
+            "tags": []
+          },
+          "amount": {
+            "value": 33.6,
+            "printed": "$33.60",
+            "page": 1,
+            "bbox": [
+              0.2922,
+              0.5449,
+              0.3372,
+              0.5554
+            ],
+            "tags": []
+          }
+        },
+        {
+          "description": {
+            "value": "Pallet racking bay",
+            "printed": "Pallet racking bay",
+            "page": 1,
+            "bbox": [
+              0.1103,
+              0.5613,
+              0.2264,
+              0.5718
+            ],
+            "tags": []
+          },
+          "quantity": {
+            "value": 10,
+            "printed": "10",
+            "page": 1,
+            "bbox": [
+              0.0784,
+              0.5613,
+              0.0948,
+              0.5718
+            ],
+            "tags": []
+          },
+          "unit_price": {
+            "value": 46.02,
+            "printed": "$46.02",
+            "page": 1,
+            "bbox": [
+              0.2468,
+              0.5613,
+              0.2918,
+              0.5718
+            ],
+            "tags": []
+          },
+          "amount": {
+            "value": 460.2,
+            "printed": "$460.20",
+            "page": 1,
+            "bbox": [
+              0.3085,
+              0.5613,
+              0.3617,
+              0.5718
+            ],
+            "tags": []
+          }
+        }
+      ]
+    }
+  }
+}

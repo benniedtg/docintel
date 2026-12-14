@@ -235,6 +235,12 @@ def test_field_query_names_the_field_then_title_and_description():
     assert field_query(leaf("total", None, "Grand total")) == "total. Grand total"
 
 
+def test_field_query_leaves_out_the_list_item_segment():
+    item = LeafNode(segments=("line_items", "[]", "amount"), path="line_items[].amount", pointer="", type="number",
+                    format=None, enum=None, required=True, nullable=True, title=None, description="Price", examples=None)
+    assert field_query(item) == "line items amount. Price"
+
+
 def test_field_query_strips_search_syntax():
     query = field_query(leaf("total", None, 'The "grand" total, -excluding tax OR or Or - VAT -5'))
     assert query == "total. The grand total, excluding tax VAT 5"
