@@ -6,6 +6,7 @@ A long invoice's layout is recorded in lists["line_items"]["variant"]: ruled, he
 statements, provider directories) nest the inner lists' items in each item; their variant says how each seed is laid out.
 """
 
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -51,6 +52,12 @@ def cells(golden: dict):
     """Every list cell: (name, cell)."""
     for path, entry in golden["lists"].items():
         yield from nested_cells(entry["items"], path)
+
+
+def digest(path: Path) -> str:
+    """A file's SHA-256. Files are compared by digest: when two multi-megabyte files differ, pytest's diff of
+    their bytes runs for hours."""
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def item_leaves(golden: dict) -> dict[str, dict]:
@@ -267,19 +274,21 @@ def test_build_is_deterministic(tmp_path):
         (tmp_path / name).mkdir()
     first = build_document("invoice", "long", 1, tmp_path / "a", lists=True)
     second = build_document("invoice", "long", 1, tmp_path / "b", lists=True)
-    assert (tmp_path / "a" / first["doc"]).read_bytes() == (tmp_path / "b" / second["doc"]).read_bytes()
+    assert digest(tmp_path / "a" / first["doc"]) == digest(tmp_path / "b" / second["doc"])
     assert first == second == load(GOLDEN_LISTS / "invoice_long_s1.json")
-    assert (tmp_path / "a" / first["doc"]).read_bytes() == (OUT / first["doc"]).read_bytes()
-    twin = build_twin(first, tmp_path / "a")
-    assert twin == load(GOLDEN_LISTS / "invoice_long_s1_scan.json")
-    assert (tmp_path / "a" / twin["doc"]).read_bytes() == (OUT / twin["doc"]).read_bytes()
+    assert digest(tmp_path / "a" / first["doc"]) == digest(OUT / first["doc"])
+    twins = [build_twin(first, tmp_path / "a"), build_twin(second, tmp_path / "b")]
+    assert twins[0] == twins[1] == load(GOLDEN_LISTS / "invoice_long_s1_scan.json")
+    # a twin is rendered pixels: the same bytes on every build on one machine, but not across machines (Linux
+    # x86-64 in CI gives other bytes than the macOS arm64 build stored here), so it is not compared with the stored one
+    assert digest(tmp_path / "a" / twins[0]["doc"]) == digest(tmp_path / "b" / twins[1]["doc"])
 
 
 @pytest.mark.parametrize("kind,layout", [("invoice", "classic"), ("invoice", "split"), ("invoice", "compact"),
                                          ("purchase_order", "standard")])
 def test_lists_build_shares_the_m3_pdf(tmp_path, kind, layout):
     g = build_document(kind, layout, 1, tmp_path, lists=True)
-    assert (tmp_path / g["doc"]).read_bytes() == (OUT / g["doc"]).read_bytes()
+    assert digest(tmp_path / g["doc"]) == digest(OUT / g["doc"])
     assert g == load(GOLDEN_LISTS / f"{Path(g['doc']).stem}.json")
     assert {k: g[k] for k in ("fields", "decoys", "absent", "retired")} == \
            {k: json.loads((GOLDEN / f"{Path(g['doc']).stem}.json").read_text())[k] for k in
@@ -382,15 +391,17 @@ def test_nested_build_is_deterministic(tmp_path, kind, seed):
         (tmp_path / name).mkdir()
     first = build_document(kind, "standard", seed, tmp_path / "a", lists=True)
     second = build_document(kind, "standard", seed, tmp_path / "b", lists=True)
-    assert (tmp_path / "a" / first["doc"]).read_bytes() == (tmp_path / "b" / second["doc"]).read_bytes()
+    assert digest(tmp_path / "a" / first["doc"]) == digest(tmp_path / "b" / second["doc"])
     assert first == second == load(GOLDEN_LISTS / f"{kind}_s{seed}.json")
-    assert (tmp_path / "a" / first["doc"]).read_bytes() == (OUT / first["doc"]).read_bytes()
+    assert digest(tmp_path / "a" / first["doc"]) == digest(OUT / first["doc"])
 
 
 @pytest.mark.parametrize("kind", ["lab_report", "provider_directory"])
 def test_nested_scan_twin_is_built_like_the_other_twins(tmp_path, kind):
-    first = build_document(kind, "standard", 1, tmp_path, lists=True)
-    twin = build_twin(first, tmp_path)
-    assert twin == load(GOLDEN_LISTS / f"{kind}_s1_scan.json")
-    assert (tmp_path / twin["doc"]).read_bytes() == (OUT / twin["doc"]).read_bytes()
+    twins = []
+    for name in ("a", "b"):
+        (tmp_path / name).mkdir()
+        twins.append(build_twin(build_document(kind, "standard", 1, tmp_path / name, lists=True), tmp_path / name))
+    assert twins[0] == twins[1] == load(GOLDEN_LISTS / f"{kind}_s1_scan.json")
+    assert digest(tmp_path / "a" / twins[0]["doc"]) == digest(tmp_path / "b" / twins[1]["doc"])  # see above
     assert not (GOLDEN_LISTS / "bank_statement_s1_scan.json").exists()
