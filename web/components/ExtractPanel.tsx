@@ -606,7 +606,6 @@ export function ExtractPanel({
                 out={selected}
                 view={view}
                 onView={setView}
-                showConfidence={confidence}
                 json={<JsonView out={selected} showConfidence={confidence} />}
                 results={<ResultsView key={selected.extraction_id} out={selected} showConfidence={confidence} viewerParseId={parseResultId} onEvidence={onEvidence} />}
               />
