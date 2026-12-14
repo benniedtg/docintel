@@ -17,6 +17,8 @@ x-backend-env: &backend-env
   DOCINTEL_VLM_URL: ${DOCINTEL_VLM_URL:?set DOCINTEL_VLM_URL in .env}
   DOCINTEL_MODEL_API_KEY: ${DOCINTEL_MODEL_API_KEY:?set DOCINTEL_MODEL_API_KEY in .env}
   DOCINTEL_MODELS_MANAGED: "true"
+  # Vision parsing (docs/deploy.md): the OvisOCR3 app's URL. Empty: a vision request is refused (vision_unavailable).
+  DOCINTEL_VLM_PARSER_URL: ${DOCINTEL_VLM_PARSER_URL:-}
 
 x-backend: &backend
   build: ./backend
