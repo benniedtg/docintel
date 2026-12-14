@@ -2,14 +2,10 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 
-import { api } from "@/lib/api";
-import type { Block, ExtractEvidence, ExtractField, ExtractionOut, ListCheck, ListRecord, ParseResponse } from "@/lib/types";
+import type { ExtractEvidence, ExtractField, ExtractionOut, ListRecord } from "@/lib/types";
 
 type Json = Record<string, unknown>;
 export type EvidenceBox = { page: number; bbox: { left: number; top: number; width: number; height: number } };
-
-const WEAKEST = { parse: "source reading", extract: "extraction" } as const;
-const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 function humanize(key: string) {
   const text = key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").trim();
@@ -79,11 +75,6 @@ function allCells(list: ListData): Cell[] {
   const own = [...list.rows.values()].flatMap((r) => [...r.values()]);
   return own.concat([...list.children.values()].flatMap((m) => [...m.values()].flatMap(allCells)));
 }
-/** The cells of one item: its own and those of its inner lists. */
-function rowCells(list: ListData, index: number): Cell[] {
-  const own = [...(list.rows.get(index)?.values() ?? [])];
-  return own.concat([...(list.children.get(index)?.values() ?? [])].flatMap(allCells));
-}
 
 /** The fields, which arrive in schema order, as a tree of their parent objects; each list's cells gather in one node. */
 function treeOf(fields: Record<string, ExtractField>, lists: ExtractionOut["lists"], result: ExtractionOut["result"]): Node {
@@ -142,59 +133,8 @@ function treeOf(fields: Record<string, ExtractField>, lists: ExtractionOut["list
   return root;
 }
 
-function valueText(v: ExtractField["value"]) {
-  if (v === null) return "—";
-  if (typeof v === "boolean") return v ? "Yes" : "No";
-  return String(v);
-}
-
-const STATUS = {
-  verified: ["Verified", "bg-emerald-50 text-emerald-800 ring-emerald-200"],
-  unverified: ["Unverified", "bg-amber-50 text-amber-900 ring-amber-200"],
-  not_found: ["Not found", "bg-zinc-100 text-zinc-700 ring-zinc-200"],
-  error: ["Error", "bg-red-50 text-red-800 ring-red-200"],
-} as const;
-
-function Badge({ children, tone, title }: { children: React.ReactNode; tone: string; title?: string }) {
-  return (
-    <span title={title} className={`rounded px-1.5 py-0.5 text-xs font-medium ring-1 ${tone}`}>
-      {children}
-    </span>
-  );
-}
-
-/** The fields' blocks of a parse result, fetched when first wanted and kept per id. */
-function useBlocks(parseResultId: string | null, wanted: boolean) {
-  const [cache, setCache] = useState<Record<string, Block[] | "error">>({});
-  const have = parseResultId !== null && parseResultId in cache;
-  useEffect(() => {
-    if (!wanted || parseResultId === null || have) return;
-    let live = true;
-    api<ParseResponse>(`/parse_results/${parseResultId}`).then(
-      (p) => live && setCache((c) => ({ ...c, [parseResultId]: p.result.chunks.flatMap((ch) => ch.blocks) })),
-      () => live && setCache((c) => ({ ...c, [parseResultId]: "error" })),
-    );
-    return () => {
-      live = false;
-    };
-  }, [wanted, parseResultId, have]);
-  return parseResultId === null ? undefined : cache[parseResultId];
-}
-
-/** The model's context as text: a block's content, or for a table row id (`p3-b2.r4`) that row's cells. */
-function contextText(id: string, byId: Map<string, Block>) {
-  const row = /^(.*)\.r(\d+)$/.exec(id);
-  const block = byId.get(row ? row[1] : id);
-  if (!block) return null;
-  if (row) {
-    const r = Number(row[2]);
-    return (block.cells ?? [])
-      .filter((c) => c.row <= r && r < c.row + c.row_span)
-      .sort((a, b) => a.col - b.col)
-      .map((c) => c.text)
-      .join(" | ");
-  }
-  return block.content || block.description || block.figure_text || "";
+function valueText(v: NonNullable<ExtractField["value"]>) {
+  return typeof v === "boolean" ? (v ? "Yes" : "No") : String(v);
 }
 
 function boxesOf(evidence: ExtractEvidence[]): EvidenceBox[] {
@@ -204,31 +144,77 @@ function boxesOf(evidence: ExtractEvidence[]): EvidenceBox[] {
   });
 }
 
-/**
- * The extraction's fields in schema order, grouped by parent object. Selecting a field opens its details and sends
- * its evidence boxes up for the page images, when the viewer shows the parse the run read.
- */
-type Filter = "all" | "below" | "review";
-const DEFAULT_THRESHOLD = 80; // percent
-
-/** Extraction confidence in whole percent (as displayed), or null when the field is not scored. */
+/** Extraction confidence in whole percent (as displayed), or null when the field is not scored (empty, or an error). */
 const scoreOf = (f: ExtractField) => {
   const x = f.granular_confidence.extract_confidence;
   return typeof x === "number" ? Math.round(x * 100) : null;
 };
-const isBelow = (f: ExtractField, threshold: number) => {
+
+/**
+ * A field to look at: scored below the threshold (null: scores are hidden), a value whose quote is not in the
+ * document as written, or an error.
+ */
+const isFlagged = (f: ExtractField, threshold: number | null) => {
+  if (f.status === "unverified" || f.status === "error") return true;
   const score = scoreOf(f);
-  return score !== null && score < threshold;
+  return threshold !== null && score !== null && score < threshold;
 };
-const needsReview = (f: ExtractField) => f.status !== "verified" || f.confidence === "low";
 
-function passes(f: ExtractField, filter: Filter, threshold: number) {
-  if (filter === "below") return isBelow(f, threshold);
-  return filter === "review" ? needsReview(f) : true;
+const THRESHOLDS = [80, 90];
+/** 90% when the scored fields average 90% or more, else 80%: a weaker extraction flags its weakest fields, not all of them. */
+function defaultThreshold(fields: ExtractField[]) {
+  const scores = fields.map(scoreOf).filter((s): s is number => s !== null);
+  const mean = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : 100;
+  return mean >= 90 ? 90 : 80;
 }
-const rowShown = (list: ListData, index: number, filter: Filter, threshold: number) =>
-  rowCells(list, index).some((c) => passes(c.field, filter, threshold));
 
+/** Every field under a node: its own, its children's, or a list's cells. */
+function fieldsOf(n: Node): ExtractField[] {
+  if (n.list) return allCells(n.list).map((c) => c.field);
+  return n.field ? [n.field] : n.children.flatMap(fieldsOf);
+}
+
+/** The paths of the nodes that collapse: groups of fields and lists. */
+function groupPaths(n: Node): string[] {
+  const own = n.path && !n.field ? [n.path] : [];
+  return own.concat(n.list ? [] : n.children.flatMap(groupPaths));
+}
+
+/** `path` is the node at `group` or lies under it (a child field, or a cell of a list there). */
+const under = (path: string, group: string) => path === group || path.startsWith(`${group}.`) || path.startsWith(`${group}[`);
+
+const GRID = "grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_3rem] items-baseline gap-x-3 px-3 py-2";
+
+function WarningIcon() {
+  return (
+    <svg viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.5" aria-label="Flagged">
+      <path d="M8 2.5 14 13H2L8 2.5Z" strokeLinejoin="round" />
+      <path d="M8 6.5v3M8 11.2v.1" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function Chevron({ open }: { open: boolean }) {
+  return (
+    <svg viewBox="0 0 16 16" className={`size-3.5 transition ${open ? "" : "-rotate-90"}`} fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
+      <path d="m4 6 4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** Keyboard selection for a row that acts as a button. */
+const onEnter = (act: () => void) => (e: React.KeyboardEvent) => {
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    act();
+  }
+};
+
+/**
+ * The extraction's fields in schema order, grouped by parent object: a label, its value, and for a flagged field its
+ * confidence. Selecting a field shows its citation and sends its evidence boxes up for the page images, when the
+ * viewer shows the parse the run read.
+ */
 export function ResultsView({
   out,
   showConfidence,
@@ -241,14 +227,13 @@ export function ResultsView({
   onEvidence: (boxes: EvidenceBox[] | null) => void;
 }) {
   const [open, setOpen] = useState<string | null>(null);
-  const [threshold, setThreshold] = useState(DEFAULT_THRESHOLD);
-  const [chosen, setFilter] = useState<Filter>("all");
-  const filter: Filter = !showConfidence && chosen === "below" ? "all" : chosen; // no threshold without scores shown
+  const [chosen, setChosen] = useState(() => defaultThreshold(Object.values(out.fields ?? {})));
+  const threshold = showConfidence ? chosen : null;
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const titles = useMemo(() => titlesOf(out.schema), [out.schema]);
   const tree = useMemo(() => treeOf(out.fields ?? {}, out.lists, out.result), [out.fields, out.lists, out.result]);
+  const groups = useMemo(() => groupPaths(tree), [tree]);
   const sameParse = out.parse_result_id !== null && out.parse_result_id === viewerParseId;
-  const wantBlocks = open !== null && out.fields?.[open]?.status === "not_found";
-  const blocks = useBlocks(out.parse_result_id, wantBlocks);
 
   useEffect(() => () => onEvidence(null), [onEvidence]); // another run, or none: nothing is highlighted
 
@@ -258,142 +243,123 @@ export function ResultsView({
     const boxes = next && sameParse ? boxesOf(field.evidence) : [];
     onEvidence(boxes.length ? boxes : null);
   };
-
-  const all = Object.values(out.fields ?? {});
-  const counts = {
-    total: all.length,
-    below: all.filter((f) => passes(f, "below", threshold)).length,
-    unscored: all.filter((f) => scoreOf(f) === null).length,
-    review: all.filter(needsReview).length,
-  };
-
-  /** A filter or threshold change hides rows; a selected field that goes with them is deselected, highlights too. */
-  const refilter = (nextFilter: Filter, nextThreshold: number) => {
-    setFilter(nextFilter);
-    setThreshold(nextThreshold);
-    const f = open ? out.fields?.[open] : undefined;
-    if (open && (!f || !passes(f, nextFilter, nextThreshold))) {
+  /** Collapsing the groups in `paths` deselects a field inside them, and its highlights. */
+  const collapse = (paths: string[]) => {
+    setCollapsed((s) => new Set([...s, ...paths]));
+    if (open && paths.some((p) => under(open, p))) {
       setOpen(null);
       onEvidence(null);
     }
   };
-  const listShown = (l: ListData) =>
-    filter === "all" || (filter === "review" && (!!l.record?.error || l.inners.some((i) => !!i.record.error))) ||
-    [...l.rows.keys()].some((i) => rowShown(l, i, filter, threshold));
-  const shown = (n: Node): boolean => (n.list ? listShown(n.list) : n.field ? passes(n.field, filter, threshold) : n.children.some(shown));
+  const flip = (path: string) => {
+    if (!collapsed.has(path)) return collapse([path]);
+    setCollapsed((s) => new Set([...s].filter((p) => p !== path)));
+  };
+  const allShut = groups.length > 0 && groups.every((p) => collapsed.has(p));
 
   const label = (n: Node) => titles.get(n.path) ?? humanize(n.key);
-  const render = (n: Node, depth: number) => {
-    if (!shown(n)) return null;
-    if (n.list) {
-      return (
-        <li key={n.path} className="list-none">
-          <ListBlock
-            list={n.list}
-            label={label(n)}
-            columnLabel={(key, inner = "") => {
-              if (key === "value") return "Value";
-              const dotted = [n.path, inner, key].filter(Boolean).join(".");
-              return titles.get(dotted) ?? humanize(key.replace(/\./g, " "));
-            }}
-            innerLabel={(rel) => titles.get(`${n.path}.${rel}`) ?? humanize(rel.split(".").pop()!)}
-            showConfidence={showConfidence}
-            threshold={threshold}
-            filter={filter}
-            open={open}
-            onToggle={toggle}
-            sameParse={sameParse}
-            blocks={blocks}
-          />
-        </li>
-      );
-    }
+  const render = (n: Node, depth: number): React.ReactNode => {
     if (n.field) {
       return (
         <FieldRow
           key={n.path}
-          node={n}
           label={label(n)}
           field={n.field}
-          showConfidence={showConfidence}
-          dim={showConfidence && isBelow(n.field, threshold)}
+          depth={depth}
+          threshold={threshold}
           open={open === n.path}
           onToggle={() => toggle(n.path, n.field!)}
           sameParse={sameParse}
-          blocks={blocks}
         />
       );
     }
+    const fields = fieldsOf(n);
+    const flagged = fields.filter((f) => isFlagged(f, threshold)).length;
+    const items = n.list ? (n.list.record?.items ?? n.list.rows.size) : 0;
+    const shut = collapsed.has(n.path);
     return (
       <li key={n.path} className="list-none">
-        <p className="bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-600" style={{ paddingLeft: 10 + depth * 14 }}>
-          {label(n)}
-        </p>
-        <ul className="ml-3.5 border-l border-zinc-100">{n.children.map((c) => render(c, depth + 1))}</ul>
+        <div
+          role="button"
+          tabIndex={0}
+          aria-expanded={!shut}
+          onClick={() => flip(n.path)}
+          onKeyDown={onEnter(() => flip(n.path))}
+          className={`${GRID} cursor-pointer hover:bg-zinc-50`}
+        >
+          <span className="flex min-w-0 items-center gap-2 text-zinc-800" style={{ paddingLeft: depth * 20 }}>
+            <span className="flex w-4 shrink-0 justify-center text-zinc-400">
+              <Chevron open={!shut} />
+            </span>
+            <span className="break-words">{label(n)}</span>
+          </span>
+          <span className="text-zinc-500">
+            {n.list ? `${items} ${items === 1 ? "item" : "items"}` : `${fields.length} ${fields.length === 1 ? "field" : "fields"}`}
+            {flagged > 0 && <span className="text-amber-700">, {flagged} flagged</span>}
+          </span>
+          <span />
+        </div>
+        {!shut &&
+          (n.list ? (
+            <div style={{ paddingLeft: depth * 20 + 24 }}>
+              <ListBlock
+                list={n.list}
+                columnLabel={(key, inner = "") => {
+                  if (key === "value") return "Value";
+                  const dotted = [n.path, inner, key].filter(Boolean).join(".");
+                  return titles.get(dotted) ?? humanize(key.replace(/\./g, " "));
+                }}
+                innerLabel={(rel) => titles.get(`${n.path}.${rel}`) ?? humanize(rel.split(".").pop()!)}
+                threshold={threshold}
+                open={open}
+                onToggle={toggle}
+                sameParse={sameParse}
+              />
+            </div>
+          ) : (
+            <ul>{n.children.map((c) => render(c, depth + 1))}</ul>
+          ))}
       </li>
     );
   };
 
   if (!out.fields) return <p className="text-xs text-zinc-500">This run has no fields yet.</p>;
-  const filters: [Filter, string, number][] = [
-    ["all", "All fields", counts.total],
-    ...(showConfidence ? [["below", "Below threshold", counts.below] as [Filter, string, number]] : []),
-    ["review", "Needs review", counts.review],
-  ];
-  const segmented = (
-    <div role="radiogroup" aria-label="Show fields" className="inline-flex flex-wrap rounded-md bg-zinc-100 p-0.5 text-xs">
-      {filters.map(([f, name, n]) => (
-        <button
-          key={f}
-          type="button"
-          role="radio"
-          aria-checked={filter === f}
-          onClick={() => refilter(f, threshold)}
-          className={`rounded px-2.5 py-1 font-medium ${
-            filter === f ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-500 hover:text-zinc-800"
-          }`}
-        >
-          {name} ({n})
-        </button>
-      ))}
-    </div>
-  );
   return (
-    <div className="space-y-2">
-      {showConfidence ? (
-        <div className="space-y-2 rounded-md border border-zinc-200 p-2.5">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <label htmlFor="extract-threshold" className="text-xs font-medium text-zinc-700">
-              Confidence ≥ {threshold}%
-            </label>
-            <input
-              id="extract-threshold"
-              type="range"
-              min={0}
-              max={100}
-              step={1}
-              value={threshold}
-              onChange={(e) => refilter(filter, Number(e.target.value))}
-              className="w-40"
-            />
-            <span className="text-xs text-zinc-500">{counts.total} fields</span>
-            <span className="rounded bg-amber-50 px-1.5 py-0.5 text-xs font-medium text-amber-900 ring-1 ring-amber-200">
-              {counts.below} below {threshold}%
-            </span>
-            {counts.unscored > 0 && <span className="text-xs text-zinc-400">{counts.unscored} not scored</span>}
-          </div>
-          {segmented}
-        </div>
-      ) : (
-        segmented
-      )}
-      {tree.children.some(shown) ? (
-        <ul className="divide-y divide-zinc-100 rounded-md border border-zinc-200">
-          {tree.children.map((c) => render(c, 0))}
-        </ul>
-      ) : (
-        <p className="text-xs text-zinc-500">No fields match this filter.</p>
-      )}
+    <div className="rounded-md border border-zinc-200">
+      <div className="flex items-center justify-between gap-2 border-b border-zinc-200 px-3 py-1.5 text-xs text-zinc-600">
+        {showConfidence ? (
+          <label className="inline-flex items-center gap-1.5" title="Fields below this confidence are flagged">
+            <svg viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
+              <path d="M2.5 11a5.5 5.5 0 1 1 11 0" strokeLinecap="round" />
+              <path d="m8 11 2.5-3" strokeLinecap="round" />
+            </svg>
+            <select
+              aria-label="Flag fields below this confidence"
+              value={chosen}
+              onChange={(e) => setChosen(Number(e.target.value))}
+              className="cursor-pointer bg-transparent font-medium text-zinc-700 focus:outline-none"
+            >
+              {THRESHOLDS.map((t) => (
+                <option key={t} value={t}>
+                  Confidence ≥ {t}%
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <span />
+        )}
+        {groups.length > 0 && (
+          <button
+            type="button"
+            onClick={() => (allShut ? setCollapsed(new Set()) : collapse(groups))}
+            className="rounded px-1.5 py-0.5 font-medium hover:bg-zinc-100 hover:text-zinc-900"
+          >
+            {allShut ? "Expand all" : "Collapse all"}
+          </button>
+        )}
+      </div>
+      <ul className="divide-y divide-zinc-100 text-sm">{tree.children.map((c) => render(c, 0))}</ul>
     </div>
   );
 }
@@ -401,64 +367,47 @@ export function ResultsView({
 const ROWS_PER_PAGE = 50;
 const number = (x: number | null) => (x === null ? "—" : x.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 }));
 
-function CheckLine({ check }: { check: ListCheck }) {
-  const leaf = check.sum_of.split("[]").pop()?.replace(/^\./, "") || check.sum_of;
-  const sums = `Sum of ${leaf} ${number(check.sum)} ${check.status === "failed" ? "≠" : "="} ${check.field} ${number(check.value)}`;
-  if (check.status === "passed") return <p className="text-xs text-emerald-800">{sums} ✓</p>;
-  if (check.status === "failed") return <p className="text-xs font-medium text-red-700">{sums} ✗</p>;
-  return <p className="text-xs text-amber-800">{sums}: incomplete (a value is missing or unverified)</p>;
-}
-
-/** The list's source, as the header names it: "table p1-b7", "tables p1-b7, p2-b1" or "text". */
-function sourceOf(record: ListRecord) {
-  if (record.route === "text") return "text";
-  return `${record.tables.length === 1 ? "table" : "tables"} ${record.tables.join(", ")}`;
-}
-
-/** A list's notes: its error and its checks. */
-function ListNotes({ record }: { record: ListRecord | undefined }) {
-  return (
-    <>
-      {record?.error && <p className="text-xs text-red-700">{record.error.message}</p>}
-      {record?.checks.map((c) => <CheckLine key={`${c.field}|${c.sum_of}`} check={c} />)}
-    </>
-  );
+/** What may be wrong with a list: its error, a total its items don't add up to, items cut off at the limit. */
+function ListNotes({ record, label }: { record: ListRecord | undefined; label?: string }) {
+  if (!record) return null;
+  const failed = record.checks.filter((c) => c.status === "failed");
+  const notes = [
+    ...(record.error ? [record.error.message] : []),
+    ...failed.map((c) => `${humanize(c.sum_of.split("[]").pop()?.replace(/^\./, "") || c.sum_of)} adds up to ${number(c.sum)}, not ${humanize(c.field.split(".").pop()!)} ${number(c.value)}`),
+    ...(record.truncated ? [`Only the first ${record.items} items were read`] : []),
+  ];
+  return notes.map((note) => (
+    <p key={note} className="px-3 py-1 text-xs text-red-700">
+      {label ? `${label}: ` : ""}
+      {note}
+    </p>
+  ));
 }
 
 /** A list as a table: item fields are the columns, one row per item, 50 rows to a page. A cell selects like a field row. */
 function ListBlock({
   list,
-  label,
   columnLabel,
   innerLabel,
-  showConfidence,
   threshold,
-  filter,
   open,
   onToggle,
   sameParse,
-  blocks,
 }: {
   list: ListData;
-  label: string;
   columnLabel: (key: string, inner?: string) => string;
   innerLabel: (rel: string) => string;
-  showConfidence: boolean;
-  threshold: number;
-  filter: Filter;
+  threshold: number | null;
   open: string | null;
   onToggle: (path: string, field: ExtractField) => void;
   sameParse: boolean;
-  blocks: Block[] | "error" | undefined;
 }) {
   const [page, setPage] = useState(0);
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set()); // outer rows whose inner lists are shown
-  const { record } = list;
-  const rows = [...list.rows.keys()].sort((a, b) => a - b).filter((i) => rowShown(list, i, filter, threshold));
+  const rows = [...list.rows.keys()].sort((a, b) => a - b);
   const last = Math.max(0, Math.ceil(rows.length / ROWS_PER_PAGE) - 1);
   const at = Math.min(page, last);
   const visible = rows.slice(at * ROWS_PER_PAGE, (at + 1) * ROWS_PER_PAGE);
-  const count = record?.items ?? list.rows.size;
   const selected = allCells(list).find((c) => c.path === open);
   const expandable = list.children.size > 0;
   const button = "rounded border border-zinc-300 bg-white px-2 py-0.5 text-xs font-medium text-zinc-700 enabled:hover:bg-zinc-50 disabled:opacity-40";
@@ -469,42 +418,19 @@ function ListBlock({
       return next;
     });
   return (
-    <div>
-      <div className="space-y-0.5 bg-zinc-50 px-2.5 py-1.5">
-        <p className="flex flex-wrap items-baseline gap-x-2 text-xs">
-          <span className="font-medium text-zinc-700">{label}</span>
-          <span className="text-zinc-500">
-            {count} {count === 1 ? "item" : "items"}
-          </span>
-          {record && <span className="text-zinc-500">· {sourceOf(record)}</span>}
-          {record?.truncated && <span className="font-medium text-amber-800">· cut at {count} items</span>}
-        </p>
-        <ListNotes record={record} />
-        {list.inners.map(({ rel, record: inner }) => {
-          const withItems = [...list.children.values()].filter((m) => (m.get(rel)?.rows.size ?? 0) > 0).length;
-          return (
-            <div key={rel} className="space-y-0.5 border-l-2 border-zinc-200 pl-2">
-              <p className="flex flex-wrap items-baseline gap-x-2 text-xs">
-                <span className="font-medium text-zinc-700">{innerLabel(rel)}</span>
-                <span className="text-zinc-500">
-                  {inner.items} {inner.items === 1 ? "item" : "items"} in {withItems} of {count} {count === 1 ? "parent" : "parents"}
-                </span>
-                <span className="text-zinc-500">· {sourceOf(inner)}</span>
-                {inner.truncated && <span className="font-medium text-amber-800">· cut at {inner.items} items</span>}
-              </p>
-              <ListNotes record={inner} />
-            </div>
-          );
-        })}
-      </div>
+    <div className="pb-2">
+      <ListNotes record={list.record} />
+      {list.inners.map(({ rel, record }) => (
+        <ListNotes key={rel} record={record} label={innerLabel(rel)} />
+      ))}
       {list.rows.size === 0 ? (
-        <p className="px-2.5 py-1.5 text-xs text-zinc-500">No items</p>
+        <p className="px-3 py-1.5 text-xs text-zinc-500">No items</p>
       ) : (
         <>
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-xs">
               <thead>
-                <tr className="border-y border-zinc-100 text-zinc-500">
+                <tr className="border-b border-zinc-100 text-zinc-500">
                   {expandable && <th className="w-6 px-1 py-1" />}
                   <th className="px-2.5 py-1 text-right font-normal tabular-nums">#</th>
                   {list.columns.map((key) => (
@@ -547,8 +473,7 @@ function ListBlock({
                             <ListCell
                               key={key}
                               cell={cell}
-                              showConfidence={showConfidence}
-                              dim={showConfidence && isBelow(cell.field, threshold)}
+                              threshold={threshold}
                               open={open === cell.path}
                               onToggle={() => onToggle(cell.path, cell.field)}
                             />
@@ -566,9 +491,7 @@ function ListBlock({
                                 <InnerList
                                   list={inner}
                                   columnLabel={(key) => columnLabel(key, rel)}
-                                  showConfidence={showConfidence}
                                   threshold={threshold}
-                                  filter={filter}
                                   open={open}
                                   onToggle={onToggle}
                                 />
@@ -598,9 +521,7 @@ function ListBlock({
           )}
         </>
       )}
-      {selected && (
-        <FieldDetails path={selected.path} field={selected.field} showConfidence={showConfidence} sameParse={sameParse} blocks={blocks} />
-      )}
+      {selected && <Citation field={selected.field} sameParse={sameParse} />}
     </div>
   );
 }
@@ -609,29 +530,24 @@ function ListBlock({
 function InnerList({
   list,
   columnLabel,
-  showConfidence,
   threshold,
-  filter,
   open,
   onToggle,
 }: {
   list: ListData;
   columnLabel: (key: string) => string;
-  showConfidence: boolean;
-  threshold: number;
-  filter: Filter;
+  threshold: number | null;
   open: string | null;
   onToggle: (path: string, field: ExtractField) => void;
 }) {
-  const rows = [...list.rows.keys()].sort((a, b) => a - b).filter((i) => rowShown(list, i, filter, threshold));
-  if (rows.length === 0) return <p className="text-xs text-zinc-500">No items match this filter.</p>;
+  const rows = [...list.rows.keys()].sort((a, b) => a - b);
   if (list.columns.length === 1 && list.columns[0] === "value") {
     return (
       <p className="flex flex-wrap items-baseline text-sm">
         {rows.map((i, n) => {
           const cell = list.rows.get(i)!.get("value")!;
           const { field } = cell;
-          const dim = showConfidence && isBelow(field, threshold);
+          const flagged = isFlagged(field, threshold);
           const pick = () => onToggle(cell.path, field);
           return (
             <span key={i}>
@@ -639,20 +555,14 @@ function InnerList({
                 role="button"
                 tabIndex={0}
                 aria-expanded={open === cell.path}
-                title={`${cell.path}: ${STATUS[field.status][0]}`}
                 onClick={pick}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    pick();
-                  }
-                }}
-                className={`cursor-pointer rounded px-1 hover:bg-zinc-100 ${dim ? "bg-amber-50/60 shadow-[inset_2px_0_0_var(--color-amber-400)]" : ""} ${
-                  open === cell.path ? "bg-amber-50" : ""
-                } ${field.status === "unverified" ? "text-amber-900" : field.value === null ? "text-zinc-400" : "text-zinc-900"}`}
+                onKeyDown={onEnter(pick)}
+                className={`cursor-pointer rounded px-1 hover:bg-zinc-100 ${flagged ? "bg-amber-50 text-amber-800" : "text-zinc-700"} ${
+                  open === cell.path ? "ring-1 ring-zinc-300" : ""
+                }`}
               >
-                {field.status === "error" ? "Error" : valueText(field.value)}
-                {field.status === "unverified" && <span className="ml-1 text-xs">(unverified)</span>}
+                <Value field={field} />
+                {flagged && <Score field={field} threshold={threshold} />}
               </span>
               {n < rows.length - 1 && <span className="text-zinc-400">,</span>}{" "}
             </span>
@@ -664,7 +574,7 @@ function InnerList({
   return (
     <table className="w-full border-collapse text-left text-xs">
       <thead>
-        <tr className="border-y border-zinc-100 text-zinc-500">
+        <tr className="border-b border-zinc-100 text-zinc-500">
           <th className="px-2.5 py-1 text-right font-normal tabular-nums">#</th>
           {list.columns.map((key) => (
             <th key={key} className="px-2.5 py-1 font-medium">
@@ -683,8 +593,7 @@ function InnerList({
                 <ListCell
                   key={key}
                   cell={cell}
-                  showConfidence={showConfidence}
-                  dim={showConfidence && isBelow(cell.field, threshold)}
+                  threshold={threshold}
                   open={open === cell.path}
                   onToggle={() => onToggle(cell.path, cell.field)}
                 />
@@ -699,210 +608,128 @@ function InnerList({
   );
 }
 
+/** A value as shown: "Empty" for none, "Error" for a field the run could not extract. */
+function Value({ field }: { field: ExtractField }) {
+  if (field.status === "error") return <span className="text-red-700">Error</span>;
+  if (field.value === null) return <span className="italic text-zinc-400">Empty</span>;
+  return <span className="break-words">{valueText(field.value)}</span>;
+}
+
+/** A flagged field's confidence, when scores are shown and the field has one. */
+function Score({ field, threshold }: { field: ExtractField; threshold: number | null }) {
+  const score = scoreOf(field);
+  if (threshold === null || score === null) return null;
+  return <span className="ml-1.5 text-xs tabular-nums text-amber-700">{score}%</span>;
+}
+
 function ListCell({
   cell,
-  showConfidence,
-  dim,
+  threshold,
   open,
   onToggle,
 }: {
   cell: Cell;
-  showConfidence: boolean;
-  dim: boolean; // scored below the threshold
+  threshold: number | null;
   open: boolean;
   onToggle: () => void;
 }) {
   const { field } = cell;
-  const [statusLabel] = STATUS[field.status];
-  const extract = field.granular_confidence.extract_confidence;
-  const scored = field.status === "verified" || field.status === "unverified";
-  const tone =
-    field.status === "unverified"
-      ? "text-amber-900"
-      : field.status === "error"
-        ? "text-red-700"
-        : field.value === null
-          ? "text-zinc-400"
-          : "text-zinc-900";
+  const flagged = isFlagged(field, threshold);
   return (
     <td
       role="button"
       tabIndex={0}
       aria-expanded={open}
-      title={`${cell.path}: ${statusLabel}${field.status === "unverified" ? ", not in result" : ""}`}
       onClick={onToggle}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onToggle();
-        }
-      }}
-      className={`cursor-pointer px-2.5 py-1 align-top hover:bg-zinc-50 ${dim ? "bg-amber-50/60 shadow-[inset_2px_0_0_var(--color-amber-400)]" : ""} ${
-        open ? "bg-amber-50" : ""
+      onKeyDown={onEnter(onToggle)}
+      className={`cursor-pointer px-2.5 py-1 align-top text-sm hover:bg-zinc-50 ${flagged ? "bg-amber-50 text-amber-800" : "text-zinc-700"} ${
+        open ? "ring-1 ring-inset ring-zinc-300" : ""
       }`}
     >
-      <span className={`break-words text-sm ${tone}`}>
-        {field.status === "error" ? "Error" : valueText(field.value)}
-        {field.status === "unverified" && <span className="ml-1 text-xs">(unverified)</span>}
-      </span>
-      {showConfidence && scored && (
-        <span className="ml-1.5 inline-flex items-center gap-1">
-          <Badge tone={field.confidence === "high" ? "bg-emerald-50 text-emerald-800 ring-emerald-200" : "bg-red-50 text-red-700 ring-red-200"}>
-            {extract !== null ? pct(extract) : "n/a"}
-          </Badge>
-        </span>
-      )}
+      <Value field={field} />
+      {flagged && <Score field={field} threshold={threshold} />}
     </td>
   );
 }
 
 function FieldRow({
-  node,
   label,
   field,
-  showConfidence,
-  dim,
+  depth,
+  threshold,
   open,
   onToggle,
   sameParse,
-  blocks,
 }: {
-  node: Node;
   label: string;
   field: ExtractField;
-  showConfidence: boolean;
-  dim: boolean; // scored below the threshold
+  depth: number;
+  threshold: number | null;
   open: boolean;
   onToggle: () => void;
   sameParse: boolean;
-  blocks: Block[] | "error" | undefined;
 }) {
-  const [statusLabel, tone] = STATUS[field.status];
-  const scored = field.status === "verified" || field.status === "unverified";
-  const extract = field.granular_confidence.extract_confidence;
-  const weakest = field.granular_confidence.weakest;
+  const flagged = isFlagged(field, threshold);
+  const score = scoreOf(field);
   return (
     <li className="list-none">
       <div
         role="button"
         tabIndex={0}
         aria-expanded={open}
-        title={node.path}
         onClick={onToggle}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            onToggle();
-          }
-        }}
-        className={`cursor-pointer space-y-1 px-2.5 py-1.5 hover:bg-zinc-50 ${
-          dim ? "border-l-2 border-amber-400 bg-amber-50/60" : ""
-        } ${open ? "bg-amber-50" : ""}`}
+        onKeyDown={onEnter(onToggle)}
+        className={`${GRID} cursor-pointer hover:bg-zinc-50 ${open ? "bg-zinc-50" : ""}`}
       >
-        <div className="flex flex-wrap items-baseline gap-x-2">
-          <span className="text-xs text-zinc-500">{label}</span>
-          <span className={`min-w-0 break-words text-sm ${field.value === null ? "text-zinc-400" : "text-zinc-900"}`}>
-            {valueText(field.value)}
-          </span>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Badge tone={tone}>{statusLabel}</Badge>
-          {field.status === "unverified" && <span className="text-xs text-amber-800">not in result</span>}
-          {field.repaired && <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-xs text-zinc-600">repaired</span>}
-          {showConfidence && scored && (
-            <>
-              <Badge
-                tone={field.confidence === "high" ? "bg-emerald-50 text-emerald-800 ring-emerald-200" : "bg-red-50 text-red-700 ring-red-200"}
-              >
-                {field.confidence === "high" ? "High" : "Low"}
-              </Badge>
-              <span className="text-xs text-zinc-500">
-                {extract !== null ? `Extraction confidence ${pct(extract)}` : "Not scored"}
-              </span>
-              {weakest && <span className="text-xs text-zinc-500">· weakest: {WEAKEST[weakest]}</span>}
-            </>
-          )}
-          {field.status === "error" && field.error && (
-            <span className="text-xs text-red-700">
-              {field.error.code}: {field.error.message}
-            </span>
-          )}
-        </div>
+        <span className={`flex min-w-0 items-baseline gap-2 ${flagged ? "text-amber-700" : "text-zinc-800"}`} style={{ paddingLeft: depth * 20 }}>
+          <span className="flex w-4 shrink-0 justify-center self-center">{flagged && <WarningIcon />}</span>
+          <span className="break-words">{label}</span>
+        </span>
+        <span className="min-w-0 text-zinc-600">
+          <Value field={field} />
+        </span>
+        <span className="text-right tabular-nums text-amber-700">{flagged && threshold !== null && score !== null ? `${score}%` : ""}</span>
       </div>
-      {open && <FieldDetails path={node.path} field={field} showConfidence={showConfidence} sameParse={sameParse} blocks={blocks} />}
+      {open && (
+        <div style={{ paddingLeft: depth * 20 + 24 }}>
+          <Citation field={field} sameParse={sameParse} />
+        </div>
+      )}
     </li>
   );
 }
 
-function FieldDetails({
-  path,
-  field,
-  showConfidence,
-  sameParse,
-  blocks,
-}: {
-  path: string;
-  field: ExtractField;
-  showConfidence: boolean;
-  sameParse: boolean;
-  blocks: Block[] | "error" | undefined;
-}) {
-  const parse = field.granular_confidence.parse_confidence;
-  const byId = useMemo(() => new Map(Array.isArray(blocks) ? blocks.map((b) => [b.id, b]) : []), [blocks]);
+/** What backs a value: each quote the model cited that was found in the document, with its page; or why there is none. */
+function Citation({ field, sameParse }: { field: ExtractField; sameParse: boolean }) {
+  const seen = new Set<string>();
+  const quotes = field.evidence.filter((e) => {
+    const key = `${e.quote}|${e.bbox?.page ?? ""}`;
+    if (e.match === null || e.value_check === "mismatch" || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  const none =
+    field.status === "error"
+      ? (field.error?.message ?? "The run could not extract this field.")
+      : field.value === null
+        ? "Not in the document."
+        : field.status === "unverified"
+          ? "Not found in the document as written."
+          : "No citation.";
   return (
-    <div className="space-y-2 border-t border-amber-100 bg-amber-50/50 px-2.5 py-2 text-xs text-zinc-700">
-      <p>
-        <code className="font-mono text-zinc-900">{path}</code>
-        {showConfidence && (
-          <span className="ml-2">Source reading: {parse !== null ? pct(parse) : "Not scored"}</span>
-        )}
-      </p>
-      {field.evidence.length > 0 && !sameParse && (
-        <p className="rounded border border-amber-200 bg-amber-50 px-2 py-1 text-amber-900">
-          The evidence is on an earlier parse of this document: Re-run to see it on this one.
-        </p>
-      )}
-      {field.evidence.map((e, i) => (
-        <div key={i} className="rounded border border-zinc-200 bg-white p-2">
-          <p className="whitespace-pre-wrap text-zinc-800">“{e.quote}”</p>
-          <p className="mt-1 flex flex-wrap gap-x-2 text-zinc-500">
-            <span>{e.match === "exact" ? "Exact quote" : e.match === "fuzzy" ? "Close match" : "Quote not found"}</span>
-            <span>
-              Value check:{" "}
-              {e.value_check === "match" ? "matches" : e.value_check === "mismatch" ? "does not match" : "not checkable"}
-            </span>
-            <span>
-              Block {e.block_id}
-              {e.bbox ? `, p. ${e.bbox.page}` : ""}
-            </span>
-            {e.cell && (
-              <span>
-                Table cell: row {e.cell.row + 1}, column {e.cell.col + 1}
-              </span>
-            )}
+    <div className="space-y-1 px-3 pb-2 text-xs">
+      {quotes.length === 0 ? (
+        <p className={field.status === "error" ? "text-red-700" : "text-zinc-500"}>{none}</p>
+      ) : (
+        quotes.map((e, i) => (
+          <p key={i} className="rounded border border-zinc-200 bg-white px-2 py-1 text-zinc-700">
+            <span className="whitespace-pre-wrap">“{e.quote}”</span>
+            {e.bbox && <span className="ml-2 text-zinc-400">p. {e.bbox.page}</span>}
           </p>
-        </div>
-      ))}
-      {field.status === "not_found" && (
-        <div>
-          <p className="font-medium text-zinc-800">What the model saw</p>
-          {field.context_blocks.length === 0 ? (
-            <p className="text-zinc-500">No context was recorded.</p>
-          ) : blocks === undefined ? (
-            <p className="text-zinc-500">Loading the document text…</p>
-          ) : blocks === "error" ? (
-            <p className="text-amber-800">The document text could not be loaded.</p>
-          ) : (
-            <ol className="mt-1 max-h-60 space-y-1 overflow-auto rounded border border-zinc-200 bg-white p-2">
-              {field.context_blocks.map((id) => (
-                <li key={id} className="whitespace-pre-wrap">
-                  <span className="mr-1.5 font-mono text-zinc-400">{id}</span>
-                  {contextText(id, byId) ?? <span className="text-zinc-400">(not in this parse)</span>}
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
+        ))
+      )}
+      {quotes.length > 0 && !sameParse && (
+        <p className="text-amber-800">This citation is on an earlier parse: re-run to highlight it on the page.</p>
       )}
     </div>
   );

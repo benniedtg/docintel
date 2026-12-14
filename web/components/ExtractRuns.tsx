@@ -7,17 +7,6 @@ import type { ExtractionOut, ExtractionSummary, Job, ModelServer, SchemaIssue } 
 
 export const isDone = (status: string) => status !== "queued" && status !== "running";
 
-/** Field counts by status and by confidence, from the extraction's own fields. */
-export function fieldCounts(fields: ExtractionOut["fields"]) {
-  const status: Record<string, number> = {};
-  const confidence: Record<string, number> = {};
-  for (const f of Object.values(fields ?? {})) {
-    status[f.status] = (status[f.status] ?? 0) + 1;
-    confidence[f.confidence] = (confidence[f.confidence] ?? 0) + 1;
-  }
-  return { status, confidence, total: Object.keys(fields ?? {}).length };
-}
-
 const label = (key: string) => key.replace(/_/g, " ");
 const joined = (counts: Record<string, number>) =>
   Object.entries(counts)
@@ -163,43 +152,28 @@ export function RunList({
   );
 }
 
-/** The stored run's status, errors and counts. The two result views are filled in by later tasks. */
+/** The stored run's status (when it did not succeed), errors and its two result views. */
 export function ResultSummary({
   out,
   view,
   onView,
-  showConfidence,
   results,
   json,
 }: {
-  showConfidence: boolean;
   results: ReactNode;
   json: ReactNode;
   out: ExtractionOut;
   view: "results" | "json";
   onView: (v: "results" | "json") => void;
 }) {
-  const counts = fieldCounts(out.fields);
-  const listEntries = Object.entries(out.lists ?? {});
-  const lists = listEntries.filter(([path]) => !path.includes("[]")).map(([, l]) => l); // lists inside items count apart
-  const listItems = lists.reduce((n, l) => n + l.items, 0);
-  const innerItems = listEntries.reduce((n, [path, l]) => n + (path.includes("[]") ? l.items : 0), 0);
   const issues = out.schema_issues ?? [];
   return (
     <section className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <StatusPill status={out.status} />
-        <span className="text-xs text-zinc-500">{out.model}</span>
-        {out.schema_valid !== null && (
-          <span
-            className={`rounded px-1.5 py-0.5 text-xs font-medium ring-1 ${
-              out.schema_valid ? "bg-emerald-50 text-emerald-800 ring-emerald-200" : "bg-red-50 text-red-800 ring-red-200"
-            }`}
-          >
-            {out.schema_valid ? "Schema valid" : "Schema issues"}
-          </span>
-        )}
-      </div>
+      {out.status !== "succeeded" && (
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusPill status={out.status} />
+        </div>
+      )}
       {out.error && (
         <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-red-900">
           <p className="font-medium">{out.error.code}</p>
@@ -207,29 +181,6 @@ export function ResultSummary({
         </div>
       )}
       {issues.length > 0 && <IssueList code={issues.every((i) => i.code === "unsupported_schema") ? "unsupported_schema" : "invalid_schema"} issues={issues} />}
-      {counts.total > 0 && (
-        <dl className="grid gap-1 text-xs sm:grid-cols-2">
-          <div className="rounded-md border border-zinc-200 px-2.5 py-1.5">
-            <dt className="text-zinc-500">{counts.total} fields by status</dt>
-            <dd className="text-zinc-800">{joined(counts.status)}</dd>
-          </div>
-          {lists.length > 0 && (
-            <div className="rounded-md border border-zinc-200 px-2.5 py-1.5">
-              <dt className="text-zinc-500">{lists.length === 1 ? "1 list" : `${lists.length} lists`}</dt>
-              <dd className="text-zinc-800">
-                {listItems} {listItems === 1 ? "item" : "items"}
-                {innerItems > 0 && `, ${innerItems} inside items`}
-              </dd>
-            </div>
-          )}
-          {showConfidence && (
-            <div className="rounded-md border border-zinc-200 px-2.5 py-1.5">
-              <dt className="text-zinc-500">By confidence</dt>
-              <dd className="text-zinc-800">{joined(counts.confidence)}</dd>
-            </div>
-          )}
-        </dl>
-      )}
       <div>
         <div role="radiogroup" aria-label="Result view" className="inline-flex rounded-md bg-zinc-100 p-0.5 text-xs">
           {(["results", "json"] as const).map((v) => (
@@ -243,7 +194,7 @@ export function ResultSummary({
                 view === v ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-500 hover:text-zinc-800"
               }`}
             >
-              {v === "results" ? "Extract Result" : "JSON"}
+              {v === "results" ? "Fields" : "JSON"}
             </button>
           ))}
         </div>
