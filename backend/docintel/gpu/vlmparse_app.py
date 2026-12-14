@@ -1,4 +1,4 @@
-"""The document VLMs of M4 Part B (docs/m4-plan.md), each in its own container on its own A10. Vision parsing sends
+"""The document VLMs of M4 Part B (docs/m4-plan.md), each in its own container on its own GPU. Vision parsing sends
 pages to `ovisocr3` (docs/deploy.md, "Vision parsing"); `paddleocr-vl` stays for measurements. Nothing here is imported
 by the parse path. Without DOCINTEL_VLMPARSE_APP this deploys the dev app, docintel-vlmparse-dev; production is
 docintel-vlmparse.
@@ -44,7 +44,9 @@ OVIS_NAME, PADDLE_VL_NAME = "ovisocr3", "paddleocr-vl"
 PORT = 8000  # nginx; the processes listen on 127.0.0.1 only
 VLLM_PORT, LAYOUT_PORT = 18003, 18004
 CACHE = "/cache"  # compiled kernels, kept for the next container
-GPU = "A10"
+# GPU types in order of preference, as parse_app: Modal tries an A10 first, then an L40S (about 1.5x the price per
+# hour). `ap` had no free A10 for hours on 2026-12-13, and for over 10 minutes on 2026-12-14.
+GPUS = ["A10", "L40S"]
 
 base = (
     modal.Image.debian_slim(python_version="3.12")
@@ -190,7 +192,7 @@ class _Server:
         cache.commit()
 
 
-@app.server(image=ovis_image, gpu=GPU, cpu=4.0, memory=32768, port=PORT, volumes={CACHE: cache}, name=OVIS_NAME,
+@app.server(image=ovis_image, gpu=GPUS, cpu=4.0, memory=32768, port=PORT, volumes={CACHE: cache}, name=OVIS_NAME,
             startup_timeout=900, scaledown_window=60, max_containers=1,
             routing_region=ROUTING_REGION, compute_region=COMPUTE_REGION)
 class OvisOcr(_Server):
@@ -210,7 +212,7 @@ class OvisOcr(_Server):
         self._stop()
 
 
-@app.server(image=paddle_image, gpu=GPU, cpu=4.0, memory=32768, port=PORT, volumes={CACHE: cache}, name=PADDLE_VL_NAME,
+@app.server(image=paddle_image, gpu=GPUS, cpu=4.0, memory=32768, port=PORT, volumes={CACHE: cache}, name=PADDLE_VL_NAME,
             startup_timeout=900, scaledown_window=60, max_containers=1,
             routing_region=ROUTING_REGION, compute_region=COMPUTE_REGION)
 class PaddleOcrVl(_Server):

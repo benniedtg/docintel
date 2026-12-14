@@ -135,8 +135,9 @@ cd backend && DOCINTEL_VLMPARSE_APP=docintel-vlmparse .venv/bin/modal deploy -m 
 ```
 
 Its GPU runs in Modal's `ap` region unless `DOCINTEL_MODELS_COMPUTE_REGION` is set (empty: any region) at deploy time.
-`ap` had no free A10 for hours on 2026-12-13; page round trips matter little next to about 4.5 s of model time a
-page, so any region works for speed, but page images then leave the region. In `.env`:
+`ap` had no free A10 for hours on 2026-12-13, so the app falls back to an L40S (about 1.5x the price per hour) when no
+A10 is free. Page round trips matter little next to about 4.5 s of model time a page, so any region works for speed,
+but page images then leave the region. In `.env`:
 
 - `DOCINTEL_VLM_PARSER_URL`: the `ovisocr3` server URL the deploy prints.
 - `DOCINTEL_MODEL_API_KEY`: already set for the model server; the VLM app checks the same key.
