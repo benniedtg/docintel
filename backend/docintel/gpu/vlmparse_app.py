@@ -1,6 +1,7 @@
-"""Dev measurement app for M4 Part B, phase B2 (docs/m4-plan.md): two document VLMs, each in its own container on its own
-A10, to record what they return before the parser adapter is written. Not a production app: the name ends in -dev, and
-nothing here is imported by the parse path.
+"""The document VLMs of M4 Part B (docs/m4-plan.md), each in its own container on its own A10. Vision parsing sends
+pages to `ovisocr3` (docs/deploy.md, "Vision parsing"); `paddleocr-vl` stays for measurements. Nothing here is imported
+by the parse path. Without DOCINTEL_VLMPARSE_APP this deploys the dev app, docintel-vlmparse-dev; production is
+docintel-vlmparse.
 
 - `ovisocr3`: OvisOCR3 under `vllm serve` (OpenAI chat completions). The model's prompt files are served read-only at
   /prompts/<name>.txt so the capture tool records the exact text the pinned snapshot holds.
@@ -16,6 +17,7 @@ last request. From backend/:
 
     .venv/bin/modal deploy -m docintel.gpu.vlmparse_app
     .venv/bin/modal app stop -y docintel-vlmparse-dev
+    DOCINTEL_VLMPARSE_APP=docintel-vlmparse .venv/bin/modal deploy -m docintel.gpu.vlmparse_app  # production
 """
 
 import os
@@ -25,9 +27,7 @@ import urllib.request
 
 import modal
 
-
 APP = os.environ.get("DOCINTEL_VLMPARSE_APP", "docintel-vlmparse-dev")
-assert APP.endswith("-dev"), "a measurement app's name must end in -dev"
 ROUTING_REGION = os.environ.get("DOCINTEL_MODELS_ROUTING_REGION", "ap-southeast-2")
 COMPUTE_REGION = os.environ.get("DOCINTEL_MODELS_COMPUTE_REGION", "ap") or None
 
