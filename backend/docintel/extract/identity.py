@@ -7,7 +7,9 @@ import json
 from docintel.config import settings
 
 # Bumped when the engine's behaviour changes what it returns: prompts, verification, confidence rules.
-EXTRACTOR_VERSION = 6  # 4: lists; 5: lists inside list items; 6: total rows removed, printed sums filled, x-docintel-infer
+# 4: lists; 5: lists inside list items; 6: total rows removed, printed sums filled, x-docintel-infer;
+# 7: a party's value read only from another party's lines refused (parties.py)
+EXTRACTOR_VERSION = 7
 
 
 def model_id() -> str:

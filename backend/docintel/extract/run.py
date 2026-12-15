@@ -30,6 +30,7 @@ from docintel.extract.context import (
     search_context,
 )
 from docintel.extract.groups import MAX_EVIDENCE, MAX_QUOTE, _example, _kind, group_leaves, reply_schema
+from docintel.extract.parties import check_parties
 from docintel.extract.reply import _LITERAL, _SPECIAL, _Node, _probability, _scan, _spans  # noqa: F401
 from docintel.extract.result import assemble_result, validate_result
 from docintel.extract.schema import ArrayNode, CompiledSchema, LeafNode, ObjectNode
@@ -340,6 +341,7 @@ def extract(
             )
             if again["status"] == "verified":
                 records[leaf.path] = again
+    check_parties(compiled, records, blocks)
 
     list_records, list_items, inner_items = _read_lists(
         compiled, response, view, strategy, blocks, instructions, session, chunk_set, concurrency, image, usage

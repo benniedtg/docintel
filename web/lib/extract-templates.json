@@ -34,7 +34,7 @@
         },
         "vendor": {
           "type": "object",
-          "description": "Business that issued the invoice",
+          "description": "Business that issued the invoice and is owed the payment (the seller or service provider), not the customer it is addressed to",
           "properties": {
             "name": {
               "type": [
