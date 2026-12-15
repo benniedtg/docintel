@@ -270,8 +270,8 @@ export function Viewer({ id, process = false, extract = false, pinned }: {
     return () => window.removeEventListener("keydown", onKey);
   }, [visible, selectedId]);
 
-  if (error) return <p className="p-6 text-sm text-red-700">{error}</p>;
-  if (!doc) return <p className="p-6 text-sm text-zinc-500">Loading…</p>;
+  if (error) return <p className="p-6 text-sm text-red-300">{error}</p>;
+  if (!doc) return <p className="p-6 text-sm text-ink-muted">Loading…</p>;
 
   const stats = pinned ? null : doc.job?.stats;
   const searchEnabled = !pinned && (!process || doc.retrieval.enabled);
@@ -280,7 +280,7 @@ export function Viewer({ id, process = false, extract = false, pinned }: {
   const notice = (
     <>
       {isActive(status) && parse?.phase === "preliminary" ? (
-        <div className="flex shrink-0 items-center gap-2 border-b border-sky-200 bg-sky-50 px-4 py-2 text-sm text-sky-900">
+        <div className="flex shrink-0 items-center gap-2 border-b border-sky-400/30 bg-sky-400/15 px-4 py-2 text-sm text-sky-300">
           <span className="size-1.5 animate-pulse rounded-full bg-sky-500" />
           {doc.job?.preliminary_parse_result_id
             ? "The base parse is ready. VLM enhancement is in progress."
@@ -289,7 +289,7 @@ export function Viewer({ id, process = false, extract = false, pinned }: {
         </div>
       ) : (
         isActive(status) && (
-          <div className="m-6 rounded-lg border border-zinc-200 bg-white p-6 text-sm text-zinc-600">
+          <div className="m-6 rounded-2xl bg-panel p-6 text-sm text-ink-muted neu-raised">
             {jobProgress(doc.job)}
             {status === "running" && (doc.job?.attempts ?? 1) > 1 ? ` (attempt ${doc.job?.attempts})` : ""}. This page
             updates automatically.
@@ -297,33 +297,33 @@ export function Viewer({ id, process = false, extract = false, pinned }: {
         )
       )}
       {server?.state === "starting" && (
-        <div className="flex shrink-0 items-center gap-2 border-b border-sky-200 bg-sky-50 px-4 py-2 text-sm text-sky-900">
+        <div className="flex shrink-0 items-center gap-2 border-b border-sky-400/30 bg-sky-400/15 px-4 py-2 text-sm text-sky-300">
           <span className="size-1.5 animate-pulse rounded-full bg-sky-500" />
           Starting the search server ({etaLabel(server.eta_s)}). Indexing and search begin once it is ready.
         </div>
       )}
       {server?.state === "failed" && (
-        <div className="shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900">
+        <div className="shrink-0 border-b border-amber-400/30 bg-amber-400/15 px-4 py-2 text-sm text-amber-200">
           The search server could not start: {server.error} It is tried again while indexing or search needs it.
         </div>
       )}
       {!doc.job && (
-        <div className="m-6 flex items-center justify-between gap-4 rounded-lg border border-zinc-200 bg-white p-6 text-sm text-zinc-600">
+        <div className="m-6 flex items-center justify-between gap-4 rounded-2xl bg-panel p-6 text-sm text-ink-muted neu-raised">
           <span>Uploaded, not processed yet.</span>
-          <button type="button" onClick={start} className="rounded-md bg-indigo-600 px-3 py-1.5 font-medium text-white hover:bg-indigo-500">
+          <button type="button" onClick={start} className="rounded-xl px-3 py-1.5 font-medium neu-btn-primary">
             Start parse
           </button>
         </div>
       )}
       {status === "failed" && doc.job?.error && (
-        <div className="m-6 flex items-start justify-between gap-4 rounded-lg border border-red-200 bg-red-50 p-6 text-sm text-red-800">
+        <div className="m-6 flex items-start justify-between gap-4 rounded-2xl border border-red-400/30 bg-red-400/15 p-6 text-sm text-red-300">
           <div>
             <p className="font-medium">Parsing failed</p>
             <p className="mt-1">
               <span className="font-mono">{doc.job.error.code}</span>: {doc.job.error.message}
             </p>
           </div>
-          <button type="button" onClick={start} className="shrink-0 rounded-md border border-red-300 bg-white px-3 py-1.5 font-medium hover:bg-red-100">
+          <button type="button" onClick={start} className="shrink-0 rounded-xl border border-red-400/40 bg-well/50 px-3 py-1.5 font-medium hover:bg-red-400/25">
             Retry
           </button>
         </div>
@@ -332,36 +332,36 @@ export function Viewer({ id, process = false, extract = false, pinned }: {
   );
   return (
     <div className="flex h-full flex-col">
-      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-zinc-200 bg-white px-4 py-2.5">
-        {!pinned && <Link href="/" className="text-sm text-zinc-500 hover:text-zinc-900">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-edge px-4 py-2.5">
+        {!pinned && <Link href="/" className="text-sm text-ink-muted hover:text-ink">
           ← Documents
         </Link>}
         <h1 className="font-semibold">{doc.filename}</h1>
         {!extract && <StatusBadge status={status ?? "uploaded"} />}
         {parse && !extract && (
-          <span className="text-xs text-zinc-500">{parse.processing?.mode === "vision" ? "Vision" : "Fast"} parse</span>
+          <span className="text-xs text-ink-muted">{parse.processing?.mode === "vision" ? "Vision" : "Fast"} parse</span>
         )}
         {stats && !extract && (
-          <span className="text-xs text-zinc-500">
+          <span className="text-xs text-ink-muted">
             {stats.pages} pages · {stats.reused_from ? "same file as an earlier upload, result reused" : `${stats.duration_s.toFixed(1)} s`} · {stats.blocks} blocks
             {stats.low_confidence_blocks > 0 && ` · ${stats.low_confidence_blocks} low confidence`}
           </span>
         )}
         <span className="ml-auto flex gap-3 text-xs">
-          <a className="text-indigo-600 hover:underline" href={fileUrl(doc.id, "file")} target="_blank">
+          <a className="text-accent hover:underline" href={fileUrl(doc.id, "file")} target="_blank">
             Original
           </a>
           {!extract && !pinned && (
-            <Link className="text-indigo-600 hover:underline" href={`/extract?document=${encodeURIComponent(doc.id)}`}>
+            <Link className="text-accent hover:underline" href={`/extract?document=${encodeURIComponent(doc.id)}`}>
               Extract
             </Link>
           )}
           {parse && !extract && (
             <>
-              <a className="text-indigo-600 hover:underline" href={resultPdfUrl(parse.parse_result_id)} target="_blank">
+              <a className="text-accent hover:underline" href={resultPdfUrl(parse.parse_result_id)} target="_blank">
                 Processed PDF
               </a>
-              <a className="text-indigo-600 hover:underline"
+              <a className="text-accent hover:underline"
                 href={pinned ? `/api/v1/parse_results/${pinned.parseResultId}` : `/api/v1/documents/${doc.id}/parse`} target="_blank">
                 Raw JSON
               </a>
@@ -380,21 +380,21 @@ export function Viewer({ id, process = false, extract = false, pinned }: {
           ref={split}
           source={
             !parse ? (
-              <div className="grid min-h-0 flex-1 place-items-center bg-zinc-100 p-6 text-center text-sm text-zinc-500">
+              <div className="grid min-h-0 flex-1 place-items-center bg-well p-6 text-center text-sm text-ink-muted">
                 <div>
-                  <p className="font-medium text-zinc-800">{doc.filename}</p>
+                  <p className="font-medium text-ink">{doc.filename}</p>
                   <p className="mt-1">Its pages appear here once parsed.</p>
                 </div>
               </div>
             ) : (
             <>
-              <div className="flex shrink-0 items-center gap-3 border-b border-zinc-200 bg-white px-3 py-1.5 text-xs text-zinc-600">
+              <div className="flex shrink-0 items-center gap-3 border-b border-edge px-3 py-1.5 text-xs text-ink-muted">
                 <label className="flex items-center gap-1.5">
                   Zoom
                   <select
                     value={zoom ?? "fit"}
                     onChange={(e) => setZoom(e.target.value === "fit" ? null : Number(e.target.value))}
-                    className="rounded border border-zinc-300 bg-white px-1.5 py-0.5 text-xs"
+                    className="rounded-lg px-1.5 py-0.5 text-xs neu-inset"
                   >
                     <option value="fit">Fit width</option>
                     {ZOOMS.map((z) => (
@@ -407,12 +407,12 @@ export function Viewer({ id, process = false, extract = false, pinned }: {
                 <button
                   type="button"
                   onClick={() => split.current?.reset()}
-                  className="ml-auto rounded px-1.5 py-0.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+                  className="ml-auto rounded-lg px-2 py-0.5 text-ink-muted neu-btn"
                 >
                   Reset split
                 </button>
               </div>
-              <div data-scroll-anchor className="relative [overflow-anchor:none] min-h-0 flex-1 overflow-auto bg-zinc-100 px-6 pt-6">
+              <div data-scroll-anchor className="relative [overflow-anchor:none] min-h-0 flex-1 overflow-auto bg-well px-6 pt-6">
                 {parse.pages.map((p, i, all) => (
                   <PageView
                     key={p.page}
@@ -445,13 +445,13 @@ export function Viewer({ id, process = false, extract = false, pinned }: {
             ) : (
               parse && (
             <>
-            <div className="flex shrink-0 gap-1 border-b border-zinc-200 px-3 pt-2">
+            <div className="flex shrink-0 gap-1 border-b border-edge p-2">
               {tabs.map((t) => (
                 <button
                   key={t}
                   onClick={() => setTab(t)}
-                  className={`-mb-px border-b-2 px-3 py-1.5 text-sm capitalize ${
-                    tab === t ? "border-indigo-600 font-medium text-zinc-900" : "border-transparent text-zinc-500"
+                  className={`rounded-xl px-3 py-1.5 text-sm capitalize ${
+                    tab === t ? "font-medium text-accent neu-pressed" : "text-ink-muted hover:text-ink"
                   }`}
                 >
                   {t === "blocks" ? `Blocks (${visible.length})` : t === "search" ? "Explore" : t}
@@ -461,7 +461,7 @@ export function Viewer({ id, process = false, extract = false, pinned }: {
 
             {tab === "blocks" && (
               <>
-                <div className="flex shrink-0 flex-wrap gap-1.5 border-b border-zinc-100 p-3">
+                <div className="flex shrink-0 flex-wrap gap-1.5 border-b border-edge p-3">
                   {typeCounts.map(([type, count]) => (
                     <button
                       key={type}
@@ -474,7 +474,7 @@ export function Viewer({ id, process = false, extract = false, pinned }: {
                         })
                       }
                       className={`rounded-full px-2 py-0.5 text-xs ${
-                        hiddenTypes.has(type) ? "bg-zinc-100 text-zinc-400 line-through" : ""
+                        hiddenTypes.has(type) ? "bg-shade text-ink-muted line-through" : ""
                       }`}
                       style={hiddenTypes.has(type) ? undefined : badgeStyle(type)}
                     >
@@ -485,7 +485,7 @@ export function Viewer({ id, process = false, extract = false, pinned }: {
                     onClick={() => setLowOnly((v) => !v)}
                     disabled={lowCount === 0}
                     className={`rounded-full px-2 py-0.5 text-xs ring-1 disabled:opacity-40 ${
-                      lowOnly ? "bg-red-600 text-white ring-red-600" : "text-red-700 ring-red-200"
+                      lowOnly ? "bg-red-600 text-white ring-red-400" : "text-red-300 ring-red-400/30"
                     }`}
                   >
                     Low confidence only ({lowCount})
@@ -493,7 +493,7 @@ export function Viewer({ id, process = false, extract = false, pinned }: {
                 </div>
                 {/* The browser's own scroll anchoring stays on here: off-screen cards are skipped with an estimated
                     height (below), and it keeps the view still when their real height comes in. */}
-                <ol data-scroll-anchor className="relative min-h-0 flex-1 space-y-1.5 overflow-auto p-3">
+                <ol data-scroll-anchor className="relative min-h-0 flex-1 space-y-2.5 overflow-auto p-3">
                   {visible.map((b) => (
                     <BlockCard
                       key={`${parse?.parse_result_id}-${b.id}`}
@@ -504,7 +504,7 @@ export function Viewer({ id, process = false, extract = false, pinned }: {
                       onSelect={selectFromList}
                     />
                   ))}
-                  {visible.length === 0 && <li className="text-sm text-zinc-500">No blocks match the filters.</li>}
+                  {visible.length === 0 && <li className="text-sm text-ink-muted">No blocks match the filters.</li>}
                 </ol>
               </>
             )}
@@ -543,7 +543,7 @@ function ParseStatus({ doc, onStart }: { doc: DocumentInfo; onStart: () => void 
     return (
       <div
         className={`flex shrink-0 items-center justify-between gap-3 border-b px-4 py-2 text-sm ${
-          failed ? "border-red-200 bg-red-50 text-red-800" : "border-zinc-200 bg-zinc-50 text-zinc-700"
+          failed ? "border-red-400/30 bg-red-400/15 text-red-300" : "border-edge text-ink"
         }`}
       >
         <span>
@@ -551,8 +551,8 @@ function ParseStatus({ doc, onStart }: { doc: DocumentInfo; onStart: () => void 
             ? `Reading the document failed${doc.job?.error ? `: ${doc.job.error.message}` : "."}`
             : "The document has not been read yet."}
         </span>
-        <button type="button" onClick={onStart} className={`shrink-0 rounded-md border bg-white px-2.5 py-1 font-medium ${
-            failed ? "border-red-300 hover:bg-red-100" : "border-zinc-300 hover:bg-zinc-100"
+        <button type="button" onClick={onStart} className={`shrink-0 rounded-xl px-2.5 py-1 font-medium ${
+            failed ? "border border-red-400/40 bg-well/50 hover:bg-red-400/25" : "neu-btn"
           }`}
         >
           {failed ? "Retry" : "Start"}
@@ -562,7 +562,7 @@ function ParseStatus({ doc, onStart }: { doc: DocumentInfo; onStart: () => void 
   }
   if (!isActive(status)) return null;
   return (
-    <div className="flex shrink-0 items-center gap-2 border-b border-sky-200 bg-sky-50 px-4 py-2 text-sm text-sky-900">
+    <div className="flex shrink-0 items-center gap-2 border-b border-sky-400/30 bg-sky-400/15 px-4 py-2 text-sm text-sky-300">
       <span className="size-1.5 animate-pulse rounded-full bg-sky-500" />
       Reading the document…
     </div>
@@ -601,8 +601,8 @@ const BlockCard = memo(function BlockCard({
       onMouseLeave={() => onHover(null)}
       onClick={() => onSelect(block.id)}
       // Off-screen cards skip layout (a long document has thousands): resizing the pane stays cheap.
-      className={`cursor-pointer rounded-md border p-2.5 text-sm transition [contain-intrinsic-size:auto_120px] [content-visibility:auto] ${
-        selected ? "border-indigo-500 ring-2 ring-indigo-200" : hovered ? "border-zinc-300 bg-zinc-50" : "border-zinc-200"
+      className={`cursor-pointer rounded-xl p-2.5 text-sm transition [contain-intrinsic-size:auto_120px] [content-visibility:auto] ${
+        selected ? "ring-2 ring-accent neu-pressed" : hovered ? "neu-raised" : "neu-raised-sm"
       }`}
     >
       <div className="mb-1.5 flex items-center gap-2 text-xs">
@@ -610,10 +610,10 @@ const BlockCard = memo(function BlockCard({
           {block.type}
           {block.level ? ` · H${block.level}` : ""}
         </span>
-        <span className="font-mono text-zinc-400">{block.id}</span>
+        <span className="font-mono text-ink-muted">{block.id}</span>
         {block.table_format && (
           <span
-            className="rounded bg-zinc-100 px-1.5 py-0.5 text-zinc-600"
+            className="rounded bg-shade px-1.5 py-0.5 text-ink-muted"
             title={
               block.table_format === "markdown"
                 ? "Content is a Markdown table: 30 cells or fewer and 4 merged cells or fewer"
@@ -625,16 +625,16 @@ const BlockCard = memo(function BlockCard({
         )}
         {latex && (
           <span
-            className="rounded bg-zinc-100 px-1.5 py-0.5 text-zinc-600"
+            className="rounded bg-shade px-1.5 py-0.5 text-ink-muted"
             title="A display formula, read into LaTeX by the formula model; content is $$LaTeX$$"
           >
             LaTeX
           </span>
         )}
-        {reread && <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-indigo-800">Read by VLM</span>}
+        {reread && <span className="rounded bg-accent/15 px-1.5 py-0.5 text-accent">Read by VLM</span>}
         <span
           className={`ml-auto rounded px-1.5 py-0.5 tabular-nums ${
-            block.confidence === "low" ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"
+            block.confidence === "low" ? "bg-red-400/15 text-red-300" : "bg-emerald-400/15 text-emerald-300"
           }`}
           title="parse_confidence"
         >
@@ -642,7 +642,7 @@ const BlockCard = memo(function BlockCard({
         </span>
       </div>
       {block.type === "Table" && !block.cells && (
-        <p className="mb-1 text-xs text-sky-700">Table structure still processing; its text so far:</p>
+        <p className="mb-1 text-xs text-sky-300">Table structure still processing; its text so far:</p>
       )}
       {block.cells ? (
         <TableGrid cells={block.cells} />
@@ -650,14 +650,14 @@ const BlockCard = memo(function BlockCard({
         <Formula latex={latex} />
       ) : (
         <p
-          className={`leading-snug ${heading ? "text-zinc-900" : furniture ? "text-zinc-500" : "text-zinc-700"} ${selected ? "" : "line-clamp-4"}`}
+          className={`leading-snug ${heading ? "text-ink" : furniture ? "text-ink-muted" : "text-ink"} ${selected ? "" : "line-clamp-4"}`}
           title={block.font_size ? `~${block.font_size} pt in the source` : undefined}
         >
-          {block.content ? <MathText text={block.content} /> : <span className="text-zinc-400">(no text)</span>}
+          {block.content ? <MathText text={block.content} /> : <span className="text-ink-muted">(no text)</span>}
         </p>
       )}
       {reread && (
-        <details className="mt-2 text-zinc-600">
+        <details className="mt-2 text-ink-muted">
           <summary className="cursor-pointer text-xs">Original reading</summary>
           <div className="mt-1 whitespace-pre-wrap break-words"><MathText text={reread.before} /></div>
         </details>
@@ -688,7 +688,7 @@ const PASS_NAMES: Record<ParseResponse["errors"][number]["stage"], string> = {
 function PartialNotice({ parse }: { parse: ParseResponse }) {
   const unfinished = parse.pages.filter((p) => p.error).map((p) => p.page);
   return (
-    <div className="mx-6 mt-4 shrink-0 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+    <div className="mx-6 mt-4 shrink-0 rounded-xl border border-amber-400/30 bg-amber-400/15 px-4 py-3 text-sm text-amber-200">
       <p className="font-medium">
         {unfinished.length} of {parse.pages.length} pages did not finish: {pageRanges(unfinished)}. Content from the
         other pages is shown.

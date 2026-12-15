@@ -164,7 +164,7 @@ export const SplitPane = forwardRef<SplitPaneHandle, { source: ReactNode; output
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {!split && width !== null && (
-        <div role="tablist" aria-label="Viewer panes" className="flex shrink-0 gap-1 border-b border-zinc-200 bg-white px-3 pt-2">
+        <div role="tablist" aria-label="Viewer panes" className="flex shrink-0 gap-1 border-b border-edge p-2">
           {(["source", "output"] as const).map((t) => (
             <button
               key={t}
@@ -174,8 +174,8 @@ export const SplitPane = forwardRef<SplitPaneHandle, { source: ReactNode; output
               aria-selected={tab === t}
               aria-controls={`pane-${t}`}
               onClick={() => setTab(t)}
-              className={`-mb-px border-b-2 px-3 py-1.5 text-sm ${
-                tab === t ? "border-indigo-600 font-medium text-zinc-900" : "border-transparent text-zinc-500"
+              className={`rounded-xl px-3 py-1.5 text-sm ${
+                tab === t ? "font-medium text-accent neu-pressed" : "text-ink-muted hover:text-ink"
               }`}
             >
               {t === "source" ? "Source" : "Parsed output"}
@@ -224,9 +224,9 @@ export const SplitPane = forwardRef<SplitPaneHandle, { source: ReactNode; output
             onLostPointerCapture={endDrag}
             onDoubleClick={() => commit(DEFAULT_RATIO)}
             onKeyDown={onKeyDown}
-            className="group/handle relative flex cursor-col-resize touch-none items-center justify-center border-x border-zinc-200 bg-zinc-50 outline-none before:absolute before:inset-y-0 before:-inset-x-1.5 hover:bg-indigo-50 focus-visible:bg-indigo-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 group-data-[dragging=true]/split:bg-indigo-100"
+            className="group/handle relative flex cursor-col-resize touch-none items-center justify-center border-x border-edge outline-none before:absolute before:inset-y-0 before:-inset-x-1.5 hover:bg-accent/15 focus-visible:bg-accent/15 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent group-data-[dragging=true]/split:bg-accent/25"
           >
-            <span className="h-10 w-1 rounded-full bg-zinc-300 group-hover/handle:bg-indigo-500 group-focus-visible/handle:bg-indigo-600 group-data-[dragging=true]/split:bg-indigo-600" />
+            <span className="h-10 w-1.5 rounded-full neu-inset group-hover/handle:bg-accent group-focus-visible/handle:bg-accent group-data-[dragging=true]/split:bg-accent" />
           </div>
         )}
         <div
@@ -235,7 +235,7 @@ export const SplitPane = forwardRef<SplitPaneHandle, { source: ReactNode; output
           aria-label={split ? "Parsed output" : undefined}
           aria-labelledby={split ? undefined : "tab-output"}
           inert={!split && tab !== "output"}
-          className={`flex min-h-0 min-w-0 flex-col bg-white ${split ? "" : "col-start-1 row-start-1"} ${
+          className={`flex min-h-0 min-w-0 flex-col bg-panel ${split ? "" : "col-start-1 row-start-1"} ${
             !split && tab !== "output" ? "invisible" : ""
           }`}
         >

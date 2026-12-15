@@ -3,13 +3,13 @@ import type { JobStatus } from "@/lib/types";
 export type DocStatus = JobStatus | "uploaded";
 
 const STYLES: Record<DocStatus, string> = {
-  uploaded: "bg-zinc-100 text-zinc-600 ring-1 ring-inset ring-zinc-200",
-  queued: "bg-zinc-100 text-zinc-600",
-  running: "bg-sky-100 text-sky-700",
-  succeeded: "bg-emerald-100 text-emerald-700",
-  partial: "bg-amber-100 text-amber-800",
-  failed: "bg-red-100 text-red-700",
-  canceled: "bg-zinc-100 text-zinc-500",
+  uploaded: "bg-shade text-ink-muted ring-1 ring-inset ring-edge",
+  queued: "bg-shade text-ink-muted",
+  running: "bg-sky-400/15 text-sky-300",
+  succeeded: "bg-emerald-400/15 text-emerald-300",
+  partial: "bg-amber-400/15 text-amber-300",
+  failed: "bg-red-400/15 text-red-300",
+  canceled: "bg-shade text-ink-muted",
 };
 
 export function StatusBadge({ status }: { status: DocStatus }) {

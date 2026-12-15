@@ -99,81 +99,81 @@ export function BatchProcessView({ id }: { id: string }) {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-zinc-200 bg-white px-4 py-2.5">
-        <Link href="/" className="text-sm text-zinc-500 hover:text-zinc-900">← Documents</Link>
+      <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-edge px-4 py-2.5">
+        <Link href="/" className="text-sm text-ink-muted hover:text-ink">← Documents</Link>
         <h1 className="font-semibold">{batch ? (extract ? "Extract batch" : "Parse batch") : "Batch"}</h1>
         {batch && (
           <>
-            <p className="text-xs text-zinc-600" aria-live="polite">
+            <p className="text-xs text-ink-muted" aria-live="polite">
               {(Object.entries(STATUS) as [BatchItemStatus, string][])
                 .filter(([status]) => batch.counts[status] > 0)
                 .map(([status, label]) => String(batch.counts[status]) + " " + label.toLowerCase())
                 .join(" · ")}
             </p>
-            <a href={batchExportUrl(id)} download className="ml-auto rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium hover:bg-zinc-50">
+            <a href={batchExportUrl(id)} download className="ml-auto rounded-xl px-3 py-1.5 text-sm font-medium neu-btn">
               Download batch JSON
             </a>
           </>
         )}
       </header>
       {loadError && (
-        <div role="alert" className="flex items-center gap-3 border-b border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800">
+        <div role="alert" className="flex items-center gap-3 border-b border-red-400/30 bg-red-400/15 px-4 py-2 text-sm text-red-300">
           {loadError}
           <button type="button" onClick={() => setVersion((value) => value + 1)} className="font-medium underline">Refresh</button>
         </div>
       )}
       {batch ? (
         <div className="grid min-h-0 flex-1 grid-rows-[minmax(7rem,30%)_minmax(0,1fr)] md:grid-cols-[minmax(13rem,18rem)_minmax(0,1fr)] md:grid-rows-1">
-          <aside aria-label="Batch documents" className="flex min-h-0 min-w-0 flex-col border-b border-zinc-200 bg-white md:border-b-0 md:border-r">
-            <h2 className="border-b border-zinc-200 px-3 py-2 text-sm font-medium">Files ({batch.total})</h2>
-            <ol start={offset + 1} className="min-h-0 flex-1 divide-y divide-zinc-100 overflow-auto">
+          <aside aria-label="Batch documents" className="flex min-h-0 min-w-0 flex-col border-b border-edge bg-panel md:border-b-0 md:border-r">
+            <h2 className="border-b border-edge px-3 py-2 text-sm font-medium">Files ({batch.total})</h2>
+            <ol start={offset + 1} className="min-h-0 flex-1 space-y-1.5 overflow-auto p-2">
               {items.map((item) => (
                 <li key={item.id}>
                   <button type="button" aria-current={selected?.id === item.id || undefined}
                     onClick={() => { setPicked(item.id); setRetryError(null); }}
-                    className={"block w-full px-3 py-2 text-left hover:bg-indigo-50 " + (selected?.id === item.id ? "bg-indigo-50" : "")}>
+                    className={"block w-full rounded-xl px-3 py-2 text-left " + (selected?.id === item.id ? "neu-pressed" : "hover:neu-raised-sm")}>
                     <span className="block truncate text-sm font-medium">{item.filename ?? "Unavailable file"}</span>
-                    <span className={"block text-xs " + (item.status === "failed" ? "text-red-700" : "text-zinc-600")}>{itemStatus(item)}</span>
+                    <span className={"block text-xs " + (item.status === "failed" ? "text-red-300" : "text-ink-muted")}>{itemStatus(item)}</span>
                   </button>
                 </li>
               ))}
             </ol>
             {batch.total > PAGE_SIZE && (
-              <div className="flex justify-between border-t border-zinc-200 p-2 text-xs">
+              <div className="flex justify-between border-t border-edge p-2 text-xs">
                 <button type="button" disabled={offset === 0} onClick={() => changePage(Math.max(0, offset - PAGE_SIZE))}
-                  className="px-2 py-1 text-indigo-700 disabled:text-zinc-400">Previous</button>
-                <span className="p-1 text-zinc-600">{offset + 1}–{Math.min(offset + PAGE_SIZE, batch.total)}</span>
+                  className="px-2 py-1 text-accent disabled:text-ink-muted">Previous</button>
+                <span className="p-1 text-ink-muted">{offset + 1}–{Math.min(offset + PAGE_SIZE, batch.total)}</span>
                 <button type="button" disabled={offset + PAGE_SIZE >= batch.total} onClick={() => changePage(offset + PAGE_SIZE)}
-                  className="px-2 py-1 text-indigo-700 disabled:text-zinc-400">Next</button>
+                  className="px-2 py-1 text-accent disabled:text-ink-muted">Next</button>
               </div>
             )}
           </aside>
-          <section aria-label="Selected document" className="min-h-0 min-w-0 bg-zinc-50">
+          <section aria-label="Selected document" className="min-h-0 min-w-0">
             {canView && selected.document_id && selected.parse_result_id ? (
               <Viewer key={selected.id + ":" + selected.parse_result_id + ":" + selected.extraction_id}
                 id={selected.document_id} process={!extract} extract={extract}
                 pinned={{ parseResultId: selected.parse_result_id, extractionId: selected.extraction_id }} />
             ) : (
-              <div className="space-y-2 p-6 text-sm text-zinc-600">
+              <div className="space-y-2 p-6 text-sm text-ink-muted">
                 {selected ? (
                   <>
-                    <h2 className="break-all font-medium text-zinc-900">{selected.filename ?? "Unavailable file"}</h2>
+                    <h2 className="break-all font-medium text-ink">{selected.filename ?? "Unavailable file"}</h2>
                     <p>{itemStatus(selected)}</p>
-                    {selected.error && <p className="text-red-700">{selected.error.message}</p>}
+                    {selected.error && <p className="text-red-300">{selected.error.message}</p>}
                     {selected.status === "failed" && selected.failed_job_id && (
                       <button type="button" disabled={retrying !== null} onClick={() => retry(selected)}
-                        className="rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-zinc-900 hover:bg-zinc-50 disabled:opacity-50">
+                        className="rounded-xl px-3 py-1.5 text-sm font-medium text-ink neu-btn disabled:opacity-50">
                         {retrying === selected.id ? "Queuing…" : selected.failed_stage === "extract" ? "Retry extract" : "Retry parse"}
                       </button>
                     )}
-                    {retryError && <p role="alert" className="text-red-700">{retryError}</p>}
+                    {retryError && <p role="alert" className="text-red-300">{retryError}</p>}
                   </>
                 ) : <p>{loadError ? "Could not load these files." : "Loading files…"}</p>}
               </div>
             )}
           </section>
         </div>
-      ) : !loadError && <p className="p-6 text-sm text-zinc-500">Loading batch…</p>}
+      ) : !loadError && <p className="p-6 text-sm text-ink-muted">Loading batch…</p>}
     </div>
   );
 }

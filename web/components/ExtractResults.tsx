@@ -296,17 +296,17 @@ export function ResultsView({
           aria-expanded={!shut}
           onClick={() => flip(n.path)}
           onKeyDown={onEnter(() => flip(n.path))}
-          className={`${GRID} cursor-pointer hover:bg-zinc-50`}
+          className={`${GRID} cursor-pointer hover:bg-shade/50`}
         >
-          <span className="flex min-w-0 items-center gap-2 text-zinc-800" style={{ paddingLeft: depth * 20 }}>
-            <span className="flex w-4 shrink-0 justify-center text-zinc-400">
+          <span className="flex min-w-0 items-center gap-2 text-ink" style={{ paddingLeft: depth * 20 }}>
+            <span className="flex w-4 shrink-0 justify-center text-ink-muted">
               <Chevron open={!shut} />
             </span>
             <span className="break-words">{label(n)}</span>
           </span>
-          <span className="text-zinc-500">
+          <span className="text-ink-muted">
             {n.list ? `${items} ${items === 1 ? "item" : "items"}` : `${fields.length} ${fields.length === 1 ? "field" : "fields"}`}
-            {flagged > 0 && <span className="text-amber-700">, {flagged} flagged</span>}
+            {flagged > 0 && <span className="text-amber-300">, {flagged} flagged</span>}
           </span>
           <span />
         </div>
@@ -334,10 +334,10 @@ export function ResultsView({
     );
   };
 
-  if (!out.fields) return <p className="text-xs text-zinc-500">This run has no fields yet.</p>;
+  if (!out.fields) return <p className="text-xs text-ink-muted">This run has no fields yet.</p>;
   return (
-    <div className="rounded-md border border-zinc-200">
-      <div className="flex items-center justify-between gap-2 border-b border-zinc-200 px-3 py-1.5 text-xs text-zinc-600">
+    <div className="rounded-2xl neu-raised">
+      <div className="flex items-center justify-between gap-2 border-b border-edge px-3 py-1.5 text-xs text-ink-muted">
         {showConfidence ? (
           <button
             type="button"
@@ -345,11 +345,11 @@ export function ResultsView({
             aria-controls="extract-confidence"
             onClick={() => setBarOpen((o) => !o)}
             title={barOpen ? "Hide the confidence slider" : "Show the confidence slider"}
-            className="inline-flex items-center gap-1.5 rounded px-1 py-0.5 font-medium text-zinc-700 hover:bg-zinc-100"
+            className="inline-flex items-center gap-1.5 rounded-md px-1 py-0.5 font-medium text-ink hover:bg-shade"
           >
             Confidence ≥ {chosen}%
-            {!barOpen && <span className="font-normal text-amber-700">· {counts.below} below</span>}
-            <svg viewBox="0 0 16 16" className={`size-3.5 text-zinc-400 transition ${barOpen ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
+            {!barOpen && <span className="font-normal text-amber-300">· {counts.below} below</span>}
+            <svg viewBox="0 0 16 16" className={`size-3.5 text-ink-muted transition ${barOpen ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
               <path d="m4 6 4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </button>
@@ -360,14 +360,14 @@ export function ResultsView({
           <button
             type="button"
             onClick={() => (allShut ? setCollapsed(new Set()) : collapse(groups))}
-            className="rounded px-1.5 py-0.5 font-medium hover:bg-zinc-100 hover:text-zinc-900"
+            className="rounded-md px-1.5 py-0.5 font-medium hover:bg-shade hover:text-ink"
           >
             {allShut ? "Expand all" : "Collapse all"}
           </button>
         )}
       </div>
       {showConfidence && barOpen && (
-        <div id="extract-confidence" className="space-y-1.5 border-b border-zinc-200 px-3 pb-2.5 pt-1 text-xs">
+        <div id="extract-confidence" className="space-y-1.5 border-b border-edge px-3 pb-2.5 pt-1 text-xs">
           <input
             type="range"
             min={0}
@@ -376,10 +376,10 @@ export function ResultsView({
             value={chosen}
             onChange={(e) => setChosen(Number(e.target.value))}
             aria-label="Flag fields below this confidence"
-            className="w-full cursor-pointer accent-indigo-600"
+            className="w-full cursor-pointer accent-accent"
           />
-          <p className="text-zinc-500">
-            <span className={counts.below > 0 ? "font-medium text-amber-700" : "text-zinc-700"}>
+          <p className="text-ink-muted">
+            <span className={counts.below > 0 ? "font-medium text-amber-300" : "text-ink"}>
               {counts.below} of {counts.total} {counts.total === 1 ? "field" : "fields"} below {chosen}%
             </span>
             {counts.unverified > 0 && <span> · {counts.unverified} not verified against the document</span>}
@@ -387,7 +387,7 @@ export function ResultsView({
           </p>
         </div>
       )}
-      <ul className="divide-y divide-zinc-100 text-sm">{tree.children.map((c) => render(c, 0))}</ul>
+      <ul className="divide-y divide-edge text-sm">{tree.children.map((c) => render(c, 0))}</ul>
     </div>
   );
 }
@@ -412,13 +412,13 @@ function ListNotes({ record, label }: { record: ListRecord | undefined; label?: 
   return (
     <>
       {notes.map((note) => (
-        <p key={note} className="px-3 py-1 text-xs text-red-700">
+        <p key={note} className="px-3 py-1 text-xs text-red-300">
           {label ? `${label}: ` : ""}
           {note}
         </p>
       ))}
       {removed.map((note) => (
-        <p key={note} className="px-3 py-1 text-xs text-zinc-500">
+        <p key={note} className="px-3 py-1 text-xs text-ink-muted">
           {label ? `${label}: ` : ""}
           {note}
         </p>
@@ -453,7 +453,7 @@ function ListBlock({
   const visible = rows.slice(at * ROWS_PER_PAGE, (at + 1) * ROWS_PER_PAGE);
   const selected = allCells(list).find((c) => c.path === open);
   const expandable = list.children.size > 0;
-  const button = "rounded border border-zinc-300 bg-white px-2 py-0.5 text-xs font-medium text-zinc-700 enabled:hover:bg-zinc-50 disabled:opacity-40";
+  const button = "rounded-md px-2 py-0.5 text-xs font-medium text-ink neu-btn disabled:opacity-40";
   const flip = (i: number) =>
     setExpanded((s) => {
       const next = new Set(s);
@@ -467,13 +467,13 @@ function ListBlock({
         <ListNotes key={rel} record={record} label={innerLabel(rel)} />
       ))}
       {list.rows.size === 0 ? (
-        <p className="px-3 py-1.5 text-xs text-zinc-500">No items</p>
+        <p className="px-3 py-1.5 text-xs text-ink-muted">No items</p>
       ) : (
         <>
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-xs">
               <thead>
-                <tr className="border-b border-zinc-100 text-zinc-500">
+                <tr className="border-b border-edge text-ink-muted">
                   {expandable && <th className="w-6 px-1 py-1" />}
                   <th className="px-2.5 py-1 text-right font-normal tabular-nums">#</th>
                   {list.columns.map((key) => (
@@ -493,7 +493,7 @@ function ListBlock({
                   const shown = expanded.has(i);
                   return (
                     <Fragment key={i}>
-                      <tr className="border-b border-zinc-100 last:border-0">
+                      <tr className="border-b border-edge last:border-0">
                         {expandable && (
                           <td className="px-1 py-1 align-top">
                             {total > 0 && (
@@ -502,14 +502,14 @@ function ListBlock({
                                 aria-expanded={shown}
                                 aria-label={`${shown ? "Hide" : "Show"} ${total} inner ${total === 1 ? "item" : "items"} of row ${i + 1}`}
                                 onClick={() => flip(i)}
-                                className="rounded px-1 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800"
+                                className="rounded px-1 text-ink-muted hover:bg-shade hover:text-ink"
                               >
                                 {shown ? "▾" : "▸"} <span className="tabular-nums">{total}</span>
                               </button>
                             )}
                           </td>
                         )}
-                        <td className="px-2.5 py-1 text-right align-top tabular-nums text-zinc-400">{i + 1}</td>
+                        <td className="px-2.5 py-1 text-right align-top tabular-nums text-ink-muted">{i + 1}</td>
                         {list.columns.map((key) => {
                           const cell = list.rows.get(i)!.get(key);
                           return cell ? (
@@ -526,11 +526,11 @@ function ListBlock({
                         })}
                       </tr>
                       {shown && total > 0 && (
-                        <tr className="border-b border-zinc-100 bg-zinc-50/50 last:border-0">
+                        <tr className="border-b border-edge bg-shade/40 last:border-0">
                           <td colSpan={list.columns.length + 2} className="space-y-2 py-1.5 pl-8 pr-2.5">
                             {inside.map(({ rel, inner }) => (
                               <div key={rel} className="space-y-0.5">
-                                <p className="text-xs font-medium text-zinc-600">{innerLabel(rel)}</p>
+                                <p className="text-xs font-medium text-ink-muted">{innerLabel(rel)}</p>
                                 <InnerList
                                   list={inner}
                                   columnLabel={(key) => columnLabel(key, rel)}
@@ -550,7 +550,7 @@ function ListBlock({
             </table>
           </div>
           {rows.length > ROWS_PER_PAGE && (
-            <div className="flex items-center gap-2 px-2.5 py-1.5 text-xs text-zinc-600">
+            <div className="flex items-center gap-2 px-2.5 py-1.5 text-xs text-ink-muted">
               <button type="button" disabled={at === 0} onClick={() => setPage(at - 1)} className={button}>
                 Previous
               </button>
@@ -600,14 +600,14 @@ function InnerList({
                 aria-expanded={open === cell.path}
                 onClick={pick}
                 onKeyDown={onEnter(pick)}
-                className={`cursor-pointer rounded px-1 hover:bg-zinc-100 ${flagged ? "bg-amber-50 text-amber-800" : "text-zinc-700"} ${
-                  open === cell.path ? "ring-1 ring-zinc-300" : ""
+                className={`cursor-pointer rounded px-1 hover:bg-shade ${flagged ? "bg-amber-400/15 text-amber-300" : "text-ink"} ${
+                  open === cell.path ? "ring-1 ring-ink-muted/60" : ""
                 }`}
               >
                 <Value field={field} />
                 {flagged && <Score field={field} threshold={threshold} />}
               </span>
-              {n < rows.length - 1 && <span className="text-zinc-400">,</span>}{" "}
+              {n < rows.length - 1 && <span className="text-ink-muted">,</span>}{" "}
             </span>
           );
         })}
@@ -617,7 +617,7 @@ function InnerList({
   return (
     <table className="w-full border-collapse text-left text-xs">
       <thead>
-        <tr className="border-b border-zinc-100 text-zinc-500">
+        <tr className="border-b border-edge text-ink-muted">
           <th className="px-2.5 py-1 text-right font-normal tabular-nums">#</th>
           {list.columns.map((key) => (
             <th key={key} className="px-2.5 py-1 font-medium">
@@ -628,8 +628,8 @@ function InnerList({
       </thead>
       <tbody>
         {rows.map((i) => (
-          <tr key={i} className="border-b border-zinc-100 last:border-0">
-            <td className="px-2.5 py-1 text-right align-top tabular-nums text-zinc-400">{i + 1}</td>
+          <tr key={i} className="border-b border-edge last:border-0">
+            <td className="px-2.5 py-1 text-right align-top tabular-nums text-ink-muted">{i + 1}</td>
             {list.columns.map((key) => {
               const cell = list.rows.get(i)!.get(key);
               return cell ? (
@@ -653,8 +653,8 @@ function InnerList({
 
 /** A value as shown: "Empty" for none, "Error" for a field the run could not extract. */
 function Value({ field }: { field: ExtractField }) {
-  if (field.status === "error") return <span className="text-red-700">Error</span>;
-  if (field.value === null) return <span className="italic text-zinc-400">Empty</span>;
+  if (field.status === "error") return <span className="text-red-300">Error</span>;
+  if (field.value === null) return <span className="italic text-ink-muted">Empty</span>;
   return <span className="break-words">{valueText(field.value)}</span>;
 }
 
@@ -662,7 +662,7 @@ function Value({ field }: { field: ExtractField }) {
 function Score({ field, threshold }: { field: ExtractField; threshold: number | null }) {
   const score = scoreOf(field);
   if (threshold === null || score === null) return null;
-  return <span className="ml-1.5 text-xs tabular-nums text-amber-700">{score}%</span>;
+  return <span className="ml-1.5 text-xs tabular-nums text-amber-300">{score}%</span>;
 }
 
 function ListCell({
@@ -685,8 +685,8 @@ function ListCell({
       aria-expanded={open}
       onClick={onToggle}
       onKeyDown={onEnter(onToggle)}
-      className={`cursor-pointer px-2.5 py-1 align-top text-sm hover:bg-zinc-50 ${flagged ? "bg-amber-50 text-amber-800" : "text-zinc-700"} ${
-        open ? "ring-1 ring-inset ring-zinc-300" : ""
+      className={`cursor-pointer px-2.5 py-1 align-top text-sm hover:bg-shade/50 ${flagged ? "bg-amber-400/15 text-amber-300" : "text-ink"} ${
+        open ? "ring-1 ring-inset ring-ink-muted/60" : ""
       }`}
     >
       <Value field={field} />
@@ -722,16 +722,16 @@ function FieldRow({
         aria-expanded={open}
         onClick={onToggle}
         onKeyDown={onEnter(onToggle)}
-        className={`${GRID} cursor-pointer hover:bg-zinc-50 ${open ? "bg-zinc-50" : ""}`}
+        className={`${GRID} cursor-pointer hover:bg-shade/50 ${open ? "bg-shade/60" : ""}`}
       >
-        <span className={`flex min-w-0 items-baseline gap-2 ${flagged ? "text-amber-700" : "text-zinc-800"}`} style={{ paddingLeft: depth * 20 }}>
+        <span className={`flex min-w-0 items-baseline gap-2 ${flagged ? "text-amber-300" : "text-ink"}`} style={{ paddingLeft: depth * 20 }}>
           <span className="flex w-4 shrink-0 justify-center self-center">{flagged && <WarningIcon />}</span>
           <span className="break-words">{label}</span>
         </span>
-        <span className="min-w-0 text-zinc-600">
+        <span className="min-w-0 text-ink-muted">
           <Value field={field} />
         </span>
-        <span className="text-right tabular-nums text-amber-700">{flagged && threshold !== null && score !== null ? `${score}%` : ""}</span>
+        <span className="text-right tabular-nums text-amber-300">{flagged && threshold !== null && score !== null ? `${score}%` : ""}</span>
       </div>
       {open && (
         <div style={{ paddingLeft: depth * 20 + 24 }}>
@@ -762,23 +762,23 @@ function Citation({ field, sameParse }: { field: ExtractField; sameParse: boolea
   return (
     <div className="space-y-1 px-3 pb-2 text-xs">
       {quotes.length === 0 ? (
-        <p className={field.status === "error" ? "text-red-700" : "text-zinc-500"}>{none}</p>
+        <p className={field.status === "error" ? "text-red-300" : "text-ink-muted"}>{none}</p>
       ) : (
         quotes.map((e, i) => (
-          <p key={i} className="rounded border border-zinc-200 bg-white px-2 py-1 text-zinc-700">
+          <p key={i} className="rounded-lg px-2 py-1 text-ink neu-inset">
             <span className="whitespace-pre-wrap">“{e.quote}”</span>
-            {e.bbox && <span className="ml-2 text-zinc-400">p. {e.bbox.page}</span>}
+            {e.bbox && <span className="ml-2 text-ink-muted">p. {e.bbox.page}</span>}
           </p>
         ))
       )}
       {field.inferred && quotes.length > 0 && (
-        <p className="text-amber-800">Not printed in the document: inferred from {quotes.length === 1 ? "this line" : "these lines"}.</p>
+        <p className="text-amber-300">Not printed in the document: inferred from {quotes.length === 1 ? "this line" : "these lines"}.</p>
       )}
       {field.derived && quotes.length > 0 && (
-        <p className="text-zinc-500">The sum of the {humanize(field.derived.sum_of.split("[]")[0]).toLowerCase()}, as printed here.</p>
+        <p className="text-ink-muted">The sum of the {humanize(field.derived.sum_of.split("[]")[0]).toLowerCase()}, as printed here.</p>
       )}
       {quotes.length > 0 && !sameParse && (
-        <p className="text-amber-800">This citation is on an earlier parse: re-run to highlight it on the page.</p>
+        <p className="text-amber-300">This citation is on an earlier parse: re-run to highlight it on the page.</p>
       )}
     </div>
   );
@@ -876,7 +876,7 @@ export function JsonView({ out, showConfidence }: { out: ExtractionOut; showConf
     a.click();
     URL.revokeObjectURL(url);
   };
-  const button = "rounded-md border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50";
+  const button = "rounded-lg px-2.5 py-1 text-xs font-medium text-ink neu-btn";
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -890,16 +890,16 @@ export function JsonView({ out, showConfidence }: { out: ExtractionOut; showConf
         </span>
       </div>
       {!showConfidence && (
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-ink-muted">
           Only verified values
           {unverified > 0 ? `; ${unverified} unverified candidate${unverified === 1 ? " is" : "s are"} in Extract Result` : ""}.
           {out.schema_valid === false && " Required fields that were not found are null here."}
         </p>
       )}
       {showConfidence && out.schema_valid === false && (
-        <p className="text-xs text-zinc-500">Required fields that were not found are null in the result.</p>
+        <p className="text-xs text-ink-muted">Required fields that were not found are null in the result.</p>
       )}
-      <pre className="max-h-[32rem] overflow-auto rounded-md border border-zinc-200 bg-zinc-50 p-2.5 font-mono text-[11px] leading-relaxed">
+      <pre className="max-h-[32rem] overflow-auto rounded-xl p-3 font-mono text-[11px] leading-relaxed neu-inset">
         {text}
       </pre>
     </div>

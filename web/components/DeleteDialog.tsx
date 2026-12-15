@@ -32,25 +32,25 @@ export function DeleteDialog({ doc, onClose }: { doc: { id: string; filename: st
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-zinc-900/40 p-4"
+      className="fixed inset-0 z-50 grid place-items-center bg-surface/70 p-4 backdrop-blur-sm"
       onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}
     >
-      <div role="alertdialog" aria-modal="true" aria-labelledby="delete-title" className="w-full max-w-md rounded-lg bg-white p-5 shadow-xl">
+      <div role="alertdialog" aria-modal="true" aria-labelledby="delete-title" className="w-full max-w-md rounded-2xl bg-panel p-6 neu-raised">
         <h2 id="delete-title" className="text-base font-semibold">
           Delete permanently?
         </h2>
-        <p className="mt-2 text-sm text-zinc-600">
-          Are you sure you want to delete <span className="break-all font-medium text-zinc-900">{doc.filename}</span>? This
+        <p className="mt-2 text-sm text-ink-muted">
+          Are you sure you want to delete <span className="break-all font-medium text-ink">{doc.filename}</span>? This
           cannot be undone. The document becomes unavailable immediately.
         </p>
-        {error && <p className="mt-3 rounded bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
+        {error && <p className="mt-3 rounded-lg bg-red-400/15 px-3 py-2 text-sm text-red-300">{error}</p>}
         <div className="mt-5 flex justify-end gap-2">
           <button
             type="button"
             autoFocus
             onClick={onClose}
             disabled={busy}
-            className="h-9 rounded-md border border-zinc-300 px-3 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
+            className="h-9 rounded-xl px-4 text-sm font-medium neu-btn disabled:opacity-50"
           >
             Cancel
           </button>
@@ -58,7 +58,7 @@ export function DeleteDialog({ doc, onClose }: { doc: { id: string; filename: st
             type="button"
             onClick={confirm}
             disabled={busy}
-            className="h-9 rounded-md bg-red-600 px-3 text-sm font-medium text-white hover:bg-red-500 disabled:opacity-60"
+            className="h-9 rounded-xl bg-red-600 px-4 text-sm font-medium text-white neu-raised-sm hover:bg-red-500 disabled:opacity-60"
           >
             {busy ? "Deleting…" : "Delete permanently"}
           </button>

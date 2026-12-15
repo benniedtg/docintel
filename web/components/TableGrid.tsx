@@ -79,7 +79,7 @@ export function TableGrid({ cells }: { cells: TableCell[] }) {
   return (
     <div
       ref={grid}
-      className="grid w-full gap-px bg-zinc-200 ring-1 ring-zinc-200"
+      className="grid w-full gap-px bg-edge ring-1 ring-edge"
       style={{ gridTemplateColumns: columns }}
     >
       {cells.map((c, i) => {
@@ -87,7 +87,7 @@ export function TableGrid({ cells }: { cells: TableCell[] }) {
         return (
           <div
             key={i}
-            className={`break-words py-1 ${compact ? "px-1" : "px-1.5"} ${c.is_column_header || c.is_row_header ? "bg-zinc-100" : "bg-white"} ${
+            className={`break-words py-1 ${compact ? "px-1" : "px-1.5"} ${c.is_column_header || c.is_row_header ? "bg-shade" : "bg-panel"} ${
               number ? `text-right tabular-nums ${compact ? "" : "whitespace-nowrap"}` : ""
             }`}
             style={{
@@ -100,7 +100,7 @@ export function TableGrid({ cells }: { cells: TableCell[] }) {
         );
       })}
       {blanks(cells, rows, cols).map(({ row, col }) => (
-        <div key={`blank-${row}-${col}`} className="bg-white" style={{ gridColumn: col + 1, gridRow: row + 1 }} />
+        <div key={`blank-${row}-${col}`} className="bg-panel" style={{ gridColumn: col + 1, gridRow: row + 1 }} />
       ))}
     </div>
   );

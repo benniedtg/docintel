@@ -57,7 +57,7 @@ export function CreateProcessMenu({ onPick }: { onPick: (kind: ProcessKind) => v
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="flex h-9 items-center gap-2 rounded-md bg-indigo-600 px-3.5 text-sm font-medium text-white shadow-sm hover:bg-indigo-500"
+        className="flex h-9 items-center gap-2 rounded-xl px-3.5 text-sm font-medium neu-btn-primary"
       >
         <span className="text-base leading-none">+</span>
         Create process
@@ -66,7 +66,7 @@ export function CreateProcessMenu({ onPick }: { onPick: (kind: ProcessKind) => v
       {open && (
         <div
           role="menu"
-          className="absolute left-0 z-20 mt-1.5 w-72 overflow-hidden rounded-lg border border-zinc-200 bg-white py-1 shadow-lg md:left-auto md:right-0"
+          className="absolute left-0 z-20 mt-2 w-72 rounded-2xl bg-panel p-1.5 neu-raised md:left-auto md:right-0"
         >
           {PROCESSES.map((p) => (
             <button
@@ -78,16 +78,16 @@ export function CreateProcessMenu({ onPick }: { onPick: (kind: ProcessKind) => v
                 setOpen(false);
                 onPick(p.kind);
               }}
-              className="flex w-full items-start gap-3 px-3 py-2 text-left hover:bg-zinc-50 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+              className="flex w-full items-start gap-3 rounded-xl px-3 py-2 text-left hover:neu-inset disabled:cursor-not-allowed disabled:hover:neu-flat"
             >
               <span className="min-w-0 flex-1">
-                <span className={`block text-sm font-medium ${p.available ? "text-zinc-900" : "text-zinc-400"}`}>
+                <span className={`block text-sm font-medium ${p.available ? "text-ink" : "text-ink-muted"}`}>
                   {p.label}
                   {!p.available && <span className="ml-2 text-xs font-normal">coming soon</span>}
                 </span>
-                <span className="block text-xs text-zinc-500">{p.description}</span>
+                <span className="block text-xs text-ink-muted">{p.description}</span>
               </span>
-              <kbd className="mt-0.5 rounded border border-zinc-200 bg-zinc-50 px-1.5 font-sans text-[11px] text-zinc-500">
+              <kbd className="mt-0.5 rounded-md px-1.5 font-sans text-[11px] text-ink-muted neu-raised-sm">
                 {p.shortcut}
               </kbd>
             </button>

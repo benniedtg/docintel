@@ -16,17 +16,17 @@ const joined = (counts: Record<string, number>) =>
 /** Path-specific problems of a schema (400 invalid_schema and unsupported_schema, or a stored run's). */
 export function IssueList({ code, issues }: { code: string; issues: SchemaIssue[] }) {
   return (
-    <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-red-900">
+    <div className="rounded-lg border border-red-400/30 bg-red-400/15 p-3 text-red-300">
       <p className="font-medium">
         {code === "unsupported_schema" ? "The schema uses something not supported yet" : "The schema is not valid"}
       </p>
       <ul className="mt-1.5 space-y-1.5">
         {issues.map((i, n) => (
           <li key={n} className="leading-snug">
-            <code className="rounded bg-white/70 px-1 py-0.5 font-mono text-xs">{i.path || "(root)"}</code>{" "}
-            <span className="text-xs text-red-700">{i.keyword}</span>
+            <code className="rounded bg-well/60 px-1 py-0.5 font-mono text-xs">{i.path || "(root)"}</code>{" "}
+            <span className="text-xs text-red-300">{i.keyword}</span>
             {i.code === "unsupported_schema" && (
-              <span className="ml-1.5 rounded bg-white/70 px-1.5 py-0.5 text-xs font-medium text-red-700 ring-1 ring-red-200">
+              <span className="ml-1.5 rounded bg-well/60 px-1.5 py-0.5 text-xs font-medium text-red-300 ring-1 ring-red-400/30">
                 not supported yet
               </span>
             )}
@@ -39,11 +39,11 @@ export function IssueList({ code, issues }: { code: string; issues: SchemaIssue[
 }
 
 const STATUS_STYLE: Record<string, string> = {
-  succeeded: "bg-emerald-50 text-emerald-800 ring-emerald-200",
-  partial: "bg-amber-50 text-amber-900 ring-amber-200",
-  failed: "bg-red-50 text-red-800 ring-red-200",
-  queued: "bg-zinc-100 text-zinc-600 ring-zinc-200",
-  running: "bg-sky-50 text-sky-800 ring-sky-200",
+  succeeded: "bg-emerald-400/15 text-emerald-300 ring-emerald-400/30",
+  partial: "bg-amber-400/15 text-amber-200 ring-amber-400/30",
+  failed: "bg-red-400/15 text-red-300 ring-red-400/30",
+  queued: "bg-shade text-ink-muted ring-edge",
+  running: "bg-sky-400/15 text-sky-300 ring-sky-400/30",
 };
 
 export function StatusPill({ status }: { status: string }) {
@@ -76,7 +76,7 @@ export function WaitNotice({
         ? ["Waiting for the document's parse", "The run starts once the document has a final parse result."]
         : ["Queued", stage ? `Waiting to start (${stage}).` : "Waiting for a worker and the model server."];
   return (
-    <div className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-sky-900">
+    <div className="rounded-lg border border-sky-400/30 bg-sky-400/15 p-3 text-sky-300">
       <p className="flex items-center gap-2 font-medium">
         <span className="size-1.5 animate-pulse rounded-full bg-sky-500" />
         {title}
@@ -86,7 +86,7 @@ export function WaitNotice({
         <p className="mt-1">Starting the model server ({etaLabel(server.eta_s)}). The run begins once it is ready.</p>
       )}
       {server?.state === "failed" && (
-        <p className="mt-1 text-amber-900">
+        <p className="mt-1 text-amber-200">
           The model server could not start: {server.error} It is tried again while a run needs it.
         </p>
       )}
@@ -110,8 +110,8 @@ export function RunList({
   if (runs.length === 0) return null;
   return (
     <section className="space-y-1.5">
-      <h3 className="text-xs font-medium text-zinc-600">Earlier runs ({runs.length})</h3>
-      <ul className="divide-y divide-zinc-100 rounded-md border border-zinc-200">
+      <h3 className="text-xs font-medium text-ink-muted">Earlier runs ({runs.length})</h3>
+      <ul className="divide-y divide-edge overflow-hidden rounded-xl neu-inset">
         {runs.map((r) => {
           const c = r.counts as { fields?: { total?: number; status?: Record<string, number> }; lists?: { total: number; items: number } } | null;
           const fields = c?.fields;
@@ -121,24 +121,24 @@ export function RunList({
               <button
                 type="button"
                 onClick={() => onSelect(r.extraction_id)}
-                className={`flex w-full flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-1.5 text-left text-xs hover:bg-zinc-50 ${
-                  r.extraction_id === selectedId ? "bg-amber-50" : ""
+                className={`flex w-full flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-1.5 text-left text-xs hover:bg-shade/60 ${
+                  r.extraction_id === selectedId ? "bg-amber-400/15" : ""
                 }`}
               >
-                <span className="tabular-nums text-zinc-700">{new Date(r.created_at).toLocaleString()}</span>
+                <span className="tabular-nums text-ink">{new Date(r.created_at).toLocaleString()}</span>
                 <StatusPill status={r.status} />
-                {fields?.status && <span className="text-zinc-500">{joined(fields.status)}</span>}
+                {fields?.status && <span className="text-ink-muted">{joined(fields.status)}</span>}
                 {lists && lists.total > 0 && (
-                  <span className="text-zinc-500">
+                  <span className="text-ink-muted">
                     {lists.total} {lists.total === 1 ? "list" : "lists"}, {lists.items} {lists.items === 1 ? "item" : "items"}
                   </span>
                 )}
                 <span className="ml-auto flex gap-1">
                   {origin[r.extraction_id] && (
-                    <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-zinc-600">{origin[r.extraction_id]}</span>
+                    <span className="rounded bg-shade px-1.5 py-0.5 text-ink-muted">{origin[r.extraction_id]}</span>
                   )}
                   {r.stale && (
-                    <span className="rounded bg-amber-50 px-1.5 py-0.5 font-medium text-amber-900 ring-1 ring-amber-200">
+                    <span className="rounded bg-amber-400/15 px-1.5 py-0.5 font-medium text-amber-200 ring-1 ring-amber-400/30">
                       stale
                     </span>
                   )}
@@ -175,14 +175,14 @@ export function ResultSummary({
         </div>
       )}
       {out.error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-red-900">
+        <div className="rounded-lg border border-red-400/30 bg-red-400/15 p-3 text-red-300">
           <p className="font-medium">{out.error.code}</p>
           <p className="mt-0.5">{out.error.message}</p>
         </div>
       )}
       {issues.length > 0 && <IssueList code={issues.every((i) => i.code === "unsupported_schema") ? "unsupported_schema" : "invalid_schema"} issues={issues} />}
       <div>
-        <div role="radiogroup" aria-label="Result view" className="inline-flex rounded-md bg-zinc-100 p-0.5 text-xs">
+        <div role="radiogroup" aria-label="Result view" className="inline-flex gap-0.5 rounded-xl p-1 text-xs neu-raised-sm">
           {(["results", "json"] as const).map((v) => (
             <button
               key={v}
@@ -190,8 +190,8 @@ export function ResultSummary({
               role="radio"
               aria-checked={view === v}
               onClick={() => onView(v)}
-              className={`rounded px-2.5 py-1 font-medium ${
-                view === v ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-500 hover:text-zinc-800"
+              className={`rounded-lg px-2.5 py-1 font-medium ${
+                view === v ? "text-accent neu-pressed" : "text-ink-muted hover:text-ink"
               }`}
             >
               {v === "results" ? "Fields" : "JSON"}

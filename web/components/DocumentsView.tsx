@@ -92,7 +92,7 @@ export function DocumentsView() {
           <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <div>
               <h1 className="text-xl font-semibold tracking-tight">Documents</h1>
-              <p className="text-sm text-zinc-500">Create a process, upload files, then inspect every block against its page.</p>
+              <p className="text-sm text-ink-muted">Create a process, upload files, then inspect every block against its page.</p>
             </div>
             <div className="flex items-center gap-2">
               <ViewToggle view={view} onChange={changeView} />
@@ -101,11 +101,11 @@ export function DocumentsView() {
             </div>
           </div>
 
-          {loadError && <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">Could not load documents: {loadError}</p>}
-          {!loadError && docs === null && <p className="text-sm text-zinc-500">Loading…</p>}
+          {loadError && <p className="rounded-lg border border-red-400/30 bg-red-400/15 p-4 text-sm text-red-300">Could not load documents: {loadError}</p>}
+          {!loadError && docs === null && <p className="text-sm text-ink-muted">Loading…</p>}
           {docs?.length === 0 && (
-            <div className="rounded-lg border border-dashed border-zinc-300 bg-white p-10 text-center text-sm text-zinc-500">
-              No documents yet. Use <span className="font-medium text-zinc-700">Create process</span> to upload your first files.
+            <div className="rounded-2xl p-10 text-center text-sm text-ink-muted neu-inset">
+              No documents yet. Use <span className="font-medium text-ink">Create process</span> to upload your first files.
             </div>
           )}
           {docs && docs.length > 0 &&
@@ -125,13 +125,13 @@ function ViewToggle({ view, onChange }: { view: ViewMode; onChange: (v: ViewMode
       aria-label={label}
       aria-pressed={view === mode}
       title={label}
-      className={`grid size-7 place-items-center rounded ${view === mode ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-500 hover:text-zinc-800"}`}
+      className={`grid size-7 place-items-center rounded-lg ${view === mode ? "text-accent neu-pressed" : "text-ink-muted hover:text-ink"}`}
     >
       {icon}
     </button>
   );
   return (
-    <div className="flex h-9 items-center gap-0.5 rounded-md bg-zinc-100 p-1">
+    <div className="flex h-9 items-center gap-0.5 rounded-xl p-1 neu-raised-sm">
       {option(
         "list",
         "List view",
@@ -157,9 +157,9 @@ function Status({ doc }: { doc: DocumentInfo }) {
   return (
     <>
       <StatusBadge status={doc.job?.status ?? "uploaded"} />
-      {jobProgress(doc.job) && <div className="mt-1 text-xs text-zinc-500">{jobProgress(doc.job)}</div>}
+      {jobProgress(doc.job) && <div className="mt-1 text-xs text-ink-muted">{jobProgress(doc.job)}</div>}
       {doc.job?.error && (
-        <div className="mt-1 max-w-xs text-xs text-red-700">
+        <div className="mt-1 max-w-xs text-xs text-red-300">
           <span className="font-mono">{doc.job.error.code}</span>: {doc.job.error.message}
         </div>
       )}
@@ -171,9 +171,9 @@ type OnDelete = ((doc: DocumentInfo) => void) | undefined;
 
 function ListView({ docs, onDelete }: { docs: DocumentInfo[]; onDelete: OnDelete }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white">
+    <div className="overflow-x-auto rounded-2xl bg-panel neu-raised">
       <table className="w-full text-sm">
-        <thead className="border-b border-zinc-200 bg-zinc-50 text-left text-xs text-zinc-500">
+        <thead className="border-b border-edge text-left text-xs text-ink-muted">
           <tr>
             <th className="px-4 py-2 font-medium">Document</th>
             <th className="px-4 py-2 font-medium">Status</th>
@@ -183,16 +183,16 @@ function ListView({ docs, onDelete }: { docs: DocumentInfo[]; onDelete: OnDelete
             {onDelete && <th className="w-10 px-2 py-2" aria-label="Actions" />}
           </tr>
         </thead>
-        <tbody className="divide-y divide-zinc-100">
+        <tbody className="divide-y divide-edge">
           {docs.map((d) => {
             const stats = d.job?.stats;
             return (
-              <tr key={d.id} className="hover:bg-zinc-50">
+              <tr key={d.id} className="hover:bg-shade/50">
                 <td className="px-4 py-2.5">
-                  <Link href={`/documents/${d.id}`} className="font-medium text-zinc-900 hover:text-indigo-600">
+                  <Link href={`/documents/${d.id}`} className="font-medium text-ink hover:text-accent">
                     {d.filename}
                   </Link>
-                  <div className="text-xs text-zinc-500">
+                  <div className="text-xs text-ink-muted">
                     {typeLabel(d)} · {formatSize(d.size_bytes)}
                   </div>
                 </td>
@@ -205,14 +205,14 @@ function ListView({ docs, onDelete }: { docs: DocumentInfo[]; onDelete: OnDelete
                     <>
                       {stats.blocks}
                       {stats.low_confidence_blocks > 0 && (
-                        <span className="ml-1 text-xs text-amber-700">({stats.low_confidence_blocks} low)</span>
+                        <span className="ml-1 text-xs text-amber-300">({stats.low_confidence_blocks} low)</span>
                       )}
                     </>
                   ) : (
                     "–"
                   )}
                 </td>
-                <td className="px-4 py-2.5 text-right text-zinc-500">{formatAge(d.created_at)}</td>
+                <td className="px-4 py-2.5 text-right text-ink-muted">{formatAge(d.created_at)}</td>
                 {onDelete && (
                   <td className="px-2 py-2.5 text-right">
                     <DocumentActions label={d.filename} onDelete={() => onDelete(d)} />
@@ -233,31 +233,31 @@ function GridView({ docs, onDelete }: { docs: DocumentInfo[]; onDelete: OnDelete
       {docs.map((d) => (
         <li key={d.id} className="relative">
           {onDelete && (
-            <div className="absolute right-2 top-2 z-10 rounded bg-white/90 shadow-sm">
+            <div className="absolute right-4 top-4 z-10 rounded-lg bg-surface/90 neu-raised-sm">
               <DocumentActions label={d.filename} onDelete={() => onDelete(d)} />
             </div>
           )}
           <Link
             href={`/documents/${d.id}`}
-            className="group block overflow-hidden rounded-lg border border-zinc-200 bg-white transition hover:border-indigo-300 hover:shadow-sm"
+            className="group block overflow-hidden rounded-2xl bg-panel p-2.5 neu-raised transition active:neu-pressed"
           >
-            <div className="relative aspect-[3/4] border-b border-zinc-100 bg-zinc-50">
+            <div className="relative aspect-[3/4] overflow-hidden rounded-xl neu-inset">
               {hasPages(d) ? (
                 <Image src={pageImageUrl(d.id, 1)} alt="" fill unoptimized sizes="240px" className="object-cover object-top" />
               ) : (
                 <div className="grid h-full place-items-center">
-                  <span className="rounded border border-zinc-300 bg-white px-2 py-1 text-xs font-medium uppercase text-zinc-400">
+                  <span className="rounded-md px-2 py-1 text-xs font-medium uppercase text-ink-muted neu-raised-sm">
                     {typeLabel(d)}
                   </span>
                 </div>
               )}
             </div>
-            <div className="space-y-1.5 p-3">
-              <p className="truncate text-sm font-medium text-zinc-900 group-hover:text-indigo-600" title={d.filename}>
+            <div className="space-y-1.5 px-0.5 pb-0.5 pt-3">
+              <p className="truncate text-sm font-medium text-ink group-hover:text-accent" title={d.filename}>
                 {d.filename}
               </p>
               <Status doc={d} />
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-ink-muted">
                 {d.page_count ? `${d.page_count} pages` : formatSize(d.size_bytes)}
                 {d.job?.stats ? ` · ${d.job.stats.blocks} blocks` : ""} · {formatAge(d.created_at)}
               </p>

@@ -1,12 +1,139 @@
 @import "tailwindcss";
 
+/* Soft UI (neumorphism), dark: a deep blue-gray workspace with a soft periwinkle accent. Raised controls catch a
+   faint highlight at the top left and cast a darker shadow to the bottom right; text fields, wells and pressed or
+   selected controls reverse them, inset into a darker graphite. Page images keep their own colours. */
+:root {
+  color-scheme: dark; /* native controls (scrollbars, select menus) follow */
+  --neu-bg: #191e28; /* app background and raised controls */
+  --neu-panel: #202735; /* panels and sidebars */
+  --neu-well: #141923; /* recessed: inputs, wells, pressed controls, the PDF frame */
+  --neu-shade: #2a3242; /* a step lighter than a panel: chips, table headers, hovered rows */
+  --neu-edge: #2e3747; /* low-contrast hairlines where a shadow can't go: dividers, table grids */
+  --neu-ink: #edf1f8; /* main text */
+  --neu-ink-muted: #a8b3c7; /* secondary text */
+  --neu-accent: #a2aeff; /* primary actions, selection, focus rings */
+  --neu-accent-hover: #b9c2ff;
+  --neu-on-accent: #141923; /* text on the accent */
+  --neu-light: rgb(255 255 255 / 0.06); /* highlight, top left */
+  --neu-dark: rgb(0 0 0 / 0.5); /* shadow, bottom right */
+}
+
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  /* bg-surface, bg-panel, bg-well, bg-shade, border-edge, text-ink, text-ink-muted, text-accent, ... */
+  --color-surface: var(--neu-bg);
+  --color-panel: var(--neu-panel);
+  --color-well: var(--neu-well);
+  --color-shade: var(--neu-shade);
+  --color-edge: var(--neu-edge);
+  --color-ink: var(--neu-ink);
+  --color-ink-muted: var(--neu-ink-muted);
+  --color-accent: var(--neu-accent);
+  --color-on-accent: var(--neu-on-accent);
 }
 
 body {
   font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+@layer base {
+  /* A visible focus ring wherever a component sets none of its own. */
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--neu-accent);
+    outline-offset: 2px;
+  }
+
+  ::placeholder {
+    color: var(--neu-ink-muted);
+  }
+}
+
+/* The neu-* shadows set Tailwind's --tw-shadow and its box-shadow stack, so ring-* utilities still add to them
+   (a selected card: neu-pressed ring-2 ring-accent). Each one replaces the other, so a variant switches between
+   them: neu-raised-sm aria-pressed:neu-pressed. The inset ones also fill with the recessed colour. */
+@utility neu-raised {
+  --tw-shadow: -5px -5px 12px var(--neu-light), 5px 5px 12px var(--neu-dark);
+  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000),
+    var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+}
+
+/* Buttons, chips, list items: a smaller raise. */
+@utility neu-raised-sm {
+  --tw-shadow: -3px -3px 7px var(--neu-light), 3px 3px 7px var(--neu-dark);
+  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000),
+    var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+}
+
+/* Text fields, the upload area and wells: recessed. */
+@utility neu-inset {
+  background-color: var(--neu-well);
+  --tw-shadow: inset 2px 2px 5px var(--neu-dark), inset -2px -2px 5px var(--neu-light);
+  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000),
+    var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+}
+
+/* Pressed, active and selected: deeper than a well. */
+@utility neu-pressed {
+  background-color: var(--neu-well);
+  --tw-shadow: inset 3px 3px 7px var(--neu-dark), inset -3px -3px 7px var(--neu-light);
+  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000),
+    var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+}
+
+/* Level with whatever is behind it: no fill, no shadow. */
+@utility neu-flat {
+  background-color: transparent;
+  --tw-shadow: 0 0 #0000;
+  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000),
+    var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+}
+
+/* A secondary button: a raised control, pressed while clicked, recessed when disabled. */
+@utility neu-btn {
+  background-color: var(--neu-bg);
+  --tw-shadow: -3px -3px 7px var(--neu-light), 3px 3px 7px var(--neu-dark);
+  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000),
+    var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+  transition-property: box-shadow, background-color, color;
+  transition-duration: 150ms;
+  &:hover:not(:disabled) {
+    --tw-shadow: -4px -4px 9px var(--neu-light), 4px 4px 9px var(--neu-dark);
+    color: var(--neu-ink);
+  }
+  &:active:not(:disabled) {
+    background-color: var(--neu-well);
+    --tw-shadow: inset 3px 3px 7px var(--neu-dark), inset -3px -3px 7px var(--neu-light);
+  }
+  &:disabled {
+    background-color: var(--neu-well);
+    --tw-shadow: inset 2px 2px 5px var(--neu-dark), inset -2px -2px 5px var(--neu-light);
+    cursor: not-allowed;
+  }
+}
+
+/* The primary action: the accent, raised; recessed and muted when disabled. */
+@utility neu-btn-primary {
+  background-color: var(--neu-accent);
+  color: var(--neu-on-accent);
+  --tw-shadow: -3px -3px 7px var(--neu-light), 3px 3px 7px var(--neu-dark);
+  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000),
+    var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+  transition-property: box-shadow, background-color, color;
+  transition-duration: 150ms;
+  &:hover:not(:disabled) {
+    background-color: var(--neu-accent-hover);
+  }
+  &:active:not(:disabled) {
+    --tw-shadow: inset 2px 2px 5px rgb(20 25 35 / 0.45), inset -2px -2px 5px rgb(255 255 255 / 0.25);
+  }
+  &:disabled {
+    background-color: var(--neu-well);
+    color: var(--neu-ink-muted);
+    --tw-shadow: inset 2px 2px 5px var(--neu-dark), inset -2px -2px 5px var(--neu-light);
+    cursor: not-allowed;
+  }
 }
 
 /* The viewer's split (SplitPane). Not inherited: an inherited custom property changed on every pointer move
