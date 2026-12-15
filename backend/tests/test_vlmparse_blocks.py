@@ -3,6 +3,7 @@ import json
 import re
 import statistics
 
+import pypdfium2 as pdfium
 import pytest
 
 from docintel.parse.adapter import MARKDOWN_MAX_CELLS, MARKDOWN_MAX_MERGED
@@ -136,6 +137,47 @@ def test_a_block_whose_box_holds_no_text_layer_text_keeps_the_models_text_low():
     block = next(b for b in reparse(rec, "invoice_classic_s1").blocks if b.content == "floating")
     assert block.content == "floating" and block.confidence == "low" and block.vlm is None
     assert block.granular_confidence.parse_confidence is None
+
+
+def _page_tree_sized_pdf(path, lines: list[tuple[float, str]], width: float = 612, height: float = 1122) -> None:
+    """One page whose MediaBox is on the page tree, not on the page itself (an inherited attribute: the page has
+    none of its own), with each (baseline y from the bottom, text) in 12 pt Helvetica at x = 72."""
+    stream = "BT /F1 12 Tf " + " ".join(f"1 0 0 1 72 {y} Tm ({text}) Tj" for y, text in lines) + " ET"
+    objects = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        f"<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 {width} {height}] >>",
+        "<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        f"<< /Length {len(stream)} >>\nstream\n{stream}\nendstream",
+    ]
+    out, offsets = b"%PDF-1.4\n", []
+    for number, body in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += f"{number} 0 obj\n{body}\nendobj\n".encode()
+    xref = len(out)
+    out += f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode()
+    out += b"".join(f"{o:010d} 00000 n \n".encode() for o in offsets)
+    out += f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    path.write_bytes(out)
+
+
+def test_a_page_sized_by_its_page_tree_is_checked_against_its_text_layer(tmp_path):
+    """A digital bill 612 x 1122 pt whose size the page inherits from the page tree. pdfium's get_cropbox() reads
+    only the page's own boxes and falls back to Letter (612 x 792), which shifted every character up 330 pt and
+    dropped those above 792. The model's text then met no text layer, or the wrong line: its blocks scored null or
+    near 0, all low, and the text layer's characters came back again as loose blocks."""
+    lines = [(1060, "Account summary for this period"), (400, "Total amount due 206.92")]
+    _page_tree_sized_pdf(tmp_path / "bill.pdf", lines)
+    rec = {"model": "ovisocr3", "revision": "r", "finish_reason": "stop", "raw": json.dumps([
+        {"bbox": [100, round((1122 - y - 16) / 1122 * 1000), 700, round((1122 - y + 8) / 1122 * 1000)],
+         "category": "text", "content": text}
+        for y, text in lines
+    ])}
+    blocks = page.parse_page(rec, page=1, native=words.native_page(pdfium.PdfDocument(tmp_path / "bill.pdf"), 1)).blocks
+    assert [b.content for b in blocks] == [text for _, text in lines]  # no loose copy of the text layer
+    for b in blocks:
+        assert b.granular_confidence.parse_confidence == 1.0 and b.granular_confidence.text_source == "native"
+        assert b.confidence == "high" and b.vlm is None
 
 
 def test_a_text_blocks_box_tightens_to_its_characters():

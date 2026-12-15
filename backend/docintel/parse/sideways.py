@@ -73,12 +73,14 @@ def _rotate(box: BoundingBox, turn: int, width: float, height: float) -> Boundin
 
 
 def _page_chars(pdf: pdfium.PdfDocument, page_no: int) -> dict[int, Chars]:
-    """The page's characters with their boxes, in its display frame (cropbox, /Rotate applied), by the direction
-    they run in that frame (as _direction); a character drawn twice at the same place (overprinted, see
+    """The page's characters with their boxes, in its display frame (the visible box, /Rotate applied), by the
+    direction they run in that frame (as _direction); a character drawn twice at the same place (overprinted, see
     engine._without_overprints) once."""
     with pypdfium2_lock:  # pdfium is not thread-safe; page images may still be rendering
         page = pdf[page_no - 1]
-        x0, y0, x1, y1 = page.get_cropbox()
+        # The crop box within the media box, as the page is rendered and sized. Not get_cropbox(): pdfium reads only the
+        # page's own boxes there and falls back to Letter when the page inherits them from the page tree.
+        x0, y0, x1, y1 = page.get_bbox()
         rotation = page.get_rotation()
         textpage = page.get_textpage()
         raw = []
