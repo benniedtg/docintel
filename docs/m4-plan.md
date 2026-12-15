@@ -92,7 +92,12 @@ Lists are the largest gap on clean documents; reading the image is the largest g
 - **D7. Checks across fields, report only.** A schema can declare a sum on a number field:
   `"x-docintel-sum": "line_items[].amount"` on `subtotal`. The run reports `sum` against the field's value as passed
   or failed; it never changes a value. Undeclared, nothing is guessed from field names. *Alternative:* leave checks to
-  M6's review triggers.
+  M6's review triggers. *Amended 2026-12-15 (extractor version 6):* a declared sum now makes two corrections
+  before the check. An item whose amount equals the sum of the other items (at least two) and a verified number field
+  is a total row read as an item: it is removed and listed in the list's `removed`. A sum field left null is filled
+  with the items' sum when a line naming a total prints it, cited and verified like any value and marked `derived`.
+  A value the model gave is never replaced. Separately, `x-docintel-infer` (a hint, on a field outside lists) lets
+  the model infer that one field when the document doesn't print it, e.g. a currency from its symbol and country.
 - **D8. Limits.** At most 1,000 items per array on the table route, 100 on the text route; past that the array is
   cut and says so. A list inside an item counts its items across all parent items toward the same limits. Leaf and
   property limits stay M3's, counting each item schema once.

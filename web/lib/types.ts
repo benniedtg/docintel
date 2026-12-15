@@ -327,6 +327,8 @@ export interface ExtractField {
   repaired: boolean;
   error: { code: string; message: string } | null; // status "error": truncated | invalid_reply
   signals: Record<string, number | null> | null;
+  derived?: { sum_of: string }; // filled by code: the list's sum, as printed in the document (x-docintel-sum)
+  inferred?: boolean; // not printed: inferred from the cited lines, as the schema allows (x-docintel-infer)
 }
 
 /** A sum a number field declared over a list's item values (`x-docintel-sum`). */
@@ -347,6 +349,8 @@ export interface ListRecord {
   truncated: boolean;
   error: { code: string; message: string } | null;
   checks: ListCheck[];
+  // items left out because their amount is the total of the others and printed as a total (runs before version 6: none)
+  removed?: { index: number; reason: "total_row"; item: Record<string, string | number | boolean | null> }[];
 }
 
 export interface ExtractionOut {

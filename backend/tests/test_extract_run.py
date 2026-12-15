@@ -862,6 +862,7 @@ def test_a_table_list_nests_in_the_result_and_its_fields_take_concrete_paths(mon
         "error": None,
         "checks": [{"field": "total", "sum_of": "line_items[].amount", "value": 1254.5, "sum": 1254.5,
                     "status": "passed"}],
+        "removed": [],
     }
     assert out.usage["calls"] == 2 and out.usage["prompt_tokens"] == 20 and out.usage["completion_tokens"] == 10
     assert out.processing == {"strategy": "document", "groups": 1, "repairs": 0, "lists": {"table": 1, "text": 0}}
@@ -897,6 +898,126 @@ def test_a_sum_with_no_items_is_incomplete_with_no_sum(monkeypatch):
     assert out.lists["line_items"]["items"] == 0 and out.result["line_items"] == []
     (check,) = out.lists["line_items"]["checks"]
     assert check["status"] == "incomplete" and check["sum"] is None
+
+
+# --- reconciling a sum: total rows and printed sums ------------------------------------------------------------------
+
+BILLED = compile_schema({
+    "type": "object",
+    "properties": {
+        "line_items": {"type": "array", "items": {"type": "object", "properties": {
+            "description": {"type": "string"}, "amount": {"type": "number"},
+        }}},
+        "subtotal": {"type": ["number", "null"], "x-docintel-sum": "line_items[].amount"},
+        "total": {"type": "number"},
+    },
+})
+
+
+def water_bill(total_row: str = "Total"):
+    """A bill's page-1 summary line and total, then its charges table on page 2 with a total row."""
+    return lists_test.parse([
+        lists_test.block("p1-b1", "Key Value", "Usage charges $206.92", top=0.1),
+        lists_test.block("p1-b2", "Key Value", "Total this bill $206.92", top=0.2),
+        lists_test.tbl("p2-b1", [["Charge", "Usage", "Price", "Amount"],
+                                 ["STEP 1", "41.360kL", "$3.8313", "$158.46"],
+                                 ["STEP 2", "9.640kL", "$5.0268", "$48.46"],
+                                 [total_row, "51.000kL", "", "$206.92"]], page=2),
+    ])
+
+
+def bill_chat(monkeypatch, items, total=206.92, subtotal=None):
+    def handler(prompt, schema):
+        properties = schema["properties"]
+        if "total" in properties:
+            return json.dumps({
+                "subtotal": {"evidence": [], "value": None} if subtotal is None else subtotal,
+                "total": {"evidence": [{"block": "p1-b2", "quote": "Total this bill $206.92"}], "value": total},
+            })
+        if "tables" in properties:
+            return json.dumps({"tables": []})
+        return json.dumps({"items": [
+            {"description": {"evidence": [{"block": block, "quote": name}], "value": name},
+             "amount": {"evidence": [{"block": block, "quote": quote}], "value": amount}}
+            for block, name, quote, amount in items
+        ]})
+
+    stub_chat(monkeypatch, handler)
+
+
+SUMMARY = ("p1-b1", "Usage charges", "$206.92", 206.92)
+STEPS = [("p2-b1.r1", "STEP 1", "$158.46", 158.46), ("p2-b1.r2", "STEP 2", "$48.46", 48.46)]
+
+
+def test_an_item_that_is_the_total_of_the_others_is_removed_and_the_printed_sum_fills_the_subtotal(monkeypatch):
+    bill_chat(monkeypatch, [SUMMARY, *STEPS])
+    out = extract(water_bill(), BILLED)
+
+    assert out.result["line_items"] == [{"description": "STEP 1", "amount": 158.46},
+                                        {"description": "STEP 2", "amount": 48.46}]
+    assert list(out.fields)[:4] == ["line_items[0].description", "line_items[0].amount",
+                                    "line_items[1].description", "line_items[1].amount"]
+    record = out.lists["line_items"]
+    assert record["items"] == 2
+    assert record["removed"] == [
+        {"index": 0, "reason": "total_row", "item": {"description": "Usage charges", "amount": 206.92}},
+    ]
+    subtotal = out.fields["subtotal"]
+    assert out.result["subtotal"] == 206.92 and subtotal["status"] == "verified"
+    assert subtotal["derived"] == {"sum_of": "line_items[].amount"} and subtotal["confidence"] == "low"
+    assert subtotal["evidence"][0]["block_id"] == "p2-b1"  # the items' own table, before "Total this bill" on p1
+    (check,) = record["checks"]
+    assert (check["field"], check["value"], check["status"]) == ("subtotal", 206.92, "passed")
+    assert check["sum"] == pytest.approx(206.92)
+
+
+def test_an_item_equal_to_the_others_stays_unless_the_document_prints_it_as_a_total(monkeypatch):
+    items = [("p2-b1.r1", "STEP 1", "$158.46", 10), ("p2-b1.r2", "STEP 2", "$48.46", 5),
+             ("p2-b1.r3", "Third", "$206.92", 5)]
+    bill_chat(monkeypatch, [(b, n, q, a) for b, n, q, a in items], total=206.92)
+    doc = water_bill()
+    for cell, text in zip(doc.result.chunks[0].blocks[2].cells[4:], ["Widget", "", "", "10"], strict=False):
+        cell.text = text
+    out = extract(doc, BILLED)
+    assert out.lists["line_items"]["removed"] == [] and out.lists["line_items"]["items"] == 3
+
+
+def test_a_subtotal_is_filled_only_from_a_line_naming_a_total(monkeypatch):
+    bill_chat(monkeypatch, STEPS)
+    out = extract(water_bill(total_row="Usage"), BILLED)  # the table's last row no longer says Total
+    assert out.fields["subtotal"]["evidence"][0]["block_id"] == "p1-b2"  # "Total this bill $206.92"
+    bill_chat(monkeypatch, STEPS)
+    doc = water_bill(total_row="Usage")
+    doc.result.chunks[0].blocks[1].content = "Amount due $206.92"
+    out = extract(doc, BILLED)
+    assert out.result["subtotal"] is None and out.fields["subtotal"]["status"] == "not_found"
+    assert "derived" not in out.fields["subtotal"]
+
+
+def test_a_subtotal_the_model_gave_is_kept(monkeypatch):
+    given = {"evidence": [{"block": "p1-b2", "quote": "Total this bill $206.92"}], "value": 200}
+    bill_chat(monkeypatch, STEPS, subtotal=given)
+    out = extract(water_bill(), BILLED)
+    assert out.result["subtotal"] is None  # the quote doesn't hold 200: unverified, and not replaced
+    assert out.fields["subtotal"]["value"] == 200 and "derived" not in out.fields["subtotal"]
+
+
+def test_only_a_group_with_an_inference_hint_lets_the_model_infer():
+    c = compile_schema({"type": "object", "properties": {
+        "number": {"type": "string"},
+        "currency": {"type": ["string", "null"], "description": "ISO 4217 code of the amounts",
+                     "x-docintel-infer": "from the currency symbol and the issuer's country"},
+    }})
+    parents = run._parents(c)
+    number, currency = c.leaves
+    plain = run.build_prompt([number], parents, ["[p1-b1] Text: Total $5"])
+    inferring = run.build_prompt([number, currency], parents, ["[p1-b1] Text: Total $5"])
+    assert plain.startswith(run.INSTRUCTION + "\n\n") and "infer" not in plain.split("Fields:")[1]
+    assert inferring.startswith(run.INFER_INSTRUCTION + "\n\n")
+    assert inferring.endswith(
+        "ISO 4217 code of the amounts If the document doesn't print it, infer it: from the currency symbol and the "
+        "issuer's country"
+    )
 
 
 def test_a_refused_list_call_is_an_error_with_no_items_and_the_run_is_partial(monkeypatch):
@@ -1043,7 +1164,7 @@ def test_a_list_with_inner_lists_is_read_in_one_text_call_and_nests_in_the_resul
     outer, inner = out.lists["providers"], out.lists["providers[].specialties"]
     assert (outer["route"], outer["items"], outer["truncated"], outer["error"]) == ("text", 2, False, None)
     assert inner == {
-        "route": "text", "tables": [], "columns": {}, "items": 2, "truncated": False, "error": None, "checks": [],
+        "route": "text", "tables": [], "columns": {}, "items": 2, "truncated": False, "error": None, "checks": [], "removed": [],
     }
     assert out.usage["calls"] == 3 and out.processing["lists"] == {"table": 0, "text": 2}
 
@@ -1123,11 +1244,11 @@ def test_a_table_with_lists_in_its_cells_is_read_by_code_after_one_mapping_call(
     assert (quote["block_id"], quote["quote"], quote["cell"]["col"]) == ("t1", "Internal Medicine", 2)
     assert out.lists["providers"] == {
         "route": "table", "tables": ["t1"], "columns": {"t1": {"name": 0}}, "items": 2, "truncated": False,
-        "error": None, "checks": [],
+        "error": None, "checks": [], "removed": [],
     }
     assert out.lists["providers[].specialties"] == {
         "route": "table", "tables": ["t1"], "columns": {"t1": {"value": 2}}, "items": 3, "truncated": False,
-        "error": None, "checks": [],
+        "error": None, "checks": [], "removed": [],
     }
     assert out.usage["calls"] == 2 and out.processing["lists"] == {"table": 2, "text": 0}
 
@@ -1176,7 +1297,7 @@ def test_a_table_for_each_parent_is_read_after_the_text_route_has_read_the_paren
     assert inner == {
         "route": "table", "tables": ["t1", "t2"],
         "columns": {t: {"description": 1, "amount": 2} for t in ("t1", "t2")},
-        "items": 4, "truncated": False, "error": None, "checks": [],
+        "items": 4, "truncated": False, "error": None, "checks": [], "removed": [],
     }
     assert out.usage["calls"] == 2 and out.processing["lists"] == {"table": 1, "text": 1}
 

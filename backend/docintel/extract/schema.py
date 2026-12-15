@@ -37,6 +37,10 @@ MAX_LIST_LEVELS = 2  # D1: a list inside a list item, not inside that one
 
 ITEM = "[]"  # the path segment for "one item of a list"
 SUM_KEYWORD = "x-docintel-sum"  # D7: on a number field, the list field whose items' values it should total
+# On a field outside lists: how to infer its value when the document does not print it (the only fields the model
+# may infer; for every other field the instruction forbids it). The value is then not verified against a quote.
+INFER_KEYWORD = "x-docintel-infer"
+MAX_INFER_CHARACTERS = 300
 
 
 def join_path(segments: tuple[str, ...] | list[str]) -> str:
@@ -85,6 +89,7 @@ class LeafNode:
     description: str | None
     examples: tuple | None
     sum_of: str | None = None  # D7: the template path of a list leaf whose items' values this field should total
+    infer: str | None = None  # x-docintel-infer: how to infer the value when it is not printed
 
 
 @dataclass(frozen=True)
@@ -243,6 +248,7 @@ class _Spec:
     description: str | None = None
     examples: list | None = None
     sum_of: str | None = None
+    infer: str | None = None
 
     @property
     def nullable(self) -> bool:
@@ -362,7 +368,7 @@ class _Compiler:
             allowed |= {"items"}
         else:
             allowed |= {"enum", "format"}
-        allowed |= {SUM_KEYWORD}  # checked by `sum_of`, with its own messages
+        allowed |= {SUM_KEYWORD, INFER_KEYWORD}  # checked by `sum_of` and `infer`, with their own messages
         self.check_keys(s, ptr, allowed, f"on type {type_name}")
         ann = self.annotations(s, ptr)
         if type_name == "object":
@@ -372,6 +378,8 @@ class _Compiler:
         else:
             spec = self.scalar(s, ptr, type_name, nullable)
         if SUM_KEYWORD in s and not self.sum_of(s[SUM_KEYWORD], ptr, type_name, spec):
+            return None
+        if INFER_KEYWORD in s and not self.infer(s[INFER_KEYWORD], ptr, type_name, spec):
             return None
         if spec is not None:
             self.apply(spec, ann)
@@ -390,6 +398,22 @@ class _Compiler:
             self.sums.append((ptr, target))
             if spec is not None:
                 spec.sum_of = target
+            return True
+        return False
+
+    def infer(self, hint: Any, ptr: str, type_name: str, spec: _Spec | None) -> bool:
+        """Checks the keyword's place and form and puts the hint on the leaf's spec."""
+        if type_name in ("object", "array"):
+            self.err(ptr, INFER_KEYWORD, f"{INFER_KEYWORD} is only allowed on a string, number, integer or boolean field, not {type_name}")
+        elif self.in_array:
+            self.err(ptr, INFER_KEYWORD, f"{INFER_KEYWORD} is not allowed inside a list item")
+        elif not isinstance(hint, str) or not hint.strip():
+            self.err(ptr, INFER_KEYWORD, f"{INFER_KEYWORD} must be a non-empty string saying how to infer the value")
+        elif len(hint) > MAX_INFER_CHARACTERS:
+            self.err(ptr, INFER_KEYWORD, f"{INFER_KEYWORD} is longer than {MAX_INFER_CHARACTERS} characters")
+        else:
+            if spec is not None:
+                spec.infer = hint.strip()
             return True
         return False
 
@@ -621,6 +645,8 @@ def _norm(spec: _Spec) -> dict:
             out["format"] = spec.format
         if spec.sum_of is not None:
             out[SUM_KEYWORD] = spec.sum_of
+        if spec.infer is not None:
+            out[INFER_KEYWORD] = spec.infer
     elif spec.kind == "array":
         out["items"] = _norm(spec.item)
     else:
@@ -640,7 +666,8 @@ def _build(spec: _Spec, segs: tuple[str, ...], required: bool, leaves: list[Leaf
     }
     if spec.kind == "scalar":
         leaf = LeafNode(**common, type=spec.type, format=spec.format,
-                        enum=None if spec.enum is None else tuple(spec.enum), sum_of=spec.sum_of)
+                        enum=None if spec.enum is None else tuple(spec.enum), sum_of=spec.sum_of,
+                        infer=spec.infer)
         leaves.append(leaf)
         return leaf
     if spec.kind == "array":

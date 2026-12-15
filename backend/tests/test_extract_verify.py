@@ -207,6 +207,34 @@ def test_enum():
     assert check_value(ENUM, 5, "5")[0] == "mismatch"  # wrong type
 
 
+def inferred(type="string", **kw) -> LeafNode:
+    return LeafNode(**{**leaf(type, **kw).__dict__, "infer": "from the currency symbol and the issuer's country"})
+
+
+def test_a_value_the_model_may_infer_matches_only_when_printed_word_for_word():
+    currency = inferred()
+    assert check_value(currency, "AUD", "Amount due AUD 206.92") == ("match", False)
+    assert check_value(currency, "AUD", "Tax Invoice ABN 93 066 902 501") == ("n/a", False)  # inferred from it
+    assert check_value(currency, "AUD", "Audit fee $5")[0] == "n/a"  # inside a word is not printed
+    assert check_value(currency, 5, "5")[0] == "mismatch"  # wrong type
+    assert check_value(inferred("number"), 7.5, "7.50 kg") == ("match", False)
+    assert check_value(inferred("number"), 7.5, "about eight")[0] == "n/a"
+
+
+def test_an_inferred_value_is_verified_by_its_line_low_and_marked_inferred():
+    b = block("p1-b1", content="Tax Invoice ABN 93 066 902 501")
+    context, blocks = setup((b, b.content))
+    out = verify_field(inferred(), reply("AUD", ("p1-b1", "Tax Invoice ABN 93 066 902 501")), context, blocks)
+    assert (out["status"], out["confidence"], out["inferred"]) == ("verified", "low", True)
+    assert out["evidence"][0]["value_check"] == "n/a"
+    printed = block("p1-b2", content="Currency: AUD")
+    context, blocks = setup((printed, printed.content))
+    out = verify_field(inferred(), reply("AUD", ("p1-b2", "Currency: AUD")), context, blocks)
+    assert out["status"] == "verified" and "inferred" not in out
+    plain = verify_field(STRING, reply("AUD", ("p1-b2", "Currency: AUD")), context, blocks)
+    assert "inferred" not in plain
+
+
 def test_string():
     assert check_value(STRING, "Acme Pty Ltd", "Buyer: Acme Pty Ltd") == ("match", False)
     assert check_value(STRING, "acme  pty ltd", "ACME Pty Ltd")[0] == "match"
