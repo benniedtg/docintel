@@ -25,16 +25,16 @@ export function TemplatePicker({ onPick, onClose }: { onPick: (t: ExtractTemplat
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-zinc-900/40 p-4"
+      className="fixed inset-0 z-50 grid place-items-center bg-surface/70 p-4 backdrop-blur-sm"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="template-title"
-        className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-lg bg-white shadow-xl"
+        className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-2xl bg-panel neu-raised"
       >
-        <div className="space-y-2 border-b border-zinc-100 p-4">
+        <div className="space-y-3 border-b border-edge p-4">
           <div className="flex items-center gap-2">
             <h2 id="template-title" className="text-base font-semibold">
               Browse templates
@@ -43,7 +43,7 @@ export function TemplatePicker({ onPick, onClose }: { onPick: (t: ExtractTemplat
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="ml-auto h-8 rounded-md border border-zinc-300 px-2.5 text-sm font-medium hover:bg-zinc-50"
+              className="ml-auto h-8 rounded-xl px-3 text-sm font-medium neu-btn"
             >
               Close
             </button>
@@ -55,31 +55,31 @@ export function TemplatePicker({ onPick, onClose }: { onPick: (t: ExtractTemplat
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search templates"
             aria-label="Search templates"
-            className="h-9 w-full rounded-md border border-zinc-300 px-3 text-sm"
+            className="h-9 w-full rounded-xl px-3 text-sm neu-inset"
           />
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-ink-muted">
             Templates with lists (line items, transactions) read them as tables, one row per item.
           </p>
         </div>
         <div className="min-h-0 flex-1 space-y-4 overflow-auto p-4">
-          {groups.length === 0 && <p className="text-sm text-zinc-500">No template matches.</p>}
+          {groups.length === 0 && <p className="text-sm text-ink-muted">No template matches.</p>}
           {groups.map(({ category, items }) => (
             <section key={category} className="space-y-1.5">
-              <h3 className="text-xs font-medium text-zinc-600">{category}</h3>
-              <ul className="divide-y divide-zinc-100 rounded-md border border-zinc-200">
+              <h3 className="text-xs font-medium text-ink-muted">{category}</h3>
+              <ul className="divide-y divide-edge rounded-xl neu-inset">
                 {items.map(({ t, leaves }) => (
                   <li key={t.id} className="flex items-center gap-3 px-3 py-2">
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-zinc-900">{t.name}</p>
-                      <p className="text-xs text-zinc-500">{t.description}</p>
-                      <p className="text-xs text-zinc-400">
+                      <p className="text-sm font-medium text-ink">{t.name}</p>
+                      <p className="text-xs text-ink-muted">{t.description}</p>
+                      <p className="text-xs text-ink-muted">
                         {leaves} field{leaves === 1 ? "" : "s"}
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => onPick(t)}
-                      className="shrink-0 rounded-md border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+                      className="shrink-0 rounded-lg px-2.5 py-1 text-xs font-medium text-ink neu-btn"
                     >
                       Use template
                     </button>

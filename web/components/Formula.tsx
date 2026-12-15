@@ -30,14 +30,14 @@ export function Formula({ latex }: { latex: string }) {
   }, [latex]);
   if ("error" in typeset) {
     return (
-      <code className="block whitespace-pre-wrap break-all font-mono text-zinc-600" title={`Not typeset: ${typeset.error}`}>
+      <code className="block whitespace-pre-wrap break-all font-mono text-ink-muted" title={`Not typeset: ${typeset.error}`}>
         {latex}
       </code>
     );
   }
   return (
     <div
-      className="overflow-x-auto overflow-y-hidden text-zinc-800 [&_.katex-display]:my-1"
+      className="overflow-x-auto overflow-y-hidden text-ink [&_.katex-display]:my-1"
       style={{ fontSize: KATEX_SIZE }}
       title={latex}
       dangerouslySetInnerHTML={{ __html: typeset.html }}
@@ -78,7 +78,7 @@ export function MathText({ text }: { text: string }) {
         ) : "html" in p ? (
           <span key={i} style={{ fontSize: KATEX_SIZE }} title={p.latex} dangerouslySetInnerHTML={{ __html: p.html }} />
         ) : (
-          <code key={i} className="font-mono text-zinc-600" title={`Not typeset: ${p.error}`}>
+          <code key={i} className="font-mono text-ink-muted" title={`Not typeset: ${p.error}`}>
             {p.latex}
           </code>
         ),

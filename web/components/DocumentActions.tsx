@@ -39,7 +39,7 @@ export function DocumentActions({ label, onDelete }: { label: string; onDelete: 
         aria-haspopup="menu"
         aria-expanded={open !== null}
         aria-label={`Actions for ${label}`}
-        className="grid size-7 place-items-center rounded text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+        className="grid size-7 place-items-center rounded-lg text-ink-muted hover:text-ink hover:neu-raised-sm aria-expanded:neu-pressed"
       >
         <svg viewBox="0 0 16 16" className="size-4" fill="currentColor" aria-hidden>
           <circle cx="3" cy="8" r="1.4" />
@@ -51,7 +51,7 @@ export function DocumentActions({ label, onDelete }: { label: string; onDelete: 
         <div
           role="menu"
           style={{ position: "fixed", top: open.top, left: open.left, width: MENU_WIDTH }}
-          className="z-30 rounded-md border border-zinc-200 bg-white py-1 shadow-lg"
+          className="z-30 rounded-xl bg-panel p-1.5 neu-raised"
         >
           <button
             type="button"
@@ -61,7 +61,7 @@ export function DocumentActions({ label, onDelete }: { label: string; onDelete: 
               setOpen(null);
               onDelete();
             }}
-            className="w-full px-3 py-1.5 text-left text-sm text-red-700 hover:bg-red-50"
+            className="w-full rounded-lg px-3 py-1.5 text-left text-sm text-red-300 hover:neu-inset"
           >
             Delete permanently
           </button>

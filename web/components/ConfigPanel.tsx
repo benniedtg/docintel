@@ -21,26 +21,26 @@ export function retrievalValid(config: RetrievalConfig) {
 export function ConfigSummary({ value }: { value: RetrievalConfig }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="shrink-0 border-b border-zinc-200">
+    <div className="shrink-0 border-b border-edge">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-zinc-50"
+        className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-shade/50"
       >
         <span className="text-sm font-semibold">Configuration</span>
-        <span className="min-w-0 flex-1 truncate text-xs text-zinc-500">
+        <span className="min-w-0 flex-1 truncate text-xs text-ink-muted">
           {value.enabled
             ? `Retrieval on · ${value.chunking.mode} chunks of about ${value.chunking.size.toLocaleString()} characters` +
               (value.table_summaries ? " · table summaries" : "")
             : "Retrieval off"}
         </span>
-        <svg viewBox="0 0 16 16" className={`size-4 shrink-0 text-zinc-400 transition ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.5">
+        <svg viewBox="0 0 16 16" className={`size-4 shrink-0 text-ink-muted transition ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.5">
           <path d="M4 6l4 4 4-4" />
         </svg>
       </button>
       {open && (
-        <div className="max-h-[50vh] overflow-auto border-t border-zinc-100">
+        <div className="max-h-[50vh] overflow-auto border-t border-edge">
           <ConfigPanel value={value} />
         </div>
       )}
@@ -57,15 +57,15 @@ export function ConfigPanel({ value, onChange }: { value: RetrievalConfig; onCha
   const setSize = (n: number) => change({ ...value, chunking: { ...value.chunking, size: n } });
 
   return (
-    <section className="border-b border-zinc-200">
+    <section className="border-b border-edge">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex w-full items-center justify-between px-4 py-3 text-sm font-medium hover:bg-zinc-50"
+        className="flex w-full items-center justify-between px-4 py-3 text-sm font-medium hover:bg-shade/50"
       >
         Retrieval
-        <svg viewBox="0 0 16 16" className={`size-4 text-zinc-400 transition ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.5">
+        <svg viewBox="0 0 16 16" className={`size-4 text-ink-muted transition ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.5">
           <path d="M4 6l4 4 4-4" />
         </svg>
       </button>
@@ -74,10 +74,10 @@ export function ConfigPanel({ value, onChange }: { value: RetrievalConfig; onCha
         <fieldset disabled={!onChange} className="min-w-0 space-y-4 px-4 pb-4">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p id="rag-label" className="text-sm text-zinc-800">
+              <p id="rag-label" className="text-sm text-ink">
                 Enable retrieval (RAG)
               </p>
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-ink-muted">
                 {value.enabled
                   ? "Each document is chunked, embedded and indexed, so it can be searched."
                   : "Off: documents are parsed only, and cannot be searched."}
@@ -89,10 +89,10 @@ export function ConfigPanel({ value, onChange }: { value: RetrievalConfig; onCha
           {value.enabled && (
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p id="summaries-label" className="text-sm text-zinc-800">
+                <p id="summaries-label" className="text-sm text-ink">
                   Table summaries
                 </p>
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-ink-muted">
                   {value.table_summaries
                     ? "Each table is summarized in a few sentences, so searches can find it by what it shows."
                     : "Off: tables are searched by their caption, column names and rows."}
@@ -107,16 +107,16 @@ export function ConfigPanel({ value, onChange }: { value: RetrievalConfig; onCha
           )}
 
           {value.enabled && (
-            <fieldset className="space-y-3 rounded-md border border-zinc-200 p-3">
-              <legend className="px-1 text-xs font-medium uppercase tracking-wide text-zinc-500">Chunking</legend>
+            <fieldset className="space-y-3 rounded-xl border border-edge p-3">
+              <legend className="px-1 text-xs font-medium uppercase tracking-wide text-ink-muted">Chunking</legend>
               <label className="block text-sm">
-                <span className="mb-1 block text-zinc-700">Mode</span>
+                <span className="mb-1 block text-ink">Mode</span>
                 <select
                   value={value.chunking.mode}
                   onChange={(e) =>
                     change({ ...value, chunking: { ...value.chunking, mode: e.target.value as RetrievalConfig["chunking"]["mode"] } })
                   }
-                  className="h-8 w-full rounded-md border border-zinc-300 bg-white px-2 text-sm disabled:bg-zinc-50 disabled:text-zinc-600"
+                  className="h-8 w-full rounded-lg px-2 text-sm neu-inset disabled:text-ink-muted"
                 >
                   {MODES.map((m) => (
                     <option key={m.value} value={m.value} disabled={!m.available}>
@@ -125,12 +125,12 @@ export function ConfigPanel({ value, onChange }: { value: RetrievalConfig; onCha
                     </option>
                   ))}
                 </select>
-                <span className="mt-1 block text-xs text-zinc-500">
+                <span className="mt-1 block text-xs text-ink-muted">
                   Groups blocks by section, keeps tables, lists and figure captions together.
                 </span>
               </label>
               <label className="block text-sm">
-                <span className="mb-1 block text-zinc-700">Size (characters)</span>
+                <span className="mb-1 block text-ink">Size (characters)</span>
                 <input
                   type="number"
                   inputMode="numeric"
@@ -140,11 +140,11 @@ export function ConfigPanel({ value, onChange }: { value: RetrievalConfig; onCha
                   value={Number.isNaN(size) ? "" : size}
                   onChange={(e) => setSize(e.target.value === "" ? NaN : Number(e.target.value))}
                   aria-invalid={sizeError}
-                  className={`h-8 w-full rounded-md border bg-white px-2 text-sm tabular-nums disabled:bg-zinc-50 disabled:text-zinc-600 ${
-                    sizeError ? "border-red-400 ring-1 ring-red-200" : "border-zinc-300"
+                  className={`h-8 w-full rounded-lg px-2 text-sm tabular-nums neu-inset disabled:text-ink-muted ${
+                    sizeError ? "ring-2 ring-red-400" : ""
                   }`}
                 />
-                <span className={`mt-1 block text-xs ${sizeError ? "text-red-700" : "text-zinc-500"}`}>
+                <span className={`mt-1 block text-xs ${sizeError ? "text-red-300" : "text-ink-muted"}`}>
                   {sizeError
                     ? `Enter a whole number from ${CHUNK_SIZE.min.toLocaleString()} to ${CHUNK_SIZE.max.toLocaleString()}.`
                     : `Chunks of ${Math.round(size * 0.75).toLocaleString()}–${Math.round(size * 1.25).toLocaleString()} characters`}
@@ -166,9 +166,9 @@ export function Switch({ on, labelledBy, onToggle }: { on: boolean; labelledBy: 
       aria-checked={on}
       aria-labelledby={labelledBy}
       onClick={onToggle}
-      className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition disabled:opacity-60 ${on ? "bg-indigo-600" : "bg-zinc-300"}`}
+      className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition disabled:opacity-60 ${on ? "bg-accent" : "neu-inset"}`}
     >
-      <span className={`absolute top-0.5 size-4 rounded-full bg-white shadow transition-all ${on ? "left-[18px]" : "left-0.5"}`} />
+      <span className={`absolute top-0.5 size-4 rounded-full neu-raised-sm transition-all ${on ? "left-[18px] bg-on-accent" : "left-0.5 bg-ink-muted"}`} />
     </button>
   );
 }

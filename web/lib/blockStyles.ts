@@ -14,8 +14,8 @@ export const BLOCK_COLORS: Record<BlockType, string> = {
   Footer: "#71717A",
 };
 
-/** Badge style: a light tint of the type color with dark text, readable even for yellow. */
+/** Badge style: a faint tint of the type color with the theme's light text, readable even for yellow. */
 export function badgeStyle(type: BlockType) {
   const color = BLOCK_COLORS[type];
-  return { backgroundColor: `${color}26`, boxShadow: `inset 0 0 0 1px ${color}`, color: "#18181b" };
+  return { backgroundColor: `${color}26`, boxShadow: `inset 0 0 0 1px ${color}`, color: "var(--neu-ink)" };
 }

@@ -5,7 +5,7 @@ import { Viewer } from "@/components/Viewer";
 export default function DocumentPage({ params }: PageProps<"/documents/[id]">) {
   // The document id is only known at request time, so the viewer waits for it inside Suspense.
   return (
-    <Suspense fallback={<p className="p-6 text-sm text-zinc-500">Loading…</p>}>
+    <Suspense fallback={<p className="p-6 text-sm text-ink-muted">Loading…</p>}>
       <DocumentViewer params={params} />
     </Suspense>
   );

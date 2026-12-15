@@ -14,11 +14,11 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="flex h-full flex-col bg-zinc-50 text-zinc-900">
-        <header className="flex h-12 shrink-0 items-center gap-3 border-b border-zinc-200 bg-white px-4">
+      <body className="flex h-full flex-col bg-surface text-ink">
+        <header className="relative z-10 flex h-12 shrink-0 items-center gap-3 px-4 neu-raised-sm">
           <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
-            <span className="grid size-6 place-items-center rounded bg-indigo-600 text-xs text-white">di</span>
-            docintel <span className="font-normal text-zinc-500">Studio</span>
+            <span className="grid size-6 place-items-center rounded-md bg-accent text-xs text-on-accent neu-raised-sm">di</span>
+            docintel <span className="font-normal text-ink-muted">Studio</span>
           </Link>
         </header>
         <div className="min-h-0 flex-1">{children}</div>

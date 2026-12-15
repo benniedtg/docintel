@@ -71,9 +71,9 @@ export const PageView = memo(function PageView({
       className={`mx-auto pb-8 ${zoom === null ? "w-full" : ""}`}
       style={zoom === null ? undefined : { width: page.width * PX_PER_PT * (zoom / 100) }}
     >
-      <div className="mb-1.5 flex items-center justify-between text-xs text-zinc-500">
+      <div className="mb-1.5 flex items-center justify-between text-xs text-ink-muted">
         <span>
-          <span className="font-medium text-zinc-700">Page {page.page}</span>
+          <span className="font-medium text-ink">Page {page.page}</span>
           {details && source && <span className="ml-2">{source}</span>}
         </span>
         {details && (
@@ -87,14 +87,14 @@ export const PageView = memo(function PageView({
         )}
       </div>
       {page.error && (
-        <div className="mb-2 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">
+        <div className="mb-2 rounded-lg bg-red-400/15 px-3 py-2 text-sm text-red-300">
           This page did not finish (<span className="font-mono">{page.error.code}</span>): {page.error.message}
         </div>
       )}
       {/* Off-screen pages skip laying out their boxes (a long document has thousands): resizing stays cheap.
           The box keeps its exact size meanwhile, from its width and aspect ratio. */}
       <div
-        className="relative bg-white shadow-sm ring-1 ring-zinc-200 [content-visibility:auto]"
+        className="relative bg-white ring-1 ring-edge neu-raised [content-visibility:auto]"
         style={{ aspectRatio: `${page.width} / ${page.height}` }}
         onMouseLeave={() => onHover(null)}
       >

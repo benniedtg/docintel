@@ -24,20 +24,20 @@ export function BatchExtractionResult({ id, parseResultId, onEvidence }: {
     return () => { live = false; };
   }, [id]);
 
-  if (error) return <p role="alert" className="p-4 text-sm text-red-700">{error}</p>;
-  if (!out) return <p className="p-4 text-sm text-zinc-500">Loading extraction…</p>;
+  if (error) return <p role="alert" className="p-4 text-sm text-red-300">{error}</p>;
+  if (!out) return <p className="p-4 text-sm text-ink-muted">Loading extraction…</p>;
 
   return (
     <>
-      <div className="flex shrink-0 gap-2 border-b border-zinc-200 p-2">
+      <div className="flex shrink-0 gap-2 border-b border-edge p-2">
         {(["results", "json"] as const).map((mode) => (
           <button key={mode} type="button" aria-pressed={mode === view} onClick={() => setView(mode)}
-            className={"rounded-md px-2 py-1 text-sm font-medium " + (mode === view ? "bg-indigo-50 text-indigo-800" : "text-zinc-600 hover:bg-zinc-100")}>
+            className={"rounded-xl px-3 py-1 text-sm font-medium " + (mode === view ? "neu-pressed text-accent" : "text-ink-muted hover:text-ink hover:neu-raised-sm")}>
             {mode === "results" ? "Extract result" : "JSON"}
           </button>
         ))}
       </div>
-      {out.status === "partial" && <p className="shrink-0 bg-amber-50 p-2 text-sm text-amber-900">Some fields could not be extracted.</p>}
+      {out.status === "partial" && <p className="shrink-0 bg-amber-400/15 p-2 text-sm text-amber-200">Some fields could not be extracted.</p>}
       {view === "results"
         ? <ResultsView out={out} showConfidence viewerParseId={parseResultId} onEvidence={onEvidence} />
         : <JsonView out={out} showConfidence />}

@@ -167,8 +167,8 @@ export function SearchPanel({ doc, selected, onSelect }: Props) {
 
   if (!enabled) {
     return (
-      <div className="m-3 rounded-lg border border-zinc-200 bg-zinc-50 p-4 text-sm text-zinc-600">
-        <p className="font-medium text-zinc-800">Retrieval is off for this document</p>
+      <div className="m-3 rounded-2xl p-4 text-sm text-ink-muted neu-inset">
+        <p className="font-medium text-ink">Retrieval is off for this document</p>
         <p className="mt-1">
           It was parsed without indexing, so it cannot be searched or asked about. Turn on{" "}
           <span className="font-medium">Enable retrieval</span> in the Configuration panel when you upload and start
@@ -188,13 +188,13 @@ export function SearchPanel({ doc, selected, onSelect }: Props) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <form
-        className="shrink-0 space-y-2 border-b border-zinc-100 p-3"
+        className="shrink-0 space-y-2 border-b border-edge p-3"
         onSubmit={(e) => {
           e.preventDefault();
           submit();
         }}
       >
-        <div role="radiogroup" aria-label="Search or ask" className="inline-flex rounded-md bg-zinc-100 p-0.5 text-xs">
+        <div role="radiogroup" aria-label="Search or ask" className="inline-flex gap-0.5 rounded-xl p-1 text-xs neu-raised-sm">
           {MODES.map((m) => (
             <button
               key={m.mode}
@@ -202,8 +202,8 @@ export function SearchPanel({ doc, selected, onSelect }: Props) {
               role="radio"
               aria-checked={mode === m.mode}
               onClick={() => setMode(m.mode)}
-              className={`rounded px-2.5 py-1 font-medium ${
-                mode === m.mode ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-500 hover:text-zinc-800"
+              className={`rounded-lg px-2.5 py-1 font-medium ${
+                mode === m.mode ? "text-accent neu-pressed" : "text-ink-muted hover:text-ink"
               }`}
             >
               {m.label}
@@ -217,17 +217,17 @@ export function SearchPanel({ doc, selected, onSelect }: Props) {
             onChange={(e) => setQuery(e.target.value)}
             maxLength={1000}
             placeholder={mode === "search" ? "Search this document…" : "Ask a question about this document…"}
-            className="h-9 min-w-0 flex-1 rounded-md border border-zinc-300 bg-white px-3 text-sm"
+            className="h-9 min-w-0 flex-1 rounded-xl px-3 text-sm neu-inset"
           />
           <button
             type="submit"
             disabled={!query.trim() || busy}
-            className="h-9 rounded-md bg-indigo-600 px-3 text-sm font-medium text-white hover:bg-indigo-500 disabled:bg-zinc-200 disabled:text-zinc-500"
+            className="h-9 rounded-xl px-4 text-sm font-medium neu-btn-primary"
           >
             {mode === "search" ? (busy ? "Searching…" : "Search") : busy ? "Asking…" : "Ask"}
           </button>
         </div>
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-ink-muted">
           {mode === "search"
             ? `Hybrid keyword and semantic search, reranked · ${chunking.mode} chunks of about ${chunking.size.toLocaleString()} characters`
             : "Answered from this document's own text; each quote is checked against it"}
@@ -246,9 +246,9 @@ export function SearchPanel({ doc, selected, onSelect }: Props) {
 }
 
 const STATUS: Record<AskOut["status"], { label: string; style: string }> = {
-  verified: { label: "Verified", style: "border-emerald-200 bg-emerald-50 text-emerald-800" },
-  unverified: { label: "Not verified: check the quotes", style: "border-amber-200 bg-amber-50 text-amber-900" },
-  not_found: { label: "Not found in this document", style: "border-zinc-200 bg-zinc-50 text-zinc-700" },
+  verified: { label: "Verified", style: "border-emerald-400/30 bg-emerald-400/15 text-emerald-300" },
+  unverified: { label: "Not verified: check the quotes", style: "border-amber-400/30 bg-amber-400/15 text-amber-200" },
+  not_found: { label: "Not found in this document", style: "border-transparent text-ink neu-inset" },
 };
 
 const MATCH = { exact: "Exact quote", fuzzy: "Close match" } as const;
@@ -265,18 +265,18 @@ function Answer({
   onSelect: (hit: SearchHit) => void;
   onRetry: () => void;
 }) {
-  if (state.kind === "asking") return <p className="text-sm text-zinc-500">Reading the document…</p>;
+  if (state.kind === "asking") return <p className="text-sm text-ink-muted">Reading the document…</p>;
   if (state.kind === "error") return <SearchError state={state} onRetry={onRetry} what="question" />;
   if (state.kind !== "done") return null;
   const { out, hits } = state;
   const status = STATUS[out.status];
   return (
     <div className="space-y-3 text-sm">
-      <div className={`flex items-center gap-2 rounded-md border px-2.5 py-1.5 font-medium ${status.style}`}>
+      <div className={`flex items-center gap-2 rounded-xl border px-2.5 py-1.5 font-medium ${status.style}`}>
         {status.label}
         {out.status !== "not_found" && out.confidence === "low" && (
           <span
-            className="ml-auto rounded bg-white/70 px-1.5 py-0.5 text-xs font-medium text-red-700 ring-1 ring-red-200"
+            className="ml-auto rounded bg-well/60 px-1.5 py-0.5 text-xs font-medium text-red-300 ring-1 ring-red-400/30"
             title="Some quote is not verified, or a cited block has low parse confidence"
           >
             Low confidence
@@ -285,7 +285,7 @@ function Answer({
       </div>
 
       {out.answer && (
-        <p className="whitespace-pre-line leading-relaxed text-zinc-800">
+        <p className="whitespace-pre-line leading-relaxed text-ink">
           {out.answer}
           {out.citations.map((_, i) => (
             <Marker key={i} n={i + 1} hit={hits[i]} active={hits[i] !== null && hits[i] === selected} onSelect={onSelect} />
@@ -294,7 +294,7 @@ function Answer({
       )}
 
       {out.citations.length > 0 && (
-        <ol className="space-y-1.5">
+        <ol className="space-y-2.5">
           {out.citations.map((c, i) => {
             const hit = hits[i];
             const pages = [...new Set(c.blocks.map((b) => b.page))].sort((a, b) => a - b);
@@ -302,14 +302,14 @@ function Answer({
             const where = pages.length ? pages : passagePages;
             const body = (
               <>
-                <div className="mb-1 flex items-center gap-2 text-xs text-zinc-500">
-                  <span className="font-medium tabular-nums text-zinc-700">[{i + 1}]</span>
+                <div className="mb-1 flex items-center gap-2 text-xs text-ink-muted">
+                  <span className="font-medium tabular-nums text-ink">[{i + 1}]</span>
                   {where.length > 0 && <span>{pagesLabel(where)}</span>}
-                  <span className={`ml-auto ${c.match ? "text-emerald-700" : "text-amber-700"}`}>
+                  <span className={`ml-auto ${c.match ? "text-emerald-300" : "text-amber-300"}`}>
                     {c.match ? MATCH[c.match] : "Not found in the passage"}
                   </span>
                 </div>
-                <p className={`leading-snug text-zinc-700 ${hit && hit === selected ? "" : "line-clamp-4"}`}>
+                <p className={`leading-snug text-ink ${hit && hit === selected ? "" : "line-clamp-4"}`}>
                   “{c.quote}”
                 </p>
               </>
@@ -320,16 +320,16 @@ function Answer({
                   <button
                     type="button"
                     onClick={() => onSelect(hit)}
-                    className={`w-full rounded-md border p-2.5 text-left transition ${
+                    className={`w-full rounded-xl p-2.5 text-left transition ${
                       hit === selected
-                        ? "border-amber-500 ring-2 ring-amber-200"
-                        : "border-zinc-200 hover:border-zinc-300 hover:bg-zinc-50"
+                        ? "ring-2 ring-amber-500 neu-pressed"
+                        : "neu-raised-sm hover:neu-raised"
                     }`}
                   >
                     {body}
                   </button>
                 ) : (
-                  <div className="rounded-md border border-dashed border-zinc-200 p-2.5" title="No highlight: the quote was not found in the document">
+                  <div className="rounded-xl border border-dashed border-edge p-2.5" title="No highlight: the quote was not found in the document">
                     {body}
                   </div>
                 )}
@@ -341,7 +341,7 @@ function Answer({
 
       {out.status === "not_found" && out.passages.length > 0 && (
         <div className="space-y-1.5">
-          <p className="text-xs text-zinc-500">The passages that were read:</p>
+          <p className="text-xs text-ink-muted">The passages that were read:</p>
           <SearchResults
             state={{ kind: "done", hits: out.passages, query: state.query }}
             selected={selected}
@@ -351,7 +351,7 @@ function Answer({
         </div>
       )}
 
-      <p className="text-xs text-zinc-400">
+      <p className="text-xs text-ink-muted">
         {out.context === "document"
           ? "Read the whole document"
           : `Read ${out.passages.length} passage${out.passages.length === 1 ? "" : "s"} found by search`}{" "}
@@ -373,13 +373,13 @@ function Marker({
   active: boolean;
   onSelect: (hit: SearchHit) => void;
 }) {
-  if (!hit) return <sup className="ml-0.5 text-zinc-400">[{n}]</sup>;
+  if (!hit) return <sup className="ml-0.5 text-ink-muted">[{n}]</sup>;
   return (
     <sup className="ml-0.5">
       <button
         type="button"
         onClick={() => onSelect(hit)}
-        className={`rounded px-0.5 font-medium ${active ? "bg-amber-200 text-amber-900" : "text-indigo-600 hover:bg-indigo-50"}`}
+        className={`rounded px-0.5 font-medium ${active ? "bg-amber-400/30 text-amber-200" : "text-accent hover:bg-shade"}`}
       >
         [{n}]
       </button>
@@ -402,9 +402,9 @@ function SearchResults({
   return (
     <>
       {state.kind === "error" && <SearchError state={state} onRetry={onRetry} what="search" />}
-      {state.kind === "done" && state.hits.length === 0 && <p className="text-sm text-zinc-500">No matches.</p>}
+      {state.kind === "done" && state.hits.length === 0 && <p className="text-sm text-ink-muted">No matches.</p>}
       {state.kind === "done" && state.hits.length > 0 && (
-        <ol className="space-y-1.5">
+        <ol className="space-y-2.5">
           {state.hits.map((hit, i) => {
             const active = hit.chunk_id === selected?.chunk_id;
             return (
@@ -412,13 +412,13 @@ function SearchResults({
                 <button
                   type="button"
                   onClick={() => onSelect(hit)}
-                  className={`w-full rounded-md border p-2.5 text-left text-sm transition ${
-                    active ? "border-amber-500 ring-2 ring-amber-200" : "border-zinc-200 hover:border-zinc-300 hover:bg-zinc-50"
+                  className={`w-full rounded-xl p-2.5 text-left text-sm transition ${
+                    active ? "ring-2 ring-amber-500 neu-pressed" : "neu-raised-sm hover:neu-raised"
                   }`}
                 >
-                  <div className="mb-1 flex items-center gap-2 text-xs text-zinc-500">
-                    <span className="font-medium tabular-nums text-zinc-700">{i + 1}</span>
-                    <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-zinc-600">
+                  <div className="mb-1 flex items-center gap-2 text-xs text-ink-muted">
+                    <span className="font-medium tabular-nums text-ink">{i + 1}</span>
+                    <span className="rounded bg-shade px-1.5 py-0.5 text-ink-muted">
                       {hit.kind === "table_row" ? "Table row" : hit.kind === "figure" ? "Figure" : "Chunk"}
                     </span>
                     <span>{pagesLabel(hit.pages)}</span>
@@ -426,7 +426,7 @@ function SearchResults({
                       {hit.score.toFixed(2)}
                     </span>
                   </div>
-                  <p className="line-clamp-3 whitespace-pre-line leading-snug text-zinc-700">
+                  <p className="line-clamp-3 whitespace-pre-line leading-snug text-ink">
                     <MathText text={snippet(hit.content, state.query)} />
                   </p>
                 </button>
@@ -463,13 +463,13 @@ function SearchError({
             ? ["No answer", state.message]
             : [`${what === "search" ? "Search" : "The question"} failed`, state.message];
   return (
-    <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+    <div className="rounded-xl border border-amber-400/30 bg-amber-400/15 p-3 text-sm text-amber-200">
       <p className="font-medium">{title}</p>
       <p className="mt-0.5">{detail}</p>
       <button
         type="button"
         onClick={onRetry}
-        className="mt-2 rounded-md border border-amber-300 bg-white px-2.5 py-1 text-xs font-medium hover:bg-amber-100"
+        className="mt-2 rounded-md border border-amber-400/40 bg-well/50 px-2.5 py-1 text-xs font-medium hover:bg-amber-400/25"
       >
         Retry
       </button>
