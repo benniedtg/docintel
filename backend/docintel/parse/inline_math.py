@@ -237,7 +237,7 @@ def _page_chars(page: pdfium.PdfPage) -> list[list[_Char]]:
     """The page's characters in lines (_lines), in page points from the crop box's corner. Characters not drawn
     upright are left out."""
     textpage = page.get_textpage()
-    left, bottom, _, _ = page.get_cropbox()
+    left, bottom, _, _ = page.get_bbox()
     buf = ctypes.create_string_buffer(256)
     flags = ctypes.c_int()
     x, y = ctypes.c_double(), ctypes.c_double()
@@ -410,7 +410,7 @@ class _Rules:
 
     def get(self) -> list[tuple[float, float, float]]:
         if self.rules is None:
-            left, bottom, _, _ = self.page.get_cropbox()
+            left, bottom, _, _ = self.page.get_bbox()
             self.rules = []
             for obj in self.page.get_objects(filter=(pdfium_c.FPDF_PAGEOBJ_PATH,), max_depth=3):
                 l, b, r, t = obj.get_bounds()

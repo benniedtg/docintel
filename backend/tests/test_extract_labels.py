@@ -9,8 +9,9 @@ from reportlab.lib.pagesizes import letter
 from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen.canvas import Canvas
 
+from tests.inherited_box import page_tree_sized_pdf
 from tools.eval_extract import score_document
-from tools.extract_labels import ABOUT, ABOUT_HAND, run
+from tools.extract_labels import ABOUT, ABOUT_HAND, Pdf, run
 
 W, H = letter
 SCHEMA = {
@@ -704,3 +705,15 @@ def test_lists_output_has_numbers_only(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "lists kept 1" in out and "unsourced 1" in out and "  rows[2].amount cell unsourced" in out
     assert "Item" not in out and "written nowhere" not in out and "30.00" not in out
+
+
+def test_a_box_on_a_page_sized_by_its_page_tree_is_a_share_of_that_size(tmp_path):
+    (tmp_path / "bill.pdf").write_bytes(page_tree_sized_pdf([(72, 1000, "206.92")]))
+    pdf = Pdf(tmp_path / "bill.pdf")
+
+    [(left, top, _, bottom)] = pdf.find(0, "206.92")
+    pdf.close()
+
+    assert left == pytest.approx(72 / 612, abs=0.01)
+    assert top < (1122 - 1000) / 1122 < bottom  # the baseline, from the top
+    assert bottom - top < 0.02

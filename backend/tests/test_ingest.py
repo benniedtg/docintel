@@ -11,6 +11,7 @@ from docintel.errors import ErrorCode, ProcessingError
 from docintel.parse import ingest, orientation
 from docintel.parse.pool import ChunkPool
 from tests.fixtures.make_fixtures import OUT, ground_truth
+from tests.inherited_box import page_tree_sized_pdf
 
 ground_truth()  # make sure the fixtures exist
 
@@ -282,3 +283,29 @@ def test_text_outside_the_crop_box_is_not_the_pages():
     pdf[0].set_cropbox(0, 0, 306, 792)  # the left half of the page
 
     assert 0 < ingest._char_angles(pdf[0]).total() < whole
+
+
+# Pages that inherit their box from the page tree: get_cropbox() says Letter for them
+
+
+def test_native_text_is_counted_up_to_the_top_of_a_page_sized_by_its_page_tree():
+    data = page_tree_sized_pdf([(72, 1060, "Account summary for this period")])  # above 792, Letter's top
+    pdf = pdfium.PdfDocument(data)
+
+    assert ingest._char_angles(pdf[0]).total() == 27
+    assert ingest.has_native_text(pdf[0])
+    assert ingest.prepare(pdf).native == [True]
+
+
+def test_a_spread_sized_by_its_page_tree_is_cut_into_halves_of_its_height():
+    lines = [(x, y, f"Text on the {side} page of the spread") for x, side in ((72, "left"), (684, "right"))
+             for y in (850, 400)]
+    data = page_tree_sized_pdf(lines, box=(0, 0, 1224, 900))
+
+    pdf, sources = ingest.split_spreads(pdfium.PdfDocument(data))
+
+    assert sources == [1, 1]
+    assert [page.get_size() for page in pdf] == [(612, 900), (612, 900)]
+    assert [ingest._char_angles(page).total() for page in pdf] == [56, 58]  # "left", "right": two lines each
+    again = ingest.rebuild(data, ingest.PDF, ingest.recipe(pdf, sources), {})
+    assert [page.get_bbox() for page in again] == [page.get_bbox() for page in pdf]
