@@ -3,6 +3,7 @@
 import io
 from types import SimpleNamespace
 
+import pypdfium2 as pdfium
 import pytest
 from docling_core.types.doc import (
     BoundingBox,
@@ -14,7 +15,15 @@ from docling_core.types.doc import (
 )
 from reportlab.pdfgen.canvas import Canvas
 
-from docintel.parse.inline_math import _Char, _Rules, line_spans, rewrite, splice
+from docintel.parse.inline_math import (
+    _Char,
+    _page_chars,
+    _Rules,
+    line_spans,
+    rewrite,
+    splice,
+)
+from tests.inherited_box import page_tree_sized_pdf
 
 BASELINE = 700.0
 
@@ -196,3 +205,14 @@ def test_inline_math_survives_the_table_reading_order_check(tmp_path):
     assert cells[4, 3] == r"\(10^{7}\)"
     assert cells[1, 1] in chunk.content and cells[4, 3] in chunk.content
     assert response.processing.table_text_rebuilt == 0
+
+
+def test_positions_are_from_the_corner_of_a_box_the_page_inherits():
+    """Docling frames a page by its box, inherited or not; characters and rules are measured from the same corner."""
+    data = page_tree_sized_pdf([(72, 1000, "x")], box=(10, 200, 622, 1322), draw="72 990 50 0.5 re f")
+    page = pdfium.PdfDocument(data)[0]
+
+    [[char]] = _page_chars(page)
+    assert (round(char.left), round(char.y)) == (62, 800)
+    [(left, right, y)] = _Rules(page).get()
+    assert (round(left), round(right), round(y)) == (62, 112, 790)

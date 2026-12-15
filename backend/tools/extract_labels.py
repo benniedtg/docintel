@@ -193,7 +193,7 @@ class Pdf:
         if (index, text) not in self.cache:
             page = self.doc[index]
             tp = page.get_textpage()
-            left, bottom, right, top = page.get_cropbox()
+            left, bottom, right, top = page.get_bbox()
             width, height = (right - left) or 1, (top - bottom) or 1
             boxes, search = [], tp.search(text, match_case=False)
             while hit := search.get_next():

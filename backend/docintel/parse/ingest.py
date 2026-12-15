@@ -113,8 +113,9 @@ def _chars(page: pdfium.PdfPage) -> list[tuple[float, float, float, float, int, 
     """Native (non-space) characters on the page: (left, bottom, right, top) in unrotated page space, angle
     rounded to 90 degrees, and the number of the line it is on (pdfium breaks lines; so does a change of angle).
     pdfium's text API ignores the crop box, so characters whose centre lies outside it (another page's, on a spread
-    cut in two) are left out here."""
-    x0, y0, x1, y1 = page.get_cropbox()
+    cut in two) are left out here. The frame is get_bbox(), the crop box within the media box: get_cropbox() reads
+    only the page's own boxes, and says Letter for a page that inherits them from the page tree."""
+    x0, y0, x1, y1 = page.get_bbox()
     textpage = page.get_textpage()
     out, line = [], 0
     for i in range(textpage.count_chars()):
@@ -154,7 +155,7 @@ def has_native_text(page: pdfium.PdfPage) -> bool:
 
 def _spread_centre(page: pdfium.PdfPage) -> float | None:
     """The x of a spread's centre line in page space, or None when the page is not a spread (see GUTTER_PT)."""
-    x0, y0, x1, y1 = page.get_cropbox()
+    x0, y0, x1, y1 = page.get_bbox()
     width, height = x1 - x0, y1 - y0
     if page.get_rotation() != 0 or not SPREAD_HALF_ASPECT[0] <= height / (width / 2) <= SPREAD_HALF_ASPECT[1]:
         return None
@@ -188,7 +189,7 @@ def split_spreads(pdf: pdfium.PdfDocument) -> tuple[pdfium.PdfDocument, list[int
     out.import_pages(pdf, sources)
     for k, i in enumerate(sources):
         if i in spreads:
-            x0, y0, x1, y1 = pdf[i].get_cropbox()
+            x0, y0, x1, y1 = pdf[i].get_bbox()
             left, right = (x0, spreads[i]) if k == 0 or sources[k - 1] != i else (spreads[i], x1)
             out[k].set_mediabox(left, y0, right, y1)
             out[k].set_cropbox(left, y0, right, y1)
