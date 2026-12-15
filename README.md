@@ -546,20 +546,6 @@ On Windows, docintel runs in WSL2.
 
 </details>
 
-<details>
-<summary><b>Troubleshooting</b></summary>
-
-- **`initdb: command not found` or the wrong version:** Postgres 18's `bin` is not first on `PATH` (step 1).
-- **`extension "vector" is not available`:** `brew install pgvector`, then `uv run docintel init-db` again.
-- **Postgres won't start:** read `.pgdata/server.log`. Another server on port 5433? Set `DOCINTEL_PG_PORT` for
-  `dev_db.sh` and `DOCINTEL_DATABASE_URL` to match.
-- **Studio says "DOCINTEL_API_KEY is not set for Studio":** create `web/.env.local` (step 4) and restart `pnpm dev`.
-- **Uploads stay queued:** the worker isn't running, or points at another database.
-- **Search returns `503 model_server_unavailable`:** the model server is down or the `DOCINTEL_*_URL` variables are
-  not set in the API's terminal (step 5).
-
-</details>
-
 ## Tech stack
 
 | Layer | Choice |
