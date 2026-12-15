@@ -893,3 +893,45 @@ def test_a_sum_inside_a_list_item_is_refused():
     err = rejected(schema)
     assert keys(err) == {("/properties/rows/items/properties/part", "x-docintel-sum")}
     assert "inside a list item" in err.issues[0].message
+
+
+# --- x-docintel-infer -------------------------------------------------------------------------------------------------
+
+
+def with_infer(hint, leaf_schema=None):
+    return {"type": "object", "properties": {
+        "currency": {**(leaf_schema or {"type": ["string", "null"]}), "x-docintel-infer": hint},
+        "rows": {"type": "array", "items": {"type": "object", "properties": {"name": s()}}},
+    }}
+
+
+def test_an_inference_hint_is_kept_on_the_leaf_and_in_the_normalized_schema():
+    c = compile_schema(with_infer("  from the currency symbol and the issuer's country "))
+    assert leaf(c, "currency").infer == "from the currency symbol and the issuer's country"
+    assert c.normalized["properties"]["currency"]["x-docintel-infer"] == leaf(c, "currency").infer
+    plain = with_infer("x")
+    del plain["properties"]["currency"]["x-docintel-infer"]
+    assert compile_schema(plain).schema_hash != c.schema_hash and leaf(compile_schema(plain), "currency").infer is None
+    for scalar in ({"type": "number"}, {"type": "boolean"}, {"type": "string", "format": "date"}):
+        assert leaf(compile_schema(with_infer("from the text", scalar)), "currency").infer == "from the text"
+
+
+@pytest.mark.parametrize("hint", [None, "", "   ", 5, ["a"], "x" * (schema_mod.MAX_INFER_CHARACTERS + 1)])
+def test_an_inference_hint_is_a_short_non_empty_string(hint):
+    err = rejected(with_infer(hint))
+    assert keys(err) == {("/properties/currency", "x-docintel-infer")} and err.code == "invalid_schema"
+
+
+@pytest.mark.parametrize("leaf_schema", [{"type": "object", "properties": {"a": s()}}, {"type": "array", "items": s()}])
+def test_an_inference_hint_is_only_allowed_on_a_scalar_field(leaf_schema):
+    err = rejected(with_infer("from the text", leaf_schema))
+    assert keys(err) == {("/properties/currency", "x-docintel-infer")} and "only allowed on" in err.issues[0].message
+
+
+def test_an_inference_hint_inside_a_list_item_is_refused():
+    schema = {"type": "object", "properties": {"rows": {"type": "array", "items": {"type": "object", "properties": {
+        "unit": {"type": "string", "x-docintel-infer": "from the column header"},
+    }}}}}
+    err = rejected(schema)
+    assert keys(err) == {("/properties/rows/items/properties/unit", "x-docintel-infer")}
+    assert "inside a list item" in err.issues[0].message

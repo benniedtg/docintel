@@ -152,15 +152,14 @@ const scoreOf = (f: ExtractField) => {
 
 /**
  * A field to look at: scored below the threshold (null: scores are hidden), a value whose quote is not in the
- * document as written, or an error.
+ * document as written, a value inferred rather than printed, or an error.
  */
 const isFlagged = (f: ExtractField, threshold: number | null) => {
-  if (f.status === "unverified" || f.status === "error") return true;
+  if (f.status === "unverified" || f.status === "error" || f.inferred) return true;
   const score = scoreOf(f);
   return threshold !== null && score !== null && score < threshold;
 };
 
-const THRESHOLDS = [80, 90];
 /** 90% when the scored fields average 90% or more, else 80%: a weaker extraction flags its weakest fields, not all of them. */
 function defaultThreshold(fields: ExtractField[]) {
   const scores = fields.map(scoreOf).filter((s): s is number => s !== null);
@@ -229,6 +228,18 @@ export function ResultsView({
   const [open, setOpen] = useState<string | null>(null);
   const [chosen, setChosen] = useState(() => defaultThreshold(Object.values(out.fields ?? {})));
   const threshold = showConfidence ? chosen : null;
+  const [barOpen, setBarOpen] = useState(true); // the confidence slider and its summary
+  /** Fields scored below the slider's threshold, and fields flagged whatever it is: not verified, failed or inferred. */
+  const counts = useMemo(() => {
+    const all = Object.values(out.fields ?? {});
+    const below = all.filter((f) => {
+      const score = scoreOf(f);
+      return score !== null && score < chosen;
+    }).length;
+    const unverified = all.filter((f) => f.status === "unverified" || f.status === "error").length;
+    const inferred = all.filter((f) => f.inferred).length;
+    return { total: all.length, below, unverified, inferred };
+  }, [out.fields, chosen]);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const titles = useMemo(() => titlesOf(out.schema), [out.schema]);
   const tree = useMemo(() => treeOf(out.fields ?? {}, out.lists, out.result), [out.fields, out.lists, out.result]);
@@ -328,24 +339,20 @@ export function ResultsView({
     <div className="rounded-md border border-zinc-200">
       <div className="flex items-center justify-between gap-2 border-b border-zinc-200 px-3 py-1.5 text-xs text-zinc-600">
         {showConfidence ? (
-          <label className="inline-flex items-center gap-1.5" title="Fields below this confidence are flagged">
-            <svg viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
-              <path d="M2.5 11a5.5 5.5 0 1 1 11 0" strokeLinecap="round" />
-              <path d="m8 11 2.5-3" strokeLinecap="round" />
+          <button
+            type="button"
+            aria-expanded={barOpen}
+            aria-controls="extract-confidence"
+            onClick={() => setBarOpen((o) => !o)}
+            title={barOpen ? "Hide the confidence slider" : "Show the confidence slider"}
+            className="inline-flex items-center gap-1.5 rounded px-1 py-0.5 font-medium text-zinc-700 hover:bg-zinc-100"
+          >
+            Confidence ≥ {chosen}%
+            {!barOpen && <span className="font-normal text-amber-700">· {counts.below} below</span>}
+            <svg viewBox="0 0 16 16" className={`size-3.5 text-zinc-400 transition ${barOpen ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
+              <path d="m4 6 4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-            <select
-              aria-label="Flag fields below this confidence"
-              value={chosen}
-              onChange={(e) => setChosen(Number(e.target.value))}
-              className="cursor-pointer bg-transparent font-medium text-zinc-700 focus:outline-none"
-            >
-              {THRESHOLDS.map((t) => (
-                <option key={t} value={t}>
-                  Confidence ≥ {t}%
-                </option>
-              ))}
-            </select>
-          </label>
+          </button>
         ) : (
           <span />
         )}
@@ -359,6 +366,27 @@ export function ResultsView({
           </button>
         )}
       </div>
+      {showConfidence && barOpen && (
+        <div id="extract-confidence" className="space-y-1.5 border-b border-zinc-200 px-3 pb-2.5 pt-1 text-xs">
+          <input
+            type="range"
+            min={0}
+            max={100}
+            step={1}
+            value={chosen}
+            onChange={(e) => setChosen(Number(e.target.value))}
+            aria-label="Flag fields below this confidence"
+            className="w-full cursor-pointer accent-indigo-600"
+          />
+          <p className="text-zinc-500">
+            <span className={counts.below > 0 ? "font-medium text-amber-700" : "text-zinc-700"}>
+              {counts.below} of {counts.total} {counts.total === 1 ? "field" : "fields"} below {chosen}%
+            </span>
+            {counts.unverified > 0 && <span> · {counts.unverified} not verified against the document</span>}
+            {counts.inferred > 0 && <span> · {counts.inferred} inferred, not printed</span>}
+          </p>
+        </div>
+      )}
       <ul className="divide-y divide-zinc-100 text-sm">{tree.children.map((c) => render(c, 0))}</ul>
     </div>
   );
@@ -376,12 +404,27 @@ function ListNotes({ record, label }: { record: ListRecord | undefined; label?: 
     ...failed.map((c) => `${humanize(c.sum_of.split("[]").pop()?.replace(/^\./, "") || c.sum_of)} adds up to ${number(c.sum)}, not ${humanize(c.field.split(".").pop()!)} ${number(c.value)}`),
     ...(record.truncated ? [`Only the first ${record.items} items were read`] : []),
   ];
-  return notes.map((note) => (
-    <p key={note} className="px-3 py-1 text-xs text-red-700">
-      {label ? `${label}: ` : ""}
-      {note}
-    </p>
-  ));
+  const removed = (record.removed ?? []).map((r) => {
+    const amount = Object.values(r.item).find((v) => typeof v === "number");
+    const text = Object.values(r.item).find((v) => typeof v === "string");
+    return `Left out ${text ? `“${text}”` : "an item"}${typeof amount === "number" ? ` (${number(amount)})` : ""}: it is the total of the other items`;
+  });
+  return (
+    <>
+      {notes.map((note) => (
+        <p key={note} className="px-3 py-1 text-xs text-red-700">
+          {label ? `${label}: ` : ""}
+          {note}
+        </p>
+      ))}
+      {removed.map((note) => (
+        <p key={note} className="px-3 py-1 text-xs text-zinc-500">
+          {label ? `${label}: ` : ""}
+          {note}
+        </p>
+      ))}
+    </>
+  );
 }
 
 /** A list as a table: item fields are the columns, one row per item, 50 rows to a page. A cell selects like a field row. */
@@ -728,6 +771,12 @@ function Citation({ field, sameParse }: { field: ExtractField; sameParse: boolea
           </p>
         ))
       )}
+      {field.inferred && quotes.length > 0 && (
+        <p className="text-amber-800">Not printed in the document: inferred from {quotes.length === 1 ? "this line" : "these lines"}.</p>
+      )}
+      {field.derived && quotes.length > 0 && (
+        <p className="text-zinc-500">The sum of the {humanize(field.derived.sum_of.split("[]")[0]).toLowerCase()}, as printed here.</p>
+      )}
       {quotes.length > 0 && !sameParse && (
         <p className="text-amber-800">This citation is on an earlier parse: re-run to highlight it on the page.</p>
       )}
@@ -779,6 +828,8 @@ export function tidyResponse(out: ExtractionOut) {
       review: f.confidence,
       candidate: f.status === "unverified" ? f.value : undefined, // not in `data`, which holds verified values only
       error: f.status === "error" ? f.error : undefined,
+      derived: f.derived, // filled by code from the list's printed sum
+      inferred: f.inferred, // not printed: inferred from the cited lines (x-docintel-infer)
     });
   }
   return {

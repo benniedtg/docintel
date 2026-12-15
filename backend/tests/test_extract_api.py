@@ -371,7 +371,7 @@ def test_extract_accepts_lists_and_get_returns_their_records(client, session, se
     assert done["result"]["line_items"] == [] and done["result"]["tags"] == []
     assert list(done["lists"]) == ["line_items", "tags"]
     assert done["lists"]["tags"] == {
-        "route": "text", "tables": [], "columns": {}, "items": 0, "truncated": False, "error": None, "checks": [],
+        "route": "text", "tables": [], "columns": {}, "items": 0, "truncated": False, "error": None, "checks": [], "removed": [],
     }
     assert done["processing"]["lists"] == {"table": 0, "text": 2}
     listed = client.get(f"/v1/documents/{doc.id}/extractions", headers=auth(key)).json()["extractions"]

@@ -156,6 +156,19 @@ def check_value(leaf: LeafNode, value: Any, text: str) -> tuple[ValueCheck, bool
     is_date = leaf.type == "string" and leaf.format == "date"
     if not matches_type(value, leaf.type, "date" if is_date else None):
         return "mismatch", False
+    if leaf.infer is not None:
+        # A value the schema lets the model infer (x-docintel-infer): its quote is the line it was inferred from, so a
+        # quote that doesn't print it is "n/a", not a mismatch. Printed means word for word: a short code such as
+        # AUD would fuzzily "match" many lines.
+        if leaf.type == "string" and not is_date:
+            printed = re.search(rf"(?<!\w){re.escape(normalize(value))}(?!\w)", normalize(text)) is not None
+            return ("match" if printed and normalize(value) else "n/a"), False
+        check, ambiguous = _check_value(leaf, value, text, is_date)
+        return ("n/a" if check == "mismatch" else check), ambiguous
+    return _check_value(leaf, value, text, is_date)
+
+
+def _check_value(leaf: LeafNode, value: Any, text: str, is_date: bool) -> tuple[ValueCheck, bool]:
     if leaf.enum is not None:
         return ("match" if normalize(str(value)) in normalize(text) else "n/a"), False
     if leaf.type in ("number", "integer"):
@@ -338,7 +351,10 @@ def verify_field(
     granular = {"parse_confidence": min(parse) if parse else None, "extract_confidence": extract, "weakest": weakest}
     for i in items:
         del i["_ambiguous"]
-    return _record(value, status, "high" if high else "low", granular, items, context, repaired, None, signals)
+    record = _record(value, status, "high" if high else "low", granular, items, context, repaired, None, signals)
+    if leaf.infer is not None and verified and not any(i["value_check"] == "match" for i in verified):
+        record["inferred"] = True  # not printed: inferred from the cited lines, as the schema allows (never `high`)
+    return record
 
 
 def error_field(
