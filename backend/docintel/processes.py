@@ -105,6 +105,8 @@ def create(
     for document_id in document_ids:
         if document_id not in locked:
             raise ProcessError(404, "not_found", f"Document {document_id} not found.")
+    if session.scalar(select(Document.id).where(Document.id.in_(document_ids), Document.notebook_id.is_not(None)).limit(1)):
+        raise ProcessError(409, "notebook_file", "The settings of a notebook file follow its notebook.")
     if _documents_busy(session, org_id, document_ids):
         raise ProcessError(409, "already_running", "One of these documents is already queued for processing.")
 

@@ -14,11 +14,12 @@ from sqlalchemy import and_, func, or_, select, tuple_
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException
 
-from docintel import deletion, eta, processes
+from docintel import deletion, eta, notebooks, processes
 from docintel.auth import SCOPE_DELETE, Caller, require_caller, require_org, require_scope
 from docintel.config import settings
 from docintel.db import (
-    ChunkSet, Deletion, Document, Extraction, Job, ParseResult, ProcessItem, SessionLocal, get_session, init_db, new_id,
+    ChunkSet, Deletion, Document, Extraction, Job, Notebook, ParseResult, ProcessItem, SessionLocal, get_session, init_db,
+    new_id,
 )
 from docintel.errors import ErrorCode
 from docintel.extract.job import enqueue_extraction, extraction_identity, extraction_settings
@@ -79,6 +80,11 @@ async def _api_error(_: Request, exc: ApiError) -> JSONResponse:
 
 @app.exception_handler(processes.ProcessError)
 async def _process_error(_: Request, exc: processes.ProcessError) -> JSONResponse:
+    return await _api_error(_, ApiError(exc.status, exc.code, exc.message))
+
+
+@app.exception_handler(notebooks.NotebookError)
+async def _notebook_error(_: Request, exc: notebooks.NotebookError) -> JSONResponse:
     return await _api_error(_, ApiError(exc.status, exc.code, exc.message))
 
 
@@ -174,13 +180,7 @@ async def upload_document(
     except ValidationError as e:
         raise ApiError(422, "invalid_request", f"parsing: {e.errors()[0]['msg']}") from None
     _require_vision_available(parse_config)
-    limit = settings.max_upload_mb * 1024 * 1024
-    data = await file.read(limit + 1)
-    if len(data) > limit:
-        raise ApiError(413, ErrorCode.FILE_TOO_LARGE, f"Files are limited to {settings.max_upload_mb} MB.")
-    content_type = sniff(data[:2048])
-    if content_type not in SUPPORTED_TYPES:
-        raise ApiError(415, ErrorCode.UNSUPPORTED_TYPE, "Supported types are PDF, PNG, JPEG and TIFF.")
+    data, content_type = await _read_upload(file)
 
     if idempotency_key is not None and (parse or config.enabled):
         raise ApiError(422, "invalid_request", "An upload key requires parse=false and retrieval disabled.")
@@ -190,10 +190,25 @@ async def upload_document(
     )
 
 
+async def _read_upload(file: UploadFile) -> tuple[bytes, str]:
+    """The upload's bytes and content type, within the size limit and a supported type."""
+    limit = settings.max_upload_mb * 1024 * 1024
+    data = await file.read(limit + 1)
+    if len(data) > limit:
+        raise ApiError(413, ErrorCode.FILE_TOO_LARGE, f"Files are limited to {settings.max_upload_mb} MB.")
+    content_type = sniff(data[:2048])
+    if content_type not in SUPPORTED_TYPES:
+        raise ApiError(415, ErrorCode.UNSUPPORTED_TYPE, "Supported types are PDF, PNG, JPEG and TIFF.")
+    return data, content_type
+
+
 def _store_document(
     session: Session, org_id: str, data: bytes, filename: str, content_type: str, parse: bool,
     config: RetrievalConfig, enhancement: EnhanceConfig, parse_config: ParseConfig, upload_key: str | None,
+    notebook: Notebook | None = None, notebook_path: str | None = None, tags: dict | None = None,
+    replaces_id: str | None = None,
 ) -> UploadOut:
+    """Store an upload and queue its parse. A notebook's file (notebook given) never expires."""
     sha256 = hashlib.sha256(data).hexdigest()
     upload_fingerprint = None
     if upload_key is not None:
@@ -214,8 +229,11 @@ def _store_document(
         id=new_id("doc"), org_id=org_id, filename=filename, content_type=content_type, size_bytes=len(data),
         sha256=sha256, retrieval=config.model_dump(), enhance=enhancement.model_dump(),
         parsing=parse_config.model_dump(), upload_key=upload_key, upload_fingerprint=upload_fingerprint,
-        retention_hours=settings.document_retention_hours or None,
+        retention_hours=None if notebook is not None else settings.document_retention_hours or None,
         page_count=page_count(data, content_type),  # for the estimate until parsed; the worker sets the final count
+        notebook_id=notebook.id if notebook is not None else None, notebook_path=notebook_path,
+        notebook_config_version=notebook.config_version if notebook is not None else None, tags=tags or {},
+        replaces_id=replaces_id,
     )
     # The file is durable before the job exists, so a worker never sees a job without its input.
     storage.write_bytes(doc_key(org_id, doc.id, "original"), data)
@@ -250,6 +268,8 @@ def start_parse(
     if (latest is not None and latest.status in ("queued", "running")) or processes.pending_documents(session, [doc.id]):
         raise ApiError(409, "already_running", "This document is already being parsed.")
     body = body or ParseIn()
+    if doc.notebook_id is not None and any(v is not None for v in (body.retrieval, body.enhance, body.parsing)):
+        raise ApiError(409, "notebook_file", "The settings of a notebook file follow its notebook.")
     _require_vision_available(body.parsing)
     job = enqueue_parse(session, doc, retrieval=body.retrieval, enhance=body.enhance, parsing=body.parsing)
     session.commit()
@@ -511,8 +531,16 @@ def delete_document(
     """Permanently delete a document, its processed outputs and every result. The document is inaccessible
     at once; cleanup continues in the background (poll the receipt). 202 with the receipt while in progress,
     the same one on repeats (a failed cleanup is retried); 204 once completely deleted."""
+    # A notebook's current file goes as DELETE /v1/notebooks/{id}/files/{id} does, with its pending replacement.
+    notebook_id = session.scalar(
+        select(Document.notebook_id).join(Notebook, Notebook.id == Document.notebook_id)
+        .where(Document.id == doc_id, Document.org_id == caller.org_id, Document.replaces_id.is_(None), Notebook.lifecycle == "active")
+    )
     try:
-        rec = deletion.request(session, caller, doc_id)
+        rec = (
+            notebooks.remove_file(session, caller, notebook_id, doc_id) if notebook_id
+            else deletion.request(session, caller, doc_id)
+        )
     except deletion.NotFound:
         raise ApiError(404, "not_found", f"Document {doc_id} not found.") from None
     if rec is None:
@@ -981,3 +1009,254 @@ def _export_process_item(session: Session, org_id: str, kind: str, item: dict) -
         row = _get_extraction(session, org_id, item["extraction_id"])
         return _extraction_out(session, row, set()).model_dump(mode="json", exclude_unset=True)
     return None
+
+
+# --- notebooks --------------------------------------------------------------------------------------------------
+
+
+async def _notebook_body(request: Request, allowed: set[str]) -> dict:
+    """A JSON object body whose keys are all in `allowed` (400 invalid_request otherwise)."""
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    if not isinstance(body, dict):
+        raise notebooks.NotebookError(400, "invalid_request", "The request body must be a JSON object.")
+    unknown = sorted(set(body) - allowed)
+    if unknown:
+        raise notebooks.NotebookError(400, "invalid_request", f"Unknown fields: {', '.join(unknown)}.")
+    return body
+
+
+def _require_indexing(feature: str) -> None:
+    """A notebook's files are always indexed: without the embedding server no index job would be queued."""
+    if not settings.embedding_url:
+        raise _unavailable(feature)
+
+
+def _file_states(session: Session, docs: list[Document]) -> dict[str, notebooks.FileState]:
+    pending = notebooks.pending_replacements(session, docs)
+    ids = [d.id for d in [*docs, *pending.values()]]
+    parse_jobs = _latest_jobs(session, ids)
+    return notebooks.file_states(
+        session, docs, pending, parse_jobs, _latest_jobs(session, ids, "index"),
+        eta.estimates(session, parse_jobs.values()),
+    )
+
+
+def _file_out(doc: Document, state: notebooks.FileState) -> dict:
+    return {
+        "document_id": doc.id, "path": doc.notebook_path, "filename": doc.filename,
+        "title": doc.title or indexing.filename_title(doc.filename),  # the index job writes the real title
+        "file": {
+            "type": doc.content_type, "pages": doc.page_count, "uploaded_at": doc.created_at,
+            "mode": ParseConfig.model_validate(doc.parsing).mode,
+        },
+        "tags": doc.tags, "status": state.status, "job_id": state.job_id, "error_code": state.error_code,
+        "stage": state.stage, "eta_s": state.eta_s, "update_error": state.update_error, "replacement": state.replacement,
+    }
+
+
+def _files_out(session: Session, docs: list[Document]) -> list[dict]:
+    states = _file_states(session, docs)
+    return [_file_out(d, states[d.id]) for d in docs]
+
+
+def _notebooks_out(session: Session, org_id: str, rows: list[Notebook]) -> list[dict]:
+    docs = list(session.scalars(select(Document).where(notebooks.current_files(org_id, *(n.id for n in rows)))))
+    states = _file_states(session, docs)
+    return [
+        {
+            "id": n.id, "name": n.name, "config": n.config, "config_version": n.config_version,
+            "created_at": n.created_at, "updated_at": n.updated_at,
+            "file_counts": notebooks.counts([states[d.id] for d in docs if d.notebook_id == n.id]),
+        }
+        for n in rows
+    ]
+
+
+@app.post("/v1/notebooks", status_code=201)
+async def create_notebook(
+    request: Request, org_id: str = Depends(require_org), session: Session = Depends(get_session)
+) -> dict:
+    body = await _notebook_body(request, {"name", "config"})
+    name = notebooks.valid_name(body.get("name"))
+    config = notebooks.valid_config(body.get("config"))
+    _require_indexing("Notebooks")
+    _require_vision_available(ParseConfig.model_validate(config["parsing"]))
+    notebook = await run_in_threadpool(notebooks.create, session, org_id, name, config)
+    return await run_in_threadpool(lambda: _notebooks_out(session, org_id, [notebook])[0])
+
+
+@app.get("/v1/notebooks")
+def list_notebooks(
+    limit: int = Query(50, ge=1, le=200), cursor: str | None = None,
+    org_id: str = Depends(require_org), session: Session = Depends(get_session),
+) -> dict:
+    query = select(Notebook).where(Notebook.org_id == org_id, Notebook.lifecycle == "active")
+    if cursor:
+        after = notebooks.get_notebook(session, org_id, cursor)
+        query = query.where(tuple_(Notebook.created_at, Notebook.id) < tuple_(after.created_at, after.id))
+    rows = list(session.scalars(query.order_by(Notebook.created_at.desc(), Notebook.id.desc()).limit(limit + 1)))
+    page = rows[:limit]
+    return {"notebooks": _notebooks_out(session, org_id, page), "next_cursor": page[-1].id if len(rows) > limit else None}
+
+
+@app.get("/v1/notebooks/{notebook_id}")
+def get_notebook(notebook_id: str, org_id: str = Depends(require_org), session: Session = Depends(get_session)) -> dict:
+    return _notebooks_out(session, org_id, [notebooks.get_notebook(session, org_id, notebook_id)])[0]
+
+
+@app.patch("/v1/notebooks/{notebook_id}")
+async def patch_notebook(
+    notebook_id: str, request: Request, org_id: str = Depends(require_org), session: Session = Depends(get_session)
+) -> dict:
+    body = await _notebook_body(request, {"name", "config"})
+    if not body:
+        raise notebooks.NotebookError(400, "invalid_request", "Give a name or a config to change.")
+    name = notebooks.valid_name(body["name"]) if "name" in body else None
+    if "config" in body:
+        notebook = await run_in_threadpool(_change_config, session, org_id, notebook_id, body["config"], name)
+    else:
+        notebook = await run_in_threadpool(notebooks.rename, session, org_id, notebook_id, name)
+    return await run_in_threadpool(lambda: _notebooks_out(session, org_id, [notebook])[0])
+
+
+def _change_config(session: Session, org_id: str, notebook_id: str, raw, name: str | None) -> Notebook:
+    """`raw` may leave sections out: they keep their stored values (notebooks.merged_config). The server's abilities
+    are checked only when the config differs: the same one is a no-op, whatever the server can do now."""
+    config = notebooks.merged_config(notebooks.get_notebook(session, org_id, notebook_id).config, raw)
+    if config != notebooks.get_notebook(session, org_id, notebook_id).config:
+        _require_indexing("Notebooks")
+        _require_vision_available(ParseConfig.model_validate(config["parsing"]))
+    notebook, queued = notebooks.change_config(session, org_id, notebook_id, raw, name)
+    if queued and model_server.managed():
+        model_server.demand(session)  # start the model server now: it can take minutes, the parse may take less
+    return notebook
+
+
+@app.delete("/v1/notebooks/{notebook_id}", status_code=202)
+def delete_notebook(
+    notebook_id: str, caller: Caller = Depends(require_scope(SCOPE_DELETE)), session: Session = Depends(get_session)
+) -> dict:
+    """The notebook is unknown at once; each file is deleted as a document is, and the janitor removes the notebook
+    once they are gone. Repeating the call is safe."""
+    return notebooks.request_deletion(session, caller, notebook_id)
+
+
+@app.post("/v1/notebooks/{notebook_id}/files", status_code=202)
+async def add_notebook_file(
+    notebook_id: str, file: UploadFile, response: Response,
+    path: str | None = Form(None, description="The file's relative path in the notebook, `/`-separated (required)."),
+    tags: str | None = Form(None, description="JSON object of tags: string, number or boolean values."),
+    caller: Caller = Depends(require_caller), session: Session = Depends(get_session),
+) -> dict:
+    """Add a file to the notebook (the notebook's config applies). Same path, same bytes: 200 and the file already
+    there, nothing queued. Same path, other bytes: a replacement is parsed and indexed beside the file, which keeps
+    answering until the replacement is ready (202, the file showing its replacement)."""
+    path = notebooks.valid_path(path)
+    _require_indexing("Notebooks")
+    try:
+        tag_values = notebooks.valid_tags(json.loads(tags)) if tags else None
+    except ValueError:
+        raise notebooks.NotebookError(400, "invalid_tags", "tags must be a JSON object.") from None
+    data, content_type = await _read_upload(file)
+    created, body = await run_in_threadpool(
+        _add_notebook_file, session, caller, notebook_id, path, tag_values, data, content_type, file.filename or "upload"
+    )
+    if not created:
+        response.status_code = 200
+    return body
+
+
+def _add_notebook_file(
+    session: Session, caller: Caller, notebook_id: str, path: str, tags: dict | None, data: bytes, content_type: str,
+    filename: str,
+) -> tuple[bool, dict]:
+    org_id = caller.org_id
+    # Before the lock, which may delete a pending replacement: a refused upload deletes nothing.
+    _require_vision_available(ParseConfig.model_validate(notebooks.get_notebook(session, org_id, notebook_id).config["parsing"]))
+    session.rollback()
+    notebook, existing, replace = notebooks.lock_for_add(session, caller, notebook_id, path, hashlib.sha256(data).hexdigest())
+    if existing is not None and not replace:
+        if tags is not None:  # the same file with its tags: a row update, no job
+            notebooks.set_tags(session, org_id, notebook_id, existing.id, tags)
+        session.commit()  # releases the notebook lock
+        return False, {"file": _files_out(session, [existing])[0]}
+    retrieval, enhance, parsing = notebooks.document_settings(notebook)
+    stored = _store_document(
+        session, org_id, data, filename, content_type, True, retrieval, enhance, parsing, None, notebook, path,
+        tags if tags is not None or existing is None else existing.tags,  # a replacement keeps its file's tags
+        existing.id if replace else None,
+    )
+    log.info("notebook %s: file %s %s", notebook_id, stored.document.id, "queued as a replacement" if replace else "added")
+    doc = existing if replace else session.get(Document, stored.document.id)
+    return True, {"file": _files_out(session, [doc])[0], "job": stored.job}
+
+
+@app.get("/v1/notebooks/{notebook_id}/files")
+def list_notebook_files(
+    notebook_id: str, org_id: str = Depends(require_org), session: Session = Depends(get_session)
+) -> dict:
+    notebooks.get_notebook(session, org_id, notebook_id)
+    return {"files": _files_out(session, notebooks.files(session, org_id, notebook_id))}
+
+
+@app.patch("/v1/notebooks/{notebook_id}/files/{document_id}")
+async def patch_notebook_file(
+    notebook_id: str, document_id: str, request: Request,
+    org_id: str = Depends(require_org), session: Session = Depends(get_session),
+) -> dict:
+    body = await _notebook_body(request, {"tags"})
+    if "tags" not in body:
+        raise notebooks.NotebookError(400, "invalid_request", "tags is required.")
+    doc = await run_in_threadpool(notebooks.set_tags, session, org_id, notebook_id, document_id, body["tags"])
+    return {"file": (await run_in_threadpool(_files_out, session, [doc]))[0]}
+
+
+@app.delete("/v1/notebooks/{notebook_id}/files/{document_id}", status_code=202)
+def delete_notebook_file(
+    notebook_id: str, document_id: str,
+    caller: Caller = Depends(require_scope(SCOPE_DELETE)), session: Session = Depends(get_session),
+):
+    """Remove a file: its document is deleted as by DELETE /v1/documents/{id} (a receipt to poll), and so is its
+    pending replacement, if it has one."""
+    try:
+        rec = notebooks.remove_file(session, caller, notebook_id, document_id)
+    except deletion.NotFound:
+        raise ApiError(404, "not_found", f"File {document_id} not found.") from None
+    if rec is None:
+        return Response(status_code=204)
+    return JSONResponse(deletion.receipt(rec), status_code=202)
+
+
+@app.post("/v1/notebooks/{notebook_id}/sync-plan")
+async def notebook_sync_plan(
+    notebook_id: str, request: Request, org_id: str = Depends(require_org), session: Session = Depends(get_session)
+) -> dict:
+    """From a folder's manifest (path, size, sha256 of each file): the paths to upload, the unchanged ones and the
+    paths the folder lacks. Changes nothing."""
+    body = await _notebook_body(request, {"files"})
+    manifest = notebooks.valid_manifest(body.get("files"))
+    return await run_in_threadpool(notebooks.sync_plan, session, org_id, notebook_id, manifest)
+
+
+@app.post("/v1/notebooks/{notebook_id}/files/tags")
+async def edit_notebook_tags(
+    notebook_id: str, request: Request, org_id: str = Depends(require_org), session: Session = Depends(get_session)
+) -> dict:
+    body = await _notebook_body(request, {"document_ids", "set", "unset"})
+    ids, set_, unset = body.get("document_ids"), body.get("set", {}), body.get("unset", [])
+    if not isinstance(ids, list) or not ids or not all(isinstance(i, str) for i in ids):
+        raise notebooks.NotebookError(400, "invalid_request", "document_ids must be a nonempty list of IDs.")
+    if not isinstance(unset, list) or not all(isinstance(k, str) for k in unset):
+        raise notebooks.NotebookError(400, "invalid_request", "unset must be a list of tag keys.")
+    if not isinstance(set_, dict) or not (set_ or unset):
+        raise notebooks.NotebookError(400, "invalid_request", "Give set (an object) or unset (a list) to change.")
+    docs = await run_in_threadpool(notebooks.edit_tags, session, org_id, notebook_id, ids, set_, unset)
+    return {"files": await run_in_threadpool(_files_out, session, docs)}
+
+
+@app.get("/v1/notebooks/{notebook_id}/tags")
+def notebook_tags(notebook_id: str, org_id: str = Depends(require_org), session: Session = Depends(get_session)) -> dict:
+    return {"tags": notebooks.tag_counts(session, org_id, notebook_id)}

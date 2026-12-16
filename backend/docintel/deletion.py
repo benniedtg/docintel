@@ -57,9 +57,12 @@ class NotFound(Exception):
 # --- accepting -------------------------------------------------------------------------------------------
 
 
-def request(session: Session, caller: Caller, document_id: str) -> Deletion | None:
+def request(session: Session, caller: Caller, document_id: str, *, commit: bool = True) -> Deletion | None:
     """Accept a deletion and revoke access at once. Returns the in-flight record (the same one on repeats; a
-    failed one is queued again), or None if the document was already completely deleted."""
+    failed one is queued again), or None if the document was already completely deleted. With `commit` false the
+    caller commits, so the deletion is atomic with its other writes (a notebook's swap of a replacement); the
+    janitor then writes the ledger entry, as it does for one that could not be appended."""
+    done = session.commit if commit else session.flush
     rec = session.scalar(
         select(Deletion).where(Deletion.document_id == document_id, Deletion.org_id == caller.org_id).with_for_update()
     )
@@ -68,7 +71,7 @@ def request(session: Session, caller: Caller, document_id: str) -> Deletion | No
             return None
         if rec.status == "failed":
             rec.status, rec.error_code, rec.locked_until, rec.next_check_at = "pending", None, None, None
-            session.commit()
+            done()
         return rec
 
     doc = session.scalar(
@@ -86,7 +89,9 @@ def request(session: Session, caller: Caller, document_id: str) -> Deletion | No
     )
     session.add(rec)
     _cancel_jobs(session, doc.id)
-    session.commit()
+    done()
+    if not commit:
+        return rec
     try:
         _ledger_append(rec)
     except OSError as e:  # accepted all the same; the janitor writes the entry before purging
@@ -380,6 +385,18 @@ def _expire() -> int:
     return count
 
 
+def _sweep_notebooks() -> None:
+    from docintel import notebooks  # here, not at the top: notebooks imports this module
+
+    with SessionLocal() as session:
+        try:
+            notebooks.remove_deleted(session)
+            notebooks.finish_missed_swaps(session)
+        except Exception as e:  # noqa: BLE001 (the next sweep tries again)
+            session.rollback()
+            log.warning("notebook sweep failed: %s", type(e).__name__)
+
+
 def run() -> None:
     """The janitor: advance deletions, and revisit the ones waiting for retention, until stopped."""
     stopping = False
@@ -397,5 +414,6 @@ def run() -> None:
     while not stopping:
         if time.monotonic() >= next_expiry:  # a full batch: more may be due, sweep again at once
             next_expiry = time.monotonic() + (0 if _expire() == EXPIRY_BATCH else EXPIRY_SWEEP_S)
+            _sweep_notebooks()
         if not process_one():
             time.sleep(settings.janitor_poll_s)

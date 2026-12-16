@@ -3,6 +3,8 @@ summarized by the VLM when `table_summaries` is on), embed the entries on our mo
 set. Also the reindex sweep and the deletion purger."""
 
 import logging
+import os
+import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -57,15 +59,43 @@ def target(session: Session, doc: Document) -> tuple[ParseResult | None, Retriev
     return (result if final else None), retrieval
 
 
+TITLE_PAGES = 2  # a title is looked for on these first pages
+TITLE_CHARS = 300
+
+
+def document_title(response: ParseResponse, filename: str) -> str:
+    """A file's title: its first Title block on the first two pages, else its name without the extension."""
+    for chunk in response.result.chunks:
+        for block in chunk.blocks:
+            title = " ".join(block.content.split())  # a title can wrap over lines
+            if block.type == "Title" and block.bbox.page <= TITLE_PAGES and title:
+                return title[:TITLE_CHARS]
+    return filename_title(filename)
+
+
+def filename_title(filename: str) -> str:
+    """The file's name without its folder and extension."""
+    name = re.split(r"[\\/]", filename)[-1]
+    return os.path.splitext(name)[0][:TITLE_CHARS]
+
+
+# What makes a chunk set the one a document's settings call for, besides its parse result: the columns, and their
+# values for given settings. find_set and the notebook status query both use them, so the rule lives here only.
+IDENTITY_COLUMNS = (ChunkSet.mode, ChunkSet.chunk_size, ChunkSet.embedding_model, ChunkSet.chunker, ChunkSet.summary_model)
+
+
+def set_identity(retrieval: RetrievalConfig) -> tuple:
+    # A set from another chunker version or embedding model has stale entries: it counts as missing.
+    return (
+        retrieval.chunking.mode, retrieval.chunking.size, embedding_model(), VERSION, summary_model(retrieval),
+    )
+
+
 def find_set(session: Session, result_id: str, retrieval: RetrievalConfig) -> ChunkSet | None:
     return session.scalar(
         select(ChunkSet).where(
             ChunkSet.parse_result_id == result_id,
-            ChunkSet.mode == retrieval.chunking.mode,
-            ChunkSet.chunk_size == retrieval.chunking.size,
-            ChunkSet.embedding_model == embedding_model(),
-            ChunkSet.chunker == VERSION,  # a set from another chunker version has stale entries
-            ChunkSet.summary_model.is_not_distinct_from(summary_model(retrieval)),
+            *(c.is_not_distinct_from(v) for c, v in zip(IDENTITY_COLUMNS, set_identity(retrieval), strict=True)),
         )
     )
 
@@ -96,6 +126,7 @@ class Built:
     """An unsaved chunk set, with what the index job's stats need."""
 
     chunk_set: ChunkSet
+    response: ParseResponse
     entries: list[ChunkOut]
     tokens: int  # embedding tokens
     summaries: int  # table summaries made
@@ -135,7 +166,7 @@ def build_set(
             for e, v in zip(out, vectors, strict=True)
         ],
     )
-    return Built(chunk_set, out, tokens, len(summaries))
+    return Built(chunk_set, response, out, tokens, len(summaries))
 
 
 def process(job: jobs.ClaimedJob, lost: threading.Event) -> None:
@@ -155,7 +186,10 @@ def _index(session: Session, job: jobs.ClaimedJob, lost: threading.Event, starte
     result, retrieval = target(session, doc) if doc is not None else (None, None)
     if result is None or find_set(session, result.id, retrieval) is not None:
         # Nothing final, retrieval turned off, or already indexed.
-        jobs.finish(session, job, "succeeded", stats={"skipped": True})
+        if result is not None and doc.notebook_id and not doc.title:
+            _write_title(doc, result)  # a notebook file indexed before titles existed
+        if jobs.finish(session, job, "succeeded", stats={"skipped": True}):
+            _indexed(session, job.document_id)
         return
     # End the read transaction before the long work: the fenced writes below must see the time of the write.
     session.commit()
@@ -175,6 +209,7 @@ def _index(session: Session, job: jobs.ClaimedJob, lost: threading.Event, starte
         return
 
     chunk_set, out, chunking = built.chunk_set, built.entries, retrieval.chunking
+    doc.title = document_title(built.response, doc.filename)  # a re-parse can find another title
     summarizer = chunk_set.summary_model
     stats = {
         "chunk_set_id": chunk_set.id, "mode": chunking.mode, "size": chunking.size,
@@ -183,8 +218,31 @@ def _index(session: Session, job: jobs.ClaimedJob, lost: threading.Event, starte
     }
     if summarizer:
         stats |= {"summary_model": summarizer, "table_summaries": built.summaries}
-    if not jobs.finish(session, job, "succeeded", stats=stats, rows=[chunk_set]):
+    if jobs.finish(session, job, "succeeded", stats=stats, rows=[chunk_set]):
+        _indexed(session, job.document_id)
+    else:
         log.info("job %s attempt %d: no longer owned; nothing indexed", job.id, job.attempt)
+
+
+def _indexed(session: Session, document_id: str) -> None:
+    """The document has a chunk set for its settings: a notebook's file records the configuration it serves, and a
+    replacement takes its path. The job has succeeded either way, so a failure here is logged, not the job's."""
+    from docintel import notebooks  # here, not at the top: notebooks imports this module
+
+    try:
+        notebooks.index_finished(session, document_id)
+    except Exception as e:  # noqa: BLE001 (the message could hold document text)
+        session.rollback()
+        log.error("document %s: notebook update failed: %s", document_id, type(e).__name__)
+
+
+def _write_title(doc: Document, result: ParseResult) -> None:
+    """Set the title from a result already indexed. It never fails the job."""
+    try:
+        response = ParseResponse.model_validate_json(storage.read_bytes(result.result_key))
+        doc.title = document_title(response, doc.filename)
+    except Exception as e:  # noqa: BLE001 (a title is a convenience; the message could hold text)
+        log.warning("document %s: title not written: %s", doc.id, type(e).__name__)
 
 
 def reindex(session: Session, document_id: str | None = None) -> list[str]:

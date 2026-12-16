@@ -1,6 +1,9 @@
 # docintel v1 — Product & Technical Spec
 
-Status: rev 3.9 · 2026-12-02 · VLM enhance approved and in implementation. M2a approved 2026-11-03 and built. M2c
+Status: rev 4.2 · 2026-12-16 · Notebooks approved, not yet built (`docs/notebook-plan.md`).
+Rev 4.1 · 2026-12-04 · M3 approved; data schema refined at the user's request. The golden set and scorer
+are built (plan Phase 2); schema compilation is next.
+VLM enhance approved 2026-12-02 and in implementation. M2a approved 2026-11-03 and built. M2c
 approved 2026-11-17 and built 2026-11-19, with table summaries added 2026-12-01 (off by default). M2b approved
 2026-11-10 and on hold. Rev 3.8 (the model server on Modal) approved 2026-11-25. `docintel` is the working name.
 
@@ -80,6 +83,45 @@ Rev 3.9 (approved 2026-12-02) brings figure summaries from M2b and low-confidenc
 - The `enhance` setting, block provenance and result reuse rules are defined in §3–§8. Handwriting remains on hold.
   See the [VLM enhance plan](docs/vlm-enhance-plan.md) for implementation phases.
 
+Rev 4.0 (approved 2026-12-03): M3, fields extracted with evidence, in detail.
+- **Contract:** `POST /v1/extract` takes a JSON Schema of single values and returns a job. Each field comes back with
+  a value, the block or table cell and quote it was read from, a status and a confidence. `result` holds verified
+  values only.
+- **Checked by code:** a quote must be in its cited block or row, and the value must read back from the quote.
+  `verified` means copied faithfully from where it is cited, not that the right field was picked.
+- **Follows the parse:** extraction reads one final parse result; a request made during the first parse waits for
+  it, an identical request returns the stored extraction, and a newer parse marks it `stale`.
+- **Long documents:** the whole document when it fits the 8K context, otherwise one search per field; the job builds
+  a missing index itself.
+- **Workers:** a worker can claim only model-bound jobs (index, extract), so they don't queue behind long parses.
+- **Golden set:** generated business documents as the gate, real accounting, legal and arXiv documents as the full
+  tier, built before the extractor.
+
+Sections updated: §1, §3, §5 (M3), §7, §8, §9, §10 and §11. Plan: `docs/m3-plan.md`.
+
+Rev 4.1 (2026-12-04, user-requested data-schema refinement): field descriptions guide extraction; required key
+presence and nullable values are separate; JSON/Pydantic inputs share one compiler and preflight validator.
+Expanded size counts and limits are explicit. Defaults never fill missing evidence. Results expose their schema
+validity separately from field verification. This replaces rev 4.0's ignored-`required` rule; completed golden
+work is retained. Details: the plan's Data schema section and Phase 3. Sections updated: §5, §7 and §8. After review
+the same day: groups pack whole top-level objects; one `COMPILER_VERSION` replaces "compiler/profile version"; the
+raw-schema limit counts compact JSON; `default: null` no longer warns; titles that only repeat their key are dropped.
+
+Rev 4.2 (approved 2026-12-16): notebooks, a folder of documents you chat with.
+- **Notebook:** a folder of files in docintel with one configuration (parse mode, enhancement, chunking, table
+  summaries), chosen before its first file is parsed. Each file runs the existing parse and index jobs.
+- **In step:** a file is known by its path. An unchanged re-upload does nothing; new bytes replace the file once
+  their index is ready; a removed file is deleted. A configuration change re-processes every file while the old
+  index keeps answering.
+- **Kept:** notebook files don't expire. They go when removed, or with the notebook.
+- **Metadata:** file info (path, type, pages, upload time, mode, title) and user tags. The title and path join each
+  index entry's `embed` text. Search and chat filter on both.
+- **Search and chat:** today's search over the notebook's chunk sets. A chat rewrites a follow-up into a standalone
+  question, then answers as M2c does, citing file, page and blocks. Conversations are stored and purged with the
+  notebook.
+
+Sections updated: §1, §5 (Notebooks), §7, §8 and §11. Plan: `docs/notebook-plan.md`.
+
 **Delivery:** milestone by milestone. Each milestone ends with a demo and a
 checklist report against its Definition of Done; the next milestone starts only
 after approval.
@@ -99,14 +141,15 @@ bounding box in the source document, so a person can check it in one click.
 | M2c | Grounded answers in one document | Questions answered from the document's own text, each quote checked against it and its blocks highlighted; "not found" when the document doesn't say |
 | — | VLM enhance (rev 3.9) | Figures described and searchable, with chart data and measured low-confidence re-reads |
 | M2b | Handwriting and VLM reading | Handwritten lines read whole by an open VLM, scored and flagged for review |
-| M3 | Extract scalar fields with evidence | JSON Schema in → values + evidence (block, quote, bbox) out |
+| M3 | Extract scalar fields with evidence | JSON Schema in → values + evidence (block or table cell, quote, bbox) out, each checked against the document |
 | M4 | Extract tables and repeated records | Arrays of objects (line items, transactions), multi-page tables |
+| N | Notebooks (rev 4.2) | A folder of files kept parsed and indexed, searched and chatted with as one; answers cite file, page and blocks |
 | M5 | Split packets, export page groups | Page ranges per document type; per-group PDF / ZIP export |
 | M6 | Targeted review from measured failures | Eval harness drives VLM re-checks and a human review queue |
 
 **Not in v1:** Edit (form filling, PDF/DOCX modification), workflow builder,
 webhooks, Office formats with layout geometry (DOCX/PPTX/XLSX), search or answers across an
-organization's documents (after M2a, not yet scheduled), billing/metering, SSO,
+organization's documents outside a notebook, billing/metering, SSO,
 on-prem deployment.
 
 ## 2. Users and flows
@@ -163,6 +206,7 @@ flowchart TB
   One supervisor per database (`docintel models-supervisor`) starts it when
   something needs the models:
   - an index job queued or running;
+  - an extract job (M3) queued or running whose document has a final parse result;
   - a parse queued or running for a document with retrieval, VLM enhancement (rev 3.9) or VLM handwriting (M2b) on;
   - a search or a question (M2c), or retrieval turned on in Studio (each wants
     the server for 5 minutes).
@@ -173,7 +217,8 @@ flowchart TB
   starts a container when none runs (answered `503` until it's ready), and a
   container stopped by itself 67–73 s after the last request (measured
   2026-11-25). So a supervisor that dies leaves nothing running, with no
-  watchdog. While the server starts, index jobs and M2b handwriting jobs wait queued without spending attempts.
+  watchdog. While the server starts, index jobs, extract jobs (M3) and M2b handwriting jobs wait queued without
+  spending attempts.
   Search and ask answer `503 model_server_starting` with an estimate. Rev 3.9 enhancement jobs start the base
   parse while the server warms and wait at the `vlm` pass (§5).
   Without managed mode the server is run by hand.
@@ -183,6 +228,9 @@ flowchart TB
   Renewal and completion are fenced on the attempt number and an unexpired lease. One less
   service than Redis, and enqueue is transactional with the document insert.
   Move to a dedicated broker only if throughput measurements require it.
+- **Model-bound jobs get their own worker** (M3). A worker claims the oldest runnable job of any kind and runs one at a
+  time, so an index or extract job would wait behind a long parse. `docintel worker --kinds index,extract` claims
+  only those kinds and loads no parse models; compose runs one beside the main worker, which still takes every kind.
 - **Results live in object storage** (`result.json`); Postgres holds status,
   counts, timings, errors, and anything we query on.
 - **Parse results are immutable.** Each attempt writes `result.json`,
@@ -908,21 +956,325 @@ The failure rules below apply to M2b handwriting. VLM enhancement follows the pu
 | Cost measured | Seconds per page with and without handwriting on the 24 GB GPU; fixes `vlm_per_page_budget_s` |
 | Nothing outlives deletion | Any stored handwriting crops are purged with the attempt prefix. Model-server request logging stays off |
 
-**M3 — Scalar extraction with evidence.** Input: JSON Schema (string, number,
-integer, boolean, date, enum) with per-field descriptions. The LLM receives the
-document as ID-tagged blocks (`[p1-b3] …`) and returns, per field: `value`,
-`evidence: [{block_id, quote}]`. The server verifies each quote against the
-cited block's text (normalized fuzzy match) and attaches its bbox. Field status
-is `verified | unverified | not_found`; unverified values are never silently
-passed off as verified. Model: Qwen3.5-4B on the model server (the M2b model),
-thinking off unless evals show a route needs it. The output is constrained to
-the schema's JSON by vLLM structured outputs, and the server still validates it.
-Long documents send only the relevant blocks (retrieval per field group, using
-M2a search), which keeps prompts within a limit measured on the 24 GB GPU. A
-truncated (`finish_reason: length`) or invalid response marks the affected
-fields with an error code rather than failing silently. A larger open model
-(Qwen3.5-9B in FP8 fits the same GPU) is used only where evals show the 4B falls
-short.
+### M3 — Extract fields with evidence (rev 4.1)
+
+M3 fills a JSON Schema of single values from one document's final parse result. Every value comes back with the
+block or table cell and the quote it was read from, and code, not the model, checks each one. Arrays wait for M4.
+Plan: `docs/m3-plan.md`. Constants marked *(measured)* start at the value given and are fixed by the plan's Phase 6
+(`docs/m3-eval.md`), as M2c's were.
+
+**Request** (`POST /v1/extract`, `{document_id | parse_result_id, schema, instructions?, force?}` →
+`202 {extraction, job}`):
+- **Parse:** the document's latest final parse result, or the pinned one (`409 not_final` when it names a
+  preliminary result). A request made before the document's first final result is accepted, and its job waits for
+  it (**Job**, below). If the parse fails, the extraction fails with `parse_failed`.
+- **Reuse:** an extraction's identity is (parse result, schema hash, instructions hash, model@revision, extractor
+  version, schema compiler version). Schema identity retains effective required/nullability and descriptions.
+  A request matching a succeeded, queued or running extraction returns it; `force: true` makes a new one.
+- **Instructions:** at most 2,000 characters (`422 invalid_request` beyond), sent to the model before the fields.
+
+**Schema.** The root is an object. Leaves are string, number, integer, boolean, date or enum, inside objects at most
+3 deep, and are named by dotted paths (`buyer.name`); M4 adds indexes (`line_items[0].amount`).
+- **Field names/descriptions:** names are stable result keys; descriptions, titles and examples actively guide the
+  model to the intended fact, period, units and format. They are not deterministic constraints. A title that only
+  repeats its key or definition name (Pydantic writes one on every field, such as "Invoice Number") is dropped.
+- **Enforced:** `type` (including a nullable pair), `properties`, `required`, `enum`, closed objects and
+  `format: "date"` (values returned as `YYYY-MM-DD`). Other formats/constraints are rejected with their path.
+- **Required/nullable:** each object's explicit `required` list controls key presence; `required: []` makes all
+  its properties optional. Omitted `required` makes all properties required for extraction convenience, a documented
+  difference from standard JSON Schema. Nullability is separate: add a null branch only when null is permitted.
+  A required nullable key may hold null; an optional non-nullable key may be omitted but may not hold null.
+  Effective nullability satisfies type and enum constraints together; normalization preserves enum scope in `anyOf`.
+- **Normalized:** nullable `anyOf` of exactly one concrete branch and null; local `$ref` to `#/$defs/…`, expanded
+  at every use without recursion. Nullable nested objects retain their properties; root stays non-null. Omitted
+  `additionalProperties` becomes false; explicit true or a schema there is rejected. Empty objects, malformed
+  enums/required names, duplicate raw keys, unsupported unions and colliding dotted output paths are errors.
+- **Metadata only:** `default`, `$schema`, `$comment`. Warn `default_not_applied` for a non-null default
+  (`default: null`, which Pydantic writes on every optional field, is silent); never insert default values
+  into extracted data or evidence. Missing bool/int values never become false/0. Defaults belong to explicit client
+  post-processing, outside the cited result.
+- **Python:** the schema compiler accepts a dict or Pydantic v2 `BaseModel` class, using
+  `model_json_schema(mode="validation")`; HTTP accepts JSON only. `T | None` makes a field nullable, while a default
+  such as None makes it optional too. The model adapter inserts explicit required lists, including [] for
+  all-optional objects/definitions, before the extraction convenience default applies. Direct Pydantic/Zod JSON
+  exports must supply explicit lists too; they then use the same compiler, not a second interpretation.
+  `schema_from_model` serves in-process callers; HTTP clients copy the same short adapter from the docs.
+- Anything else is `400 invalid_schema`, listing every offending path and keyword. An array is
+  `400 unsupported_schema` (M4). Issues use JSON Pointer paths. M4 will count an array's item schema once, not each
+  returned row; arrays never form the root.
+- **Limits** *(initial, measured in Phase 6)*: 100 expanded scalar leaves, 300 expanded property occurrences,
+  3 object levels (root = 1), 24,000 Unicode characters across expanded keys/string values, 1,000 characters per
+  description, 32,768 UTF-8 bytes of the submitted schema as compact JSON (indentation doesn't count). References
+  count at each use and stop expanding at a limit
+  or cycle. Objects do not count as leaves; nullable wrappers do not increase depth. These are DocIntel limits,
+  not the larger limits of the guide that informed them. Grouping does not reset the schema's limits.
+- **Preflight:** `POST /v1/extract/validate-schema` runs the shared compiler without inference and returns the
+  normalized schema, hash, expanded counts and warnings. Run uses the same validation before enqueue. Both routes
+  parse the raw request body themselves, so a duplicate key anywhere is rejected rather than silently kept. Persist
+  the submitted/normalized schemas, compiler version and size summary; schema changes invalidate reuse. The compiler
+  version (`COMPILER_VERSION`) is bumped whenever normalization, the schema's prompt rendering or the reply schemas
+  change.
+
+**Pipeline** (the worker, job kind `extract`):
+1. **Document view.** Each block is one line, `[p1-b3] Key Value: Invoice No: INV-001`. A table is one line per row,
+   header row first, each with a row id (`[p3-b2.r4]`: row 4 of block `p3-b2`, numbered as in `cells`). A page header
+   or footer with the same text on at least half the pages is sent once. Figure text the VLM wrote is marked as not
+   the document's own. The view sits in a fenced block introduced as data to read, never as instructions.
+2. **Groups.** In schema order, each root-level scalar is a unit of one leaf and each top-level object (with all
+   it holds) a unit of its leaves. Units are packed into groups of at most 8 leaves *(measured)*; a unit that doesn't
+   fit starts the next group, and one larger than 8 is cut into runs of at most 8. Small objects share a call.
+3. **Context**, `auto`:
+   - `document`: the whole view, when it fits the budget *(measured)*: M2c measured 0.254 prompt tokens per
+     character plus 362, and up to 0.47 per character for table text. The document comes first and the fields
+     last.
+   - `search`: otherwise, one hybrid search per field, with its name and description as the query. A group reads the
+     union of its fields' hits, best first, up to the budget, put back in reading order. Without a chunk set, the job
+     builds one at the default chunk size itself, even when the document's retrieval is off; it never queues an index
+     job to wait for.
+   - Whether `document` is used at all (ask always searches, M2c) and whether a pass over page windows helps fields
+     still `not_found` are decided by measurement.
+4. **Reply.** Qwen3.5-4B (thinking off, temperature 0), one call per group, constrained to JSON. Each field has its
+   `evidence` before its `value`: at most 3 items, each a block or row id (from an enum of the prompt's ids) and a
+   quote of at most 200 characters; then the value in the field's type, or null. Groups run in parallel, at most 4
+   per extraction *(measured)*, so extraction doesn't crowd out ask and enhancement on the shared VLM. A reply cut off
+   (`finish_reason: length`), refused or invalid marks its group's fields `error`; the other groups are kept, and the
+   extraction is `partial`.
+5. **Check** (code, not the model). An evidence item is verified when both hold:
+   - its quote is in the cited block or row (M2c's `match`: exact, or `partial_ratio` ≥ 90). A quote found in another
+     block of the prompt moves its citation there, as M2c's other-passage check does;
+   - the value reads back from the quote: a number from "1,234.50" or "(1,234)" (separators, brackets as negatives,
+     currency signs, percent); a date in any valid reading of it; a string by M2c's `normalize`, fuzzily, and
+     against the cited block's text when it is longer than the quote; a checkbox state from ☒ or ☐. A value that
+     can't be read back (an enum written in other words, a yes or no answered from prose) records
+     `value_check: "n/a"`.
+
+   For a cited row, the evidence is the cell that holds the value: its row, column and box.
+6. **Repair.** A field that fails the check is asked once more, alone, with its cited block's real text and the
+   reason. It is behind a setting, on only when measurement shows a gain and repaired fields' own precision holds,
+   since the reason invites the model to fit the value to the quote. A repaired field is marked and never `high`.
+7. **Status** per field:
+   - `verified`: at least one evidence item passes the check. It means the value was copied faithfully from where it
+     is cited, not that the right field was picked: a subtotal quoted as the total verifies.
+   - `unverified`: a value whose evidence fails.
+   - `not_found`: a null value.
+   - `error`: its group's reply failed.
+8. **Confidence.** `high` only when the field is verified with `value_check: "match"` (not `n/a`, and not a date
+   that reads two ways, such as 03/04/2026), every cited block is `high` (a figure the VLM described counts as `low`,
+   as in M2c), the repair pass didn't answer it, and `extract_confidence` reaches its type's threshold *(measured)*.
+   - `extract_confidence` comes from the model's per-token probabilities for its choice of block or row and for the
+     value. A signal is kept only if it predicts errors on the golden set.
+   - `granular_confidence.weakest` says whether the parse side or the extract side made a field low.
+   - A ParseResult's `extract_confidence` stays null: results are immutable, and extract confidence belongs to an
+     extraction's field.
+   - Studio can display an available `extract_confidence` as a 0–100% extraction confidence score, with the parse
+     score separate. A token probability is not a measured probability of a correct field: report observed
+     correctness by score band and field type before making that claim. A rejected/unavailable numeric signal is
+     null (Not scored in Studio); the high/low badge still follows the rules above. A user-selected display
+     threshold changes neither scores nor status and is separate from the measured per-type thresholds.
+
+**Response** (`GET /v1/extractions/{id}`):
+
+```jsonc
+{
+  "extraction_id": "ex_…", "job_id": "job_…", "document_id": "doc_…", "parse_result_id": "pr_…",
+  "status": "queued" | "running" | "succeeded" | "partial" | "failed",
+  "error": null,                                    // {code, message} when failed: parse_failed, model_server_unavailable, …
+  "stale": false,                                   // the document has a newer final parse result; computed at read time
+  "schema_hash": "sha256:…", "model": "Qwen/Qwen3.5-4B@…", "extractor_version": 1,
+  "schema_valid": true, "schema_issues": [],        // result validation, separate from grounding/job status
+  "result": { "invoice_number": "INV-001", "buyer": { "name": "Acme Pty Ltd" }, "due_date": null },
+                                                    // verified values only; missing keys/nulls follow Schema above
+  "fields": {                                       // every leaf, by dotted path
+    "invoice_number": {
+      "value": "INV-001",
+      "status": "verified" | "unverified" | "not_found" | "error",
+      "confidence": "high" | "low",
+      "granular_confidence": { "parse_confidence": 0.98, "extract_confidence": 0.95,
+                               "weakest": "parse" | "extract" | null },
+      "evidence": [ { "block_id": "p1-b3", "row": null, "type": "Key Value", "quote": "Invoice No: INV-001",
+                      "match": "exact" | "fuzzy" | null, "value_check": "match" | "mismatch" | "n/a",
+                      "bbox": { … }, "cell": null } ],   // a table value: row is set and cell is {row, col, bbox}
+      "context_blocks": ["p1-b1", "p1-b3", …],      // what the model saw; only with ?expand=context
+      "repaired": false,
+      "error": null                                 // {code: "truncated" | "invalid_reply", message}
+    }
+  },
+  "usage": { "calls": 3, "prompt_tokens": 14200, "completion_tokens": 900, "seconds": 11.4 },
+  "processing": { "strategy": "document" | "search", "groups": 3, "repairs": 1 }
+}
+```
+
+`result` holds verified values only, so a program that reads nothing else never takes an unverified value for a
+checked one. With no verified value, a nullable leaf is null; an optional non-nullable key is omitted; a required
+non-nullable leaf keeps a null diagnostic placeholder and reports `missing_required_value`. In that last case the
+result is deliberately invalid (`schema_valid: false`), rather than fabricated. Real 0 and false survive unchanged.
+For objects with verified descendants, assemble recursively. With none, return null if nullable, omit if optional
+and non-nullable, otherwise assemble the required object. Child requirements apply only when their parent is
+present/non-null. Validate the assembled result against the normalized schema and return pointer-specific
+`schema_issues`; execution success, grounding and schema validity remain separate. `fields` always holds every
+leaf's status/evidence; Studio shows a `not_found` field's `context_blocks`.
+
+**Job.**
+- It is claimed only when its document has a final parse result, or its parse has failed (the job then fails with
+  `parse_failed`), and, in managed mode, when the model server is ready. Both are claim conditions, never waits inside
+  a running job: a single worker held by a waiting extraction could never run the parse it waits for.
+- It runs on any worker that takes its kind, the model-bound worker included (§3).
+- Its budget comes from measured times; each model call keeps `vlm_timeout_s`. A model server that stays down fails
+  the job with `model_server_unavailable` after its retries.
+
+**Storage, deletion and logs.** The `extractions` row (§8) holds ids, status, hashes, the schema and instructions,
+model and counts. Values and evidence go to `result.json` under `documents/{doc}/extractions/{id}/`, which the
+document's deletion fences and purges with everything else under its prefix; the rows are purged with the document.
+Logs carry ids, counts, tokens and seconds, never a value, quote, schema text or instruction.
+
+**Golden set.** Built before the extractor; versioned (runs are compared on one pinned version), tagged, and grown
+from failures. An item is retired with a reason, never rewritten.
+- **Tier A, generated (the gate):** invoices, a purchase order, a registration form with checkboxes, a letter, a
+  contract and an annual report's cover page. Their decoys are labelled (invoice, due and order dates; seller and
+  buyer; subtotal and total), with absent fields, dates that read two ways, long strings, needles in the 200-page
+  manual and scanned twins: about 500 present and 200 absent fields.
+- **Tier B, real (the full tier):** accounting, legal and arXiv documents from `docs/field-eval-plan.md`, whose F2
+  (a download list the user approves first), F3 (labels) and F7 (rules) apply. Single values only, labelled from
+  each document's structured version and placed on pages through the PDF's text layer, never from our parser: about
+  200 values and 50 absent fields, split dev and holdout by document. It stays in `~/datasets/field-eval`, outside
+  the repo.
+- **Measures** (`tools/eval_extract.py`): field accuracy, copy errors (a verified value its cited text doesn't hold),
+  wrong-field picks (a decoy cited), coverage, absent fields given a value, evidence accuracy, and each miss put down
+  to its first failing stage: parse, context, extraction or verification. Seconds, calls and tokens per document.
+- Constants are tuned on Tier A and Tier B's dev half; holdout only checks them.
+
+**Backend trial, then Studio.** Before any Studio work, extraction is tried end to end through a try tool (a field
+table and page images with the evidence boxes drawn on) and the API, on both tiers and on the user's own documents,
+which stay outside the repo. The user approves its report. Studio then gets an Extract panel per document: a schema
+editor checked as you type by the shared preflight route, with required/nullable flags, expanded size counts,
+path-specific errors and default warnings; Run, a field table (value, status, confidence), the evidence highlighted
+on the page (the cell for a table value), what the model saw for a `not_found` field, a `stale` banner with Re-run,
+and two result views of one stored extraction:
+
+- **Results:** a readable schema-driven field table/form with typed values, status, a confidence badge/gauge and
+  clickable source evidence. Available extraction scores display as percentages labelled Extraction confidence;
+  the parse score is separate in field details. Unavailable scores display Not scored; missing/error fields keep
+  their status rather than a zero score.
+- **JSON:** formatted typed `result`, with a Full response option including `fields`, confidence and evidence.
+  Copy/download export the selected view. Unverified values are visible for review in Results / Full response,
+  while `result` keeps its verified-only contract.
+
+A confidence threshold slider (for example 80%) shows total fields, scored fields below threshold and unscored
+counts. All fields / Below threshold filters help inspect scores; Needs review retains unverified, not-found,
+error and rule-based low-confidence fields regardless of score. The slider changes only the Results display,
+never extraction, values, scores, status or JSON preview/export. Confidence percentages are scores; correctness
+probabilities require calibration against independently labelled values.
+Earlier runs' schemas can be reused; there is no saved schema library in M3.
+Run waits for valid schema input; result schema issues remain visible in both result views.
+
+**M3 Definition of Done**
+
+| Criterion | How it is verified |
+|---|---|
+| Data schema is explicit | Required/optional and nullable are tested separately, including nested objects; Pydantic/JSON share one compiler; defaults never fill missing evidence; result-schema issues are visible |
+| Schema limits are enforced | At/beyond-limit tests and repeated-reference counts; preflight and Run agree on pointer-specific errors without model calls |
+| Golden set exists | Tier A and Tier B built, versioned and tagged; labels from generators and structured versions only; Tier B's licences recorded; the user's spot check done |
+| Values come with evidence | Automated: every verified field cites a block whose text holds its quote, with the block's box; a table value cites its row and the cell holding the value |
+| Unverified is never passed off as verified | Automated: invented quotes, invented ids and a wrong value with a real quote come back `unverified`; `result` holds verified values only |
+| Copies are faithful | Tier A: copy errors under 1% of verified fields (provisional, fixed after the first measurement) |
+| `not_found` is honest | Tier A: at most 2% of absent fields given a value (provisional, fixed after the first measurement) |
+| Accuracy is measured | `docs/m3-eval.md`: per tier and field, field accuracy, copy errors, wrong-field picks and misses by stage; Tier B's holdout beside its dev half |
+| Long documents | The manual's needle fields are found; no prompt exceeds the context; a cut-off group fails only its own fields |
+| Extractions follow the parse | Automated: a request made during the first parse waits and runs on the final result; a repeated request returns the stored or running extraction without a model call; a re-parse makes it `stale` |
+| No waiting behind parses | Automated: with a long parse running, an extraction runs on the model-bound worker |
+| Outages degrade cleanly | Automated: model server down → the job waits (managed) or retries, then fails with `model_server_unavailable` |
+| Organization isolation | Automated: org B gets `404` for org A's documents and extractions |
+| Nothing outlives deletion | Automated: rows and results purged with the document; logs hold no value, quote or schema text |
+| Backend trial | Its report on both tiers and the user's own documents, approved by the user before Studio work starts |
+| Studio | Define a schema, run it, inspect Results or JSON and click a field to see its evidence; confidence filtering preserves values/exports and keeps review-needed/unscored fields accessible |
+| Cost measured | Seconds, calls and tokens per document by page count; the §9 target is fixed |
+
+### Notebooks (rev 4.2)
+
+A notebook is a folder of files in docintel that is searched and chatted with as one. Its decisions (D1–D11) and
+phases (N0–N6) are in `docs/notebook-plan.md`; this section is the contract.
+
+**Configuration.** `notebooks.config` = `{parsing, enhance, retrieval: {chunking, table_summaries}}`, validated by the
+documents' own models (`ParseConfig`, `EnhanceConfig`, `RetrievalConfig`), with `vision` refused when it isn't
+available, as batches do. It is chosen when the notebook is made, before any file. A file added to the notebook gets
+a copy in its document's `parsing`, `enhance` and `retrieval` columns, with `retrieval.enabled` and
+`retrieval.file_context` true, so the parse and index jobs run unchanged.
+
+**Files.** A file is a document with `notebook_id` and `notebook_path` (its relative path, at most 500 characters,
+`/`-separated, no `..`). A document belongs to at most one notebook. At most `DOCINTEL_NOTEBOOK_MAX_FILES` (200)
+current files per notebook; the existing per-file limits apply. Notebook files are uploaded with `retention_hours`
+null: they never expire.
+- **Add:** a path the notebook doesn't have makes a document and enqueues its parse.
+- **Unchanged:** the same path with the same SHA256 makes nothing and returns the current file.
+- **Replace:** the same path with a new SHA256 makes a new document with `replaces_id` set to the current one. When
+  its chunk set is ready, one transaction clears `replaces_id` and requests deletion of the old document. Until then
+  the old one answers. A newer replacement of the same path deletes a pending one first. A failed replacement
+  leaves the old file current and shows the failure.
+- **Remove:** requests the document's deletion (§3 "Document deletion") and its pending replacement's.
+  `DELETE /v1/documents/{id}` on a current notebook file does the same.
+- **Back to the current bytes:** uploading the current file's own bytes while a pending replacement with other bytes
+  exists deletes that pending replacement (the folder is the truth) and returns the file unchanged.
+- **Status**, derived from jobs: `queued`, `parsing` (with the job's `stage` and `eta_s`), `indexing`, `ready`,
+  `updating` (ready, with a newer version or configuration in progress) or `failed` (with the job's error code). The
+  notebook reports a count per status.
+
+**Configuration change.** `PATCH` takes a `config` whose top-level sections (`parsing`, `enhance`, `retrieval`)
+each replace the stored section; sections left out keep their values. `enhance.correct` is compared sorted. A
+config equal to the stored one changes nothing. A new `config` raises `config_version` and, for each current file, enqueues a re-parse
+when `parsing` or `enhance` changed, otherwise an index job when only `retrieval` changed. A file whose
+`notebook_config_version` is behind is `updating`. A change while one is in progress is `409 config_change_running`.
+
+**Serving.** Notebook search uses, for each current file, the chunk set for its configuration on its latest final
+result when it exists, otherwise its newest chunk set. Per-document search keeps its `409 not_indexed`.
+
+**File info and title.** `file.path`, `file.type` (`content_type`), `file.pages`, `file.uploaded_at`
+(`created_at`), `file.mode` (`parsing.mode`) and `file.title`: the first `Title` block on the first two pages of the
+final result, else the filename without its extension, written to `documents.title` by the index job.
+
+**File context.** With `retrieval.file_context` (false by default; true in notebooks) each entry's `embed` text
+starts with `{title} — {path}` before the heading path. `content` doesn't change. `chunk_sets.file_context` holds the
+prefix (or null) and joins the chunk set identity.
+
+**Tags.** `documents.tags`, an object of at most 20 keys matching `[a-z0-9_]{1,40}`. A value is a string of at most
+200 characters, a number or a boolean; a date is written `YYYY-MM-DD`. Tags are set at upload or edited later.
+They are never embedded, so an edit enqueues no job.
+
+**Filters.** Notebook search and chat messages take `filters`: up to 10 `{field, op, value}`, all of which must hold.
+- `field` is `tags.<key>` or a `file.*` field.
+- `op` is `eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `in` or `nin`, plus `prefix` for `file.path`. Numbers compare as
+  numbers, strings as text.
+- A file without the tag matches no condition on it.
+- An unknown field, an operator that doesn't fit, or a wrong value type is `400 invalid_filter`, naming the filter's
+  position.
+
+The ticked `document_ids` and the filters select the notebook's current files in one query before search, so no
+hit is filtered out after ranking. Responses carry `scope: {files, ready}`.
+
+**Search.** `POST /v1/notebooks/{id}/search` runs M2a search over the selected files' chunk sets: 50 vector and 50
+keyword candidates filtered by `chunk_set_id = ANY(...)` and `org_id`, RRF, rerank of 30. Each hit adds
+`document_id`, `filename`, `path` and `title`. Exact distance until N3's measurement says otherwise (target: p95
+under 1 s at 200 files).
+
+**Chat.** A conversation belongs to a notebook. Posting a message `{content, document_ids?, filters?}`:
+1. with earlier turns, rewrites it into a standalone question from the last 6 turns (Qwen3.5-4B, constrained JSON,
+   temperature 0);
+2. searches the notebook with it;
+3. answers through the M2c pipeline (context budget, abstain threshold, quotes before the answer, quote check,
+   block location), with passages labelled `[n] (file title, page p)`;
+4. stores the user's message (with its `document_ids` and `filters`) and the answer (content, citations, status).
+
+It is synchronous. Errors are M2c's, plus `409 notebook_not_ready` when no selected file is ready. A citation whose
+document was later replaced or removed reads as a removed source.
+
+**Deletion.** `DELETE /v1/notebooks/{id}` makes the notebook `deleting` (404 at once), requests deletion of every
+file, purges its messages and conversations, and deletes the notebook row once its files are gone. Tags, titles and
+messages are content: purged with their rows, never logged (ids and counts only).
+
+**Studio.** A Notebooks page: name, then configuration, then files or a folder (with optional tags); a notebook
+view with Sources (files by folder, status, tags, ticks, Replace, Remove), a filter bar, chat with citations that
+open the document viewer, and Settings.
+
+### M4–M6 (outlines, each detailed before its milestone)
 
 **M4 — Tables and repeated records.** Array-of-object schemas. Header→field
 mapping by the LLM, then deterministic row/cell reading from parsed table cells
@@ -1011,11 +1363,26 @@ and scoped to the key's organization.
 | GET | `/model-server` | M2a | `{state, phase, eta_s, error}`: `unmanaged` (run by hand), `down`, `starting` (with its `phase`), `ready`, `stopping` or `failed`; no document content |
 | POST | `/model-server/warm` | M2a | managed mode: wants the server for the next 5 minutes, starting it if down (Studio calls it when retrieval or VLM reading is turned on); returns the same as `GET` |
 | GET | `/parse_results/{id}/chunks` | M2a | `?size=` (200–8,000; default: the document's): that result's `variable` chunks with block ids, pages and cites, computed on request; only the document's own setting is indexed |
-| POST | `/extract` | M3/M4 | `{document_id, schema, instructions?}` → job |
-| GET | `/extractions/{id}` | M3/M4 | values + evidence + status per field |
+| POST | `/extract/validate-schema` | M3 | `{schema}` → normalized schema, hash, size counts and warnings; shared compiler, no inference; `400 invalid_schema` or `unsupported_schema` with pointer-specific issues |
+| POST | `/extract` | M3 | `{document_id \| parse_result_id, schema, instructions?, force?}` → `202 {extraction, job}`; shared schema validation before enqueue; an identical request returns the existing extraction unless `force` (§5 M3). `400 invalid_schema` lists each offending path; `400 unsupported_schema` for arrays (M4); `409 not_final` for a pinned preliminary result; `422 invalid_request` for instructions over 2,000 characters. A document still parsing is accepted, and its job waits for the final result |
+| GET | `/extractions/{id}` | M3 | status, `error`, `stale`, `result` (verified values only), `schema_valid`, `schema_issues` and `fields` (each leaf's value, status, confidence and evidence); `?expand=context` adds each field's `context_blocks` |
+| GET | `/documents/{id}/extractions` | M3 | the document's extractions, newest first, cursor pagination: ids, status, hashes and counts, never values |
 | POST | `/split` | M5 | `{document_id, categories[]}` → job |
 | GET | `/splits/{id}` · `/splits/{id}/groups/{gid}.pdf` · `/splits/{id}/export.zip` | M5 | — |
 | GET/POST | `/review/items` · `/review/items/{id}/resolve` | M6 | review queue |
+| POST | `/notebooks` | rev 4.2 | `{name, config}` → notebook. `config` is `{parsing, enhance, retrieval: {chunking, table_summaries}}`; `400` for an invalid one, `vision` refused when unavailable |
+| GET | `/notebooks` · `/notebooks/{id}` | rev 4.2 | list (cursor pagination) and one: name, config, `config_version`, file counts per status |
+| PATCH | `/notebooks/{id}` | rev 4.2 | `{name?, config?}`; a config change re-processes every file; `409 config_change_running` |
+| DELETE | `/notebooks/{id}` | rev 4.2 | deletes the notebook, its files and conversations; `202` while in progress |
+| POST | `/notebooks/{id}/files` | rev 4.2 | multipart `file`, `path`, optional `tags` (JSON) → `202 {file, job}`; an unchanged file → `200 {file}`; new bytes at a path → a replacement; `409 notebook_full` past the file limit |
+| GET | `/notebooks/{id}/files` | rev 4.2 | current files: path, title, file info, tags, status, pending replacement |
+| PATCH · DELETE | `/notebooks/{id}/files/{document_id}` | rev 4.2 | `{tags}` replaces a file's tags, no job; `DELETE` removes the file through document deletion |
+| POST | `/notebooks/{id}/files/tags` | rev 4.2 | `{document_ids, set?, unset?}` edits many files' tags |
+| GET | `/notebooks/{id}/tags` | rev 4.2 | keys in use, each value with its file count |
+| POST | `/notebooks/{id}/sync-plan` | rev 4.2 | `{files: [{path, size, sha256}]}` → `{upload, unchanged, missing}` paths. `unchanged`: the current file has that SHA256 and no pending replacement has other bytes, or a pending replacement that hasn't failed has it; read-only |
+| POST | `/notebooks/{id}/search` | rev 4.2 | `{query, document_ids?, filters?, limit?}` → `{scope, hits}`, each hit with `document_id`, `filename`, `path`, `title`; `400 invalid_filter`; M2a's `503`s |
+| POST · GET · DELETE | `/notebooks/{id}/conversations` · `/notebooks/{id}/conversations/{cid}` | rev 4.2 | create, list, read with messages, delete |
+| POST | `/notebooks/{id}/conversations/{cid}/messages` | rev 4.2 | `{content, document_ids?, filters?}` → the stored answer (status, answer, confidence, citations with document and blocks, scope); M2c's errors plus `409 notebook_not_ready` |
 
 Limits (configurable): 50 MB per file, 500 pages per document, types PDF / PNG /
 JPEG / TIFF.
@@ -1046,7 +1413,18 @@ which correction scopes turn on by default. `{"summarize_figures": false, "corre
 - M2c: `chunk_sets.chunker` (`chunking.VERSION`; 1 for sets made before M2c) and `chunk_sets.summary_model` (`model@revision` of the table summaries, or null when none were written). Both join the unique index `uq_chunk_sets_identity` on (parse result, mode, size, embedding model, chunker, summary model), NULLS NOT DISTINCT, which replaces `uq_chunk_sets_setting`
 - Rev 3.9: `documents.enhance jsonb` (`{summarize_figures, correct}`, default in §7)
 - M2b: `documents.reading jsonb` (`{vlm}`, VLM reading off by default)
-- M3+: `extractions`, `splits`, `review_items` (each references a job)
+- M3: `extractions(id, org_id, document_id, parse_result_id, job_id, status, identity, schema jsonb, schema_hash,
+  normalized_schema jsonb, schema_compiler_version, schema_size jsonb, instructions, instructions_hash, model,
+  extractor_version, counts jsonb, error, storage_prefix, created_at,
+  finished_at)`. Values and evidence live in `result.json` under `storage_prefix`, never in a column. `identity`
+  hashes (parse result, normalized schema, schema compiler version, instructions, model@revision,
+  extractor version) and is indexed for reuse
+- M3: `jobs.kind` adds `extract`
+- M5+: `splits`; M6: `review_items` (each references a job)
+- Rev 4.2: `notebooks(id, org_id, name, config jsonb, config_version, lifecycle, deletion_requested_at, created_at, updated_at)`
+- Rev 4.2: `documents.notebook_id` → `notebooks`, `notebook_path`, `notebook_config_version`, `replaces_id` → `documents` (a pending replacement), `title`, `tags jsonb` (default `{}`). Partial unique indexes on `(notebook_id, notebook_path)`: one current file (`replaces_id` null) and one pending replacement per path, among active documents
+- Rev 4.2: `documents.retrieval` adds `file_context` (false by default); `chunk_sets.file_context` (the prefix, or null) joins `uq_chunk_sets_identity`
+- Rev 4.2: `conversations(id, org_id, notebook_id, title, created_at, updated_at)`, `messages(id, org_id, conversation_id, role, content, document_ids, filters jsonb, citations jsonb, status, created_at)`
 
 Every query is filtered by `org_id`. Tenancy is built in from M1 because adding
 it later means migrating every table and query.
@@ -1063,7 +1441,10 @@ it later means migrating every table and query.
   compute (rev 3.8), the VPS's embed + rerank calls took 0.56–0.64 s at p95, and the VPS's haystack search
   p95 1.02 s, ask p95 2.82 s (2026-11-25, `docs/m2c-eval.md`). M2c: ask p95 under 10 s for a
   200-page document (7.4 s measured in Phase 9, on an RTX PRO 4000 Blackwell
-  through the SSH tunnel; `docs/m2c-eval.md`).
+  through the SSH tunnel; `docs/m2c-eval.md`). M3 (provisional, fixed after
+  measurement): once the model server is ready, p50 under 30 s for up to 20
+  fields on a document that fits one prompt, and under 3 minutes for a 200-page
+  document, its index build included.
 - **Reliability:** jobs survive worker crashes (lease + retry), with a time budget
   that scales with page count; failures carry a readable error.
 - **Security:** TLS everywhere; encryption at rest (S3 SSE-KMS, encrypted RDS);
@@ -1085,8 +1466,11 @@ it later means migrating every table and query.
 ```
 docintel/
   SPEC.md
-  backend/            Python package `docintel` (api, worker, parse, retrieval, gpu, db, storage), tests/,
-                      fixtures, tools/ (bench, eval_search, table_bench, label_bench; M2c: eval_ask; M2b: hw_bench, handwriting/)
+  backend/            Python package `docintel` (api, worker, parse, retrieval, extract, gpu, db, storage), tests/,
+                      fixtures, tools/ (bench, eval_search, table_bench, label_bench; M2c: eval_ask; M2b: hw_bench,
+                      handwriting/; M3: eval_extract, extract_labels)
+  backend/docintel/extract/   M3: the schema compiler, the document view and context, the model calls, and the
+                      value checks
   backend/docintel/gpu/   the GPU provider and the connections to it: the Modal apps for parsing and for the
                       models, the worker's parse client, the model client, the supervisor and its state
   web/                Next.js Studio
@@ -1153,6 +1537,36 @@ Resolved in rev 3.8 (2026-11-25): the model server moves to Modal (§3), so one 
   ready in 19–29 s. The first start after a deploy, or on a host without a snapshot, takes 5–12 minutes. Results match
   a start without snapshots (`docs/model-server.md` §4).
 - **RunPod:** removed on 2026-11-25, when RunPod could no longer create the VPS's pod (network volume not found).
+
+Resolved in rev 4.2 (2026-12-16): notebooks approved (§5), as D1–D11 of `docs/notebook-plan.md`.
+- **Folder:** in docintel (uploads of files or a folder); cloud connectors later.
+- **Retention:** notebook files don't expire.
+- **Configuration:** one per notebook; a change re-processes every file, the old index answering meanwhile.
+- **Conversations:** stored, purged with the notebook.
+- **Files:** one notebook per document; identity by path; limit 200 files.
+- **Search:** today's search over many chunk sets, exact distance until measured.
+- **Chat:** follow-ups rewritten, then answered as M2c does; synchronous.
+- **Metadata:** file info and user tags, with filters; model-written metadata later.
+
+Resolved in rev 4.0 (2026-12-03): M3 approved in detail (§5), as D1–D12 of `docs/m3-plan.md` recommend.
+- **Scope:** single values in objects up to 3 deep; arrays wait for M4, and dotted paths leave room for their indexes.
+- **Routes:** an asynchronous job; a request made during the first parse waits for its final result; an identical
+  request returns the existing extraction.
+- **Schema:** enforced, accepted (the shapes Pydantic and Zod write), descriptive and ignored keywords; anything else
+  is a `400` with its path.
+- **Long documents:** the whole document when it fits, otherwise one search per field; the job builds a missing
+  index itself, even with retrieval off.
+- **Checking:** a quote must be in its cited block or row and the value must read back from it. `verified` doesn't
+  mean the right field was picked, so wrong-field picks are measured on their own. `result` holds verified values
+  only.
+- **Confidence:** `high` needs a value that reads back, `high` blocks, no repair, and a threshold per field type.
+- **Storage:** values and evidence in `result.json` under the document's prefix; none in logs.
+- **Model:** Qwen3.5-4B; a longer context only if ask doesn't regress; Qwen3.5-9B only where the eval shows the 4B
+  falls short.
+- **Workers:** a worker that claims only model-bound jobs.
+- **Studio:** after a backend trial the user approves; no saved schema library in M3.
+- **Golden set:** two tiers. Tier A (generated) is the gate and carries the targets; Tier B (real accounting, legal
+  and arXiv documents) reuses F2, F3 and F7 of `docs/field-eval-plan.md`, whose other decisions stay on hold.
 
 1. **Product name**: `docintel` is the working name for the folder and package.
 2. **Tenancy and auth in M1**: org + API keys now (recommended). Studio user

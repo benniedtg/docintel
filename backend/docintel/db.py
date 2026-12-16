@@ -63,6 +63,12 @@ _ADDED_COLUMNS = [
     ("jobs", "mode", "VARCHAR(10)"),
     ("documents", "retention_hours", "DOUBLE PRECISION"),
     ("documents", "expires_at", "TIMESTAMP WITH TIME ZONE"),
+    ("documents", "notebook_id", "VARCHAR(40) CONSTRAINT fk_documents_notebook REFERENCES notebooks(id)"),
+    ("documents", "notebook_path", "VARCHAR(500)"),
+    ("documents", "notebook_config_version", "INTEGER"),
+    ("documents", "replaces_id", "VARCHAR(40) CONSTRAINT fk_documents_replaces REFERENCES documents(id) ON DELETE SET NULL"),
+    ("documents", "title", "VARCHAR(300)"),
+    ("documents", "tags", "JSONB NOT NULL DEFAULT '{}'::jsonb"),
 ]
 # Fills a column for the rows that existed before it was added, run once in the same change: (table, column) -> SQL.
 # Every parse before parse modes was fast; a vision parse made since names its mode in its stats.
@@ -87,6 +93,13 @@ _ADDED_INDEXES = [
      "CREATE UNIQUE INDEX IF NOT EXISTS uq_documents_upload_key ON documents (org_id, upload_key)"),
     ("ix_documents_expiry",
      "CREATE INDEX IF NOT EXISTS ix_documents_expiry ON documents (expires_at) WHERE retention_hours IS NOT NULL"),
+    ("ix_documents_notebook", "CREATE INDEX IF NOT EXISTS ix_documents_notebook ON documents (notebook_id)"),
+    ("uq_documents_notebook_path",
+     "CREATE UNIQUE INDEX IF NOT EXISTS uq_documents_notebook_path ON documents (notebook_id, notebook_path) "
+     "WHERE lifecycle = 'active' AND notebook_id IS NOT NULL AND replaces_id IS NULL"),
+    ("uq_documents_notebook_pending_path",
+     "CREATE UNIQUE INDEX IF NOT EXISTS uq_documents_notebook_pending_path ON documents (notebook_id, notebook_path) "
+     "WHERE lifecycle = 'active' AND notebook_id IS NOT NULL AND replaces_id IS NOT NULL"),
 ]
 
 
@@ -152,6 +165,16 @@ class Document(Base):
         Index("ix_documents_org_sha256", "org_id", "sha256"),  # identical files (worker: reuse)
         Index("uq_documents_upload_key", "org_id", "upload_key", unique=True),
         Index("ix_documents_expiry", "expires_at", postgresql_where=text("retention_hours IS NOT NULL")),
+        Index("ix_documents_notebook", "notebook_id"),
+        # One current file and at most one pending replacement per path in a notebook.
+        Index(
+            "uq_documents_notebook_path", "notebook_id", "notebook_path", unique=True,
+            postgresql_where=text("lifecycle = 'active' AND notebook_id IS NOT NULL AND replaces_id IS NULL"),
+        ),
+        Index(
+            "uq_documents_notebook_pending_path", "notebook_id", "notebook_path", unique=True,
+            postgresql_where=text("lifecycle = 'active' AND notebook_id IS NOT NULL AND replaces_id IS NOT NULL"),
+        ),
     )
 
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
@@ -190,6 +213,32 @@ class Document(Base):
     retention_hours: Mapped[float | None] = mapped_column(Float)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Notebook membership (notebooks.py): the folder, the relative path inside it, and the notebook config version the
+    # document's result was made with. replaces_id: the file this one will replace once indexed (N2).
+    notebook_id: Mapped[str | None] = mapped_column(ForeignKey("notebooks.id", name="fk_documents_notebook"))
+    notebook_path: Mapped[str | None] = mapped_column(String(500))
+    notebook_config_version: Mapped[int | None] = mapped_column(Integer)
+    replaces_id: Mapped[str | None] = mapped_column(ForeignKey("documents.id", name="fk_documents_replaces", ondelete="SET NULL"))
+    # Written by the index job (retrieval.indexing.document_title). Tags are the user's key/value pairs, never embedded.
+    title: Mapped[str | None] = mapped_column(String(300))
+    tags: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
+
+
+class Notebook(Base):
+    """A folder of files kept parsed and indexed as one (notebooks.py). Its config is copied into each file's document."""
+
+    __tablename__ = "notebooks"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    config: Mapped[dict] = mapped_column(JSONB)
+    config_version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+    # active | deleting. A deleting notebook is invisible to every route; the janitor removes its row once no files remain.
+    lifecycle: Mapped[str] = mapped_column(String(20), default="active", server_default="active")
+    deletion_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
 class Process(Base):
