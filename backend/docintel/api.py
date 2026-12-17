@@ -14,7 +14,7 @@ from sqlalchemy import and_, func, or_, select, tuple_
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException
 
-from docintel import deletion, eta, notebooks, processes
+from docintel import chat, deletion, eta, notebooks, processes
 from docintel.auth import SCOPE_DELETE, Caller, require_caller, require_org, require_scope
 from docintel.config import settings
 from docintel.db import (
@@ -171,6 +171,8 @@ async def upload_document(
         config = RetrievalConfig.model_validate_json(retrieval) if retrieval else RetrievalConfig()
     except ValidationError as e:
         raise ApiError(422, "invalid_request", f"retrieval: {e.errors()[0]['msg']}") from None
+    if config.file_context:
+        raise ApiError(400, "invalid_request", "file_context is set by notebooks.")
     try:
         enhancement = EnhanceConfig.model_validate_json(enhance) if enhance is not None else EnhanceConfig()
     except ValidationError as e:
@@ -231,6 +233,8 @@ def _store_document(
         parsing=parse_config.model_dump(), upload_key=upload_key, upload_fingerprint=upload_fingerprint,
         retention_hours=None if notebook is not None else settings.document_retention_hours or None,
         page_count=page_count(data, content_type),  # for the estimate until parsed; the worker sets the final count
+        # A notebook file's title until the index job writes the result's: filters and listings agree before indexing.
+        title=indexing.filename_title(filename) if notebook is not None else None,
         notebook_id=notebook.id if notebook is not None else None, notebook_path=notebook_path,
         notebook_config_version=notebook.config_version if notebook is not None else None, tags=tags or {},
         replaces_id=replaces_id,
@@ -268,6 +272,8 @@ def start_parse(
     if (latest is not None and latest.status in ("queued", "running")) or processes.pending_documents(session, [doc.id]):
         raise ApiError(409, "already_running", "This document is already being parsed.")
     body = body or ParseIn()
+    if body.retrieval is not None and body.retrieval.file_context:
+        raise ApiError(400, "invalid_request", "file_context is set by notebooks.")
     if doc.notebook_id is not None and any(v is not None for v in (body.retrieval, body.enhance, body.parsing)):
         raise ApiError(409, "notebook_file", "The settings of a notebook file follow its notebook.")
     _require_vision_available(body.parsing)
@@ -418,6 +424,21 @@ def _unavailable(feature: str) -> ApiError:
     return ApiError(503, ErrorCode.MODEL_SERVER_UNAVAILABLE, f"{feature}: the model server cannot be reached.")
 
 
+def _want_model_server(session: Session, feature: str) -> None:
+    """Managed mode: start the model server if it is down and keep it for another idle period; 503 until it is ready."""
+    if not model_server.managed():
+        return
+    model_server.demand(session)
+    server = model_server.status(session)
+    if server["state"] == "failed":
+        raise ApiError(503, ErrorCode.MODEL_SERVER_UNAVAILABLE, f"{feature}: {server['error']}")
+    if server["state"] != "ready":
+        raise ApiError(
+            503, ErrorCode.MODEL_SERVER_STARTING,
+            "The search server is starting. Retry after eta_s seconds.", eta_s=server["eta_s"],
+        )
+
+
 def _index_target(
     session: Session, org_id: str, doc_id: str, feature: str, urls: tuple[str, ...]
 ) -> tuple[Document, ParseResult, ChunkSet]:
@@ -438,16 +459,8 @@ def _index_target(
         select(Job.id).where(Job.document_id == doc.id, Job.status.in_(("queued", "running")))
         .order_by(Job.created_at.desc()).limit(1)
     )
-    if model_server.managed() and (chunk_set is not None or job_id is not None):
-        model_server.demand(session)  # starts the model server if it is down, and keeps it for another idle period
-        server = model_server.status(session)
-        if server["state"] == "failed":
-            raise ApiError(503, ErrorCode.MODEL_SERVER_UNAVAILABLE, f"{feature}: {server['error']}")
-        if server["state"] != "ready":
-            raise ApiError(
-                503, ErrorCode.MODEL_SERVER_STARTING,
-                "The search server is starting. Retry after eta_s seconds.", eta_s=server["eta_s"],
-            )
+    if chunk_set is not None or job_id is not None:
+        _want_model_server(session, feature)
     if chunk_set is None:
         raise ApiError(
             409, "not_indexed",
@@ -1214,6 +1227,45 @@ async def patch_notebook_file(
     return {"file": (await run_in_threadpool(_files_out, session, [doc]))[0]}
 
 
+@app.post("/v1/notebooks/{notebook_id}/search")
+async def search_notebook(
+    notebook_id: str, request: Request, org_id: str = Depends(require_org), session: Session = Depends(get_session)
+) -> dict:
+    """Search the notebook's files, or those ticked in `document_ids` that pass every filter. `scope` counts the files
+    searched and those of them that are ready; hits come from the ready ones, each with its file."""
+    body = await _notebook_body(request, {"query", "document_ids", "filters", "limit"})
+    query, limit, document_ids, filters = notebooks.valid_search(body)
+    return await run_in_threadpool(_search_notebook, session, org_id, notebook_id, query, limit, document_ids, filters)
+
+
+def _search_notebook(
+    session: Session, org_id: str, notebook_id: str, query: str, limit: int, document_ids: list[str] | None,
+    filters: list[notebooks.Filter],
+) -> dict:
+    feature = "Search is unavailable"
+    started = time.perf_counter()
+    notebooks.get_notebook(session, org_id, notebook_id)
+    in_scope = notebooks.scope(session, org_id, notebook_id, document_ids, filters)
+    files, ready = len(in_scope.files), len(in_scope.sets)
+    hits = []
+    if files and not ready:
+        raise ApiError(409, "notebook_not_ready", "No file in scope is ready for search yet.")
+    if ready:
+        if not (settings.embedding_url and settings.reranker_url):
+            raise _unavailable(feature)
+        _want_model_server(session, feature)
+        try:
+            hits = notebooks.run_search(session, in_scope, query, limit)
+        except ModelServerUnavailable:
+            raise _unavailable(feature) from None
+    # Ids and counts only: never the query, the filters or a file's name.
+    log.info(
+        "notebook %s search: %d filters, %d files, %d ready, %d hits, %.2f s", notebook_id,
+        len(filters), files, ready, len(hits), time.perf_counter() - started,
+    )
+    return {"scope": {"files": files, "ready": ready}, "hits": hits}
+
+
 @app.delete("/v1/notebooks/{notebook_id}/files/{document_id}", status_code=202)
 def delete_notebook_file(
     notebook_id: str, document_id: str,
@@ -1260,3 +1312,103 @@ async def edit_notebook_tags(
 @app.get("/v1/notebooks/{notebook_id}/tags")
 def notebook_tags(notebook_id: str, org_id: str = Depends(require_org), session: Session = Depends(get_session)) -> dict:
     return {"tags": notebooks.tag_counts(session, org_id, notebook_id)}
+
+
+# --- chat -------------------------------------------------------------------------------------------------------
+
+
+@app.post("/v1/notebooks/{notebook_id}/conversations", status_code=201)
+async def create_conversation(
+    notebook_id: str, request: Request, org_id: str = Depends(require_org), session: Session = Depends(get_session)
+) -> dict:
+    await _notebook_body(request, set())
+    conversation = await run_in_threadpool(chat.create, session, org_id, notebook_id)
+    return chat.conversation_out(conversation, 0)
+
+
+@app.get("/v1/notebooks/{notebook_id}/conversations")
+def list_conversations(
+    notebook_id: str, limit: int = Query(50, ge=1, le=200), cursor: str | None = None,
+    org_id: str = Depends(require_org), session: Session = Depends(get_session),
+) -> dict:
+    rows, next_cursor = chat.list_page(session, org_id, notebook_id, limit, cursor)
+    return {"conversations": rows, "next_cursor": next_cursor}
+
+
+@app.get("/v1/notebooks/{notebook_id}/conversations/{conversation_id}")
+def get_conversation(
+    notebook_id: str, conversation_id: str, org_id: str = Depends(require_org), session: Session = Depends(get_session)
+) -> dict:
+    return chat.detail(session, chat.get_conversation(session, org_id, notebook_id, conversation_id))
+
+
+@app.delete("/v1/notebooks/{notebook_id}/conversations/{conversation_id}", status_code=204)
+def delete_conversation(
+    notebook_id: str, conversation_id: str, org_id: str = Depends(require_org), session: Session = Depends(get_session)
+) -> Response:
+    chat.delete_conversation(session, org_id, notebook_id, conversation_id)
+    return Response(status_code=204)
+
+
+@app.post("/v1/notebooks/{notebook_id}/conversations/{conversation_id}/messages")
+async def post_message(
+    notebook_id: str, conversation_id: str, request: Request, org_id: str = Depends(require_org),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Answer a message from the notebook's files, ticked in `document_ids` and passing every `filters`, as notebook
+    search selects them. A follow-up is first rewritten into a standalone question. Synchronous; the question and its
+    answer are stored (not the rewritten question or the passages), and a failure stores nothing."""
+    body = await _notebook_body(request, {"content", "document_ids", "filters"})
+    posted = chat.valid_message(body)
+    return await run_in_threadpool(_post_message, session, org_id, notebook_id, conversation_id, posted)
+
+
+def _post_message(session: Session, org_id: str, notebook_id: str, conversation_id: str, posted: chat.Posted) -> dict:
+    started = time.perf_counter()
+    try:
+        return _answer_message(session, org_id, notebook_id, conversation_id, posted, started)
+    except BaseException as e:
+        session.rollback()  # at once: the conversation's lock is not held while the error is sent
+        log.info(  # ids, the error and seconds only
+            "notebook %s conversation %s message failed: %s, %.2f s", notebook_id, conversation_id,
+            getattr(e, "code", type(e).__name__), time.perf_counter() - started,
+        )
+        raise
+
+
+def _answer_message(
+    session: Session, org_id: str, notebook_id: str, conversation_id: str, posted: chat.Posted, started: float
+) -> dict:
+    feature = "Answers are unavailable"
+    chat.get_conversation(session, org_id, notebook_id, conversation_id)
+    in_scope = notebooks.scope(session, org_id, notebook_id, posted.document_ids, posted.filters)
+    files, ready = len(in_scope.files), len(in_scope.sets)
+    if files and not ready:
+        raise ApiError(409, "notebook_not_ready", "No file in scope is ready for search yet.")
+    if ready:
+        if not all((settings.embedding_url, settings.reranker_url, settings.vlm_url)):
+            raise _unavailable(feature)
+        _want_model_server(session, feature)  # commits: so the conversation is locked after it, never before
+    conversation, history = chat.begin(session, org_id, notebook_id, conversation_id)  # held until store commits
+
+    def read(chunk_set: ChunkSet) -> ParseResponse:
+        return _read_result(session.get(ParseResult, chunk_set.parse_result_id))
+
+    try:
+        sent = chat.post(session, conversation, history, in_scope, posted, read)
+    except ModelServerUnavailable:
+        raise _unavailable(feature) from None
+    except answer.AnswerFailed as e:
+        raise ApiError(502, ErrorCode.ANSWER_FAILED, str(e)) from None
+    out, message = sent.out, sent.message
+    replies = [r for r in (sent.rewrite, out.reply) if r is not None]
+    log.info(  # ids and counts only: never the message, the question, the answer, a quote, a filter or a title
+        "notebook %s conversation %s message %s: %s, %d passages, %d prompt and %d completion tokens, rewrite %s, %.2f s",
+        notebook_id, conversation_id, message.id, out.status, len(out.passages), sum(r.prompt_tokens for r in replies),
+        sum(r.completion_tokens for r in replies), "yes" if sent.rewrite else "no", time.perf_counter() - started,
+    )
+    return {
+        **chat.message_out(message, chat.current_ids(session, conversation)), "question": sent.question,
+        "passages": [notebooks.hit_out(p, sent.by_set[p.chunk_set_id][0]) for p in out.passages],
+        "scope": {"files": files, "ready": ready},
+    }

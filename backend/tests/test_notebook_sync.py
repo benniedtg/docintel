@@ -710,3 +710,15 @@ def test_serving_sets_skip_deleting_documents_and_sets_of_another_model(client, 
     assert set(notebooks.serving_sets(session, org_id, [kept, gone])) == {kept}
     monkeypatch.setattr(settings, "embedding_model", "another-model")  # the stored sets are from the old one
     assert notebooks.serving_sets(session, org_id, [kept]) == {}
+
+
+def test_status_counts_only_sets_search_can_serve(client, orgs, session, model_server, monkeypatch):
+    key, _ = orgs
+    notebook_id = _notebook(client, key)
+    _ready(client, key, notebook_id, "a.pdf")
+    assert _file_at(client, key, notebook_id)["status"] == "ready"
+
+    monkeypatch.setattr(settings, "embedding_model", "another-model")  # the stored set is from the old one
+
+    assert notebooks.serving_sets(session, _org_id(session), [_file_at(client, key, notebook_id)["document_id"]]) == {}
+    assert _file_at(client, key, notebook_id)["status"] == "indexing"  # status and search agree: not ready

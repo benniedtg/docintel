@@ -79,15 +79,39 @@ def filename_title(filename: str) -> str:
     return os.path.splitext(name)[0][:TITLE_CHARS]
 
 
+def file_prefix(response: ParseResponse, filename: str, path: str | None) -> str:
+    """The file context of a document's index: its title (document_title) and its notebook path, else its name. The
+    path is written so Postgres full text splits it into words (it reads `a/b.pdf` as one token): spaces around each
+    `/` and the extension in parentheses, `animals / zebra-notes / digital (pdf)`."""
+    folders, _, name = (path or filename).rpartition("/")
+    stem, dot, extension = name.rpartition(".")
+    leaf = f"{stem} ({extension})" if dot and stem else name
+    return f"{document_title(response, filename)} — {' / '.join([*folders.split('/'), leaf]) if folders else leaf}"
+
+
 # What makes a chunk set the one a document's settings call for, besides its parse result: the columns, and their
-# values for given settings. find_set and the notebook status query both use them, so the rule lives here only.
-IDENTITY_COLUMNS = (ChunkSet.mode, ChunkSet.chunk_size, ChunkSet.embedding_model, ChunkSet.chunker, ChunkSet.summary_model)
+# values for given settings, and for a set already stored (identity_of). find_set, serving_sets and the notebook
+# status query all use them, so the rule lives here only. The file context joins as present or not: for a given
+# result and document its text never differs.
+IDENTITY_COLUMNS = (
+    ChunkSet.mode, ChunkSet.chunk_size, ChunkSet.embedding_model, ChunkSet.chunker, ChunkSet.summary_model,
+    ChunkSet.file_context.is_not(None),
+)
 
 
 def set_identity(retrieval: RetrievalConfig) -> tuple:
     # A set from another chunker version or embedding model has stale entries: it counts as missing.
     return (
         retrieval.chunking.mode, retrieval.chunking.size, embedding_model(), VERSION, summary_model(retrieval),
+        retrieval.file_context,
+    )
+
+
+def identity_of(chunk_set: ChunkSet) -> tuple:
+    """What a stored set was made with, in set_identity's form."""
+    return (
+        chunk_set.mode, chunk_set.chunk_size, chunk_set.embedding_model, chunk_set.chunker, chunk_set.summary_model,
+        chunk_set.file_context is not None,
     )
 
 
@@ -134,17 +158,23 @@ class Built:
 
 def build_set(
     org_id: str, document_id: str, result: ParseResult, retrieval: RetrievalConfig,
-    lost: threading.Event | None = None,
+    lost: threading.Event | None = None, doc: Document | None = None,
 ) -> Built | None:
     """Chunk a result with `retrieval`'s settings, summarize its tables when asked and embed the entries: the unsaved
     chunk set. None when `lost` is set first. Raises models.ModelServerUnavailable. Never writes to the database or
-    queues a job, so an extract job can build the default set for a document whose retrieval is off."""
+    queues a job, so an extract job can build the default set for a document whose retrieval is off. `doc` is needed
+    with file context: its name and path make the prefix."""
     chunking, summarizer = retrieval.chunking, summary_model(retrieval)
     response = ParseResponse.model_validate_json(storage.read_bytes(result.result_key))
+    prefix = None
+    if retrieval.file_context:
+        if doc is None:
+            raise ValueError("file context needs the document")
+        prefix = file_prefix(response, doc.filename, doc.notebook_path)
     summaries = summarize(response, lost) if summarizer else {}
     if summaries is None:
         return None
-    out = entries(response, chunking.size, summaries)
+    out = entries(response, chunking.size, summaries, prefix)
     vectors: list[list[float]] = []
     tokens = 0
     for start in range(0, len(out), models.BATCH):
@@ -156,7 +186,7 @@ def build_set(
     chunk_set = ChunkSet(
         id=new_id("cs"), org_id=org_id, document_id=document_id, parse_result_id=result.id,
         mode=chunking.mode, chunk_size=chunking.size, embedding_model=embedding_model(), chunker=VERSION,
-        summary_model=summarizer,
+        summary_model=summarizer, file_context=prefix,
         chunks=[
             ChunkRow(
                 id=new_id("ch"), org_id=org_id, ordinal=e.ordinal, kind=e.kind, content=e.content,
@@ -195,7 +225,7 @@ def _index(session: Session, job: jobs.ClaimedJob, lost: threading.Event, starte
     session.commit()
 
     try:
-        built = build_set(job.org_id, job.document_id, result, retrieval, lost)
+        built = build_set(job.org_id, job.document_id, result, retrieval, lost, doc)
     except models.ModelServerUnavailable as e:
         delay = RETRY_DELAYS_S[min(job.attempt, len(RETRY_DELAYS_S)) - 1]
         log.warning("job %s attempt %d: %s; retrying in %ds", job.id, job.attempt, e, delay)

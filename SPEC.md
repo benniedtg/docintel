@@ -1229,11 +1229,16 @@ result when it exists, otherwise its newest chunk set. Per-document search keeps
 
 **File info and title.** `file.path`, `file.type` (`content_type`), `file.pages`, `file.uploaded_at`
 (`created_at`), `file.mode` (`parsing.mode`) and `file.title`: the first `Title` block on the first two pages of the
-final result, else the filename without its extension, written to `documents.title` by the index job.
+final result, else the filename without its extension. The filename form is written to `documents.title` when the
+file is added, and the index job replaces it.
 
-**File context.** With `retrieval.file_context` (false by default; true in notebooks) each entry's `embed` text
-starts with `{title} — {path}` before the heading path. `content` doesn't change. `chunk_sets.file_context` holds the
-prefix (or null) and joins the chunk set identity.
+**File context.** With `retrieval.file_context` (false by default; set by notebooks only, so a client's `true` on a
+loose document is a `400`) each entry's `embed` text starts with the file's title and path before the heading path.
+The path is written so Postgres full text splits it into words: spaces around each `/`, the extension in
+parentheses ("Annual report 2024 — reports / 2024 / annual (pdf) › Appendix › Table 3"). Written plainly, a path
+is one `file` token and its words never reach keyword search. `content` doesn't change. `chunk_sets.file_context` holds the
+prefix (or null) and joins the chunk set identity: a set matches when it has a prefix exactly when
+`file_context` is on (the prefix is fixed for one parse result and document).
 
 **Tags.** `documents.tags`, an object of at most 20 keys matching `[a-z0-9_]{1,40}`. A value is a string of at most
 200 characters, a number or a boolean; a date is written `YYYY-MM-DD`. Tags are set at upload or edited later.
@@ -1241,14 +1246,16 @@ They are never embedded, so an edit enqueues no job.
 
 **Filters.** Notebook search and chat messages take `filters`: up to 10 `{field, op, value}`, all of which must hold.
 - `field` is `tags.<key>` or a `file.*` field.
-- `op` is `eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `in` or `nin`, plus `prefix` for `file.path`. Numbers compare as
-  numbers, strings as text.
+- `op` is `eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `in` or `nin` (a list of 1–100 values), plus `prefix` for
+  `file.path`. Numbers compare as numbers, strings as text; booleans take `eq`, `ne`, `in` and `nin` only.
+  `file.uploaded_at` takes an ISO 8601 date or datetime (a date is its start, UTC).
 - A file without the tag matches no condition on it.
 - An unknown field, an operator that doesn't fit, or a wrong value type is `400 invalid_filter`, naming the filter's
   position.
 
 The ticked `document_ids` and the filters select the notebook's current files in one query before search, so no
-hit is filtered out after ranking. Responses carry `scope: {files, ready}`.
+hit is filtered out after ranking. Responses carry `scope: {files, ready}`. No file in scope gives no hits; files in
+scope with none ready give `409 notebook_not_ready`.
 
 **Search.** `POST /v1/notebooks/{id}/search` runs M2a search over the selected files' chunk sets: 50 vector and 50
 keyword candidates filtered by `chunk_set_id = ANY(...)` and `org_id`, RRF, rerank of 30. Each hit adds
@@ -1263,11 +1270,19 @@ under 1 s at 200 files).
    block location), with passages labelled `[n] (file title, page p)`;
 4. stores the user's message (with its `document_ids` and `filters`) and the answer (content, citations, status).
 
-It is synchronous. Errors are M2c's, plus `409 notebook_not_ready` when no selected file is ready. A citation whose
-document was later replaced or removed reads as a removed source.
+It is synchronous. One message at a time per conversation (`409 conversation_busy`), at most 500 messages
+(`409 conversation_full`); deleting a conversation while a message is in progress is `409 conversation_busy` too. The
+lock is taken after the model server is asked for, and held from the rewrite until the messages are stored. Errors are M2c's (a failed rewrite is `502 answer_failed` too), plus
+`409 notebook_not_ready` when files are in scope and none is ready; with no file in scope the answer is
+`not_found`. A failed message stores nothing. The response is the stored answer plus the standalone `question`, the
+`passages` read and the `scope`; the question and passages are not stored. A conversation's `title` is its first
+message, at most 80 characters. A citation whose document was later replaced or removed comes back with
+`removed: true`. Logs carry ids, counts and seconds only.
 
 **Deletion.** `DELETE /v1/notebooks/{id}` makes the notebook `deleting` (404 at once), requests deletion of every
-file, purges its messages and conversations, and deletes the notebook row once its files are gone. Tags, titles and
+file, purges its messages and conversations, and deletes the notebook row once its files are gone. Deleting a
+conversation removes its rows at once. Both write a ledger line (`kind`: `notebook` or `conversation`; older lines
+are documents), so a backup restore can't bring them back (§3 "Document deletion"). Tags, titles and
 messages are content: purged with their rows, never logged (ids and counts only).
 
 **Studio.** A Notebooks page: name, then configuration, then files or a folder (with optional tags); a notebook
@@ -1380,9 +1395,9 @@ and scoped to the key's organization.
 | POST | `/notebooks/{id}/files/tags` | rev 4.2 | `{document_ids, set?, unset?}` edits many files' tags |
 | GET | `/notebooks/{id}/tags` | rev 4.2 | keys in use, each value with its file count |
 | POST | `/notebooks/{id}/sync-plan` | rev 4.2 | `{files: [{path, size, sha256}]}` → `{upload, unchanged, missing}` paths. `unchanged`: the current file has that SHA256 and no pending replacement has other bytes, or a pending replacement that hasn't failed has it; read-only |
-| POST | `/notebooks/{id}/search` | rev 4.2 | `{query, document_ids?, filters?, limit?}` → `{scope, hits}`, each hit with `document_id`, `filename`, `path`, `title`; `400 invalid_filter`; M2a's `503`s |
+| POST | `/notebooks/{id}/search` | rev 4.2 | `{query, document_ids?, filters?, limit?}` → `{scope, hits}`, each hit with `document_id`, `filename`, `path`, `title`; `400 invalid_filter`; `409 notebook_not_ready`; M2a's `503`s |
 | POST · GET · DELETE | `/notebooks/{id}/conversations` · `/notebooks/{id}/conversations/{cid}` | rev 4.2 | create, list, read with messages, delete |
-| POST | `/notebooks/{id}/conversations/{cid}/messages` | rev 4.2 | `{content, document_ids?, filters?}` → the stored answer (status, answer, confidence, citations with document and blocks, scope); M2c's errors plus `409 notebook_not_ready` |
+| POST | `/notebooks/{id}/conversations/{cid}/messages` | rev 4.2 | `{content, document_ids?, filters?}` → the stored assistant message (`content` is the answer; status, confidence, citations with document and blocks) plus `question`, `passages` and `scope`; M2c's errors plus `409 notebook_not_ready` |
 
 Limits (configurable): 50 MB per file, 500 pages per document, types PDF / PNG /
 JPEG / TIFF.
@@ -1410,7 +1425,7 @@ which correction scopes turn on by default. `{"summarize_figures": false, "corre
 - M2a: `chunks(id, org_id, chunk_set_id, ordinal, kind, content, embed, block_ids text[], pages int[], cites jsonb, tsv tsvector, embedding halfvec(1024))`. `cites` holds ids and boxes, and `tsv` is generated from `embed`. `kind` is `chunk`, `table_row` or (rev 3.9) `figure`. Btree on `chunk_set_id`, GIN on `tsv`, no approximate vector index until cross-document search
 - M2a: `jobs.kind` adds `index`
 - M2a: `model_servers(id, state, phase, pod_id, ssh_host, ssh_port, started_at, ready_at, last_start_s, demand_at, error)`: one row, the managed model server's state, written by the supervisor; no document content
-- M2c: `chunk_sets.chunker` (`chunking.VERSION`; 1 for sets made before M2c) and `chunk_sets.summary_model` (`model@revision` of the table summaries, or null when none were written). Both join the unique index `uq_chunk_sets_identity` on (parse result, mode, size, embedding model, chunker, summary model), NULLS NOT DISTINCT, which replaces `uq_chunk_sets_setting`
+- M2c: `chunk_sets.chunker` (`chunking.VERSION`; 1 for sets made before M2c) and `chunk_sets.summary_model` (`model@revision` of the table summaries, or null when none were written). Both join the unique index `uq_chunk_sets_identity` (rev 4.2: `uq_chunk_sets_identity_fc`) on (parse result, mode, size, embedding model, chunker, summary model), NULLS NOT DISTINCT, which replaces `uq_chunk_sets_setting`
 - Rev 3.9: `documents.enhance jsonb` (`{summarize_figures, correct}`, default in §7)
 - M2b: `documents.reading jsonb` (`{vlm}`, VLM reading off by default)
 - M3: `extractions(id, org_id, document_id, parse_result_id, job_id, status, identity, schema jsonb, schema_hash,
@@ -1423,7 +1438,7 @@ which correction scopes turn on by default. `{"summarize_figures": false, "corre
 - M5+: `splits`; M6: `review_items` (each references a job)
 - Rev 4.2: `notebooks(id, org_id, name, config jsonb, config_version, lifecycle, deletion_requested_at, created_at, updated_at)`
 - Rev 4.2: `documents.notebook_id` → `notebooks`, `notebook_path`, `notebook_config_version`, `replaces_id` → `documents` (a pending replacement), `title`, `tags jsonb` (default `{}`). Partial unique indexes on `(notebook_id, notebook_path)`: one current file (`replaces_id` null) and one pending replacement per path, among active documents
-- Rev 4.2: `documents.retrieval` adds `file_context` (false by default); `chunk_sets.file_context` (the prefix, or null) joins `uq_chunk_sets_identity`
+- Rev 4.2: `documents.retrieval` adds `file_context` (false by default); `chunk_sets.file_context` (the prefix, or null) joins the identity: `uq_chunk_sets_identity_fc` adds `md5(file_context)` and replaces `uq_chunk_sets_identity`
 - Rev 4.2: `conversations(id, org_id, notebook_id, title, created_at, updated_at)`, `messages(id, org_id, conversation_id, role, content, document_ids, filters jsonb, citations jsonb, status, created_at)`
 
 Every query is filtered by `org_id`. Tenancy is built in from M1 because adding

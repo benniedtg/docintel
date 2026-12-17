@@ -5,21 +5,24 @@ Logs hold ids and counts only: never names, paths, titles or tags."""
 
 import logging
 import math
+import operator
 import re
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
+from decimal import Decimal
 
 from pydantic import ValidationError
-from sqlalchemy import and_, delete, func, or_, select
+from sqlalchemy import Numeric, and_, case, delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from docintel import deletion, jobs
 from docintel.auth import Caller
 from docintel.config import settings
-from docintel.db import ChunkSet, Deletion, Document, Job, Notebook, ParseResult, new_id
-from docintel.retrieval import indexing
-from docintel.schema import EnhanceConfig, ParseConfig, RetrievalConfig
+from docintel.db import ChunkSet, Conversation, Deletion, Document, Job, Notebook, ParseResult, new_id
+from docintel.retrieval import indexing, search
+from docintel.schema import EnhanceConfig, ParseConfig, RetrievalConfig, SearchHit, SearchIn
 
 log = logging.getLogger(__name__)
 
@@ -54,8 +57,9 @@ def valid_name(value) -> str:
 
 def valid_config(raw) -> dict:
     """The stored config: {parsing, enhance, retrieval: {chunking, table_summaries}}, each part validated by the
-    document's own model and defaulted when absent. A client's retrieval.enabled is ignored: a notebook's files are
-    always indexed, and it is set true when the config is copied into a document (document_settings)."""
+    document's own model and defaulted when absent. A client's retrieval.enabled and file_context are ignored: a
+    notebook's files are always indexed, with file context, and both are set true when the config is copied into a
+    document (document_settings)."""
     raw = {} if raw is None else raw
     if not isinstance(raw, dict):
         raise _invalid("config must be an object.")
@@ -69,15 +73,16 @@ def valid_config(raw) -> dict:
             out[name] = model.model_validate(raw.get(name, {})).model_dump()
         except ValidationError as e:
             raise _invalid(f"config.{name}: {e.errors()[0]['msg']}") from None
-    del out["retrieval"]["enabled"]
+    for field in ("enabled", "file_context"):
+        del out["retrieval"][field]
     out["enhance"]["correct"] = sorted(set(out["enhance"]["correct"]))  # the order of a set is no change
     return out
 
 
 def document_settings(notebook: Notebook) -> tuple[RetrievalConfig, EnhanceConfig, ParseConfig]:
-    """The notebook's config as a file's document settings, with retrieval always on."""
+    """The notebook's config as a file's document settings, with retrieval and file context always on."""
     config = notebook.config
-    retrieval = RetrievalConfig.model_validate({**config["retrieval"], "enabled": True})
+    retrieval = RetrievalConfig.model_validate({**config["retrieval"], "enabled": True, "file_context": True})
     return retrieval, EnhanceConfig.model_validate(config["enhance"]), ParseConfig.model_validate(config["parsing"])
 
 
@@ -377,7 +382,8 @@ def _chunk_sets(session: Session, docs: Sequence[Document]) -> dict[str, set[tup
     rows = session.execute(
         select(ChunkSet.document_id, ChunkSet.parse_result_id, *indexing.IDENTITY_COLUMNS)
         .join(ParseResult, ParseResult.id == ChunkSet.parse_result_id)
-        .where(ChunkSet.document_id.in_([d.id for d in docs]), final)
+        # Only what search can serve (serving_sets): a set of another embedding model is not a ready file.
+        .where(ChunkSet.document_id.in_([d.id for d in docs]), final, ChunkSet.embedding_model == indexing.embedding_model())
     )
     sets: dict[str, set[tuple]] = {}
     for doc_id, result_id, *identity in rows:
@@ -599,9 +605,200 @@ def serving_sets(session: Session, org_id: str, document_ids: Sequence[str]) -> 
     for doc_id, sets in by_doc.items():
         doc = docs[doc_id]
         wanted = (doc.latest_parse_result_id, indexing.set_identity(RetrievalConfig.model_validate(doc.retrieval)))
-        match = next((c for c in sets if (c.parse_result_id, tuple(getattr(c, col.key) for col in indexing.IDENTITY_COLUMNS)) == wanted), None)
+        match = next((c for c in sets if (c.parse_result_id, indexing.identity_of(c)) == wanted), None)
         out[doc_id] = match or sets[-1]
     return out
+
+
+# --- filters and search -------------------------------------------------------------------------------------
+
+MAX_FILTERS = 10
+MAX_FILTER_VALUES = 100  # in an `in` or `nin`
+_OPS = ("eq", "ne", "gt", "gte", "lt", "lte", "in", "nin", "prefix")
+_COMPARE = {"eq": operator.eq, "ne": operator.ne, "gt": operator.gt, "gte": operator.ge, "lt": operator.lt, "lte": operator.le}
+# The value type each `file.*` field takes; a tag's type is its value's.
+_FILE_FIELDS = {
+    "file.path": "string", "file.type": "string", "file.pages": "number", "file.uploaded_at": "time",
+    "file.mode": "string", "file.title": "string",
+}
+
+
+@dataclass(frozen=True)
+class Filter:
+    """A validated condition, its value ready for SQL: a number is a Decimal, a time a datetime, a boolean the text
+    `true` or `false` (as a tag's JSON reads as text)."""
+
+    field: str
+    op: str
+    kind: str  # string | number | boolean | time
+    value: object  # a list for `in` and `nin`
+
+
+def _value_kind(value) -> str | None:
+    if isinstance(value, bool):  # before int: a bool is an int in Python
+        return "boolean"
+    if isinstance(value, int) or (isinstance(value, float) and math.isfinite(value)):
+        return "number"
+    return "string" if isinstance(value, str) else None
+
+
+def _sql_value(kind: str, value):
+    """One filter value in SQL's form, or None when it does not fit `kind`."""
+    if _value_kind(value) != ("string" if kind == "time" else kind):  # a time is written as a string
+        return None
+    if kind == "number":
+        return Decimal(str(value)) if isinstance(value, float) else Decimal(value)
+    if kind == "boolean":
+        return "true" if value else "false"
+    if kind == "time":
+        try:
+            at = datetime.fromisoformat(value)
+        except ValueError:
+            return None
+        return at if at.tzinfo else at.replace(tzinfo=UTC)  # a date means its start, in UTC
+    return value
+
+
+def valid_filters(raw) -> list[Filter]:
+    """`filters` of a search: at most 10 {field, op, value}, all of which must hold. A bad one is `invalid_filter`,
+    naming its position."""
+    if raw is None:
+        return []
+    if not isinstance(raw, list) or len(raw) > MAX_FILTERS:
+        raise _invalid(f"filters must be a list of at most {MAX_FILTERS}.", "invalid_filter")
+    return [_filter(i, item) for i, item in enumerate(raw)]
+
+
+def _filter(i: int, raw) -> Filter:
+    def bad(message: str) -> NotebookError:
+        return _invalid(f"filters[{i}]: {message}", "invalid_filter")
+
+    if not isinstance(raw, dict) or set(raw) != {"field", "op", "value"}:
+        raise bad("needs exactly field, op and value.")
+    field, op, value = raw["field"], raw["op"], raw["value"]
+    if not isinstance(field, str):
+        raise bad("field must be a string.")
+    kind = _FILE_FIELDS.get(field)
+    if kind is None and not (field.startswith("tags.") and _TAG_KEY.fullmatch(field[5:])):
+        raise bad("field must be tags.<key> (a key of [a-z0-9_]{1,40}) or one of " + ", ".join(_FILE_FIELDS) + ".")
+    if op not in _OPS:
+        raise bad(f"op must be one of {', '.join(_OPS)}.")
+    if op == "prefix" and field != "file.path":
+        raise bad("prefix applies to file.path only.")
+    many = op in ("in", "nin")
+    values = value if many else [value]
+    if many and not (isinstance(value, list) and 1 <= len(value) <= MAX_FILTER_VALUES):
+        raise bad(f"value must be a list of 1 to {MAX_FILTER_VALUES} values for {op}.")
+    if kind is None:  # a tag: the value's own type, the same in a list
+        kind = _value_kind(values[0])
+        if kind is None:
+            raise bad("value must be a string, a number or a boolean.")
+    if kind == "boolean" and op not in ("eq", "ne", "in", "nin"):
+        raise bad("a boolean works with eq, ne, in and nin only.")
+    typed = [_sql_value(kind, v) for v in values]
+    if any(v is None for v in typed):
+        names = {"string": "strings", "number": "numbers", "boolean": "booleans", "time": "ISO 8601 dates or datetimes"}
+        raise bad(f"{field} takes {names[kind]}.")
+    return Filter(field, op, kind, typed if many else typed[0])
+
+
+def _column(f: Filter):
+    """What a filter compares: the file's value, or NULL when the file has none (or a tag of another type), so no
+    condition holds for it, `ne` and `nin` included."""
+    if f.field.startswith("tags."):
+        item = Document.tags[f.field[5:]]
+        kind = func.jsonb_typeof(item)
+        if f.kind == "number":  # the cast only runs for a number: CASE does not evaluate the other branches
+            return case((kind == "number", item.astext.cast(Numeric)))
+        return case((kind == f.kind, item.astext)).collate("C")
+    column = {
+        "file.path": Document.notebook_path, "file.type": Document.content_type, "file.pages": Document.page_count,
+        "file.uploaded_at": Document.created_at, "file.mode": Document.parsing["mode"].astext,
+        "file.title": Document.title,
+    }[f.field]
+    return column.collate("C") if f.kind == "string" else column  # C: the same order on every database
+
+
+def _condition(f: Filter):
+    column = _column(f)
+    if f.op == "prefix":  # not LIKE: a `%` or `_` in a folder name is only itself
+        return func.starts_with(column, f.value)
+    if f.op == "in":
+        return column.in_(f.value)
+    if f.op == "nin":
+        return column.not_in(f.value)
+    return _COMPARE[f.op](column, f.value)
+
+
+def valid_scope(body: dict) -> tuple[list[str] | None, list[Filter]]:
+    """(document_ids, filters) of a notebook search or chat message body."""
+    ids = body.get("document_ids")
+    if ids is not None and not (isinstance(ids, list) and ids and all(isinstance(i, str) for i in ids)):
+        raise _invalid("document_ids must be a nonempty list of IDs.")
+    if ids is not None and len(ids) > settings.notebook_max_files:
+        raise _invalid(f"document_ids takes at most {settings.notebook_max_files} IDs.")
+    return ids, valid_filters(body.get("filters"))
+
+
+def valid_search(body: dict) -> tuple[str, int, list[str] | None, list[Filter]]:
+    """(query, limit, document_ids, filters) of a notebook search body. Query and limit follow the per-document search
+    (schema.SearchIn), strictly, with this route's 400."""
+    try:
+        search_in = SearchIn.model_validate({k: body[k] for k in ("query", "limit") if k in body}, strict=True)
+    except ValidationError as e:
+        error = e.errors()[0]
+        raise _invalid(f"{'.'.join(map(str, error['loc']))}: {error['msg']}") from None
+    return search_in.query, search_in.limit, *valid_scope(body)
+
+
+@dataclass
+class Scope:
+    """The files a search covers, in path order, and the chunk set each one that is ready serves from."""
+
+    files: list[Document]
+    sets: dict[str, ChunkSet]
+
+
+def scope(
+    session: Session, org_id: str, notebook_id: str, document_ids: Sequence[str] | None, filters: Sequence[Filter]
+) -> Scope:
+    """One query on `documents` picks the notebook's current files that are ticked and pass every filter, so search
+    never drops a hit afterwards. A ticked id that is not a current file of the notebook is a 400."""
+    current = current_files(org_id, notebook_id)
+    if document_ids is not None:
+        known = set(session.scalars(select(Document.id).where(current, Document.id.in_(document_ids))))
+        if missing := [i for i in document_ids if i not in known]:
+            raise _invalid(f"document_ids: {missing[0]} is not a file of this notebook.")
+    query = select(Document).where(current, *(_condition(f) for f in filters))
+    if document_ids is not None:
+        query = query.where(Document.id.in_(document_ids))
+    docs = list(session.scalars(query.order_by(Document.notebook_path.collate("C"))))
+    return Scope(docs, serving_sets(session, org_id, [d.id for d in docs]))
+
+
+def search_hits(session: Session, in_scope: Scope, query: str, limit: int) -> list[tuple[SearchHit, Document]]:
+    """M2a search over the chunk sets of the files that are ready; each hit with its file. Raises
+    models.ModelServerUnavailable."""
+    ready = {in_scope.sets[d.id].id: d for d in in_scope.files if d.id in in_scope.sets}
+    hits = search.run(session, [in_scope.sets[d.id] for d in ready.values()], query, limit=limit)
+    return [(hit, ready[hit.chunk_set_id]) for hit in hits]
+
+
+def file_title(doc: Document) -> str:
+    return doc.title or indexing.filename_title(doc.filename)
+
+
+def hit_out(hit: SearchHit, doc: Document) -> dict:
+    """A hit as the API returns it: with document_id, filename, path and title of its file."""
+    return {
+        **hit.model_dump(mode="json"), "document_id": doc.id, "filename": doc.filename, "path": doc.notebook_path,
+        "title": file_title(doc),
+    }
+
+
+def run_search(session: Session, in_scope: Scope, query: str, limit: int) -> list[dict]:
+    """search_hits as the API returns them."""
+    return [hit_out(hit, doc) for hit, doc in search_hits(session, in_scope, query, limit)]
 
 
 # --- deletion -----------------------------------------------------------------------------------------------
@@ -645,6 +842,7 @@ def request_deletion(session: Session, caller: Caller, notebook_id: str) -> dict
     if notebook.lifecycle == "active":
         notebook.lifecycle = "deleting"
         notebook.deletion_requested_at = func.now()
+        deletion.ledger_item("notebook", caller.org_id, notebook.id)  # before the commit: a failed write changes nothing
     session.commit()
     requested = delete_files(session, caller, [doc_id for doc_id, _ in _pending_files(session, notebook_id)])
     remaining = session.scalar(select(func.count()).select_from(Document).where(Document.notebook_id == notebook_id))
@@ -659,7 +857,10 @@ def remove_deleted(session: Session) -> int:
     for doc_id, org_id in _pending_files(session):
         delete_files(session, Caller(org_id=org_id, key_id=BULK_ACTOR, scopes=frozenset()), [doc_id])
     empty = ~select(Document.id).where(Document.notebook_id == Notebook.id).exists()
-    removed = session.execute(delete(Notebook).where(Notebook.lifecycle == "deleting", empty)).rowcount
+    gone = list(session.scalars(select(Notebook.id).where(Notebook.lifecycle == "deleting", empty)))
+    # Conversations go first, in the same transaction (their messages go with them).
+    session.execute(delete(Conversation).where(Conversation.notebook_id.in_(gone)))
+    removed = session.execute(delete(Notebook).where(Notebook.id.in_(gone))).rowcount
     session.commit()
     if removed:
         log.info("removed %d deleted notebook(s)", removed)

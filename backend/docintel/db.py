@@ -69,6 +69,7 @@ _ADDED_COLUMNS = [
     ("documents", "replaces_id", "VARCHAR(40) CONSTRAINT fk_documents_replaces REFERENCES documents(id) ON DELETE SET NULL"),
     ("documents", "title", "VARCHAR(300)"),
     ("documents", "tags", "JSONB NOT NULL DEFAULT '{}'::jsonb"),
+    ("chunk_sets", "file_context", "TEXT"),
 ]
 # Fills a column for the rows that existed before it was added, run once in the same change: (table, column) -> SQL.
 # Every parse before parse modes was fast; a vision parse made since names its mode in its stats.
@@ -77,17 +78,20 @@ _BACKFILLS = {
 }
 # Constraints dropped since their table was created: (table, name). An attempt now publishes a preliminary and
 # a final result, which share the attempt's job and storage prefix. A chunk set's identity now includes its chunker
-# and summary model (uq_chunk_sets_identity).
+# and summary model, then its file context (uq_chunk_sets_identity_fc, which replaced uq_chunk_sets_identity).
 _DROPPED_CONSTRAINTS = [
     ("parse_results", "parse_results_job_id_key"),
     ("parse_results", "parse_results_storage_prefix_key"),
     ("chunk_sets", "uq_chunk_sets_setting"),
 ]
+# Indexes dropped since their table was created. init_db drops one when it exists; the new one is in _ADDED_INDEXES.
+_DROPPED_INDEXES = ["uq_chunk_sets_identity"]
 # Indexes added to tables that already existed: (name, definition).
 _ADDED_INDEXES = [
     ("uq_parse_results_job_phase", "CREATE UNIQUE INDEX uq_parse_results_job_phase ON parse_results (job_id, phase)"),
-    ("uq_chunk_sets_identity", "CREATE UNIQUE INDEX uq_chunk_sets_identity ON chunk_sets "
-     "(parse_result_id, mode, chunk_size, embedding_model, chunker, summary_model) NULLS NOT DISTINCT"),
+    ("uq_chunk_sets_identity_fc", "CREATE UNIQUE INDEX uq_chunk_sets_identity_fc ON chunk_sets "
+     "(parse_result_id, mode, chunk_size, embedding_model, chunker, summary_model, md5(file_context)) "
+     "NULLS NOT DISTINCT"),
     ("ix_documents_org_sha256", "CREATE INDEX ix_documents_org_sha256 ON documents (org_id, sha256)"),
     ("uq_documents_upload_key",
      "CREATE UNIQUE INDEX IF NOT EXISTS uq_documents_upload_key ON documents (org_id, upload_key)"),
@@ -124,6 +128,7 @@ def init_db() -> None:
               for t, c, d in _ADDED_COLUMNS if (t, c) not in present),
             *(sql for column, sql in _BACKFILLS.items() if column not in present),
             *(f"ALTER TABLE {t} DROP CONSTRAINT {name}" for t, name in _DROPPED_CONSTRAINTS if (t, name) in constraints),
+            *(f"DROP INDEX {name}" for name in _DROPPED_INDEXES if name in indexes),
             *(definition for name, definition in _ADDED_INDEXES if name not in indexes),
         ]
         for change in changes:
@@ -241,6 +246,39 @@ class Notebook(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
+class Conversation(Base):
+    """A chat over a notebook (chat.py). Its messages are content: deleted with it, never logged."""
+
+    __tablename__ = "conversations"
+    __table_args__ = (Index("ix_conversations_notebook", "notebook_id"),)
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    notebook_id: Mapped[str] = mapped_column(ForeignKey("notebooks.id"))
+    title: Mapped[str | None] = mapped_column(String(200))  # the first message, cut; None until there is one
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class Message(Base):
+    __tablename__ = "messages"
+    __table_args__ = (UniqueConstraint("conversation_id", "position", name="uq_messages_position"),)
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"))
+    position: Mapped[int] = mapped_column(Integer)
+    role: Mapped[str] = mapped_column(String(10))  # user | assistant
+    content: Mapped[str | None] = mapped_column(Text)  # an assistant's answer is None when not_found
+    # What a user message was asked over (null: all the files); an assistant message's are null.
+    document_ids: Mapped[list | None] = mapped_column(JSONB)
+    filters: Mapped[list | None] = mapped_column(JSONB)
+    citations: Mapped[list | None] = mapped_column(JSONB)
+    status: Mapped[str | None] = mapped_column(String(20))  # assistant: verified | unverified | not_found
+    confidence: Mapped[str | None] = mapped_column(String(10))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class Process(Base):
     """The immutable settings and current document for one sequential batch."""
 
@@ -353,12 +391,6 @@ class ChunkSet(Base):
     result it comes from; a document's other settings or a re-parse get sets of their own."""
 
     __tablename__ = "chunk_sets"
-    __table_args__ = (
-        Index(
-            "uq_chunk_sets_identity", "parse_result_id", "mode", "chunk_size", "embedding_model", "chunker",
-            "summary_model", unique=True, postgresql_nulls_not_distinct=True,
-        ),
-    )
 
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
     org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
@@ -371,8 +403,19 @@ class ChunkSet(Base):
     # table summaries (M2c Phase 7; None: none). A set made by another version or model counts as missing.
     chunker: Mapped[int] = mapped_column(Integer, server_default="1")
     summary_model: Mapped[str | None] = mapped_column(String(200))
+    # The "{title} — {path}" every entry's embed text starts with (a notebook file's), or None. Part of the identity:
+    # a set made without it doesn't match a document that wants it, and the other way round.
+    file_context: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     chunks: Mapped[list["ChunkRow"]] = relationship(lazy="raise")  # for inserting a new set; read with queries
+
+
+# md5, not the text: a prefix can be long (a title and a path), and an index entry has a size limit.
+Index(
+    "uq_chunk_sets_identity_fc", ChunkSet.parse_result_id, ChunkSet.mode, ChunkSet.chunk_size, ChunkSet.embedding_model,
+    ChunkSet.chunker, ChunkSet.summary_model, func.md5(ChunkSet.file_context), unique=True,
+    postgresql_nulls_not_distinct=True,
+)
 
 
 class ChunkRow(Base):

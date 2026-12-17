@@ -203,7 +203,7 @@ are still processing.
 | `file.title` | The first `Title` block on the first two pages of the final result, else the filename without its extension. The index job writes it to `documents.title` |
 
 **File context in the index.** With `retrieval.file_context` on, each entry's `embed` text starts with the file's
-title and path ("Annual report 2024 — reports/2024/annual.pdf › Appendix › Table 3"), before the heading path. Its
+title and path ("Annual report 2024 — reports / 2024 / annual (pdf) › Appendix › Table 3"), before the heading path. Its
 `content` doesn't change. `tsv` is made from `embed`, so keyword search matches file names too. The prefix only changes
 with a new document (a re-upload or a move is a new document by D6) or a re-parse that finds another title. Loose
 documents keep the setting off, so their chunk sets stay valid.
@@ -335,11 +335,46 @@ Each phase is self-contained, ends with tests and a short result note here, and 
     - every filtered question's hits come only from files in scope (automated), and `invalid_filter` names the
       filter;
     - p95 at 50 and 200 files is measured on the VPS. HNSW is added only if p95 is over 1 s.
+  - **Result, code part (2026-12-17):**
+    - Built: `search.run` over many chunk sets, `POST /v1/notebooks/{id}/search` with scope and filters, and file
+      context in the chunker and the chunk-set identity (`uq_chunk_sets_identity_fc`).
+    - Tools: `tools/eval_search.py --notebook --file-context on|off|both` with `tests/fixtures/notebook_golden.json`
+      (10 files, 44 questions; labels checked against the fixtures' own text layer), and `tools/notebook_bench.py`.
+    - Tests: `tests/test_notebook_search.py` and `tests/test_notebook_eval.py`. Full suite: 2,556 passed, 1 skipped,
+      1 expected failure.
+    - Review fixes:
+      - the path is written as words (`reports / 2024 / annual (pdf)`), because Postgres reads a plain path as one
+        token;
+      - the per-document baseline always comes from sets without file context;
+      - status counts only sets search can serve;
+      - `file_context` is refused on loose documents.
+    - On the Mac, the database part of search at 50 files × 300 rows: p95 101 ms.
+    - Not run yet:
+      - the eval against the model server (file context on vs off, notebook vs per-document);
+      - the bench on the VPS at 50 and 200 files.
+    - Caveat: the golden notebook is small (10 files, mostly one page), so "one file among many" is easy at this
+      size.
 - **N4 — Chat.**
   - Build: conversations, messages (with their scope), the rewrite, ask over the notebook, purgers, and logs with
     ids only.
   - Done when: `eval_ask.py --notebook` gets answer accuracy ≥ 0.85 and the M2c abstain bars on the N3 set, follow-up
     questions are right after the rewrite (a scripted multi-turn set), and no message text reaches the logs.
+  - **Result (2026-12-17):**
+    - Built: `backend/docintel/chat.py`, the conversation and message routes, and `Conversation`/`Message` tables.
+    - `answer.py` split so the generation, check and location steps take hits from many files. The per-document
+      prompt is unchanged, and a test pins it.
+    - Deletion: notebook and conversation ledger kinds, and conversations purged before the notebook row.
+    - Eval: `tools/eval_ask.py --notebook [--chat]`, with answers and 10 unanswerable questions added to
+      `notebook_golden.json`, and 15 scripted conversations in `notebook_chat_golden.json`.
+    - Tests: `tests/test_notebook_chat.py`, `tests/test_notebook_ask_eval.py`. Full suite: 2,640 passed, 1 skipped,
+      1 expected failure.
+    - Review fixes:
+      - the conversation lock is taken after the model server is asked for (in managed mode that request commits,
+        which had released the lock), and held through the model calls;
+      - the context budget no longer drops a passage because another file has a block with the same id;
+      - failed messages log ids and an error code;
+      - two-file answers take alternatives per part.
+    - Not run yet: the chat eval against the model server (accuracy ≥ 0.85, abstain bars, follow-ups).
 - **N5 — Studio.** The pages above, tag editing and the filter bar included, checked in the browser on a 20-file
   folder.
 - **N6 — Deploy and measure.** On the VPS with the Modal models: ingest time per page for a notebook in each mode,
@@ -364,6 +399,9 @@ Each phase is self-contained, ends with tests and a short result note here, and 
 - **GPU cost.** Ingesting 200 files keeps the Modal container up for the whole run, and vision mode reads every page.
   Studio shows the estimate before a notebook is processed or re-processed.
 - **Storage grows.** Notebook files don't expire (D2). A per-organization quota may be needed once there are users.
+- **Rolling back past N3.** Code from before N3 recreates `uq_chunk_sets_identity` at startup. That fails once a
+  document has two chunk sets that differ only in file context (an extraction on a notebook file builds the default
+  set beside the prefixed one), and the app won't start. A rollback needs that index dropped first.
 - **Stored text.** Conversations are the first stored content that is not a document. They need their own purger,
   inclusion in the deletion receipts, and no text in logs.
 

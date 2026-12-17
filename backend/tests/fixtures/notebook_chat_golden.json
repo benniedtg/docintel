@@ -1,0 +1,175 @@
+{
+ "about": "Scripted conversations over the notebook of notebook_golden.json (N4): each has 2 or 3 user messages, the last a follow-up that cannot be answered without the earlier ones. The earlier messages get whatever answers the model gives; only the last turn is scored: its answer holds one of `answers` (every one with needs_all), and it cites expect_file. Labels come from the fixture generators' text, never from our parser.",
+ "conversations": [
+  {
+   "name": "ledger: another van, same work",
+   "turns": [
+    "What did the brake service on NW-305 cost?",
+    "And on NW-117?"
+   ],
+   "answers": [
+    "296.55"
+   ],
+   "expect_file": "finance/ledger.pdf"
+  },
+  {
+   "name": "ledger: same van, other work",
+   "turns": [
+    "What did the clutch repair on NW-214 cost?",
+    "What about the mirror replacement on that van?"
+   ],
+   "answers": [
+    "229.10"
+   ],
+   "expect_file": "finance/ledger.pdf"
+  },
+  {
+   "name": "handbook: the other depot",
+   "turns": [
+    "Who manages the Perth Central depot?",
+    "And the Perth Airport one?"
+   ],
+   "answers": [
+    "Ben Okafor"
+   ],
+   "expect_file": "handbook/employee-handbook.pdf"
+  },
+  {
+   "name": "handbook: a fact about that depot",
+   "turns": [
+    "Who manages the Perth Central depot?",
+    "How many electric vans are based there?"
+   ],
+   "answers": [
+    "22"
+   ],
+   "expect_file": "handbook/employee-handbook.pdf"
+  },
+  {
+   "name": "orders: the other document",
+   "turns": [
+    "What is the total on invoice TX41776?",
+    "And on purchase order PO-922766?"
+   ],
+   "answers": [
+    "24,957.53",
+    "24957.53"
+   ],
+   "expect_file": "orders/purchase-order-tarrant.pdf"
+  },
+  {
+   "name": "invoice: who it is billed to",
+   "turns": [
+    "What is the total on invoice TX41776?",
+    "Who is it billed to?"
+   ],
+   "answers": [
+    "Brindle Supply"
+   ],
+   "expect_file": "invoices/2025/wattle-print.pdf"
+  },
+  {
+   "name": "contract: the governing law",
+   "turns": [
+    "Who signed the services agreement for the client?",
+    "And what law governs that agreement?"
+   ],
+   "answers": [
+    "Victoria"
+   ],
+   "expect_file": "contracts/cleaning-services-agreement.pdf"
+  },
+  {
+   "name": "lab: the next test",
+   "turns": [
+    "What is the haemoglobin reference range in the pathology report?",
+    "And the red blood cell count?"
+   ],
+   "answers": [
+    "4.5 - 6.5",
+    "4.5-6.5",
+    "4.5 to 6.5"
+   ],
+   "expect_file": "lab/pathology-report.pdf"
+  },
+  {
+   "name": "invoice: its number",
+   "turns": [
+    "What is the total of the invoice from Pemberly Stationers?",
+    "What is its invoice number?"
+   ],
+   "answers": [
+    "INV-77440"
+   ],
+   "expect_file": "invoices/2025/pemberly-stationers.pdf"
+  },
+  {
+   "name": "letter: who signed it",
+   "turns": [
+    "What is the reference number of the overdue account letter?",
+    "Who signed it?"
+   ],
+   "answers": [
+    "Yuki Quiroga"
+   ],
+   "expect_file": "correspondence/overdue-account-letter.pdf"
+  },
+  {
+   "name": "handbook: size of the depot that handles sofas",
+   "turns": [
+    "Which depot handles sofas and fridges?",
+    "How many people does it employ?"
+   ],
+   "answers": [
+    "340"
+   ],
+   "expect_file": "handbook/employee-handbook.pdf"
+  },
+  {
+   "name": "ledger: three turns, the same kind of work",
+   "turns": [
+    "What did the brake service on NW-305 cost?",
+    "And on NW-117?",
+    "And on NW-188?"
+   ],
+   "answers": [
+    "369.44"
+   ],
+   "expect_file": "finance/ledger.pdf"
+  },
+  {
+   "name": "handbook: three turns, a depot's code",
+   "turns": [
+    "Who manages the Perth Central depot?",
+    "And the Perth Airport one?",
+    "What is that depot's code?"
+   ],
+   "answers": [
+    "DEP-PER-02"
+   ],
+   "expect_file": "handbook/employee-handbook.pdf"
+  },
+  {
+   "name": "invoice: its currency",
+   "turns": [
+    "What is the payment method on invoice TX41776?",
+    "And what currency is it in?"
+   ],
+   "answers": [
+    "USD"
+   ],
+   "expect_file": "invoices/2025/wattle-print.pdf"
+  },
+  {
+   "name": "invoice and contract: the other ABN",
+   "turns": [
+    "What is the ABN of the seller on the Pemberly Stationers invoice?",
+    "And the client's ABN in the services agreement?"
+   ],
+   "answers": [
+    "82 407 359 642"
+   ],
+   "expect_file": "contracts/cleaning-services-agreement.pdf"
+  }
+ ]
+}

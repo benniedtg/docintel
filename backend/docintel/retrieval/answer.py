@@ -97,12 +97,22 @@ def run(
     started = time.perf_counter()
     used, passages = _passages(session, chunk_set, question, context)
     search_s = time.perf_counter() - started
+    return respond(passages, lambda: prompt(passages, question), lambda hit: parse(), used, search_s)
+
+
+def respond(
+    passages: list[SearchHit], make_prompt: Callable[[], str], read: Callable[[SearchHit], ParseResponse], used: Literal["document", "search"],
+    search_s: float,
+) -> Answer:
+    """The answer to the prompt `make_prompt` writes from these passages (the context is already chosen): not_found
+    below MIN_SCORE without a model call, and without writing the prompt, else one reply, its quotes checked and located. `read` gives the parse result a passage's
+    blocks are looked up in; it is called once per chunk set, and only when a quote is verified. Raises as `run`."""
     if not passages or (used == "search" and passages[0].score < MIN_SCORE):
         return Answer("not_found", None, "low", [], passages, used, None, search_s, 0.0)
 
     started = time.perf_counter()
     try:
-        reply = models.chat(None, prompt(passages, question), json_schema=ANSWER_SCHEMA, max_tokens=MAX_TOKENS)
+        reply = models.chat(None, make_prompt(), json_schema=ANSWER_SCHEMA, max_tokens=MAX_TOKENS)
     except httpx.HTTPStatusError as e:
         raise AnswerFailed(f"The model server refused the prompt (HTTP {e.response.status_code}).") from None
     generate_s = time.perf_counter() - started
@@ -115,7 +125,7 @@ def run(
 
     if not parsed.found:
         return Answer("not_found", None, "low", [], passages, used, reply, search_s, generate_s)
-    citations, confidences = _check(parsed.citations[:MAX_CITATIONS], passages, parse)
+    citations, confidences = _check(parsed.citations[:MAX_CITATIONS], passages, read)
     verified = bool(citations) and all(c.match for c in citations)
     high = verified and all(c == "high" for c in confidences)
     return Answer(
@@ -124,9 +134,13 @@ def run(
     )
 
 
-def prompt(passages: list[SearchHit], question: str) -> str:
-    """The instruction, the passages as `[n] (page p)` and their content (never embed text), then the question."""
-    body = "\n\n".join(f"[{n}] ({_pages(p.pages)})\n{p.content}" for n, p in enumerate(passages, 1))
+def prompt(passages: list[SearchHit], question: str, files: list[str] | None = None) -> str:
+    """The instruction, the passages as `[n] (page p)` and their content (never embed text), then the question. With
+    `files` (each passage's file title, for a notebook) a passage reads `[n] (file title, page p)`."""
+    label = [_pages(p.pages) for p in passages]
+    if files is not None:
+        label = [f"{f}, {x}" for f, x in zip(files, label, strict=True)]
+    body = "\n\n".join(f"[{n}] ({label[n - 1]})\n{p.content}" for n, p in enumerate(passages, 1))
     return f"{INSTRUCTION}\n\nPassages:\n\n{body}\n\nQuestion: {question}"
 
 
@@ -151,20 +165,21 @@ def _passages(
                       blocks=[Cite.model_validate(c) for c in r.cites])
             for r in rows
         ]
-    return "search", _budget(search.run(session, chunk_set, question, limit=search.RERANK))
+    return "search", budget(search.run(session, chunk_set, question, limit=search.RERANK))
 
 
-def _budget(hits: list[SearchHit]) -> list[SearchHit]:
+def budget(hits: list[SearchHit]) -> list[SearchHit]:
     """In score order up to CONTEXT_CHARS, always the top hit. A table row already held by a chunk taken before it
     (the chunk cites its block whole, or with rows covering it) is skipped, and so are the lines of a figure entry
-    that such a chunk holds."""
+    that such a chunk holds. Block ids repeat from one file to the next, so only a chunk of the same chunk set holds."""
     taken: list[SearchHit] = []
     size = 0
     for hit in hits:
-        if hit.kind == "table_row" and _held(hit.blocks[0], taken):
+        if hit.kind == "table_row" and _held(hit, taken):
             continue
-        if hit.kind == "figure" and _held(hit.blocks[0], taken):
-            lines = [x for x in hit.content.split("\n") if not any(x in t.content for t in taken if t.kind == "chunk")]
+        if hit.kind == "figure" and _held(hit, taken):
+            same = [t for t in taken if t.kind == "chunk" and t.chunk_set_id == hit.chunk_set_id]
+            lines = [x for x in hit.content.split("\n") if not any(x in t.content for t in same)]
             if not lines:
                 continue
             hit = hit.model_copy(update={"content": "\n".join(lines)})
@@ -175,11 +190,12 @@ def _budget(hits: list[SearchHit]) -> list[SearchHit]:
     return taken
 
 
-def _held(row: Cite, taken: list[SearchHit]) -> bool:
+def _held(entry: SearchHit, taken: list[SearchHit]) -> bool:
+    row = entry.blocks[0]
     r = row.rows[0] if row.rows else None
     return any(
         c.id == row.id and (c.rows is None or r is None or c.rows[0] <= r <= c.rows[1])
-        for hit in taken if hit.kind == "chunk" for c in hit.blocks
+        for hit in taken if hit.kind == "chunk" and hit.chunk_set_id == entry.chunk_set_id for c in hit.blocks
     )
 
 
@@ -237,19 +253,21 @@ def _in_order(parts: list[str], passage: str) -> bool:
 
 
 def _check(
-    cited: list[_Citation], passages: list[SearchHit], parse: Callable[[], ParseResponse]
+    cited: list[_Citation], passages: list[SearchHit], read: Callable[[SearchHit], ParseResponse]
 ) -> tuple[list[AskCitation], list[str]]:
     """Each citation with its match and cited blocks, and the confidence of every cited block. An unverified
-    citation cites no blocks."""
-    blocks: dict[str, Block] | None = None
+    citation cites no blocks. A chunk set's parse result is read once, however many citations use it."""
+    results: dict[str | None, dict[str, Block]] = {}
     out, confidences = [], []
     for c in cited:
         n, kind = _find(c, passages)
         cites: list[Cite] = []
         if kind is not None:
-            if blocks is None:
-                blocks = {b.id: b for chunk in parse().result.chunks for b in chunk.blocks}
-            cites = _locate(passages[n - 1], normalize(c.quote), kind, blocks)
+            hit = passages[n - 1]
+            if hit.chunk_set_id not in results:
+                results[hit.chunk_set_id] = {b.id: b for chunk in read(hit).result.chunks for b in chunk.blocks}
+            blocks = results[hit.chunk_set_id]
+            cites = _locate(hit, normalize(c.quote), kind, blocks)
             confidences += [_confidence(blocks.get(x.id)) for x in cites]
         out.append(AskCitation(passage=n, quote=c.quote, match=kind, blocks=cites))
     return out, confidences

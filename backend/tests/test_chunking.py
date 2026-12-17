@@ -596,3 +596,46 @@ def test_cite_of_a_row_with_a_cell_without_a_box_survives_storage():
     stored = [c.model_dump(exclude_none=True) for c in row.cites]
 
     assert [Cite.model_validate(c) for c in stored] == row.cites
+
+
+# --- file context (notebooks): the file's title and path start every entry's embed text ----------------------------
+
+PREFIX = "Annual report 2024 — reports/2024/annual.pdf"
+
+
+def test_file_context_starts_each_chunks_embed_text_before_its_heading_path():
+    blocks = stack([
+        ("t", "Title", "Handbook"), ("a", "Text", text(170)),
+        ("h", "Section Header", "Fleet", {"level": 1}), ("b", "Text", text(170)),
+    ])
+    plain, prefixed = entries(response(blocks), SIZE), entries(response(blocks), SIZE, prefix=PREFIX)
+    assert [e.content for e in prefixed] == [e.content for e in plain]  # content never has it
+    assert prefixed[0].embed == f"{PREFIX}\n\n" + plain[0].embed  # no heading path above the title: the prefix alone
+    assert prefixed[1].embed.startswith(f"{PREFIX} › Handbook\n\nFleet\n\n")
+    assert all(PREFIX not in e.content for e in prefixed)
+
+
+def test_file_context_reaches_table_row_and_figure_entries():
+    caption = "Table 2: Vans by depot"
+    blocks = stack([("h", "Section Header", "Fleet", {"level": 1}), ("cap", "Text", caption)]) + [
+        table([["Depot", "Vans"], ["Perth", "42"]], top=0.3)
+    ]
+    (row,) = [e for e in entries(response(blocks), SIZE, prefix=PREFIX) if e.kind == "table_row"]
+    assert row.embed == f"{PREFIX} › Fleet\n{caption} — Depot: Perth; Vans: 42"
+    assert row.content == f"{caption} — Depot: Perth; Vans: 42"
+
+    bare = [table([["Depot", "Vans"], ["Perth", "42"]], top=0.3)]  # no caption: the content has no path to repeat
+    (row,) = [e for e in entries(response(bare), SIZE, prefix=PREFIX) if e.kind == "table_row"]
+    assert row.embed == f"{PREFIX}\nDepot: Perth; Vans: 42"
+
+    blocks = stack([("t", "Title", "Distribution"), ("fig", "Figure", "Throughput rose.")])
+    blocks[1].description, blocks[1].figure_text = "Throughput rose.", "Pallets per hour"
+    (fig,) = [e for e in entries(response(blocks), SIZE, prefix=PREFIX) if e.kind == "figure"]
+    assert fig.embed.splitlines()[:2] == [f"{PREFIX} › Distribution", "Throughput rose."]
+    assert PREFIX not in fig.content
+
+
+def test_without_a_prefix_entries_are_what_they_were():
+    blocks = stack([("t", "Title", "Handbook"), ("a", "Text", text(300))])
+    assert entries(response(blocks), SIZE) == entries(response(blocks), SIZE, prefix=None)
+    assert chunking.VERSION == 2  # sets made without file context stay valid
