@@ -4,7 +4,7 @@ import logging
 from datetime import datetime
 
 import pytest
-from sqlalchemy import update
+from sqlalchemy import text, update
 
 from docintel import notebooks
 from docintel.auth import create_org
@@ -125,6 +125,22 @@ def test_the_candidate_cap_is_over_all_the_sets_not_per_set(world, session):
 
     assert len(vector) == len(keyword) == search.CANDIDATES  # 50 in all, not 50 from each of the two sets
     assert len(search.run(session, list(sets.values()), "common fuel", mode="fused", limit=50)) == 50
+
+
+def test_a_search_sent_many_times_is_still_planned_with_its_values(world, session):
+    _, org_id, notebook_id = world
+    a = _file(session, org_id, notebook_id, "a.pdf", ["fuel limit for diesel vans", "depot opening hours"])
+    sets = notebooks.serving_sets(session, org_id, [a.id])
+
+    for _ in range(12):  # prepared from the 6th on; Postgres may plan one without its values from its 6th run on
+        search.run(session, [sets[a.id]], "fuel depot")
+
+    plans = session.execute(text(
+        "SELECT generic_plans, custom_plans FROM pg_prepared_statements WHERE statement LIKE '%ts_rank_cd%'"
+    )).all()
+    assert plans and all(generic == 0 and custom > 5 for generic, custom in plans)
+    session.commit()
+    assert session.scalar(text("SHOW plan_cache_mode")) == "auto"  # for that transaction only
 
 
 # --- the route: scope ------------------------------------------------------------------------------------------

@@ -12,7 +12,7 @@ Modes (the eval compares them; the API uses "full"):
 from collections.abc import Sequence
 from typing import Literal
 
-from sqlalchemy import Text, cast, func, literal_column, select, union_all
+from sqlalchemy import Text, cast, func, literal_column, select, text, union_all
 from sqlalchemy.dialects.postgresql import TSQUERY
 from sqlalchemy.orm import Session
 
@@ -46,6 +46,7 @@ def run(
     fused = (
         select(lists.c.id, func.sum(1.0 / (RRF_K + lists.c.rank)).label("score")).group_by(lists.c.id).subquery()
     )
+    plan_with_values(session)
     rows = session.execute(
         select(ChunkRow, fused.c.score)
         .join(fused, fused.c.id == ChunkRow.id)
@@ -67,6 +68,13 @@ def run(
         )
         for row, score in scored[:limit]
     ]
+
+
+def plan_with_values(session: Session) -> None:
+    """Plan this transaction's queries with their values. psycopg prepares a statement it has sent five times, and
+    Postgres may then plan it without them: the keyword query parsed its words again for every row it read (p95 over
+    200 files on the VPS: 1.7-5.3 s, and 0.7 s planned with them)."""
+    session.execute(text("SET LOCAL plan_cache_mode = force_custom_plan"))
 
 
 def _in_sets(sets: Sequence[ChunkSet]) -> tuple:

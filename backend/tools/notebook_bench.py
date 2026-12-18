@@ -101,6 +101,7 @@ def time_queries(session, sets: list, queries: list[str], repeats: int, rng: ran
     from docintel.retrieval import search
 
     in_sets = search._in_sets(sets)  # the filter search.run puts on both lists
+    search.plan_with_values(session)  # as search.run
     out = {"vector": [], "keyword": [], "rows": {"vector": [], "keyword": []}}
     runs = [(q, unit_vector(rng)) for q in queries]
     session.execute(search.vector_candidates(in_sets, runs[0][1])).all()  # warm: plans, cache

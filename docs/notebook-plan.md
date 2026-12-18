@@ -451,6 +451,25 @@ Each phase is self-contained, ends with tests and a short result note here, and 
       pick a folder), so the folder paths and the re-sync removal are covered by review only.
 - **N6 — Deploy and measure.** On the VPS with the Modal models: ingest time per page for a notebook in each mode,
   model-server hours, chat p50 and p95.
+  - **Search at 50 and 200 files on the VPS (2026-12-18), before the deploy.** `tools/notebook_bench.py` in a throwaway
+    Postgres beside the live stack: 300 entries a file copied from the handbook's parse result, 20 questions x 3. The
+    database part of search, vector and keyword candidates together; the models add 0.69 s at p95 (`docs/m2c-eval.md`).
+    Each cell is two or three runs:
+
+    | | 50 files p50 | 50 files p95 | 200 files p50 | 200 files p95 |
+    |---|---|---|---|---|
+    | As built in N3 | 0.29 s | 1.11–1.34 s | 1.28–2.03 s | 3.58–6.55 s |
+    | Planned with the query's values | 0.21 s | 0.56–0.85 s | 0.75–0.81 s | 1.15–1.52 s |
+    | and 1 GB `shared_buffers` (now 128 MB) | 0.16–0.19 s | 0.35–0.39 s | 0.45–0.48 s | 0.80–0.81 s |
+
+    - The cause was not the exact distance. A statement sent five times is prepared, Postgres then planned the keyword
+      query without its words, and parsed them again for every row. `search.plan_with_values` stops that; the rows and
+      their order are the same.
+    - **No HNSW.** At 200 files the keyword list costs as much as the vector list, and HNSW would not change it. Storing
+      the embeddings in the row halves the time at 50 files but showed no clear gain at 200, so it is not done either.
+    - `shared_buffers` needs a line in `compose.yaml`, so a new approved copy on the VPS: not in this release.
+    - The entries are the same text in every file, so a word matches far more rows than in a real notebook: a worst case.
+  - **Still to measure after the deploy:** `scripts/measure_notebook.py` on the host (both question sets, both modes).
 - **Later, not scheduled:**
   - connected folders (Google Drive, S3) with a sync job and schedule;
   - whole-file questions ("summarize file X", "compare A and B") if N3–N4 show them failing;
@@ -473,7 +492,8 @@ Each phase is self-contained, ends with tests and a short result note here, and 
 - **Storage grows.** Notebook files don't expire (D2). A per-organization quota may be needed once there are users.
 - **Rolling back past N3.** Code from before N3 recreates `uq_chunk_sets_identity` at startup. That fails once a
   document has two chunk sets that differ only in file context (an extraction on a notebook file builds the default
-  set beside the prefixed one), and the app won't start. A rollback needs that index dropped first.
+  set beside the prefixed one), and the app won't start. Reproduced on 2026-12-18 with the code of `f4abbb7`. The way
+  back is in `docs/deploy.md`, "Roll back past notebooks". Without such a document, rolling back and forward works.
 - **Stored text.** Conversations are the first stored content that is not a document. They need their own purger,
   inclusion in the deletion receipts, and no text in logs.
 
