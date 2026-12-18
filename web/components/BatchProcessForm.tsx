@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { Switch } from "@/components/ConfigPanel";
 import { IssueList } from "@/components/ExtractRuns";
+import { ParseModeField } from "@/components/ParseModeField";
 import { TemplatePicker } from "@/components/TemplatePicker";
 import { ApiError, startBatch, uploadFile, validateSchema } from "@/lib/api";
 import { MANUAL_SCHEMA_TEXT } from "@/lib/extractTemplates";
@@ -35,11 +36,6 @@ const UPLOAD_LABEL: Record<StagedFile["status"], string> = {
   uploaded: "Ready",
   failed: "Upload failed",
 };
-
-const PARSE_MODES: { mode: ParseMode; label: string; hint: string }[] = [
-  { mode: "fast", label: "Fast", hint: "Fastest option. Best for simple, text-only documents." },
-  { mode: "vision", label: "Vision", hint: "A vision model reads every page. Slower; best for scans and complex tables." },
-];
 
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : String(error);
 
@@ -222,20 +218,7 @@ export function BatchProcessForm({ kind }: { kind: BatchKind }) {
         <section aria-label="Configuration" className="flex min-h-0 flex-col border-t border-edge bg-panel md:border-l md:border-t-0">
           <h2 className="border-b border-edge px-4 py-3 font-semibold">Configuration</h2>
           <fieldset disabled={starting} className="min-h-0 flex-1 space-y-4 overflow-auto p-4 text-sm">
-            <div role="radiogroup" aria-labelledby="batch-mode" className="space-y-2">
-              <p id="batch-mode" className="font-medium">Parsing</p>
-              <div className="grid grid-cols-2 gap-2">
-                {PARSE_MODES.map((option) => (
-                  <label key={option.mode} className={"cursor-pointer rounded-xl p-3 transition has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent " +
-                    (mode === option.mode ? "text-accent neu-pressed" : "neu-raised-sm hover:text-ink")}>
-                    <input type="radio" name="parse-mode" value={option.mode} checked={mode === option.mode}
-                      onChange={() => setMode(option.mode)} className="sr-only" />
-                    <span className="block font-medium">{option.label}</span>
-                    <span className="block text-xs text-ink-muted">{option.hint}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
+            <ParseModeField id="batch-mode" name="parse-mode" mode={mode} onChange={setMode} />
             {extract ? (
               <>
                 <div className="flex flex-wrap gap-2">

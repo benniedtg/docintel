@@ -626,3 +626,14 @@ def test_a_notebook_file_indexed_without_a_title_gets_one_from_the_existing_inde
     work_one()  # the chunk set exists: the job is skipped, and still writes the title
     assert session.get(Document, file["document_id"], populate_existing=True).title
     assert session.scalar(select(func.count()).select_from(ChunkSet)) == 1
+
+
+def test_the_document_list_holds_loose_documents_only(client, orgs):
+    key, _ = orgs
+    nb = _notebook(client, key)
+    _file(client, key, nb)
+    assert client.get("/v1/documents", headers=auth(key)).json()["documents"] == []
+    ground_truth()
+    up = client.post("/v1/documents", headers=auth(key), files={"file": ("digital.pdf", (OUT / "digital.pdf").read_bytes())})
+    listed = client.get("/v1/documents", headers=auth(key)).json()["documents"]
+    assert [d["id"] for d in listed] == [up.json()["document"]["id"]]

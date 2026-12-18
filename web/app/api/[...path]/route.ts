@@ -22,12 +22,13 @@ async function proxy(request: NextRequest, ctx: RouteContext<"/api/[...path]">) 
   const idempotencyKey = request.headers.get("idempotency-key");
   if (idempotencyKey) headers["idempotency-key"] = idempotencyKey;
 
+  const hasBody = request.method === "POST" || request.method === "PATCH";
   const upstream = await fetch(`${API_URL}/${path.join("/")}${request.nextUrl.search}`, {
     method: request.method,
     headers,
-    body: request.method === "POST" ? request.body : undefined,
+    body: hasBody ? request.body : undefined,
     // Required by Node's fetch to stream a request body (uploads).
-    ...(request.method === "POST" ? { duplex: "half" } : {}),
+    ...(hasBody ? { duplex: "half" } : {}),
     cache: "no-store",
   } as RequestInit);
 
@@ -39,4 +40,4 @@ async function proxy(request: NextRequest, ctx: RouteContext<"/api/[...path]">) 
   return new Response(upstream.body, { status: upstream.status, headers: passHeaders });
 }
 
-export { proxy as DELETE, proxy as GET, proxy as POST };
+export { proxy as DELETE, proxy as GET, proxy as PATCH, proxy as POST };

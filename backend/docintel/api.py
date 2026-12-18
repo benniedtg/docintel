@@ -307,7 +307,8 @@ def list_documents(
     org_id: str = Depends(require_org),
     session: Session = Depends(get_session),
 ) -> DocumentList:
-    query = select(Document).where(Document.org_id == org_id, Document.lifecycle == "active")
+    # Loose documents only: a notebook's files (and their pending replacements) are listed by the notebook.
+    query = select(Document).where(Document.org_id == org_id, Document.lifecycle == "active", Document.notebook_id.is_(None))
     if cursor:
         after = _get_doc(session, org_id, cursor)
         query = query.where(tuple_(Document.created_at, Document.id) < tuple_(after.created_at, after.id))

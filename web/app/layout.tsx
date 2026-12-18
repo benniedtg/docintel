@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
+import { Suspense } from "react";
+
+import { HeaderLinks, HeaderNav } from "@/components/HeaderNav";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -20,6 +23,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <span className="grid size-6 place-items-center rounded-md bg-accent text-xs text-on-accent neu-raised-sm">di</span>
             docintel <span className="font-normal text-ink-muted">Studio</span>
           </Link>
+          <Suspense fallback={<HeaderLinks />}>
+            <HeaderNav />
+          </Suspense>
         </header>
         <div className="min-h-0 flex-1">{children}</div>
       </body>

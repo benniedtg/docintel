@@ -17,7 +17,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { TableGrid } from "@/components/TableGrid";
 import { ApiError, api, etaLabel, fileUrl, isActive, jobProgress, resultPdfUrl, startParse } from "@/lib/api";
 import { badgeStyle } from "@/lib/blockStyles";
-import type { Block, BlockType, DocumentInfo, ParseResponse, SearchHit } from "@/lib/types";
+import type { Block, BlockType, Cite, DocumentInfo, ParseResponse, SearchHit } from "@/lib/types";
 import { restoreAll } from "@/lib/scrollAnchor";
 import { useCanDelete } from "@/lib/useCanDelete";
 import { useModelServer } from "@/lib/useModelServer";
@@ -86,11 +86,13 @@ function scrollToBlock(el: Element): (() => void) | undefined {
  * `extract`: the /extract layout, the pages beside the Extract panel only; the parse runs behind it and its blocks
  * are neither listed nor drawn.
  */
-export function Viewer({ id, process = false, extract = false, pinned }: {
+export function Viewer({ id, process = false, extract = false, pinned, highlight = null }: {
   id: string;
   process?: boolean;
   extract?: boolean;
   pinned?: { parseResultId: string; extractionId: string | null };
+  /** Blocks (and table cells) to highlight, chosen outside the viewer (a notebook's citation); the first is scrolled to. */
+  highlight?: { blocks: Cite[] } | null;
 }) {
   const [doc, setDoc] = useState<DocumentInfo | null>(null);
   const [parse, setParse] = useState<ParseResponse | null>(null);
@@ -108,7 +110,8 @@ export function Viewer({ id, process = false, extract = false, pinned }: {
   const [hiddenTypes, setHiddenTypes] = useState<Set<BlockType>>(new Set());
   const [lowOnly, setLowOnly] = useState(false);
   const [tab, setTab] = useState<Tab>("blocks");
-  const [hit, setHit] = useState<SearchHit | null>(null);
+  const [chosenHit, setHit] = useState<SearchHit | null>(null);
+  const hit = highlight ?? chosenHit;
   const [evidence, setEvidence] = useState<EvidenceBox[] | null>(null); // the Extract panel's selected field
   const [deleting, setDeleting] = useState(false);
   const canDelete = useCanDelete();
@@ -214,13 +217,14 @@ export function Viewer({ id, process = false, extract = false, pinned }: {
   }, [hit, blocks, extract, evidence]);
 
   // Bring the hit's first highlight into view once it is drawn.
+  const loaded = parse !== null;
   useEffect(() => {
-    if (!hit) return;
+    if (!hit || !loaded) return;
     const frame = requestAnimationFrame(() =>
       document.querySelector("[data-highlight]")?.scrollIntoView({ block: "center", behavior: "smooth" }),
     );
     return () => cancelAnimationFrame(frame);
-  }, [hit]);
+  }, [hit, loaded]);
   // Likewise for the first box of the Extract panel's selected field.
   useEffect(() => {
     if (!evidence) return;
@@ -255,7 +259,7 @@ export function Viewer({ id, process = false, extract = false, pinned }: {
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || !visible.length) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement || !visible.length) return;
       if (e.key === "Escape") setSelectedId(null);
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
       e.preventDefault();
@@ -511,7 +515,7 @@ export function Viewer({ id, process = false, extract = false, pinned }: {
             {/* Kept mounted while hidden, so the query and its hits survive a look at the other tabs. */}
             {tabs.includes("search") && (
               <div className={tab === "search" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
-                <SearchPanel doc={doc} selected={hit} onSelect={setHit} />
+                <SearchPanel doc={doc} selected={chosenHit} onSelect={setHit} />
               </div>
             )}
             {tab === "markdown" && (
