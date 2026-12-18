@@ -5,7 +5,7 @@ usage (from backend/, with the model server settings exported, see docs/model-se
   uv run python tools/eval_ask.py [--queries GOLDEN] [--haystack] [--context auto|document|search]
                                   [--context-chars N] [--result FILE | --save-result FILE] [--json OUT]
   uv run python tools/eval_ask.py --doc FILE --queries FILE [same options, no --haystack]
-  uv run python tools/eval_ask.py --notebook [--chat] [--result DIR | --save-result DIR] [--json OUT]
+  uv run python tools/eval_ask.py --notebook [--chat] [--queries SET] [--result DIR | --save-result DIR] [--json OUT]
 
 --notebook asks the questions of tests/fixtures/notebook_golden.json of a notebook of ten fixtures through the notebook
 chat path (tools/notebook_ask_eval.py); with --chat it runs the scripted conversations of notebook_chat_golden.json
@@ -191,8 +191,8 @@ def main() -> None:
     if args.notebook and args.context:
         parser.error("--context does not go with --notebook: the notebook path always reads reranked hits.")
     args.context = args.context or "auto"
-    if args.notebook and (args.doc or args.queries or args.haystack):
-        sys.exit("--notebook runs its own golden set: no --doc, --queries or --haystack.")
+    if args.notebook and (args.doc or args.haystack):
+        sys.exit("--notebook runs its own golden set: no --doc or --haystack.")
     if args.haystack and (args.doc or args.queries):
         sys.exit("--haystack runs the golden set: no --doc or --queries.")
     if args.doc and not args.queries:

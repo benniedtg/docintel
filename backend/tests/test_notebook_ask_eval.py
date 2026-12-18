@@ -20,6 +20,7 @@ import notebook_eval  # noqa: E402
 
 GENERATED = Path(__file__).parent / "fixtures" / "generated"
 norm = notebook_eval.norm
+CHECK = notebook_eval.FIXTURES / "notebook_check.json"
 
 
 @pytest.fixture(scope="module")
@@ -34,6 +35,10 @@ def chat_golden(golden) -> dict:
 
 @pytest.fixture(scope="module")
 def texts(golden) -> dict[str, str]:
+    return file_texts(golden)
+
+
+def file_texts(golden) -> dict[str, str]:
     """Each file's own text layer, casefolded: what the labels are checked against, never our parser."""
     out = {}
     for f in golden["files"]:
@@ -99,6 +104,24 @@ def test_the_chat_golden_set_is_10_to_15_conversations_of_2_or_3_messages_with_a
     for c in conversations:
         assert any(a.casefold() in texts[c["expect_file"]] for a in c["answers"]), c["name"]
         assert not any(a.casefold() in c["turns"][-1].casefold() for a in c["answers"])  # the question doesn't give it away
+
+
+def test_the_check_set_shares_no_file_or_question_with_the_golden_set_and_its_labels_are_in_its_files(golden, chat_golden):
+    check = ask_eval.load_golden(CHECK)
+    chat = ask_eval.load_chat_golden(check, CHECK)
+    texts = file_texts(check)
+
+    assert not {f["fixture"] for f in check["files"]} & {f["fixture"] for f in golden["files"]}
+    assert not {q["query"] for q in check["queries"]} & {q["query"] for q in golden["queries"]}
+    assert not {t for c in chat["conversations"] for t in c["turns"]} & {t for c in chat_golden["conversations"] for t in c["turns"]}
+    for q in notebook_eval.answerable(check["queries"]):
+        assert all(any(t.casefold() in texts[p["path"]] for t in p["texts"]) for p in q["expect"]), q["query"]
+        groups = q["answers"] if q["type"] == "two_files" else [q["answers"]]
+        for group, part in zip(groups, q["expect"], strict=True):
+            named = part["path"].casefold() if q["type"] == "which_file" else ""
+            assert any(a.casefold() in named or a.casefold() in texts[part["path"]] for a in group), q["query"]
+    for c in chat["conversations"]:
+        assert any(a.casefold() in texts[c["expect_file"]] for a in c["answers"]), c["name"]
 
 
 def _broken(golden, change) -> dict:

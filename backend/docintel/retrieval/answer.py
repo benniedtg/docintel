@@ -58,6 +58,18 @@ ANSWER_SCHEMA = {  # the field order makes the model quote before it answers; th
     },
     "required": ["found", "citations", "answer"],
 }
+NOTEBOOK_INSTRUCTION = (  # over a notebook, whose files are often near an answer without holding it
+    "Answer the question using only the numbered passages below. First cite the passages that answer it: for each, "
+    "give its number and quote, exactly as they are written, only the words that answer it: one sentence, or one "
+    "table row, never a whole table. Then answer. Do not use outside knowledge. Each passage is labelled with its file. "
+    "Never mention passage numbers in the answer. Last, set found: true when the passages state what the question asks "
+    "for, false when they don't or when the answer says that something is missing."
+)
+NOTEBOOK_SCHEMA = {  # found comes last: decided first, the model said yes and then answered that nothing was stated
+    "type": "object",
+    "properties": {k: ANSWER_SCHEMA["properties"][k] for k in ("citations", "answer", "found")},
+    "required": ["citations", "answer", "found"],
+}
 
 
 class AnswerFailed(Exception):
@@ -102,17 +114,18 @@ def run(
 
 def respond(
     passages: list[SearchHit], make_prompt: Callable[[], str], read: Callable[[SearchHit], ParseResponse], used: Literal["document", "search"],
-    search_s: float,
+    search_s: float, schema: dict = ANSWER_SCHEMA,
 ) -> Answer:
     """The answer to the prompt `make_prompt` writes from these passages (the context is already chosen): not_found
     below MIN_SCORE without a model call, and without writing the prompt, else one reply, its quotes checked and located. `read` gives the parse result a passage's
-    blocks are looked up in; it is called once per chunk set, and only when a quote is verified. Raises as `run`."""
+    blocks are looked up in; it is called once per chunk set, and only when a quote is verified. `schema` is the reply's,
+    NOTEBOOK_SCHEMA for a notebook's prompt. Raises as `run`."""
     if not passages or (used == "search" and passages[0].score < MIN_SCORE):
         return Answer("not_found", None, "low", [], passages, used, None, search_s, 0.0)
 
     started = time.perf_counter()
     try:
-        reply = models.chat(None, make_prompt(), json_schema=ANSWER_SCHEMA, max_tokens=MAX_TOKENS)
+        reply = models.chat(None, make_prompt(), json_schema=schema, max_tokens=MAX_TOKENS)
     except httpx.HTTPStatusError as e:
         raise AnswerFailed(f"The model server refused the prompt (HTTP {e.response.status_code}).") from None
     generate_s = time.perf_counter() - started
@@ -136,12 +149,14 @@ def respond(
 
 def prompt(passages: list[SearchHit], question: str, files: list[str] | None = None) -> str:
     """The instruction, the passages as `[n] (page p)` and their content (never embed text), then the question. With
-    `files` (each passage's file title, for a notebook) a passage reads `[n] (file title, page p)`."""
+    `files` (each passage's file label, for a notebook) a passage reads `[n] (label, page p)` and the instruction is
+    NOTEBOOK_INSTRUCTION."""
     label = [_pages(p.pages) for p in passages]
     if files is not None:
         label = [f"{f}, {x}" for f, x in zip(files, label, strict=True)]
     body = "\n\n".join(f"[{n}] ({label[n - 1]})\n{p.content}" for n, p in enumerate(passages, 1))
-    return f"{INSTRUCTION}\n\nPassages:\n\n{body}\n\nQuestion: {question}"
+    instruction = INSTRUCTION if files is None else NOTEBOOK_INSTRUCTION
+    return f"{instruction}\n\nPassages:\n\n{body}\n\nQuestion: {question}"
 
 
 def _pages(pages: list[int]) -> str:

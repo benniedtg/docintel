@@ -349,9 +349,20 @@ Each phase is self-contained, ends with tests and a short result note here, and 
       - status counts only sets search can serve;
       - `file_context` is refused on loose documents.
     - On the Mac, the database part of search at 50 files × 300 rows: p95 101 ms.
-    - Not run yet:
-      - the eval against the model server (file context on vs off, notebook vs per-document);
-      - the bench on the VPS at 50 and 200 files.
+    - **Eval (2026-12-18, Modal `docintel-models`, run twice, 44 questions):**
+
+      | | recall@10 | MRR, run 1 / run 2 |
+      |---|---|---|
+      | File context on | 0.955 | 0.857 / 0.868 |
+      | File context off | 0.955 | 0.867 / 0.866 |
+      | Single questions, notebook | 0.929 | 0.929 / 0.929 |
+      | Single questions, own file alone | 0.929 | 0.929 / 0.929 |
+
+      - Met: no lower than per-document search; no filtered question had a hit out of scope.
+      - File context: no measurable effect. The gap between on and off is no bigger than the change between runs (one
+        rank). Questions naming a file score 1.000 either way. On finds "maintenance ledger for September 2026" and
+        loses "cargo-bike fleet"; off does the reverse.
+    - Not run yet: the bench on the VPS at 50 and 200 files.
     - Caveat: the golden notebook is small (10 files, mostly one page), so "one file among many" is easy at this
       size.
 - **N4 — Chat.**
@@ -374,9 +385,70 @@ Each phase is self-contained, ends with tests and a short result note here, and 
       - the context budget no longer drops a passage because another file has a block with the same id;
       - failed messages log ids and an error code;
       - two-file answers take alternatives per part.
-    - Not run yet: the chat eval against the model server (accuracy ≥ 0.85, abstain bars, follow-ups).
+    - **Eval (2026-12-18, Modal `docintel-models`; questions run twice, conversations three times, same scores):**
+
+      | | Target | Questions (44 + 10 unanswerable) | Conversations (15) |
+      |---|---|---|---|
+      | Accuracy | ≥ 0.85 | **0.795, missed** (35 of 44) | 0.933 (14 of 15) |
+      | Abstains | 1.000 | **0.900, missed** (9 of 10) | — |
+      | Wrong `not_found` | ≤ 0.10 | 0.091 / 0.068 | 0.000 |
+      | Cites the expected file | — | not scored | 1.000 |
+
+      - Five of the nine wrong answers are "which file" questions that cite the right file but don't name it: "Passage
+        [1] lists the transactions", "PO-922766", the parties to the agreement, the company of the annual report, and
+        one that is plainly wrong ("Yuki Quiroga"; `not_found` in the first run).
+      - Two are search misses (sofas and fridges; cargo-bike fleet). One is a wrong `not_found` with the answer found
+        by search (the client's ABN). One is right but marked wrong: "do not include GST" where the label wants
+        "exclude".
+      - The abstention miss says in words that the phone number isn't there, but sets `found`, so it shows as Verified.
+      - The conversation miss: the rewrite left "And the red blood cell count?" as it was, so the answer gave the
+        result, not the reference range asked about before.
+    - **Answer prompt fix (2026-12-18).** Two changes, for notebooks only; one document's prompt is as M2c measured it:
+      - the reply decides `found` after the answer, not before it. Deciding first, the model said yes and then wrote
+        that nothing was stated;
+      - a passage's label has its file's path as well as its title, and the answer may not mention passage numbers.
+
+      Written against the golden set, then checked on `notebook_check.json`: ten other files, 24 answerable and 12
+      unanswerable questions (most ask for something next to what a file says) and 14 conversations.
+
+      | | Target | Golden, before → after | Check set, before → after |
+      |---|---|---|---|
+      | Accuracy | ≥ 0.85 | 0.795 → 0.864 | 0.750 → 0.958 |
+      | Abstains | 1.000 | 0.900 → 1.000 | 0.750 → 0.917 (11 of 12) |
+      | Wrong `not_found` | ≤ 0.10 | 0.068–0.091 → 0.045 | 0.000 → 0.000 |
+      | Conversations | ≥ 0.85 | 0.933 → 1.000 | 1.000 → 1.000 |
+
+      - The "after" question scores are the same in two runs; the conversations were run once on the final code.
+      - Still wrong: the check set's emergency contact's name (only a phone number is given; the answer shows as
+        unverified), and "which purchase order / report / agreement" questions answered with its number, title or
+        parties instead of the file's name, while citing the right file.
+      - Tried and dropped: more wording about naming the file (no gain, or worse: abstention fell to 0.800), and a new
+        rewrite of follow-ups (39 of 40 fresh dialogues, the same as the one we have).
+      - The check set is for checking: don't tune a prompt on it.
+      - Full suite: 2,643 passed, 1 skipped, 1 expected failure, and one new test that was wrong and is fixed.
 - **N5 — Studio.** The pages above, tag editing and the filter bar included, checked in the browser on a 20-file
   folder.
+  - **Result (2026-12-18):**
+    - Built: `/notebooks` (list), `/notebooks/new` (name and configuration, then the notebook page opens the upload
+      dialog), `/notebooks/[id]` (Sources by folder with ticks, tags, Replace, Remove and Retry; a filter bar of
+      chips; Chat with conversations, citations and the scope note; Settings with rename, configuration change and
+      delete). Header links to Documents and Notebooks. The Studio proxy forwards PATCH.
+    - Shared pieces: the configuration controls moved out of `ConfigPanel` and `BatchProcessForm` into
+      `NotebookConfigFields`/`ParseModeField` with the same markup; `Viewer` takes an optional `highlight` for the
+      cited blocks.
+    - Upload: SHA256 in the browser, the sync plan over every file in the dialog, 3 uploads at a time, paths checked
+      with the server's rules first, files missing from a re-synced folder removed only after a confirmation and
+      only with `documents:delete`. Tags given for an upload are also set on unchanged files.
+    - Backend: `GET /v1/documents` lists loose documents only (notebook files filled the Documents page).
+    - Review fixes: the re-sync manifest (it held only the pending files, so the rest showed as missing), the
+      `model_server_starting` retry restarting every poll, arrow keys in the question box moving the viewer, one bad
+      path blocking the upload, Escape closing both dialogs, ticks lost on Replace, tag values changing type on edit,
+      polling stopping after one error, a hidden empty conversation after a failed first question, dialog focus.
+    - Browser check on local servers with stand-in models (5 files, not 20): create, upload with tags, folders and
+      chips, a question with a verified citation opening the highlighted page (beside the chat at 1440 px, in its
+      place at 1024 px), a follow-up scoped by a chip, a configuration change (Updating, then Ready), tag
+      validation, Remove, re-adding an unchanged file. A whole-folder upload was not driven (the browser tool cannot
+      pick a folder), so the folder paths and the re-sync removal are covered by review only.
 - **N6 — Deploy and measure.** On the VPS with the Modal models: ingest time per page for a notebook in each mode,
   model-server hours, chat p50 and p95.
 - **Later, not scheduled:**

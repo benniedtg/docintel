@@ -10,6 +10,9 @@ With --chat each scripted conversation of tests/fixtures/notebook_chat_golden.js
 follow-up that needs the earlier ones) is posted message by message to one conversation, so the rewrite sees what the
 model answered before. Only the last answer is scored: as above, and whether a verified citation is of the expected file.
 
+--queries FILE takes another set with its own files, questions and `conversations`: tests/fixtures/notebook_check.json
+checks a prompt change on files and questions it was not written against.
+
 The notebook is built in the _eval database as N3's eval builds it (notebook_eval._index, file context on). Nothing
 is written to the repo. Everything above `run` is pure: no docintel, no model server.
 """
@@ -141,8 +144,8 @@ def run(args, parse) -> None:
 
     if not (settings.embedding_url and settings.reranker_url and settings.vlm_url):
         sys.exit("Set DOCINTEL_EMBEDDING_URL, DOCINTEL_RERANKER_URL and DOCINTEL_VLM_URL first (docs/model-server.md).")
-    golden = load_golden()
-    chat = load_chat_golden(golden) if args.chat else None
+    golden = load_golden(args.queries or notebook_eval.GOLDEN)
+    chat = load_chat_golden(golden, args.queries or CHAT_GOLDEN) if args.chat else None
     responses = notebook_eval.read_responses(golden["files"], args, parse)
 
     Base.metadata.drop_all(engine)

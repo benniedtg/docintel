@@ -28,6 +28,7 @@ log = logging.getLogger(__name__)
 
 STATUSES = ("queued", "parsing", "indexing", "ready", "updating", "failed")
 MAX_PATH = 500
+LABEL_PATH, LABEL_TITLE = 120, 80  # characters of a file's path and title in the answer prompt
 MAX_MANIFEST = 2000  # files in one sync plan
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 MAX_TAGS = 20
@@ -786,6 +787,15 @@ def search_hits(session: Session, in_scope: Scope, query: str, limit: int) -> li
 
 def file_title(doc: Document) -> str:
     return doc.title or indexing.filename_title(doc.filename)
+
+
+def file_label(doc: Document) -> str:
+    """How the answer prompt names a file: its path, which no other file of the notebook has, and its title. Each is
+    cut (the path from its start), so the labels of search.RERANK passages fit the model's context with their text."""
+    path = doc.notebook_path
+    if len(path) > LABEL_PATH:
+        path = "…" + path[-LABEL_PATH:]
+    return f"{path}: {file_title(doc)[:LABEL_TITLE]}"
 
 
 def hit_out(hit: SearchHit, doc: Document) -> dict:

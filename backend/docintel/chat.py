@@ -210,9 +210,9 @@ def rewrite(history: Sequence[Message], content: str) -> tuple[str, models.Reply
 def ask(
     session: Session, in_scope: Scope, question: str, read: Callable[[ChunkSet], ParseResponse]
 ) -> tuple[answer.Answer, dict[str, tuple[Document, ChunkSet]]]:
-    """Search the files in scope and answer from the hits as M2c does: the same budget, abstain threshold, prompt
-    (its passages labelled with their file's title), quote check and block location. Also returns each passage's
-    file and chunk set, by chunk set id. `read` gives a chunk set's parse result, once per set."""
+    """Search the files in scope and answer from the hits as M2c does: the same budget, abstain threshold, quote check
+    and block location; the prompt has a notebook's instruction and labels each passage with its file. Also returns
+    each passage's file and chunk set, by chunk set id. `read` gives a chunk set's parse result, once per set."""
     started = time.perf_counter()
     pairs = notebooks.search_hits(session, in_scope, question, search.RERANK)
     passages = answer.budget([hit for hit, _ in pairs])
@@ -220,10 +220,11 @@ def ask(
     by_set = {hit.chunk_set_id: (doc, sets[hit.chunk_set_id]) for hit, doc in pairs}
 
     def make_prompt() -> str:
-        return answer.prompt(passages, question, [notebooks.file_title(by_set[p.chunk_set_id][0]) for p in passages])
+        return answer.prompt(passages, question, [notebooks.file_label(by_set[p.chunk_set_id][0]) for p in passages])
 
     out = answer.respond(
-        passages, make_prompt, lambda hit: read(by_set[hit.chunk_set_id][1]), "search", time.perf_counter() - started
+        passages, make_prompt, lambda hit: read(by_set[hit.chunk_set_id][1]), "search", time.perf_counter() - started,
+        answer.NOTEBOOK_SCHEMA,
     )
     return out, by_set
 

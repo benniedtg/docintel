@@ -168,7 +168,7 @@ def test_a_first_message_is_answered_without_a_rewrite_and_both_messages_are_sto
     body = r.json()
     prompts = _chats(model_server)
     assert len(prompts) == 1 and not _is_rewrite(prompts[0])  # no earlier turns: no rewrite
-    assert _passages(prompts[0])[1][0] == "Fleet ledger, page 1"  # [n] (file title, page p)
+    assert _passages(prompts[0])[1][0] == "x/brake.pdf: Fleet ledger, page 1"  # [n] (path: title, page p)
     assert (body["role"], body["status"], body["confidence"], body["content"]) == ("assistant", "verified", "high", "450.58 dollars.")
     assert body["question"] == f"  {QUESTION}\n  "
     assert body["scope"] == {"files": 1, "ready": 1}
@@ -656,9 +656,34 @@ def test_the_per_document_prompt_is_unchanged_and_a_notebook_prompt_names_each_f
     )
 
     assert answer.prompt(hits, "Why?") == expected
-    assert answer.prompt(hits, "Why?", ["Alpha", "Beta, gamma"]) == expected.replace("(page 2)", "(Alpha, page 2)").replace(
-        "(pages 3–5)", "(Beta, gamma, pages 3–5)"
-    )
+    notebook = answer.prompt(hits, "Why?", ["a/x.pdf: Alpha", "b.pdf: Beta, gamma"])
+    assert notebook == expected.replace(answer.INSTRUCTION, answer.NOTEBOOK_INSTRUCTION).replace(
+        "(page 2)", "(a/x.pdf: Alpha, page 2)"
+    ).replace("(pages 3–5)", "(b.pdf: Beta, gamma, pages 3–5)")
+
+
+def test_a_notebook_reply_decides_found_after_the_answer(client, filed, model_server):
+    key, _, notebook_id, *_ = filed
+    scripted(model_server)
+
+    assert _post(client, key, notebook_id, _new(client, key, notebook_id), QUESTION).status_code == 200
+
+    (sent,) = [json.loads(r.content) for r in model_server.requests if r.url.path == "/v1/chat/completions"]
+    assert list(sent["structured_outputs"]["json"]["properties"]) == ["citations", "answer", "found"]  # the reply's order
+    assert list(answer.ANSWER_SCHEMA["properties"]) == ["found", "citations", "answer"]  # one document's, as M2c measured
+
+
+def test_a_file_label_is_its_path_and_title_each_cut():
+    doc = Document(filename="x.pdf", notebook_path="a/b/x.pdf", title="Alpha")
+    assert notebooks.file_label(doc) == "a/b/x.pdf: Alpha"
+    doc.title = None
+    assert notebooks.file_label(doc) == "a/b/x.pdf: x"
+
+    doc.notebook_path, doc.title = "d" * 300 + "/x.pdf", "T" * 300
+    label = notebooks.file_label(doc)
+    path, title = label.split(": ")
+    assert path == "…" + doc.notebook_path[-notebooks.LABEL_PATH:] and path.endswith("/x.pdf")
+    assert title == "T" * notebooks.LABEL_TITLE
 
 
 # --- review fixes ------------------------------------------------------------------------------------------------

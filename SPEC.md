@@ -1267,7 +1267,8 @@ under 1 s at 200 files).
    temperature 0);
 2. searches the notebook with it;
 3. answers through the M2c pipeline (context budget, abstain threshold, quotes before the answer, quote check,
-   block location), with passages labelled `[n] (file title, page p)`;
+   block location), with passages labelled `[n] (path: title, page p)` (path cut to its last 120
+   characters, title to 80), a notebook's own instruction, and a reply whose `found` comes last, after the answer;
 4. stores the user's message (with its `document_ids` and `filters`) and the answer (content, citations, status).
 
 It is synchronous. One message at a time per conversation (`409 conversation_busy`), at most 500 messages
@@ -1361,7 +1362,7 @@ and scoped to the key's organization.
 | Method | Path | Milestone | Notes |
 |---|---|---|---|
 | POST | `/documents` | M1 | multipart upload → `202 {document, job}` and enqueues a parse. Optional JSON form fields `retrieval` (M2a and M2c), `enhance` (rev 3.9) and `reading` (M2b) |
-| GET | `/documents` | M1 | list, newest first, cursor pagination |
+| GET | `/documents` | M1 | list, newest first, cursor pagination. Rev 4.2: loose documents only; a notebook's files are listed by `GET /notebooks/{id}/files` |
 | GET | `/documents/{id}` | M1 | metadata with `retrieval` (M2a and M2c), `enhance` (rev 3.9) and `reading` (M2b), plus latest parse job status |
 | GET | `/documents/{id}/parse` | M1 | current published `ParseResult`, which may be a preliminary result on the first parse. An existing final stays current during a re-parse or after it fails. `409` before any publication |
 | POST | `/documents/{id}/parse` | M1 | queues a re-parse. Optional body fields `retrieval` (M2a and M2c), `enhance` (rev 3.9) and `reading` (M2b), each kept when omitted. `409 already_running` |
