@@ -5,6 +5,11 @@ usage (from backend/, with the model server settings exported, see docs/model-se
   uv run python tools/eval_ask.py [--queries GOLDEN] [--haystack] [--context auto|document|search]
                                   [--context-chars N] [--result FILE | --save-result FILE] [--json OUT]
   uv run python tools/eval_ask.py --doc FILE --queries FILE [same options, no --haystack]
+  uv run python tools/eval_ask.py --notebook [--chat] [--queries SET] [--result DIR | --save-result DIR] [--json OUT]
+
+--notebook asks the questions of tests/fixtures/notebook_golden.json of a notebook of ten fixtures through the notebook
+chat path (tools/notebook_ask_eval.py); with --chat it runs the scripted conversations of notebook_chat_golden.json
+instead, scoring each last answer. --result and --save-result then name a directory with one parse result per file.
 
 Documents, stored parse results and the docintel_eval database as in eval_search.py; the parse is indexed at size
 1,000 and every question, answerable or not, goes through answer.run. --context picks the context mode (default
@@ -173,12 +178,21 @@ def main() -> None:
     parser.add_argument("--haystack", action="store_true", help="search_golden.json over manual.pdf (200 pages)")
     parser.add_argument("--result", type=Path, help="a stored parse result to use instead of parsing")
     parser.add_argument("--save-result", type=Path, help="store the parse result made here")
-    parser.add_argument("--context", choices=("auto", "document", "search"), default="auto")
+    parser.add_argument("--context", choices=("auto", "document", "search"), help="the context mode (default auto); not with --notebook")
     parser.add_argument("--context-chars", type=int, help="override answer.CONTEXT_CHARS for this run")
+    parser.add_argument("--notebook", action="store_true", help="the notebook golden set, through the notebook chat path")
+    parser.add_argument("--chat", action="store_true", help="with --notebook: the scripted conversations, last turn scored")
     parser.add_argument("--database-url", default=EVAL_DB, help="must name a database ending in _eval")
     parser.add_argument("--json", type=Path, help="also write the scores here")
     args = parser.parse_args()
 
+    if args.chat and not args.notebook:
+        sys.exit("--chat goes with --notebook.")
+    if args.notebook and args.context:
+        parser.error("--context does not go with --notebook: the notebook path always reads reranked hits.")
+    args.context = args.context or "auto"
+    if args.notebook and (args.doc or args.haystack):
+        sys.exit("--notebook runs its own golden set: no --doc or --haystack.")
     if args.haystack and (args.doc or args.queries):
         sys.exit("--haystack runs the golden set: no --doc or --queries.")
     if args.doc and not args.queries:
@@ -207,6 +221,10 @@ def main() -> None:
         sys.exit("Set DOCINTEL_EMBEDDING_URL, DOCINTEL_RERANKER_URL and DOCINTEL_VLM_URL first (docs/model-server.md).")
     if args.context_chars:
         answer.CONTEXT_CHARS = args.context_chars
+    if args.notebook:
+        import notebook_ask_eval  # next to this file: its directory leads sys.path when this is run as a script
+
+        return notebook_ask_eval.run(args, parse)
     golden = json.loads(golden_path.read_text())
     queries = golden["queries"]
 

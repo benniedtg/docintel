@@ -16,6 +16,8 @@ class Settings(BaseSettings):
 
     max_upload_mb: int = 50
     max_pages: int = 500
+    # Current files a notebook may hold (notebooks.py).
+    notebook_max_files: int = 200
 
     # Pages are converted in chunks of at most chunk_pages (engine.convert). A chunk may take guard_s_per_page seconds
     # for each page, at least guard_min_s, before it counts as stuck: Docling then stops it, and its unfinished pages

@@ -1,4 +1,5 @@
-"""Hybrid search inside one chunk set: vector and full-text candidates, fused by reciprocal rank, then reranked.
+"""Hybrid search inside one or many chunk sets (a document's, or a notebook's files'): vector and full-text
+candidates, fused by reciprocal rank, then reranked.
 
 Modes (the eval compares them; the API uses "full"):
 - keyword: Postgres full text only. A plain question finds entries holding any of its words, those holding all of
@@ -8,9 +9,10 @@ Modes (the eval compares them; the API uses "full"):
 - full: fused, then the top candidates reranked by the reranker model.
 """
 
+from collections.abc import Sequence
 from typing import Literal
 
-from sqlalchemy import Text, cast, func, literal_column, select, union_all
+from sqlalchemy import Text, cast, func, literal_column, select, text, union_all
 from sqlalchemy.dialects.postgresql import TSQUERY
 from sqlalchemy.orm import Session
 
@@ -25,33 +27,30 @@ RRF_K = 10  # at 60, an entry in one list only, even at rank 1, fell behind doze
 RERANK = 30  # fused candidates the reranker sees
 
 
-def run(session: Session, chunk_set: ChunkSet, query: str, mode: Mode = "full", limit: int = 10) -> list[SearchHit]:
-    """Raises models.ModelServerUnavailable when a mode needs the model server and it cannot answer."""
-    in_set = (ChunkRow.org_id == chunk_set.org_id, ChunkRow.chunk_set_id == chunk_set.id)
+def run(
+    session: Session, chunk_sets: ChunkSet | Sequence[ChunkSet], query: str, mode: Mode = "full", limit: int = 10
+) -> list[SearchHit]:
+    """Raises models.ModelServerUnavailable when a mode needs the model server and it cannot answer. The sets are of
+    one organization; each hit says which set it came from (`chunk_set_id`)."""
+    sets = [chunk_sets] if isinstance(chunk_sets, ChunkSet) else list(chunk_sets)
+    if not sets:
+        return []
+    in_sets = _in_sets(sets)
     ranked = []
     if mode != "keyword":
-        distance = ChunkRow.embedding.cosine_distance(models.embed([query], query=True).vectors[0])
-        ranked.append(_ranked(in_set, (distance, ChunkRow.ordinal)))
+        ranked.append(vector_candidates(in_sets, models.embed([query], query=True).vectors[0]))
     if mode != "vector":
-        all_q = func.websearch_to_tsquery(literal_column("'english'::regconfig"), query)
-        if _plain(query):
-            # Any word matches; entries holding every word come first. Phrase groups survive the rewrite, as `<->`
-            # binds tighter than `&` and `|`.
-            any_q = cast(func.replace(cast(all_q, Text), " & ", " | "), TSQUERY)
-            order = (ChunkRow.tsv.op("@@")(all_q).desc(), func.ts_rank_cd(ChunkRow.tsv, any_q).desc(), ChunkRow.ordinal)
-            ranked.append(_ranked((*in_set, ChunkRow.tsv.op("@@")(any_q)), order))
-        else:
-            rank_cd = func.ts_rank_cd(ChunkRow.tsv, all_q)
-            ranked.append(_ranked((*in_set, ChunkRow.tsv.op("@@")(all_q)), (rank_cd.desc(), ChunkRow.ordinal)))
+        ranked.append(keyword_candidates(in_sets, query))
 
     lists = union_all(*ranked).subquery() if len(ranked) > 1 else ranked[0].subquery()
     fused = (
         select(lists.c.id, func.sum(1.0 / (RRF_K + lists.c.rank)).label("score")).group_by(lists.c.id).subquery()
     )
+    plan_with_values(session)
     rows = session.execute(
         select(ChunkRow, fused.c.score)
         .join(fused, fused.c.id == ChunkRow.id)
-        .order_by(fused.c.score.desc(), ChunkRow.ordinal)
+        .order_by(fused.c.score.desc(), ChunkRow.ordinal, ChunkRow.id)
         .limit(RERANK if mode == "full" else limit)
     ).all()
 
@@ -59,15 +58,50 @@ def run(session: Session, chunk_set: ChunkSet, query: str, mode: Mode = "full", 
     if mode == "full" and scored:
         relevance = models.rerank(query, [row.embed for row, _ in scored])
         scored = sorted(
-            ((row, r) for (row, _), r in zip(scored, relevance, strict=True)), key=lambda s: (-s[1], s[0].ordinal)
+            ((row, r) for (row, _), r in zip(scored, relevance, strict=True)),
+            key=lambda s: (-s[1], s[0].ordinal, s[0].id),
         )
     return [
         SearchHit(
             chunk_id=row.id, kind=row.kind, score=score, content=row.content, pages=row.pages,
-            blocks=[Cite.model_validate(c) for c in row.cites],
+            blocks=[Cite.model_validate(c) for c in row.cites], chunk_set_id=row.chunk_set_id,
         )
         for row, score in scored[:limit]
     ]
+
+
+def plan_with_values(session: Session) -> None:
+    """Plan this transaction's queries with their values. psycopg prepares a statement it has sent five times, and
+    Postgres may then plan it without them: the keyword query parsed its words again for every row it read (p95 over
+    200 files on the VPS: 1.7-5.3 s, and 0.7 s planned with them)."""
+    session.execute(text("SET LOCAL plan_cache_mode = force_custom_plan"))
+
+
+def _in_sets(sets: Sequence[ChunkSet]) -> tuple:
+    """The filter of both candidate lists: these sets, of their organization. Ties break on ordinal then id, so the
+    order across sets is stable (within one set the ordinal alone decides, as before)."""
+    return (ChunkRow.org_id == sets[0].org_id, ChunkRow.chunk_set_id.in_([s.id for s in sets]))
+
+
+def vector_candidates(in_sets: tuple, vector: list[float]):
+    """The CANDIDATES entries nearest to `vector`, with their rank (exact distance)."""
+    return _ranked(in_sets, (ChunkRow.embedding.cosine_distance(vector), ChunkRow.ordinal, ChunkRow.id))
+
+
+def keyword_candidates(in_sets: tuple, query: str):
+    """The CANDIDATES best full-text matches for `query`, with their rank."""
+    all_q = func.websearch_to_tsquery(literal_column("'english'::regconfig"), query)
+    if _plain(query):
+        # Any word matches; entries holding every word come first. Phrase groups survive the rewrite, as `<->`
+        # binds tighter than `&` and `|`.
+        any_q = cast(func.replace(cast(all_q, Text), " & ", " | "), TSQUERY)
+        order = (
+            ChunkRow.tsv.op("@@")(all_q).desc(), func.ts_rank_cd(ChunkRow.tsv, any_q).desc(), ChunkRow.ordinal,
+            ChunkRow.id,
+        )
+        return _ranked((*in_sets, ChunkRow.tsv.op("@@")(any_q)), order)
+    rank_cd = func.ts_rank_cd(ChunkRow.tsv, all_q)
+    return _ranked((*in_sets, ChunkRow.tsv.op("@@")(all_q)), (rank_cd.desc(), ChunkRow.ordinal, ChunkRow.id))
 
 
 def _plain(query: str) -> bool:

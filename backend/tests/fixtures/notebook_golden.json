@@ -1,0 +1,1184 @@
+{
+ "about": "Notebook search golden set: ten generated fixtures kept under folders, with tags and upload times, and questions about them. Every label comes from a fixture generator (make_fixtures.py, make_extract_fixtures.py) or the existing golden files (search_golden.json, ledger_golden.json, extract_golden*/), never from our parser. files: path in the notebook, fixture under tests/fixtures/generated, pages of the PDF, uploaded_at, tags. queries: type single (one file among many), which_file (the answer is a file), named_file (names the file by its heading), two_files (needs evidence from two files: each part is scored), filtered (comes with filters, or document_paths for ticked files, and scope: the paths of the files left in scope). expect: the evidence, one part per file: path, pages (the PDF pages that hold it) and texts (any one of them in a hit's content, whitespace collapsed). A part is found by a hit of its file that holds a text on one of its pages. answers (N4): the strings an answer may hold (any one; for a two_files question a list per part, each part's any one, every part needed), written from the fixture generators' own text like expect, and normalized as eval_ask normalizes quotes. A which_file answer names the file: its file name (with hyphens or spaces) or its title. Questions with answerable false (type unanswerable) are about things none of the files say: they have no expect, and the search eval skips them.",
+ "files": [
+  {
+   "path": "handbook/employee-handbook.pdf",
+   "fixture": "handbook.pdf",
+   "pages": 6,
+   "uploaded_at": "2026-02-10T09:00:00Z",
+   "tags": {
+    "kind": "handbook",
+    "year": 2026,
+    "client": "Northwind"
+   }
+  },
+  {
+   "path": "finance/ledger.pdf",
+   "fixture": "ledger.pdf",
+   "pages": 3,
+   "uploaded_at": "2026-10-02T09:00:00Z",
+   "tags": {
+    "kind": "ledger",
+    "year": 2026,
+    "client": "Northwind"
+   }
+  },
+  {
+   "path": "invoices/2025/wattle-print.pdf",
+   "fixture": "extract/invoice_classic_s1.pdf",
+   "pages": 1,
+   "uploaded_at": "2025-09-10T09:00:00Z",
+   "tags": {
+    "kind": "invoice",
+    "year": 2025,
+    "client": "Brindle Supply"
+   }
+  },
+  {
+   "path": "invoices/2025/pemberly-stationers.pdf",
+   "fixture": "extract/invoice_compact_s2.pdf",
+   "pages": 1,
+   "uploaded_at": "2025-09-12T09:00:00Z",
+   "tags": {
+    "kind": "invoice",
+    "year": 2025,
+    "client": "Tillerman Cleaning"
+   }
+  },
+  {
+   "path": "contracts/cleaning-services-agreement.pdf",
+   "fixture": "extract/contract_s1.pdf",
+   "pages": 1,
+   "uploaded_at": "2025-09-01T09:00:00Z",
+   "tags": {
+    "kind": "contract",
+    "year": 2025,
+    "client": "Brindle Fabrication"
+   }
+  },
+  {
+   "path": "orders/purchase-order-tarrant.pdf",
+   "fixture": "extract/purchase_order_s1.pdf",
+   "pages": 1,
+   "uploaded_at": "2025-10-15T09:00:00Z",
+   "tags": {
+    "kind": "purchase_order",
+    "year": 2025,
+    "client": "Quillon Logistics"
+   }
+  },
+  {
+   "path": "correspondence/overdue-account-letter.pdf",
+   "fixture": "extract/letter_s1.pdf",
+   "pages": 1,
+   "uploaded_at": "2026-07-30T09:00:00Z",
+   "tags": {
+    "kind": "letter",
+    "year": 2026,
+    "client": "Yarrow Supply"
+   }
+  },
+  {
+   "path": "reports/2025/annual-report-cover.pdf",
+   "fixture": "extract/annual_report_cover_s1.pdf",
+   "pages": 1,
+   "uploaded_at": "2025-06-01T09:00:00Z",
+   "tags": {
+    "kind": "report",
+    "year": 2025,
+    "client": "Fenwick Glassworks"
+   }
+  },
+  {
+   "path": "lab/pathology-report.pdf",
+   "fixture": "extract/lab_report_s1.pdf",
+   "pages": 1,
+   "uploaded_at": "2026-09-25T09:00:00Z",
+   "tags": {
+    "kind": "lab_report",
+    "year": 2026
+   }
+  },
+  {
+   "path": "finance/bank-statement.pdf",
+   "fixture": "extract/bank_statement_s1.pdf",
+   "pages": 1,
+   "uploaded_at": "2026-10-01T09:00:00Z",
+   "tags": {
+    "kind": "statement",
+    "year": 2026,
+    "client": "Kestrel Supply"
+   }
+  }
+ ],
+ "queries": [
+  {
+   "type": "single",
+   "query": "How long do customers have to send something back?",
+   "expect": [
+    {
+     "path": "handbook/employee-handbook.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "within 30 days of delivery"
+     ]
+    }
+   ],
+   "answers": [
+    "30 days"
+   ]
+  },
+  {
+   "type": "single",
+   "query": "maximum time behind the wheel in one day",
+   "expect": [
+    {
+     "path": "handbook/employee-handbook.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "10 hours of driving time"
+     ]
+    }
+   ],
+   "answers": [
+    "10 hours"
+   ]
+  },
+  {
+   "type": "single",
+   "query": "What temperature must medicines be kept at in transit?",
+   "expect": [
+    {
+     "path": "handbook/employee-handbook.pdf",
+     "pages": [
+      2
+     ],
+     "texts": [
+      "between 2 and 8 degrees Celsius"
+     ]
+    }
+   ],
+   "answers": [
+    "2 and 8 degrees"
+   ]
+  },
+  {
+   "type": "single",
+   "query": "INC-04",
+   "expect": [
+    {
+     "path": "handbook/employee-handbook.pdf",
+     "pages": [
+      2
+     ],
+     "texts": [
+      "Dog bite"
+     ]
+    }
+   ],
+   "answers": [
+    "Dog bite"
+   ]
+  },
+  {
+   "type": "single",
+   "query": "Who manages the Perth Central depot?",
+   "expect": [
+    {
+     "path": "handbook/employee-handbook.pdf",
+     "pages": [
+      4
+     ],
+     "texts": [
+      "Alice Moreno"
+     ]
+    }
+   ],
+   "answers": [
+    "Alice Moreno"
+   ]
+  },
+  {
+   "type": "single",
+   "query": "How many chutes does the sorter have?",
+   "expect": [
+    {
+     "path": "handbook/employee-handbook.pdf",
+     "pages": [
+      3
+     ],
+     "texts": [
+      "twelve chutes"
+     ]
+    }
+   ],
+   "answers": [
+    "twelve",
+    "12 chutes"
+   ]
+  },
+  {
+   "type": "single",
+   "query": "Which depot handles sofas and fridges?",
+   "expect": [
+    {
+     "path": "handbook/employee-handbook.pdf",
+     "pages": [
+      5
+     ],
+     "texts": [
+      "bulky furniture and white goods"
+     ]
+    }
+   ],
+   "answers": [
+    "Melbourne North"
+   ]
+  },
+  {
+   "type": "single",
+   "query": "heaviest parcel accepted as standard",
+   "expect": [
+    {
+     "path": "handbook/employee-handbook.pdf",
+     "pages": [
+      4
+     ],
+     "texts": [
+      "up to 25 kilograms"
+     ]
+    }
+   ],
+   "answers": [
+    "25 kilograms",
+    "25 kg"
+   ]
+  },
+  {
+   "type": "single",
+   "query": "How are hazardous parcels marked?",
+   "expect": [
+    {
+     "path": "handbook/employee-handbook.pdf",
+     "pages": [
+      2
+     ],
+     "texts": [
+      "orange diamond label"
+     ]
+    }
+   ],
+   "answers": [
+    "orange diamond"
+   ]
+  },
+  {
+   "type": "single",
+   "query": "minimum rest between two shifts",
+   "expect": [
+    {
+     "path": "handbook/employee-handbook.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "11 hours of rest"
+     ]
+    }
+   ],
+   "answers": [
+    "11 hours"
+   ]
+  },
+  {
+   "type": "single",
+   "query": "What did the brake service on NW-305 cost?",
+   "expect": [
+    {
+     "path": "finance/ledger.pdf",
+     "pages": [
+      2
+     ],
+     "texts": [
+      "450.58"
+     ]
+    }
+   ],
+   "answers": [
+    "450.58"
+   ]
+  },
+  {
+   "type": "single",
+   "query": "How much was the clutch repair on NW-214?",
+   "expect": [
+    {
+     "path": "finance/ledger.pdf",
+     "pages": [
+      2
+     ],
+     "texts": [
+      "1,246.83"
+     ]
+    }
+   ],
+   "answers": [
+    "1,246.83",
+    "1246.83"
+   ]
+  },
+  {
+   "type": "single",
+   "query": "Do the costs in the ledger include GST?",
+   "expect": [
+    {
+     "path": "finance/ledger.pdf",
+     "pages": [
+      3
+     ],
+     "texts": [
+      "costs exclude GST"
+     ]
+    }
+   ],
+   "answers": [
+    "exclude"
+   ]
+  },
+  {
+   "type": "single",
+   "query": "How much did the mirror replacement on NW-156 cost?",
+   "expect": [
+    {
+     "path": "finance/ledger.pdf",
+     "pages": [
+      3
+     ],
+     "texts": [
+      "199.34"
+     ]
+    }
+   ],
+   "answers": [
+    "199.34"
+   ]
+  },
+  {
+   "type": "which_file",
+   "query": "Which file is the lab report with the full blood count results?",
+   "expect": [
+    {
+     "path": "lab/pathology-report.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "Full Blood Count"
+     ]
+    }
+   ],
+   "answers": [
+    "pathology-report",
+    "pathology report"
+   ]
+  },
+  {
+   "type": "which_file",
+   "query": "Which document lists the transactions of the Holiday Fund Account?",
+   "expect": [
+    {
+     "path": "finance/bank-statement.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "Holiday Fund Account"
+     ]
+    }
+   ],
+   "answers": [
+    "bank-statement",
+    "bank statement",
+    "account statement"
+   ]
+  },
+  {
+   "type": "which_file",
+   "query": "Which agreement has the provider supplying cleaning, waste removal and minor grounds maintenance?",
+   "expect": [
+    {
+     "path": "contracts/cleaning-services-agreement.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "cleaning, waste removal and minor grounds maintenance"
+     ]
+    }
+   ],
+   "answers": [
+    "cleaning-services-agreement",
+    "cleaning services agreement",
+    "services agreement"
+   ]
+  },
+  {
+   "type": "which_file",
+   "query": "Which letter chases an overdue account for supplied goods?",
+   "expect": [
+    {
+     "path": "correspondence/overdue-account-letter.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "Overdue account for supplied goods"
+     ]
+    }
+   ],
+   "answers": [
+    "overdue-account-letter",
+    "overdue account letter"
+   ]
+  },
+  {
+   "type": "which_file",
+   "query": "Which annual report was audited by Halloran Quigg Chartered Accountants?",
+   "expect": [
+    {
+     "path": "reports/2025/annual-report-cover.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "Halloran Quigg Chartered Accountants"
+     ]
+    }
+   ],
+   "answers": [
+    "annual-report-cover",
+    "annual report cover"
+   ]
+  },
+  {
+   "type": "which_file",
+   "query": "Which invoice was issued by Pemberly Stationers Group Pty Ltd?",
+   "expect": [
+    {
+     "path": "invoices/2025/pemberly-stationers.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "Pemberly Stationers Group Pty Ltd"
+     ]
+    }
+   ],
+   "answers": [
+    "pemberly-stationers",
+    "pemberly stationers"
+   ]
+  },
+  {
+   "type": "which_file",
+   "query": "Which purchase order was placed with Tarrant Hydraulics Pty Ltd?",
+   "expect": [
+    {
+     "path": "orders/purchase-order-tarrant.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "Tarrant Hydraulics Pty Ltd"
+     ]
+    }
+   ],
+   "answers": [
+    "purchase-order-tarrant",
+    "purchase order tarrant"
+   ]
+  },
+  {
+   "type": "which_file",
+   "query": "Which file is the maintenance ledger for September 2026?",
+   "expect": [
+    {
+     "path": "finance/ledger.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "Northwind Fleet Ledger, September 2026"
+     ]
+    }
+   ],
+   "answers": [
+    "ledger",
+    "Northwind Fleet Ledger"
+   ]
+  },
+  {
+   "type": "which_file",
+   "query": "Which file mentions the cargo-bike fleet?",
+   "expect": [
+    {
+     "path": "handbook/employee-handbook.pdf",
+     "pages": [
+      5
+     ],
+     "texts": [
+      "cargo-bike fleet"
+     ]
+    }
+   ],
+   "answers": [
+    "employee-handbook",
+    "employee handbook",
+    "Northwind Operations Handbook",
+    "operations handbook"
+   ]
+  },
+  {
+   "type": "named_file",
+   "query": "In the Northwind Operations Handbook, what is a diesel van's daily fuel limit?",
+   "expect": [
+    {
+     "path": "handbook/employee-handbook.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "limited to 120 litres per day"
+     ]
+    }
+   ],
+   "answers": [
+    "120 litres",
+    "120 liters"
+   ]
+  },
+  {
+   "type": "named_file",
+   "query": "In the Northwind Fleet Ledger, which van had its battery replaced on 2026-09-25?",
+   "expect": [
+    {
+     "path": "finance/ledger.pdf",
+     "pages": [
+      2
+     ],
+     "texts": [
+      "293.14"
+     ]
+    }
+   ],
+   "answers": [
+    "NW-236"
+   ]
+  },
+  {
+   "type": "named_file",
+   "query": "What payment method does the tax invoice use?",
+   "expect": [
+    {
+     "path": "invoices/2025/wattle-print.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "Direct debit"
+     ]
+    }
+   ],
+   "answers": [
+    "direct debit"
+   ]
+  },
+  {
+   "type": "named_file",
+   "query": "What is the shipping method on the purchase order?",
+   "expect": [
+    {
+     "path": "orders/purchase-order-tarrant.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "Road freight"
+     ]
+    }
+   ],
+   "answers": [
+    "road freight"
+   ]
+  },
+  {
+   "type": "named_file",
+   "query": "In the services agreement, which law governs it?",
+   "expect": [
+    {
+     "path": "contracts/cleaning-services-agreement.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "governed by the law of Victoria"
+     ]
+    }
+   ],
+   "answers": [
+    "Victoria"
+   ]
+  },
+  {
+   "type": "named_file",
+   "query": "In the pathology report, what is the reference range for haemoglobin?",
+   "expect": [
+    {
+     "path": "lab/pathology-report.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "130 - 180"
+     ]
+    }
+   ],
+   "answers": [
+    "130 - 180",
+    "130-180",
+    "130 to 180"
+   ]
+  },
+  {
+   "type": "two_files",
+   "query": "What is a diesel van's daily fuel limit, and what did the brake service on NW-305 cost?",
+   "expect": [
+    {
+     "path": "handbook/employee-handbook.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "limited to 120 litres per day"
+     ]
+    },
+    {
+     "path": "finance/ledger.pdf",
+     "pages": [
+      2
+     ],
+     "texts": [
+      "450.58"
+     ]
+    }
+   ],
+   "answers": [
+    [
+     "120 litres",
+     "120 liters",
+     "120 l"
+    ],
+    [
+     "450.58"
+    ]
+   ]
+  },
+  {
+   "type": "two_files",
+   "query": "What is the total on invoice TX41776 and the total on purchase order PO-922766?",
+   "expect": [
+    {
+     "path": "invoices/2025/wattle-print.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "6,277.06"
+     ]
+    },
+    {
+     "path": "orders/purchase-order-tarrant.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "24,957.53"
+     ]
+    }
+   ],
+   "answers": [
+    [
+     "6,277.06",
+     "6277.06"
+    ],
+    [
+     "24,957.53",
+     "24957.53"
+    ]
+   ]
+  },
+  {
+   "type": "two_files",
+   "query": "What reference number does the overdue account letter carry, and what is Fenwick Glassworks Group's registration number?",
+   "expect": [
+    {
+     "path": "correspondence/overdue-account-letter.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "CR/6405"
+     ]
+    },
+    {
+     "path": "reports/2025/annual-report-cover.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "916 774 548"
+     ]
+    }
+   ],
+   "answers": [
+    [
+     "CR/6405"
+    ],
+    [
+     "916 774 548",
+     "916774548"
+    ]
+   ]
+  },
+  {
+   "type": "two_files",
+   "query": "Who signed the services agreement for the client, and who signed the overdue account letter?",
+   "expect": [
+    {
+     "path": "contracts/cleaning-services-agreement.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "Signed for the Client by Marguerite Castellan"
+     ]
+    },
+    {
+     "path": "correspondence/overdue-account-letter.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "Yuki Quiroga"
+     ]
+    }
+   ],
+   "answers": [
+    [
+     "Marguerite Castellan"
+    ],
+    [
+     "Yuki Quiroga"
+    ]
+   ]
+  },
+  {
+   "type": "two_files",
+   "query": "What is the haemoglobin reference range in the pathology report, and who manages the Perth Central depot?",
+   "expect": [
+    {
+     "path": "lab/pathology-report.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "130 - 180"
+     ]
+    },
+    {
+     "path": "handbook/employee-handbook.pdf",
+     "pages": [
+      4
+     ],
+     "texts": [
+      "Alice Moreno"
+     ]
+    }
+   ],
+   "answers": [
+    [
+     "130 - 180",
+     "130-180",
+     "130 to 180"
+    ],
+    [
+     "Alice Moreno"
+    ]
+   ]
+  },
+  {
+   "type": "two_files",
+   "query": "On what date does the bank statement end, and what is the ABN of the seller on the Pemberly invoice?",
+   "expect": [
+    {
+     "path": "finance/bank-statement.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "30 September 2026"
+     ]
+    },
+    {
+     "path": "invoices/2025/pemberly-stationers.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "17 475 936 278"
+     ]
+    }
+   ],
+   "answers": [
+    [
+     "30 September 2026",
+     "2026-09-30",
+     "30/09/2026"
+    ],
+    [
+     "17 475 936 278",
+     "17475936278"
+    ]
+   ]
+  },
+  {
+   "type": "filtered",
+   "query": "What is the total of the invoice from Pemberly Stationers?",
+   "expect": [
+    {
+     "path": "invoices/2025/pemberly-stationers.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "1,309.04"
+     ]
+    }
+   ],
+   "answers": [
+    "1,309.04",
+    "1309.04"
+   ],
+   "filters": [
+    {
+     "field": "tags.kind",
+     "op": "eq",
+     "value": "invoice"
+    }
+   ],
+   "scope": [
+    "invoices/2025/wattle-print.pdf",
+    "invoices/2025/pemberly-stationers.pdf"
+   ]
+  },
+  {
+   "type": "filtered",
+   "query": "What did the clutch repair on NW-214 cost?",
+   "expect": [
+    {
+     "path": "finance/ledger.pdf",
+     "pages": [
+      2
+     ],
+     "texts": [
+      "1,246.83"
+     ]
+    }
+   ],
+   "answers": [
+    "1,246.83",
+    "1246.83"
+   ],
+   "filters": [
+    {
+     "field": "file.path",
+     "op": "prefix",
+     "value": "finance/"
+    }
+   ],
+   "scope": [
+    "finance/ledger.pdf",
+    "finance/bank-statement.pdf"
+   ]
+  },
+  {
+   "type": "filtered",
+   "query": "Who is the finance manager who signed the letter?",
+   "expect": [
+    {
+     "path": "correspondence/overdue-account-letter.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "Finance Manager"
+     ]
+    }
+   ],
+   "answers": [
+    "Yuki Quiroga"
+   ],
+   "filters": [
+    {
+     "field": "tags.year",
+     "op": "eq",
+     "value": 2026
+    }
+   ],
+   "scope": [
+    "handbook/employee-handbook.pdf",
+    "finance/ledger.pdf",
+    "correspondence/overdue-account-letter.pdf",
+    "lab/pathology-report.pdf",
+    "finance/bank-statement.pdf"
+   ]
+  },
+  {
+   "type": "filtered",
+   "query": "How many chutes does the sorter have?",
+   "expect": [
+    {
+     "path": "handbook/employee-handbook.pdf",
+     "pages": [
+      3
+     ],
+     "texts": [
+      "twelve chutes"
+     ]
+    }
+   ],
+   "answers": [
+    "twelve",
+    "12 chutes"
+   ],
+   "filters": [
+    {
+     "field": "file.pages",
+     "op": "gt",
+     "value": 5
+    }
+   ],
+   "scope": [
+    "handbook/employee-handbook.pdf"
+   ]
+  },
+  {
+   "type": "filtered",
+   "query": "Who signed on behalf of the client?",
+   "expect": [
+    {
+     "path": "contracts/cleaning-services-agreement.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "Marguerite Castellan"
+     ]
+    }
+   ],
+   "answers": [
+    "Marguerite Castellan"
+   ],
+   "document_paths": [
+    "contracts/cleaning-services-agreement.pdf",
+    "correspondence/overdue-account-letter.pdf"
+   ],
+   "scope": [
+    "contracts/cleaning-services-agreement.pdf",
+    "correspondence/overdue-account-letter.pdf"
+   ]
+  },
+  {
+   "type": "filtered",
+   "query": "What is the ABN of the client?",
+   "expect": [
+    {
+     "path": "contracts/cleaning-services-agreement.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "82 407 359 642"
+     ]
+    }
+   ],
+   "answers": [
+    "82 407 359 642"
+   ],
+   "filters": [
+    {
+     "field": "tags.client",
+     "op": "in",
+     "value": [
+      "Brindle Supply",
+      "Brindle Fabrication"
+     ]
+    }
+   ],
+   "scope": [
+    "invoices/2025/wattle-print.pdf",
+    "contracts/cleaning-services-agreement.pdf"
+   ]
+  },
+  {
+   "type": "filtered",
+   "query": "What is the invoice number of the invoice billed to Tillerman Cleaning?",
+   "expect": [
+    {
+     "path": "invoices/2025/pemberly-stationers.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "INV-77440"
+     ]
+    }
+   ],
+   "answers": [
+    "INV-77440"
+   ],
+   "filters": [
+    {
+     "field": "file.path",
+     "op": "prefix",
+     "value": "invoices/2025/"
+    },
+    {
+     "field": "tags.year",
+     "op": "eq",
+     "value": 2025
+    }
+   ],
+   "scope": [
+    "invoices/2025/wattle-print.pdf",
+    "invoices/2025/pemberly-stationers.pdf"
+   ]
+  },
+  {
+   "type": "filtered",
+   "query": "What is the collection date?",
+   "expect": [
+    {
+     "path": "lab/pathology-report.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "23 September 2026"
+     ]
+    }
+   ],
+   "answers": [
+    "23 September 2026"
+   ],
+   "filters": [
+    {
+     "field": "tags.kind",
+     "op": "in",
+     "value": [
+      "lab_report",
+      "statement"
+     ]
+    }
+   ],
+   "scope": [
+    "lab/pathology-report.pdf",
+    "finance/bank-statement.pdf"
+   ]
+  },
+  {
+   "type": "filtered",
+   "query": "What did the brake service on NW-117 cost?",
+   "expect": [
+    {
+     "path": "finance/ledger.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "296.55"
+     ]
+    }
+   ],
+   "answers": [
+    "296.55"
+   ],
+   "filters": [
+    {
+     "field": "file.uploaded_at",
+     "op": "gte",
+     "value": "2026-09-01"
+    }
+   ],
+   "scope": [
+    "finance/ledger.pdf",
+    "lab/pathology-report.pdf",
+    "finance/bank-statement.pdf"
+   ]
+  },
+  {
+   "type": "unanswerable",
+   "query": "What is the maximum payload of a cargo-bike?",
+   "answerable": false
+  },
+  {
+   "type": "unanswerable",
+   "query": "What is the speed limit for vans inside a depot yard?",
+   "answerable": false
+  },
+  {
+   "type": "unanswerable",
+   "query": "How many days of annual leave does an employee get?",
+   "answerable": false
+  },
+  {
+   "type": "unanswerable",
+   "query": "What was the monthly maintenance budget in dollars?",
+   "answerable": false
+  },
+  {
+   "type": "unanswerable",
+   "query": "What is the late payment fee on the overdue account?",
+   "answerable": false
+  },
+  {
+   "type": "unanswerable",
+   "query": "What is the payment due date on the Pemberly Stationers invoice?",
+   "answerable": false
+  },
+  {
+   "type": "unanswerable",
+   "query": "What is the termination fee under the services agreement?",
+   "answerable": false
+  },
+  {
+   "type": "unanswerable",
+   "query": "What is a petrol van's daily fuel limit?",
+   "answerable": false
+  },
+  {
+   "type": "unanswerable",
+   "query": "What was the revenue of Fenwick Glassworks Group in 2025?",
+   "answerable": false
+  },
+  {
+   "type": "unanswerable",
+   "query": "What is the phone number of Tarrant Hydraulics?",
+   "answerable": false
+  }
+ ]
+}

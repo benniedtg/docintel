@@ -139,6 +139,9 @@ class RetrievalConfig(BaseModel):
     chunking: ChunkingConfig = ChunkingConfig()
     # A summary of each table, by the VLM, in the embed text of the chunks holding it (when a VLM is configured).
     table_summaries: bool = False
+    # Each entry's embed text starts with the file's title and path (chunking.entries `prefix`). A notebook's files
+    # always have it on; it is not part of the notebook's own configuration.
+    file_context: bool = False
 
 
 class EnhanceConfig(BaseModel):
@@ -189,6 +192,8 @@ class SearchHit(BaseModel):
     content: str
     pages: list[int]
     blocks: list[Cite]
+    # The chunk set the hit came from, so a search over many sets can say which document: for code, never serialized.
+    chunk_set_id: str | None = Field(None, exclude=True)
 
 
 class SearchOut(BaseModel):

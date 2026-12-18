@@ -470,9 +470,9 @@ def test_a_figure_entry_keeps_only_the_lines_a_chunk_before_it_lacks():
 
     chunk = hit("chunk", "Intro.\n\nSales rise.\n\nFigure 1. Sales.")
     figure = hit("figure", "Figure 1. Sales.\nSales rise.\nQ1: 4; Q2: 6")
-    assert [h.content for h in answer._budget([chunk, figure])] == [chunk.content, "Q1: 4; Q2: 6"]
-    assert answer._budget([chunk, hit("figure", "Figure 1. Sales.\nSales rise.")]) == [chunk]
-    assert answer._budget([figure, chunk]) == [figure, chunk]
+    assert [h.content for h in answer.budget([chunk, figure])] == [chunk.content, "Q1: 4; Q2: 6"]
+    assert answer.budget([chunk, hit("figure", "Figure 1. Sales.\nSales rise.")]) == [chunk]
+    assert answer.budget([figure, chunk]) == [figure, chunk]
 
 
 def test_a_quote_from_a_figure_the_vlm_described_is_low_confidence(client, orgs, session, indexed, model_server):

@@ -67,8 +67,11 @@ class Piece:
 Unit = list[Piece]
 
 
-def entries(response: ParseResponse, size: int = 1000, summaries: dict[str, str] | None = None) -> list[ChunkOut]:
-    """The result's chunks, table data rows and enhanced figures, numbered in that order."""
+def entries(
+    response: ParseResponse, size: int = 1000, summaries: dict[str, str] | None = None, prefix: str | None = None
+) -> list[ChunkOut]:
+    """The result's chunks, table data rows and enhanced figures, numbered in that order. A `prefix` (the file's title
+    and path, file context) starts every entry's embed text, before its heading path; `content` never has it."""
     blocks = [b for c in response.result.chunks for b in c.blocks]
     body = [b for b in blocks if b.type not in FURNITURE]
     if not body:
@@ -85,9 +88,9 @@ def entries(response: ParseResponse, size: int = 1000, summaries: dict[str, str]
         else:
             groups[-1].append(unit)
     parts = [_flat(part) for group in groups for part in _split(group, size)]
-    chunks = [_chunk(pieces, paths, captions, summaries or {}) for pieces in _merge(parts, lo, hi)]
+    chunks = [_chunk(pieces, paths, captions, summaries or {}, prefix) for pieces in _merge(parts, lo, hi)]
     out = [ChunkOut(kind="chunk", ordinal=i, **c) for i, c in enumerate(chunks)]
-    for row in _table_rows(body, paths, captions, tables):
+    for row in _table_rows(body, paths, captions, tables, prefix):
         out.append(ChunkOut(kind="table_row", ordinal=len(out), **row))
     for k, figure in enumerate(body):
         if figure.type != "Figure" or not (figure.description or figure.figure_text or figure.chart):
@@ -101,9 +104,9 @@ def entries(response: ParseResponse, size: int = 1000, summaries: dict[str, str]
              for row in figure.chart.rows] if figure.chart else []
         )
         content = "\n".join(t for t in [caption, figure.description, figure.figure_text, *rows] if t)
-        path = PATH_SEP.join(paths[figure.id])
+        head = _head(prefix, PATH_SEP.join(paths[figure.id]))
         out.append(ChunkOut(
-            kind="figure", ordinal=len(out), content=content, embed=f"{path}\n{content}" if path else content,
+            kind="figure", ordinal=len(out), content=content, embed=f"{head}\n{content}" if head else content,
             block_ids=[figure.id], pages=[figure.bbox.page],
             cites=[Cite(id=figure.id, type="Figure", page=figure.bbox.page, bbox=figure.bbox)],
         ))
@@ -539,7 +542,7 @@ def _aligned(t: Block, u: Block) -> bool:
 
 def _table_rows(
     body: list[Block], paths: dict[str, list[str]], captions: dict[str, tuple[str, str]],
-    tables: dict[str, "_Table | None"],
+    tables: dict[str, "_Table | None"], prefix: str | None,
 ) -> list[dict]:
     out = []
     for b in body:
@@ -549,6 +552,8 @@ def _table_rows(
         path = PATH_SEP.join(paths[b.id])
         caption = captions[b.id][1] if b.id in captions else ""
         title = caption or path
+        # Without a caption the path is already in the content, so the embed text takes none of it again.
+        head = _head(prefix, path if caption else "")
         for r in range(table.header_rows, table.n_rows):
             record = table.record(r)
             if not record:
@@ -561,7 +566,7 @@ def _table_rows(
             ]
             out.append({
                 "content": content,
-                "embed": f"{path}\n{content}" if caption and path else content,
+                "embed": f"{head}\n{content}" if head else content,
                 "block_ids": [b.id],
                 "pages": [b.bbox.page],
                 "cites": [Cite(id=b.id, type=b.type, page=b.bbox.page, bbox=b.bbox, rows=[r, r], cells=cells)],
@@ -588,12 +593,18 @@ def _paths(body: list[Block]) -> dict[str, list[str]]:
     return out
 
 
+def _head(prefix: str | None, path: str) -> str:
+    """The first line of an entry's embed text: the file context, then the heading path."""
+    return f"{prefix}{PATH_SEP}{path}" if prefix and path else prefix or path
+
+
 def _chunk(
-    pieces: list[Piece], paths: dict[str, list[str]], captions: dict[str, tuple[str, str]], summaries: dict[str, str]
+    pieces: list[Piece], paths: dict[str, list[str]], captions: dict[str, tuple[str, str]], summaries: dict[str, str],
+    prefix: str | None,
 ) -> dict:
     body = [p for p in pieces if not p.furniture]
     ids = list(dict.fromkeys(p.block.id for p in pieces))
-    texts = [PATH_SEP.join(paths[body[0].block.id])] if body else []
+    texts = [_head(prefix, PATH_SEP.join(paths[body[0].block.id]))] if body else []
     summarized: set[str] = set()
     for p in body:
         text = p.embed

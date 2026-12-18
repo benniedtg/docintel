@@ -235,6 +235,71 @@ def test_a_set_from_an_older_chunker_counts_as_missing(client, orgs, session, mo
     assert indexing.reindex(session) == []
 
 
+CONTEXT = {"enabled": True, "file_context": True}
+
+
+def test_file_context_puts_the_title_and_path_in_the_embed_text_and_the_set(client, orgs, session, model_server):
+    key, _ = orgs
+    doc_id = upload(client, key, "handbook.pdf", ON).json()["document"]["id"]
+    session.execute(update(Document).where(Document.id == doc_id).values(retrieval=CONTEXT))  # only notebooks set it
+    session.commit()
+    work_one()
+    work_one()
+
+    (chunk_set,) = _sets(session, doc_id)
+    doc = session.get(Document, doc_id)
+    assert chunk_set.file_context == f"{doc.title} — handbook (pdf)"  # a loose document has no notebook path: its name
+    rows = session.scalars(select(ChunkRow).where(ChunkRow.chunk_set_id == chunk_set.id)).all()
+    assert rows and all(r.embed.startswith(chunk_set.file_context) for r in rows)
+    assert not any(chunk_set.file_context in r.content for r in rows)
+    assert not any("pdf" in r.content.lower() for r in rows)  # "pdf" is in the path only
+    keyword = session.scalar(select(func.count()).select_from(ChunkRow).where(
+        ChunkRow.chunk_set_id == chunk_set.id, ChunkRow.tsv.op("@@")(func.websearch_to_tsquery("english", "pdf"))
+    ))
+    assert keyword == len(rows)  # the path is in every entry's keyword index
+
+
+def test_a_set_made_without_file_context_does_not_match_a_document_that_wants_it_and_the_reverse(
+    client, orgs, session, model_server
+):
+    key, _ = orgs
+    doc_id = upload(client, key, "digital.pdf", ON).json()["document"]["id"]
+    work_one()
+    work_one()
+    result = session.get(Document, doc_id).latest_parse_result_id
+    plain, with_context = (indexing.RetrievalConfig.model_validate(r) for r in (ON, CONTEXT))
+    assert indexing.find_set(session, result, plain) is not None
+    assert indexing.find_set(session, result, with_context) is None
+
+    session.execute(update(Document).where(Document.id == doc_id).values(retrieval=CONTEXT))
+    session.commit()
+    assert indexing.reindex(session) == [doc_id]  # the plain set does not count
+    work_one()
+
+    first, second = sorted(_sets(session, doc_id), key=lambda s: s.file_context is not None)
+    assert (first.file_context, second.file_context is not None) == (None, True)  # both stored: another identity
+    assert indexing.find_set(session, result, plain).id == first.id
+    assert indexing.find_set(session, result, with_context).id == second.id
+    assert indexing.reindex(session) == []
+    session.execute(update(Document).where(Document.id == doc_id).values(retrieval=ON))
+    session.commit()
+    assert indexing.reindex(session) == []  # and back: the plain set is still there
+
+
+def test_identity_of_a_stored_set_reads_like_the_identity_of_its_settings(session):
+    retrieval = indexing.RetrievalConfig(enabled=True, file_context=True)
+    columns = (
+        "mode", "chunk_size", "embedding_model", "chunker", "summary_model",
+    )
+    chunk_set = ChunkSet(
+        **dict(zip(columns, indexing.set_identity(retrieval), strict=False)), file_context="A — b.pdf",
+    )
+    assert indexing.identity_of(chunk_set) == indexing.set_identity(retrieval)
+    assert len(indexing.IDENTITY_COLUMNS) == len(indexing.set_identity(retrieval))
+    chunk_set.file_context = None
+    assert indexing.identity_of(chunk_set) == indexing.set_identity(indexing.RetrievalConfig(enabled=True))
+
+
 def _summary(body: dict) -> str:
     """The fake VLM's table summary: a marker and a checksum of the prompt."""
     return f"SUMMARY{zlib.crc32(body['messages'][0]['content'].encode())} of this table."
@@ -316,8 +381,8 @@ def test_a_vlm_outage_retries_then_fails_and_parsing_is_unaffected(client, orgs,
 def test_init_db_moves_chunk_sets_from_the_old_constraint_to_the_identity_index(session):
     assert engine.url.database.endswith("_test"), engine.url.database
     with engine.begin() as conn:  # chunk_sets as an older version created it
-        conn.execute(text("DROP INDEX uq_chunk_sets_identity"))
-        conn.execute(text("ALTER TABLE chunk_sets DROP COLUMN chunker, DROP COLUMN summary_model"))
+        conn.execute(text("DROP INDEX uq_chunk_sets_identity_fc"))
+        conn.execute(text("ALTER TABLE chunk_sets DROP COLUMN chunker, DROP COLUMN summary_model, DROP COLUMN file_context"))
         conn.execute(text("ALTER TABLE chunk_sets ADD CONSTRAINT uq_chunk_sets_setting "
                           "UNIQUE (parse_result_id, mode, chunk_size, embedding_model)"))
 
@@ -327,6 +392,28 @@ def test_init_db_moves_chunk_sets_from_the_old_constraint_to_the_identity_index(
         constraints = set(conn.scalars(text("SELECT conname FROM pg_constraint WHERE conrelid = 'chunk_sets'::regclass")))
         indexes = dict(conn.execute(text("SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'chunk_sets'")).all())
     assert "uq_chunk_sets_setting" not in constraints and "uq_chunk_sets_setting" not in indexes
-    assert indexes["uq_chunk_sets_identity"].endswith(
-        "(parse_result_id, mode, chunk_size, embedding_model, chunker, summary_model) NULLS NOT DISTINCT"
+    assert "uq_chunk_sets_identity" not in indexes
+    assert indexes["uq_chunk_sets_identity_fc"].endswith(
+        "(parse_result_id, mode, chunk_size, embedding_model, chunker, summary_model, md5(file_context)) "
+        "NULLS NOT DISTINCT"
     )
+
+
+def test_init_db_replaces_the_identity_index_that_lacks_the_file_context(session):
+    assert engine.url.database.endswith("_test"), engine.url.database
+    with engine.begin() as conn:  # chunk_sets as it was before file context
+        conn.execute(text("DROP INDEX uq_chunk_sets_identity_fc"))
+        conn.execute(text("ALTER TABLE chunk_sets DROP COLUMN file_context"))
+        conn.execute(text("CREATE UNIQUE INDEX uq_chunk_sets_identity ON chunk_sets "
+                          "(parse_result_id, mode, chunk_size, embedding_model, chunker, summary_model) "
+                          "NULLS NOT DISTINCT"))
+
+    init_db()
+    init_db()  # again: nothing to change
+
+    with engine.connect() as conn:
+        indexes = set(conn.scalars(text("SELECT indexname FROM pg_indexes WHERE tablename = 'chunk_sets'")))
+        columns = set(conn.scalars(text("SELECT column_name FROM information_schema.columns "
+                                        "WHERE table_name = 'chunk_sets'")))
+    assert "uq_chunk_sets_identity" not in indexes and "uq_chunk_sets_identity_fc" in indexes
+    assert "file_context" in columns

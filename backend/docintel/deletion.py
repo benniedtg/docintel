@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 
 from docintel.auth import Caller
 from docintel.config import settings
-from docintel.db import Deletion, Document, Job, ParseResult, SessionLocal, init_db, new_id
+from docintel.db import Conversation, Deletion, Document, Job, Notebook, ParseResult, SessionLocal, init_db, new_id
 from docintel.extract.job import purge_extractions
 from docintel.procs import writer_alive
 from docintel.retrieval.indexing import purge_index
@@ -57,9 +57,12 @@ class NotFound(Exception):
 # --- accepting -------------------------------------------------------------------------------------------
 
 
-def request(session: Session, caller: Caller, document_id: str) -> Deletion | None:
+def request(session: Session, caller: Caller, document_id: str, *, commit: bool = True) -> Deletion | None:
     """Accept a deletion and revoke access at once. Returns the in-flight record (the same one on repeats; a
-    failed one is queued again), or None if the document was already completely deleted."""
+    failed one is queued again), or None if the document was already completely deleted. With `commit` false the
+    caller commits, so the deletion is atomic with its other writes (a notebook's swap of a replacement); the
+    janitor then writes the ledger entry, as it does for one that could not be appended."""
+    done = session.commit if commit else session.flush
     rec = session.scalar(
         select(Deletion).where(Deletion.document_id == document_id, Deletion.org_id == caller.org_id).with_for_update()
     )
@@ -68,7 +71,7 @@ def request(session: Session, caller: Caller, document_id: str) -> Deletion | No
             return None
         if rec.status == "failed":
             rec.status, rec.error_code, rec.locked_until, rec.next_check_at = "pending", None, None, None
-            session.commit()
+            done()
         return rec
 
     doc = session.scalar(
@@ -86,7 +89,9 @@ def request(session: Session, caller: Caller, document_id: str) -> Deletion | No
     )
     session.add(rec)
     _cancel_jobs(session, doc.id)
-    session.commit()
+    done()
+    if not commit:
+        return rec
     try:
         _ledger_append(rec)
     except OSError as e:  # accepted all the same; the janitor writes the entry before purging
@@ -138,31 +143,50 @@ def receipt(rec: Deletion) -> dict:
 # --- ledger ----------------------------------------------------------------------------------------------
 
 
-def _ledger_append(rec: Deletion) -> None:
+def ledger_item(kind: str, org_id: str, item_id: str) -> None:
+    """A ledger line for a notebook or a conversation (`kind`), which have no deletion record."""
+    _ledger_append(kind=kind, org_id=org_id, **{f"{kind}_id": item_id})
+
+
+def _ledger_append(rec: Deletion | None = None, *, kind: str = "document", **entry) -> None:
+    """One line, flushed to disk. `kind` is `document` (built from its record; lines written before kinds existed
+    have none), `notebook` or `conversation` (the entry holds `org_id` and `notebook_id` or `conversation_id`)."""
     path = settings.deletion_ledger
     path.parent.mkdir(parents=True, exist_ok=True)
-    line = json.dumps({
-        "deletion_id": rec.id, "org_id": rec.org_id, "document_id": rec.document_id,
-        "requested_at": _iso(rec.requested_at) or _iso(datetime.now(UTC)),
-    })
+    if rec is not None:
+        entry = {"deletion_id": rec.id, "org_id": rec.org_id, "document_id": rec.document_id,
+                 "requested_at": _iso(rec.requested_at)}
+    line = json.dumps({"kind": kind, **entry, "requested_at": entry.get("requested_at") or _iso(datetime.now(UTC))})
     with path.open("a") as f:
         f.write(line + "\n")
         f.flush()
         os.fsync(f.fileno())
 
 
-def _ledger() -> list[dict]:
+def _ledger(kind: str = "document") -> list[dict]:
     path = settings.deletion_ledger
     if not path.exists():
         return []
-    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    entries = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    return [e for e in entries if e.get("kind", "document") == kind]
 
 
 def apply_ledger() -> int:
     """Delete again whatever a backup restore brought back. Runs at startup of the API, the worker and the
-    janitor, before anything is served or processed. Returns the number of deletions reopened."""
+    janitor, before anything is served or processed. Returns the number of documents reopened (notebooks and
+    conversations deleted again are logged by count)."""
     reopened = 0
     with SessionLocal() as session:
+        notebooks_back = conversations_back = 0
+        for entry in _ledger("notebook"):  # a restored notebook is deleted again: the janitor sweeps its files and row
+            notebook = session.get(Notebook, entry["notebook_id"])
+            if notebook is not None and notebook.lifecycle == "active":
+                notebook.lifecycle, notebook.deletion_requested_at = "deleting", func.now()
+                notebooks_back += 1
+        for entry in _ledger("conversation"):  # its messages go with it
+            conversations_back += session.execute(
+                delete(Conversation).where(Conversation.id == entry["conversation_id"])
+            ).rowcount
         for entry in _ledger():
             rec = session.get(Deletion, entry["deletion_id"])
             doc = session.get(Document, entry["document_id"])
@@ -189,6 +213,8 @@ def apply_ledger() -> int:
             reopened += 1
             log.warning("deletion %s: restored data found; deleting it again", entry["deletion_id"])
         session.commit()
+    if notebooks_back or conversations_back:
+        log.warning("restored data found: %d notebook(s) and %d conversation(s) deleted again", notebooks_back, conversations_back)
     return reopened
 
 
@@ -380,6 +406,18 @@ def _expire() -> int:
     return count
 
 
+def _sweep_notebooks() -> None:
+    from docintel import notebooks  # here, not at the top: notebooks imports this module
+
+    with SessionLocal() as session:
+        try:
+            notebooks.remove_deleted(session)
+            notebooks.finish_missed_swaps(session)
+        except Exception as e:  # noqa: BLE001 (the next sweep tries again)
+            session.rollback()
+            log.warning("notebook sweep failed: %s", type(e).__name__)
+
+
 def run() -> None:
     """The janitor: advance deletions, and revisit the ones waiting for retention, until stopped."""
     stopping = False
@@ -397,5 +435,6 @@ def run() -> None:
     while not stopping:
         if time.monotonic() >= next_expiry:  # a full batch: more may be due, sweep again at once
             next_expiry = time.monotonic() + (0 if _expire() == EXPIRY_BATCH else EXPIRY_SWEEP_S)
+            _sweep_notebooks()
         if not process_one():
             time.sleep(settings.janitor_poll_s)

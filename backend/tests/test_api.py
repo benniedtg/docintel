@@ -71,7 +71,7 @@ def test_retrieval_settings_are_saved_and_kept_on_reparse(client, orgs):
     body = client.post("/v1/documents?parse=false", headers=auth(key), files={"file": ("d.pdf", data)}, data=form)
     doc_id = body.json()["document"]["id"]
     assert body.json()["document"]["retrieval"] == {"enabled": True, "chunking": {"mode": "variable", "size": 600},
-                                                    "table_summaries": False}
+                                                    "table_summaries": False, "file_context": False}
 
     retrieval = {"enabled": True, "chunking": {"size": 1500}, "table_summaries": True}
     started = client.post(f"/v1/documents/{doc_id}/parse", headers=auth(key), json={"retrieval": retrieval})
@@ -79,9 +79,11 @@ def test_retrieval_settings_are_saved_and_kept_on_reparse(client, orgs):
     work_one()
     assert client.post(f"/v1/documents/{doc_id}/parse", headers=auth(key)).status_code == 202  # no body: kept
     doc = client.get(f"/v1/documents/{doc_id}", headers=auth(key)).json()
-    assert doc["retrieval"] == {"enabled": True, "chunking": {"mode": "variable", "size": 1500}, "table_summaries": True}
+    assert doc["retrieval"] == {"enabled": True, "chunking": {"mode": "variable", "size": 1500}, "table_summaries": True,
+                              "file_context": False}
     default = upload(client, key, "digital.pdf").json()["document"]["retrieval"]
-    assert default == {"enabled": False, "chunking": {"mode": "variable", "size": 1000}, "table_summaries": False}
+    assert default == {"enabled": False, "chunking": {"mode": "variable", "size": 1000}, "table_summaries": False,
+                       "file_context": False}
 
 
 @pytest.mark.parametrize("chunking", [{"size": 199}, {"size": 8001}, {"mode": "page"}])

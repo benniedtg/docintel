@@ -128,7 +128,7 @@ def _retry(session: Session, job: jobs.ClaimedJob, error: models.ModelServerUnav
 
 def _save_set(session: Session, job: jobs.ClaimedJob, chunk_set: ChunkSet) -> ChunkSet | None:
     """Store a chunk set this attempt built, only while it still owns the job. A concurrent index job may have stored
-    the same set first (uq_chunk_sets_identity): then that one. None when the attempt lost the job."""
+    the same set first (uq_chunk_sets_identity_fc): then that one. None when the attempt lost the job."""
     if session.scalar(select(Job.id).where(jobs._owned(job)).with_for_update()) is None:
         session.rollback()
         return None

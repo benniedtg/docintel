@@ -318,6 +318,28 @@ docker compose config --images
 docker compose ps
 ```
 
+#### Roll back past notebooks
+
+Releases up to `f4abbb7` know nothing of notebooks. They recreate the index `uq_chunk_sets_identity` when they start,
+which fails while a document has an index entry set with file context beside one without, and the API won't start.
+Before rolling back to one of them, look for such documents:
+
+```bash
+docker compose exec -T db psql -U docintel -d docintel -Atc "select count(*) from (select 1 from chunk_sets group by parse_result_id, mode, chunk_size, embedding_model, chunker, summary_model having count(*) > 1) d"
+```
+
+At 0 nothing more is needed. Otherwise take a backup, stop `api`, `worker`, `worker-models` and `janitor`, and remove
+the sets that have file context. These are the search indexes of notebook files: the files and their parse results
+stay, and after the next upgrade `docintel reindex` builds the sets again.
+
+```bash
+docker compose exec -T db psql -U docintel -d docintel -1 -c "delete from chunks where chunk_set_id in (select id from chunk_sets where file_context is not null)" -c "delete from chunk_sets where file_context is not null"
+```
+
+The old release also lists notebook files as ordinary documents.
+
+#### After a rollback
+
 With a pending release, rollback reapplies the last healthy release. After a healthy release, rollback uses its
 recorded predecessor. It reapplies the saved Compose file and image pins, then runs the same smoke checks to
 confirm recovery. Practice with a Studio-only release first. After rollback, check that the visible change is

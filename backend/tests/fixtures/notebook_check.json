@@ -1,0 +1,804 @@
+{
+ "about": "Notebook check set: ten fixtures notebook_golden.json does not use, in its format (tools/eval_ask.py --notebook --queries this file), with scripted conversations in notebook_chat_golden.json's format under conversations. It checks a change to the notebook prompts that was written against the golden set, so never tune a prompt on it. The labels come from the fixtures' own text. A which_file answer names the file: its file name (with hyphens or spaces), or its title where no other file shares it. Most unanswerable questions ask for something next to what a file does say (a phone number where only the address is given). Two conversations change the topic: their last message must not pick up the earlier one.",
+ "files": [
+  {
+   "path": "banking/2025/tillerman-aug-2025.pdf",
+   "fixture": "extract/bank_statement_s3.pdf",
+   "pages": 3,
+   "uploaded_at": "2026-10-01T09:00:00Z",
+   "tags": {
+    "kind": "bank-statement"
+   }
+  },
+  {
+   "path": "medical/ibrahim-bloods-feb-2026.pdf",
+   "fixture": "extract/lab_report_s5.pdf",
+   "pages": 2,
+   "uploaded_at": "2026-10-02T09:00:00Z",
+   "tags": {
+    "kind": "lab-report"
+   }
+  },
+  {
+   "path": "medical/garnet-providers.pdf",
+   "fixture": "extract/provider_directory_s3.pdf",
+   "pages": 1,
+   "uploaded_at": "2026-10-03T09:00:00Z",
+   "tags": {
+    "kind": "directory"
+   }
+  },
+  {
+   "path": "forms/ilsa-ibrahim-membership.pdf",
+   "fixture": "extract/registration_form_s3.pdf",
+   "pages": 1,
+   "uploaded_at": "2026-10-04T09:00:00Z",
+   "tags": {
+    "kind": "form"
+   }
+  },
+  {
+   "path": "invoices/brindle-freight-inv-44545.pdf",
+   "fixture": "extract/invoice_classic_s4.pdf",
+   "pages": 1,
+   "uploaded_at": "2026-10-05T09:00:00Z",
+   "tags": {
+    "kind": "invoice"
+   }
+  },
+  {
+   "path": "invoices/dunmore-logistics-tx42394.pdf",
+   "fixture": "extract/invoice_long_s4.pdf",
+   "pages": 4,
+   "uploaded_at": "2026-10-06T09:00:00Z",
+   "tags": {
+    "kind": "invoice"
+   }
+  },
+  {
+   "path": "contracts/quillon-freight-services.pdf",
+   "fixture": "extract/contract_s2.pdf",
+   "pages": 1,
+   "uploaded_at": "2026-10-07T09:00:00Z",
+   "tags": {
+    "kind": "contract"
+   }
+  },
+  {
+   "path": "letters/brindle-timber-service-levels.pdf",
+   "fixture": "extract/letter_s2.pdf",
+   "pages": 1,
+   "uploaded_at": "2026-10-08T09:00:00Z",
+   "tags": {
+    "kind": "letter"
+   }
+  },
+  {
+   "path": "orders/garnet-cleaning-po.pdf",
+   "fixture": "extract/purchase_order_s2.pdf",
+   "pages": 1,
+   "uploaded_at": "2026-10-09T09:00:00Z",
+   "tags": {
+    "kind": "purchase-order"
+   }
+  },
+  {
+   "path": "reports/marlow-cleaning-2025.pdf",
+   "fixture": "extract/annual_report_cover_s2.pdf",
+   "pages": 1,
+   "uploaded_at": "2026-10-10T09:00:00Z",
+   "tags": {
+    "kind": "annual-report"
+   }
+  }
+ ],
+ "queries": [
+  {
+   "type": "which_file",
+   "query": "Which file has a free thyroxine result flagged as low?",
+   "expect": [
+    {
+     "path": "medical/ibrahim-bloods-feb-2026.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "Free thyroxine"
+     ]
+    }
+   ],
+   "answers": [
+    "ibrahim-bloods-feb-2026",
+    "ibrahim bloods feb 2026",
+    "pathology report"
+   ]
+  },
+  {
+   "type": "which_file",
+   "query": "Which file shows payments to Marlow Fuel in Fitzroy?",
+   "expect": [
+    {
+     "path": "banking/2025/tillerman-aug-2025.pdf",
+     "pages": [
+      1,
+      2
+     ],
+     "texts": [
+      "Marlow Fuel Fitzroy"
+     ]
+    }
+   ],
+   "answers": [
+    "tillerman-aug-2025",
+    "tillerman aug 2025",
+    "account statement"
+   ]
+  },
+  {
+   "type": "which_file",
+   "query": "Which file covers the monthly servicing of refrigerated trailers and forklifts?",
+   "expect": [
+    {
+     "path": "contracts/quillon-freight-services.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "refrigerated trailers"
+     ]
+    }
+   ],
+   "answers": [
+    "quillon-freight-services",
+    "quillon freight services",
+    "services agreement"
+   ]
+  },
+  {
+   "type": "which_file",
+   "query": "Which file was approved by Rafael Marchetti?",
+   "expect": [
+    {
+     "path": "orders/garnet-cleaning-po.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "Rafael Marchetti"
+     ]
+    }
+   ],
+   "answers": [
+    "garnet-cleaning-po",
+    "garnet cleaning po",
+    "purchase order"
+   ]
+  },
+  {
+   "type": "which_file",
+   "query": "Which document says that $25,892.10 is still owed?",
+   "expect": [
+    {
+     "path": "letters/brindle-timber-service-levels.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "25,892.10"
+     ]
+    }
+   ],
+   "answers": [
+    "brindle-timber-service-levels",
+    "brindle timber service levels",
+    "confirmation of revised service levels"
+   ]
+  },
+  {
+   "type": "which_file",
+   "query": "Which file records a qualified audit opinion?",
+   "expect": [
+    {
+     "path": "reports/marlow-cleaning-2025.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "Qualified"
+     ]
+    }
+   ],
+   "answers": [
+    "marlow-cleaning-2025",
+    "marlow cleaning 2025",
+    "annual report"
+   ]
+  },
+  {
+   "type": "which_file",
+   "query": "Which file lists a cardiologist in Parap?",
+   "expect": [
+    {
+     "path": "medical/garnet-providers.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "Parap"
+     ]
+    }
+   ],
+   "answers": [
+    "garnet-providers",
+    "garnet providers",
+    "Garnet Health Network provider directory"
+   ]
+  },
+  {
+   "type": "which_file",
+   "query": "Which file was filled in by someone who chose a corporate membership?",
+   "expect": [
+    {
+     "path": "forms/ilsa-ibrahim-membership.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "Corporate"
+     ]
+    }
+   ],
+   "answers": [
+    "ilsa-ibrahim-membership",
+    "ilsa ibrahim membership",
+    "membership registration"
+   ]
+  },
+  {
+   "type": "which_file",
+   "query": "Which file bills Halden Packaging Group?",
+   "expect": [
+    {
+     "path": "invoices/brindle-freight-inv-44545.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "Halden Packaging Group"
+     ]
+    }
+   ],
+   "answers": [
+    "brindle-freight-inv-44545",
+    "brindle freight inv 44545"
+   ]
+  },
+  {
+   "type": "which_file",
+   "query": "Which file charges for forklift batteries?",
+   "expect": [
+    {
+     "path": "invoices/dunmore-logistics-tx42394.pdf",
+     "pages": [
+      2,
+      3
+     ],
+     "texts": [
+      "Forklift battery"
+     ]
+    }
+   ],
+   "answers": [
+    "dunmore-logistics-tx42394",
+    "dunmore logistics tx42394"
+   ]
+  },
+  {
+   "type": "single",
+   "query": "What is Henrik Ibrahim's potassium level?",
+   "expect": [
+    {
+     "path": "medical/ibrahim-bloods-feb-2026.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "3.9"
+     ]
+    }
+   ],
+   "answers": [
+    "3.9"
+   ]
+  },
+  {
+   "type": "single",
+   "query": "On what date does the agreement with Fenwick Print Co. start?",
+   "expect": [
+    {
+     "path": "contracts/quillon-freight-services.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "11/08/2026"
+     ]
+    }
+   ],
+   "answers": [
+    "11/08/2026",
+    "11 August 2026"
+   ]
+  },
+  {
+   "type": "single",
+   "query": "How much is each invoice under the Quillon Freight agreement?",
+   "expect": [
+    {
+     "path": "contracts/quillon-freight-services.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "43,782.63"
+     ]
+    }
+   ],
+   "answers": [
+    "43,782.63"
+   ]
+  },
+  {
+   "type": "single",
+   "query": "What is the phone number of Dr Noor Hallworth?",
+   "expect": [
+    {
+     "path": "medical/garnet-providers.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "(02) 5550 2348"
+     ]
+    }
+   ],
+   "answers": [
+    "(02) 5550 2348"
+   ]
+  },
+  {
+   "type": "single",
+   "query": "By when must Garnet Cleaning deliver the order?",
+   "expect": [
+    {
+     "path": "orders/garnet-cleaning-po.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "15 Sep 2026"
+     ]
+    }
+   ],
+   "answers": [
+    "15 Sep 2026",
+    "15 September 2026"
+   ]
+  },
+  {
+   "type": "single",
+   "query": "How many people work for Marlow Cleaning Co.?",
+   "expect": [
+    {
+     "path": "reports/marlow-cleaning-2025.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "6,334"
+     ]
+    }
+   ],
+   "answers": [
+    "6,334"
+   ]
+  },
+  {
+   "type": "single",
+   "query": "What is the total of invoice INV-44545?",
+   "expect": [
+    {
+     "path": "invoices/brindle-freight-inv-44545.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "1,099.47"
+     ]
+    }
+   ],
+   "answers": [
+    "1,099.47"
+   ]
+  },
+  {
+   "type": "single",
+   "query": "By when does Brindle Timber want a reply?",
+   "expect": [
+    {
+     "path": "letters/brindle-timber-service-levels.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "03/10/2025"
+     ]
+    }
+   ],
+   "answers": [
+    "03/10/2025",
+    "3 October 2025"
+   ]
+  },
+  {
+   "type": "single",
+   "query": "What salary did Kestrel Supply pay in August 2025?",
+   "expect": [
+    {
+     "path": "banking/2025/tillerman-aug-2025.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "1,621.05"
+     ]
+    }
+   ],
+   "answers": [
+    "1,621.05"
+   ]
+  },
+  {
+   "type": "single",
+   "query": "What is Ilsa Ibrahim's membership number?",
+   "expect": [
+    {
+     "path": "forms/ilsa-ibrahim-membership.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "MBR-795432"
+     ]
+    }
+   ],
+   "answers": [
+    "MBR-795432"
+   ]
+  },
+  {
+   "type": "single",
+   "query": "What currency is the Garnet Cleaning order in?",
+   "expect": [
+    {
+     "path": "orders/garnet-cleaning-po.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "NZD"
+     ]
+    }
+   ],
+   "answers": [
+    "NZD"
+   ]
+  },
+  {
+   "type": "single",
+   "query": "What GST is charged on invoice TX42394?",
+   "expect": [
+    {
+     "path": "invoices/dunmore-logistics-tx42394.pdf",
+     "pages": [
+      4
+     ],
+     "texts": [
+      "51,282.63"
+     ]
+    }
+   ],
+   "answers": [
+    "51,282.63"
+   ]
+  },
+  {
+   "type": "two_files",
+   "query": "Who signed the services agreement for the client, and who approved the purchase order?",
+   "expect": [
+    {
+     "path": "contracts/quillon-freight-services.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "Anselm Verhoeven"
+     ]
+    },
+    {
+     "path": "orders/garnet-cleaning-po.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "Rafael Marchetti"
+     ]
+    }
+   ],
+   "answers": [
+    [
+     "Anselm Verhoeven"
+    ],
+    [
+     "Rafael Marchetti"
+    ]
+   ]
+  },
+  {
+   "type": "two_files",
+   "query": "What balance does the Brindle Timber letter say is owed, and what is the total of invoice INV-44545?",
+   "expect": [
+    {
+     "path": "letters/brindle-timber-service-levels.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "25,892.10"
+     ]
+    },
+    {
+     "path": "invoices/brindle-freight-inv-44545.pdf",
+     "pages": [
+      1
+     ],
+     "texts": [
+      "1,099.47"
+     ]
+    }
+   ],
+   "answers": [
+    [
+     "25,892.10"
+    ],
+    [
+     "1,099.47"
+    ]
+   ]
+  },
+  {
+   "type": "unanswerable",
+   "query": "What is the phone number of Garnet Cleaning Pty Ltd?",
+   "answerable": false
+  },
+  {
+   "type": "unanswerable",
+   "query": "What is the email address of Halden Packaging Group?",
+   "answerable": false
+  },
+  {
+   "type": "unanswerable",
+   "query": "What is Henrik Ibrahim's date of birth?",
+   "answerable": false
+  },
+  {
+   "type": "unanswerable",
+   "query": "What is the ABN of Fenwick Print Co.?",
+   "answerable": false
+  },
+  {
+   "type": "unanswerable",
+   "query": "What was the net profit of Marlow Cleaning Co. in 2025?",
+   "answerable": false
+  },
+  {
+   "type": "unanswerable",
+   "query": "What are Dr Lucan Vandermeer's opening hours?",
+   "answerable": false
+  },
+  {
+   "type": "unanswerable",
+   "query": "What is the closing balance of the Everyday Transaction Account?",
+   "answerable": false
+  },
+  {
+   "type": "unanswerable",
+   "query": "What late payment penalty does invoice INV-44545 set?",
+   "answerable": false
+  },
+  {
+   "type": "unanswerable",
+   "query": "What is the name of Ilsa Ibrahim's emergency contact?",
+   "answerable": false
+  },
+  {
+   "type": "unanswerable",
+   "query": "Which driver delivered the Garnet Cleaning order?",
+   "answerable": false
+  },
+  {
+   "type": "unanswerable",
+   "query": "What is Henrik Ibrahim's vitamin D level?",
+   "answerable": false
+  },
+  {
+   "type": "unanswerable",
+   "query": "How many months is the initial term of the agreement with Fenwick Print Co.?",
+   "answerable": false
+  }
+ ],
+ "conversations": [
+  {
+   "name": "lab: another range",
+   "turns": [
+    "What is the reference range for platelets in the pathology report?",
+    "And for potassium?"
+   ],
+   "answers": [
+    "3.5 - 5.2",
+    "3.5-5.2",
+    "3.5 to 5.2"
+   ],
+   "expect_file": "medical/ibrahim-bloods-feb-2026.pdf"
+  },
+  {
+   "name": "lab: a bare test name",
+   "turns": [
+    "What is the reference range for sodium in the pathology report?",
+    "And creatinine?"
+   ],
+   "answers": [
+    "60 - 110",
+    "60-110",
+    "60 to 110"
+   ],
+   "expect_file": "medical/ibrahim-bloods-feb-2026.pdf"
+  },
+  {
+   "name": "directory: another doctor",
+   "turns": [
+    "What is the phone number of Dr Noor Ibrahim?",
+    "And Dr Dev Lindqvist?"
+   ],
+   "answers": [
+    "(07) 5550 4384"
+   ],
+   "expect_file": "medical/garnet-providers.pdf"
+  },
+  {
+   "name": "directory: her address",
+   "turns": [
+    "What is the phone number of Dr Saoirse Quiroga?",
+    "And her address?"
+   ],
+   "answers": [
+    "75 Harbour Drive"
+   ],
+   "expect_file": "medical/garnet-providers.pdf"
+  },
+  {
+   "name": "invoices: the other one's due date",
+   "turns": [
+    "What is the due date of invoice INV-44545?",
+    "And TX42394?"
+   ],
+   "answers": [
+    "13 December 2025"
+   ],
+   "expect_file": "invoices/dunmore-logistics-tx42394.pdf"
+  },
+  {
+   "name": "contract: the cap",
+   "turns": [
+    "What is the total contract value in the services agreement?",
+    "And the liability cap?"
+   ],
+   "answers": [
+    "612,956.86"
+   ],
+   "expect_file": "contracts/quillon-freight-services.pdf"
+  },
+  {
+   "name": "order: who approved it",
+   "turns": [
+    "When was the Garnet Cleaning purchase order placed?",
+    "Who approved it?"
+   ],
+   "answers": [
+    "Rafael Marchetti"
+   ],
+   "expect_file": "orders/garnet-cleaning-po.pdf"
+  },
+  {
+   "name": "bank: another day",
+   "turns": [
+    "How much was the Halden Energy bill on 1 August 2025?",
+    "And on 22 August?"
+   ],
+   "answers": [
+    "228.11"
+   ],
+   "expect_file": "banking/2025/tillerman-aug-2025.pdf"
+  },
+  {
+   "name": "report: the opinion",
+   "turns": [
+    "Who audited Marlow Cleaning Co.?",
+    "What was their opinion?"
+   ],
+   "answers": [
+    "qualified"
+   ],
+   "expect_file": "reports/marlow-cleaning-2025.pdf"
+  },
+  {
+   "name": "form: the start",
+   "turns": [
+    "What membership type does Ilsa Ibrahim have?",
+    "When does it start?"
+   ],
+   "answers": [
+    "09/08/2026",
+    "9 August 2026"
+   ],
+   "expect_file": "forms/ilsa-ibrahim-membership.pdf"
+  },
+  {
+   "name": "invoices: terms, then the other one",
+   "turns": [
+    "What is the invoice date of INV-44545?",
+    "And the payment terms?",
+    "And for TX42394?"
+   ],
+   "answers": [
+    "30 days"
+   ],
+   "expect_file": "invoices/dunmore-logistics-tx42394.pdf"
+  },
+  {
+   "name": "letter: the deadline",
+   "turns": [
+    "How much does the Brindle Timber letter say is owed?",
+    "By when should they reply?"
+   ],
+   "answers": [
+    "03/10/2025",
+    "3 October 2025"
+   ],
+   "expect_file": "letters/brindle-timber-service-levels.pdf"
+  },
+  {
+   "name": "new topic: report",
+   "turns": [
+    "What is the reference range for platelets in the pathology report?",
+    "How many employees does Marlow Cleaning Co. have?"
+   ],
+   "answers": [
+    "6,334"
+   ],
+   "expect_file": "reports/marlow-cleaning-2025.pdf"
+  },
+  {
+   "name": "new topic: contract",
+   "turns": [
+    "What is the due date of invoice INV-44545?",
+    "On what date was the services agreement signed?"
+   ],
+   "answers": [
+    "28/07/2026",
+    "28 July 2026"
+   ],
+   "expect_file": "contracts/quillon-freight-services.pdf"
+  }
+ ]
+}

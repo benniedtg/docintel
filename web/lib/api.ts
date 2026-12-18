@@ -8,10 +8,22 @@ import type {
   ExtractionOut,
   ExtractOut,
   Job,
+  Conversation,
+  ConversationDetail,
   ModelServer,
+  Notebook,
+  NotebookConfig,
+  NotebookFile,
+  NotebookFilter,
+  NotebookSearchOut,
+  PostedMessage,
   RetrievalConfig,
   SchemaIssue,
   SearchOut,
+  SyncPlan,
+  TagCount,
+  Tags,
+  TagValue,
   ValidateSchemaOut,
 } from "./types";
 
@@ -68,9 +80,14 @@ const STAGES: Record<NonNullable<Job["stage"]>, string> = {
 /** What an active parse is doing and its estimated time left, e.g. "Reading tables · about 3 min left". */
 export function jobProgress(job: Job | null | undefined): string | null {
   if (!job || job.kind !== "parse" || !isActive(job.status)) return null;
-  const stage = STAGES[job.stage ?? (job.status === "queued" ? "queued" : "preparing")];
-  if (job.eta_s == null) return stage;
-  const left = job.eta_s < 60 ? "less than a minute left" : `${etaLabel(job.eta_s)} left`;
+  return stageLabel(job.stage ?? (job.status === "queued" ? "queued" : "preparing"), job.eta_s);
+}
+
+/** A parse stage and its estimated time left, as `jobProgress` words them. */
+export function stageLabel(stageName: keyof typeof STAGES, etaS?: number | null): string {
+  const stage = STAGES[stageName];
+  if (etaS == null) return stage;
+  const left = etaS < 60 ? "less than a minute left" : `${etaLabel(etaS)} left`;
   return `${stage} · ${left}`;
 }
 
@@ -188,4 +205,109 @@ export async function deleteDocument(docId: string): Promise<void> {
   if (res.ok) return;
   const body = await res.json().catch(() => null);
   throw new ApiError(res.status, body?.error?.code ?? "http_error", body?.error?.message ?? res.statusText);
+}
+
+// --- Notebooks (rev 4.2). Errors are ApiErrors carrying the backend's `code`.
+
+const patchJson = (body: unknown): RequestInit => ({
+  method: "PATCH",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+const nb = (id: string) => `/notebooks/${encodeURIComponent(id)}`;
+
+export const createNotebook = (name: string, config: NotebookConfig) =>
+  api<Notebook>("/notebooks", postJson({ name, config }));
+/** Newest first, 200 a page; pass the previous page's `next_cursor` for the next. */
+export const listNotebooks = (cursor?: string | null) =>
+  api<{ notebooks: Notebook[]; next_cursor: string | null }>(
+    `/notebooks?limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+  );
+export const getNotebook = (id: string) => api<Notebook>(nb(id));
+/** A name, a config (sections left out keep their values; a changed one re-processes every file), or both. */
+export const patchNotebook = (id: string, body: { name?: string; config?: Partial<NotebookConfig> }) =>
+  api<Notebook>(nb(id), patchJson(body));
+export const deleteNotebook = (id: string) =>
+  api<{ id: string; status: string; files_remaining: number }>(nb(id), { method: "DELETE" });
+
+export const listNotebookFiles = (id: string) => api<{ files: NotebookFile[] }>(`${nb(id)}/files`);
+export const patchFileTags = (id: string, documentId: string, tags: Tags) =>
+  api<{ file: NotebookFile }>(`${nb(id)}/files/${encodeURIComponent(documentId)}`, patchJson({ tags }));
+/** Removes the file and its pending replacement (needs `documents:delete`). */
+export const deleteNotebookFile = (id: string, documentId: string) =>
+  api<unknown>(`${nb(id)}/files/${encodeURIComponent(documentId)}`, { method: "DELETE" });
+export const bulkFileTags = (id: string, body: { document_ids: string[]; set?: Tags; unset?: string[] }) =>
+  api<{ files: NotebookFile[] }>(`${nb(id)}/files/tags`, postJson(body));
+export const getNotebookTags = (id: string) => api<{ tags: TagCount[] }>(`${nb(id)}/tags`);
+export const syncPlan = (id: string, files: { path: string; size: number; sha256: string }[]) =>
+  api<SyncPlan>(`${nb(id)}/sync-plan`, postJson({ files }));
+
+export interface NotebookUploadOut {
+  file: NotebookFile;
+  /** 200: the same bytes were already at this path, nothing was queued. */
+  unchanged: boolean;
+}
+
+/** Add a file at `path`, or replace the one there. XHR, because fetch has no upload progress. */
+export function uploadNotebookFile(
+  notebookId: string,
+  file: File,
+  path: string,
+  tags: Tags | null,
+  onProgress: (percent: number) => void,
+): Promise<NotebookUploadOut> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `/api/v1${nb(notebookId)}/files`);
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
+    xhr.onload = () => {
+      const body = (() => {
+        try {
+          return JSON.parse(xhr.responseText);
+        } catch {
+          return null;
+        }
+      })();
+      if (xhr.status >= 200 && xhr.status < 300) resolve({ file: body.file, unchanged: xhr.status === 200 });
+      else reject(new ApiError(xhr.status, body?.error?.code ?? "http_error", body?.error?.message ?? xhr.statusText));
+    };
+    xhr.onerror = () => reject(new ApiError(0, "network_error", "The upload was interrupted."));
+    const form = new FormData();
+    form.append("file", file);
+    form.append("path", path);
+    if (tags) form.append("tags", JSON.stringify(tags));
+    xhr.send(form);
+  });
+}
+
+export const searchNotebook = (
+  id: string,
+  body: { query: string; document_ids?: string[]; filters?: NotebookFilter[]; limit?: number },
+) => api<NotebookSearchOut>(`${nb(id)}/search`, postJson(body));
+
+export const createConversation = (id: string) => api<Conversation>(`${nb(id)}/conversations`, postJson({}));
+export const listConversations = (id: string, cursor?: string | null) =>
+  api<{ conversations: Conversation[]; next_cursor: string | null }>(
+    `${nb(id)}/conversations?limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+  );
+export const getConversation = (id: string, conversationId: string) =>
+  api<ConversationDetail>(`${nb(id)}/conversations/${encodeURIComponent(conversationId)}`);
+export const deleteConversation = (id: string, conversationId: string) =>
+  api<null>(`${nb(id)}/conversations/${encodeURIComponent(conversationId)}`, { method: "DELETE" });
+/** Ask in a conversation. Synchronous; a failure stores nothing. */
+export const postMessage = (
+  id: string,
+  conversationId: string,
+  body: { content: string; document_ids?: string[]; filters?: NotebookFilter[] },
+) => api<PostedMessage>(`${nb(id)}/conversations/${encodeURIComponent(conversationId)}/messages`, postJson(body));
+
+/** Tag text as typed: `true` and `false` are booleans, a number written as JavaScript prints it is a number (so
+ *  `007`, `1.0` and `1e3` stay text), anything else a string. */
+export function parseTagValue(text: string): TagValue {
+  const t = text.trim();
+  if (t === "true") return true;
+  if (t === "false") return false;
+  const n = Number(t);
+  return t !== "" && String(n) === t && Number.isFinite(n) && (!Number.isInteger(n) || Number.isSafeInteger(n)) ? n : t;
 }

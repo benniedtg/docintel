@@ -4,12 +4,19 @@ usage (from backend/, with the model server settings exported, see docs/model-se
   uv run python tools/eval_search.py [--queries GOLDEN] [--haystack] [--modes M,...] [--types T,...] [--size N]
                                      [--pages N] [--result FILE | --save-result FILE] [--table-summaries] [--json OUT]
   uv run python tools/eval_search.py --doc FILE --queries FILE [same options, no --haystack]
+  uv run python tools/eval_search.py --notebook [--file-context on|off|both] [--size N] [--result DIR | --save-result DIR]
+                                     [--types T,...] [--json OUT]
 
 Documents: by default the generated handbook fixture with tests/fixtures/search_golden.json. --queries with another
 golden file of tests/fixtures (ledger_golden.json) measures the fixture that file names. --haystack runs
 search_golden.json over manual.pdf: the handbook, then 194 pages of filler. --doc and --queries measure your own
 document. --result FILE reads a stored parse result instead of parsing (a 200-page parse takes minutes), and
 --save-result FILE stores the one made: for your own document, never inside the repo.
+
+--notebook measures search over a notebook of ten fixtures instead (tests/fixtures/notebook_golden.json, tools/
+notebook_eval.py): the files are indexed as a notebook indexes them, with file context on, off or both (default both), and
+the questions run through the notebook search path. --result and --save-result then name a directory with one parse
+result per fixture. Needs the model server; the other options of this tool don't apply.
 
 Quality: the parse is indexed at --size into the docintel_eval database (scripts/dev_db.sh creates it; its tables are
 recreated each run and dropped at the end), then the answerable queries run in each of --modes (default all four).
@@ -239,7 +246,12 @@ def main() -> None:
     parser.add_argument("--database-url", default=EVAL_DB, help="must name a database ending in _eval")
     parser.add_argument("--table-summaries", action="store_true", help="summarize tables with the VLM, as indexing does")
     parser.add_argument("--json", type=Path, help="also write the scores here")
+    parser.add_argument("--notebook", action="store_true", help="the notebook golden set, through notebook search")
+    parser.add_argument("--file-context", choices=("on", "off", "both"), default="both",
+                        help="with --notebook: index with the file's title and path in each entry's text (default both)")
     args = parser.parse_args()
+    if args.notebook and (args.doc or args.queries or args.haystack or args.table_summaries):
+        sys.exit("--notebook runs its own golden set: no --doc, --queries, --haystack or --table-summaries.")
 
     modes = [m for m in MODES if m in args.modes.split(",")]
     if not modes or set(args.modes.split(",")) - set(MODES):
@@ -268,6 +280,11 @@ def main() -> None:
     if not engine.url.database.endswith("_eval"):  # docintel was imported (by a caller) before the line above
         sys.exit(f"The database engine names {engine.url.database!r}, not an _eval database: import nothing from "
                  f"docintel before main() runs.")
+    if args.notebook:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))  # for notebook_eval, however this file was started
+        import notebook_eval
+
+        return notebook_eval.run(args, parse)
     served = modes != ["keyword"]
     if served and not (settings.embedding_url and settings.reranker_url):
         sys.exit("Set DOCINTEL_EMBEDDING_URL and DOCINTEL_RERANKER_URL first (docs/model-server.md), or use "

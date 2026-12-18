@@ -376,3 +376,124 @@ export interface ExtractionOut {
   schema?: Record<string, unknown> | null;
   instructions?: string | null;
 }
+
+// --- Notebooks (rev 4.2). Mirrors the notebook routes at the end of backend/docintel/api.py, notebooks.py and chat.py.
+
+export interface NotebookConfig {
+  parsing: ParseConfig;
+  enhance: EnhanceConfig;
+  retrieval: { chunking: { mode: "variable"; size: number }; table_summaries: boolean };
+}
+
+export type FileStatus = "queued" | "parsing" | "indexing" | "ready" | "updating" | "failed";
+export type FileCounts = Record<FileStatus, number>;
+
+export interface Notebook {
+  id: string;
+  name: string;
+  config: NotebookConfig;
+  config_version: number;
+  created_at: string;
+  updated_at: string;
+  file_counts: FileCounts;
+}
+
+export type TagValue = string | number | boolean;
+export type Tags = Record<string, TagValue>;
+
+export interface NotebookFile {
+  document_id: string;
+  path: string;
+  filename: string;
+  title: string;
+  file: { type: string; pages: number | null; uploaded_at: string; mode: ParseMode };
+  tags: Tags;
+  status: FileStatus;
+  job_id: string | null;
+  error_code: string | null;
+  stage: NonNullable<Job["stage"]> | null;
+  eta_s: number | null;
+  /** The file still serves, but its newer version or configuration failed. */
+  update_error: { document_id: string; job_id: string; error_code: string | null } | null;
+  /** A pending replacement of this file's bytes. `status` is the replacement's own file status. */
+  replacement: { document_id: string; status: string; job_id: string; error_code: string | null } | null;
+}
+
+export interface TagCount {
+  key: string;
+  values: { value: TagValue; files: number }[];
+}
+
+export interface NotebookFilter {
+  field: string; // "tags.<key>" or "file.path" | "file.type" | "file.pages" | "file.uploaded_at" | "file.mode" | "file.title"
+  op: "eq" | "ne" | "gt" | "gte" | "lt" | "lte" | "in" | "nin" | "prefix";
+  value: TagValue | TagValue[];
+}
+
+export interface SyncPlan {
+  upload: string[];
+  unchanged: string[];
+  missing: string[];
+}
+
+export interface NotebookScope {
+  files: number;
+  ready: number;
+}
+
+export interface NotebookHit extends SearchHit {
+  document_id: string;
+  filename: string;
+  path: string;
+  title: string;
+}
+
+export interface NotebookSearchOut {
+  scope: NotebookScope;
+  hits: NotebookHit[];
+}
+
+export interface Conversation {
+  id: string;
+  notebook_id: string;
+  title: string | null;
+  message_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+/** A quote an answer rests on. `removed`: its document was replaced or removed since. */
+export interface ChatCitation {
+  passage: number;
+  quote: string;
+  match: "exact" | "fuzzy" | null;
+  document_id: string | null;
+  parse_result_id: string | null;
+  chunk_set_id: string | null;
+  blocks: Cite[];
+  removed: boolean;
+}
+
+export interface ChatMessage {
+  id: string;
+  position: number;
+  role: "user" | "assistant";
+  content: string | null; // an assistant message that is not_found has none
+  document_ids: string[] | null;
+  filters: NotebookFilter[] | null;
+  citations: ChatCitation[] | null;
+  status: "verified" | "unverified" | "not_found" | null;
+  confidence: "high" | "low" | null;
+  created_at: string;
+}
+
+export interface ConversationDetail extends Conversation {
+  messages: ChatMessage[];
+}
+
+/** The stored answer, plus what was asked and searched. */
+export interface PostedMessage extends ChatMessage {
+  question: string;
+  passages: NotebookHit[];
+  scope: NotebookScope;
+}
