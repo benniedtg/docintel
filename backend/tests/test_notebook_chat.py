@@ -64,8 +64,9 @@ def _get(client, key, notebook_id, cid):
 
 
 def _chats(server) -> list[str]:
-    """The prompt of every chat request, in order."""
-    return [json.loads(r.content)["messages"][0]["content"] for r in server.requests if r.url.path == "/v1/chat/completions"]
+    """The prompt of every chat request, in order, without those that ask what kind of question it is."""
+    prompts = [json.loads(r.content)["messages"][0]["content"] for r in server.requests if r.url.path == "/v1/chat/completions"]
+    return [p for p in prompts if not p.startswith(answer.KIND_INSTRUCTION)]
 
 
 def _is_rewrite(prompt: str) -> bool:
@@ -90,6 +91,8 @@ def scripted(server, *, rewrite='{"question": "What did the brake service cost? 
 
     def reply(body):
         prompt = body["messages"][0]["content"]
+        if prompt.startswith(answer.KIND_INSTRUCTION):
+            return "A"
         if _is_rewrite(prompt):
             return rewrite(prompt) if callable(rewrite) else rewrite
         passages = _passages(prompt)
@@ -229,7 +232,7 @@ def test_a_follow_up_is_rewritten_from_the_last_six_messages_and_the_rewrite_is_
     assert "REWRITTEN" not in json.dumps([[m.content, m.citations] for m in rows])  # the rewrite is not stored
 
 
-def test_a_message_the_passages_do_not_match_is_not_found_before_any_model_call(client, filed, session, model_server):
+def test_a_message_the_passages_do_not_match_is_not_found_before_an_answer_is_asked_for(client, filed, session, model_server):
     key, _, notebook_id, *_ = filed
     scripted(model_server)
     cid = _new(client, key, notebook_id)
@@ -668,7 +671,8 @@ def test_a_notebook_reply_decides_found_after_the_answer(client, filed, model_se
 
     assert _post(client, key, notebook_id, _new(client, key, notebook_id), QUESTION).status_code == 200
 
-    (sent,) = [json.loads(r.content) for r in model_server.requests if r.url.path == "/v1/chat/completions"]
+    kind, sent = [json.loads(r.content) for r in model_server.requests if r.url.path == "/v1/chat/completions"]
+    assert kind["structured_outputs"] == {"choice": ["A", "B"]}
     assert list(sent["structured_outputs"]["json"]["properties"]) == ["citations", "answer", "found"]  # the reply's order
     assert list(answer.ANSWER_SCHEMA["properties"]) == ["found", "citations", "answer"]  # one document's, as M2c measured
 
@@ -712,10 +716,10 @@ def test_managed_mode_holds_the_conversation_lock_through_the_model_calls(client
     scripted(model_server)
     inner = model_server.reply
     model_server.reply = lambda body: (seen.append(_lock_attempt(cid)), inner(body))[1]
-    assert _post(client, key, notebook_id, cid).status_code == 200  # a first message: one answer call
-    assert _post(client, key, notebook_id, cid, "And the other one?").status_code == 200  # a rewrite and an answer
+    assert _post(client, key, notebook_id, cid).status_code == 200  # a first message: its kind and an answer
+    assert _post(client, key, notebook_id, cid, "And the other one?").status_code == 200  # a rewrite, the kind, an answer
 
-    assert seen == ["held"] * 3
+    assert seen == ["held"] * 5
     assert _lock_attempt(cid) == "taken"  # and it is let go at the end
 
 
@@ -802,3 +806,208 @@ def test_a_passage_with_no_pages_below_the_threshold_abstains_without_building_t
     weak = SearchHit(chunk_id="c", kind="chunk", score=0.0, content="x", pages=[], blocks=[])
     out = answer.respond([weak], lambda: 1 / 0, lambda hit: None, "search", 0.0)  # the prompt would raise
     assert (out.status, out.reply) == ("not_found", None)
+
+
+# --- detailed answers -------------------------------------------------------------------------------------------
+
+
+def _written(points, number=lambda quote: 1):
+    """A reply in DETAIL_FORM with `points`: (heading, quote, point)."""
+    lines, last = ["Topics: costs; fuel"], None
+    for heading, quote, point in points:
+        lines += [f"## {heading}"] * (heading != last) + [f'[{number(quote)}] "{quote}"', f"- {point}"]
+        last = heading
+    text = "\n".join(lines)
+    assert re.fullmatch(answer.DETAIL_FORM, text)  # a reply the model server's constraint lets through
+    return text
+
+
+def detailed(server, points, *, overview="Two costs are given."):
+    """The model server's replies: every question wants detail, and the answer has `points`: (heading, quote, point)."""
+
+    def reply(body):
+        prompt = body["messages"][0]["content"]
+        if prompt.startswith(answer.KIND_INSTRUCTION):
+            return "B"
+        if prompt.startswith(answer.TOPICS_INSTRUCTION):
+            return "\n".join(["- fuel card limit"] * answer.TOPICS)
+        if prompt.startswith(answer.HOLDS_INSTRUCTION):
+            return "yes"
+        if prompt.startswith(answer.OVERVIEW_INSTRUCTION):
+            return overview
+        passages = _passages(prompt)
+        return _written(points, lambda quote: next((n for n, (_, t) in passages.items() if quote in t), 1))
+
+    server.reply = reply
+
+
+def test_a_broad_question_gets_an_overview_and_cited_points_under_headings(client, filed, session, model_server):
+    key, _, notebook_id, brake, fuel = filed
+    detailed(model_server, [("Repairs", BRAKE, "The brake service cost $450.58 [12]."), ("Fuel", FUEL, "The card stops at $300 a week."),
+                            ("repairs", BRAKE, "It was for NW-305.")])
+    cid = _new(client, key, notebook_id)
+
+    body = _post(client, key, notebook_id, cid, "Summarise the fuel and brake service costs").json()
+
+    assert body["content"] == (
+        "Two costs are given.\n\n**Repairs**\n- The brake service cost $450.58. [1]\n- It was for NW-305. [2]\n\n"
+        "**Fuel**\n- The card stops at $300 a week. [3]"
+    )
+    assert [c["document_id"] for c in body["citations"]] == [brake.id, brake.id, fuel.id]
+    assert (body["status"], [c["match"] for c in body["citations"]]) == ("verified", ["exact"] * 3)
+    assert _stored(session, cid)[-1].content == body["content"]
+    _, holds, points, overview = _chats(model_server)
+    assert BRAKE in holds and FUEL in holds
+    assert points.startswith(answer.DETAIL_INSTRUCTION) and "(x/brake.pdf: Fleet ledger, page" in points
+    assert overview.endswith("- The brake service cost $450.58 [12].\n- It was for NW-305.\n- The card stops at $300 a week.")
+
+
+def test_a_detailed_answer_also_reads_what_its_topics_find(client, filed, model_server):
+    key, _, notebook_id, *_ = filed
+    detailed(model_server, [("Fuel", FUEL, "The card stops at $300 a week.")])
+
+    body = _post(client, key, notebook_id, _new(client, key, notebook_id), "Summarise the brake service").json()
+
+    topics, _, points, _ = _chats(model_server)
+    assert topics.endswith("\n\nQuestion: Summarise the brake service") and FUEL in points  # the question holds no word of it
+    assert body["status"] == "verified"
+
+
+def test_a_point_whose_quote_is_not_in_the_files_makes_the_answer_unverified(client, filed, model_server):
+    key, _, notebook_id, *_ = filed
+    detailed(model_server, [("A", BRAKE, "One."), ("A", "Nobody wrote this sentence anywhere.", "Two.")])
+
+    body = _post(client, key, notebook_id, _new(client, key, notebook_id), "Summarise the brake service costs").json()
+
+    assert (body["status"], body["confidence"], [c["match"] for c in body["citations"]]) == ("unverified", "low", ["exact", None])
+
+
+def test_a_detailed_reply_without_points_is_not_found(client, filed, model_server):
+    key, _, notebook_id, *_ = filed
+    detailed(model_server, [])
+
+    body = _post(client, key, notebook_id, _new(client, key, notebook_id), "Summarise the brake service costs").json()
+
+    assert (body["status"], body["content"], body["citations"]) == ("not_found", None, [])
+
+
+@pytest.mark.parametrize("logprobs, calls", [((-0.01, -0.01), 2), ((-0.01, -0.5), 5)])  # 0.99 sure of both; 0.6 of one
+def test_only_a_sure_no_of_every_part_stops_a_detailed_answer_before_it_is_written(monkeypatch, logprobs, calls):
+    from docintel.gpu import models
+
+    sent = []
+
+    def chat_(image, prompt, **options):
+        sent.append(prompt)
+        if options.get("choice"):
+            logprob = logprobs[prompt.startswith("second")]
+            return models.Reply("no", logprob, "stop", 100, 1, ["no"], [logprob])
+        return models.Reply("All." if prompt.startswith(answer.OVERVIEW_INSTRUCTION) else _written([("H", "first", "It is so.")]), None, "stop", 1, 1)
+
+    monkeypatch.setattr(models, "chat", chat_)
+    monkeypatch.setattr(answer, "_locate", lambda *args: [])
+    big = "x" * answer.DETAIL_PART_CHARS
+    out = answer.respond_detail(_hits("first " + big, "second " + big), "Q", lambda passages, instruction: passages[0].content,
+                                lambda hit: ParseResponse.model_construct(result=FullResult(chunks=[])), 0.0)
+
+    assert (len(sent), out.status == "not_found", out.answer is None) == (calls, calls == 2, calls == 2)
+
+
+def _hits(*texts):
+    from docintel.schema import SearchHit
+
+    return [SearchHit(chunk_id=f"c{i}", kind="chunk", score=0.9, content=t, pages=[1], blocks=[]) for i, t in enumerate(texts)]
+
+
+def test_a_prompt_the_model_has_no_room_for_is_sent_again_with_fewer_passages(monkeypatch):
+    import httpx
+
+    from docintel.gpu import models
+
+    sent = []
+
+    def chat_(image, prompt, **options):
+        sent.append(prompt)
+        raise httpx.HTTPStatusError("too long", request=httpx.Request("POST", "http://vlm.test"), response=httpx.Response(400))
+
+    monkeypatch.setattr(models, "chat", chat_)
+    with pytest.raises(answer.AnswerFailed, match="HTTP 400"):
+        answer.respond_detail(_hits(*"abcdefghi"), "Q", lambda passages, instruction: "".join(p.content for p in passages),
+                              lambda hit: None, 0.0)
+    assert sent == ["abcdefghi", "abcdef", "abcd"]
+
+
+def test_each_call_reads_its_part_and_points_cite_passages_by_their_number_among_all(monkeypatch):
+    from docintel.gpu import models
+
+    texts = [f"{name} " + "x" * (answer.DETAIL_PART_CHARS // 2) for name in ("first", "second", "third")]
+
+    def chat_(image, prompt, **options):
+        if prompt.startswith(answer.OVERVIEW_INSTRUCTION):
+            return models.Reply("All.", None, "stop", 10, 5)
+        if options.get("choice"):
+            return models.Reply("yes", 0.0, "stop", 1, 1, ["yes"], [0.0])
+        return models.Reply(_written([("H", prompt.split()[0], f"It says {prompt.split()[0]}.")]), None, "stop", 100, 50)
+
+    monkeypatch.setattr(models, "chat", chat_)
+    monkeypatch.setattr(answer, "_locate", lambda *args: [])
+    out = answer.respond_detail(_hits(*texts), "Q", lambda passages, instruction: passages[0].content, lambda hit: ParseResponse.model_construct(
+        result=FullResult(chunks=[])), 0.0)
+
+    assert out.answer == "All.\n\n**H**\n- It says first. [1]\n- It says second. [2]"
+    assert [c.passage for c in out.citations] == [1, 2]
+    assert (out.reply.prompt_tokens, out.reply.completion_tokens) == (212, 107)  # every call's
+
+
+def test_a_reply_cut_off_loses_its_last_line_and_keeps_the_rest():
+    whole = _written([("A", "One quote.", "One point."), ("B", "Another quote.", "Another point.")])
+
+    points = answer._read_points(whole[: whole.index("Another point.") + 5], cut=True)
+
+    assert [(p.heading, p.passage, p.quote, p.text) for p in points] == [("A", 1, "One quote.", "One point.")]
+
+
+def test_a_point_said_twice_is_dropped_and_one_headings_points_stand_together():
+    points = answer._read_points(_written([
+        ("Costs", "One quote.", "The brake service cost $450.58."), ("Fuel", "Another quote.", "The brake service cost $450.58!"),
+        ("Fuel", "Another quote.", "Fuel stops at $300 a week."), ("costs", "One quote.", "The clutch repair cost more."),
+    ]), cut=False)
+
+    assert [(p.heading, p.text) for p in answer._merge(points)] == [
+        ("Costs", "The brake service cost $450.58."), ("costs", "The clutch repair cost more."), ("Fuel", "Fuel stops at $300 a week."),
+    ]
+
+
+@pytest.mark.parametrize("written, shown", [
+    (r"uses $h$ heads and $h=8$", r"uses \(h\) heads and \(h=8\)"),
+    (r"divides by $\sqrt{d_{k}}$ as in [12]", r"divides by \(\sqrt{d_{k}}\) as in"),
+    ("costs $7.00 a search and $9.00 a metre", "costs $7.00 a search and $9.00 a metre"),
+    (r"from \(d_k\) [3, 7] on", r"from \(d_k\) on"),
+])
+def test_formulas_take_one_form_and_a_papers_own_reference_marks_go(written, shown):
+    assert answer._plain(written) == shown
+
+
+def test_a_reference_list_is_left_out_of_what_a_detailed_answer_reads(session, world):
+    from docintel.schema import SearchHit
+
+    _, org_id, notebook_id = world
+    _file(session, org_id, notebook_id, "paper.pdf", [
+        "The model attends to every word of the sentence.", "Smith. Attention in models. 2015.",
+        "See the references in Appendix A for attention.",
+    ])
+    rows = list(session.scalars(select(ChunkRow).order_by(ChunkRow.ordinal)))
+    paths = ["Paper › 3 Model", "Paper › References", "Paper › 4 References to the appendix"]
+    hits = []
+    for row, path in zip(rows, paths, strict=True):
+        session.execute(update(ChunkRow).where(ChunkRow.id == row.id).values(embed=f"{path}\n{row.content}"))
+        hits.append(SearchHit(chunk_id=row.id, kind="chunk", score=0.9, content=row.content, pages=[1], blocks=[]))
+    session.commit()
+
+    assert answer.widen(session, [hits]) == [hits[0], hits[2]]
+
+
+def test_the_searches_of_a_detailed_answer_are_fused_and_the_questions_own_counts_twice(session, world):
+    a, b, c = _hits("a", "b", "c")
+    assert answer.widen(session, [[a], [b], [c]])[0] == a  # each first in its own search
+    assert answer.widen(session, [[a], [b, c], [b, c], [b]]) == [b, a, c]  # found by three

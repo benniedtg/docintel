@@ -6,9 +6,11 @@ The constants were measured on the model server in Phase 9 (docs/m2c-eval.md, 20
 """
 
 import html
+import math
 import re
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Literal
 
@@ -72,6 +74,54 @@ NOTEBOOK_SCHEMA = {  # found comes last: decided first, the model said yes and t
 }
 
 
+KIND_INSTRUCTION = (
+    "What does this question ask for?\n"
+    "A: a particular fact, such as an amount, a number, a name, a date, a term's value, or which file it is in\n"
+    "B: a summary, an explanation, a comparison, steps, reasons, results, or the main points of something"
+)
+KINDS = ["A", "B"]
+TOPICS = 5
+TOPICS_INSTRUCTION = (
+    f"A full answer to the question below covers several topics. Write {TOPICS} of them, one on each line, each as a "
+    "short phrase that the text itself would use. Do not name files."
+)
+TOPICS_FORM = r"(- [^\n]+\n){%d}- [^\n]+" % (TOPICS - 1)
+DETAIL_PART_CHARS = 16_000  # what one call reads: with DETAIL_MAX_TOKENS and dense formulas, inside the model's 8,192
+DETAIL_PARTS = 2  # calls side by side, each with its part of the passages
+DETAIL_MAX_TOKENS = 1800
+SAME_POINT = 90  # fuzz.ratio at or above which a point repeats an earlier one, and is dropped
+DETAIL_TIMEOUT_S = 90.0  # the model writes about 70 tokens a second
+DETAIL_INSTRUCTION = (
+    "Write the points of a detailed answer to the question using only the numbered passages below. Do not use outside "
+    "knowledge. Each passage is labelled with its file. Use this form:\n\n"
+    "Topics: <the topics of a full answer that the passages cover, six at most, separated by semicolons>\n"
+    "## <heading>\n"
+    '[<passage number>] "<the 5 to 15 words of that passage that show it, copied exactly>"\n'
+    "- <the point: one or two full sentences with the names, numbers and formulas that matter>\n\n"
+    "Write two or three points under each heading, each with its own quote line before it. A point says only what its "
+    "passage says. Keep to what the question asks, and do not say the same thing twice. Write formulas in LaTeX between "
+    "\\( and \\). Never mention passage numbers in a point."
+)
+# Not JSON, where a formula's backslashes are escapes; and a reply cut off at DETAIL_MAX_TOKENS is still whole lines.
+# No length limits in it: counted repeats like {1,400} cut the model server to a sixth of its speed for every caller.
+DETAIL_FORM = (  # no line starts with the "<" of the instruction's placeholders
+    r'Topics: [^\n;<][^\n;]*(; [^\n;]+){0,5}'
+    r'(\n## [^\n<][^\n]*(\n\[[0-9]{1,2}\] "[^\n<][^\n]*"\n- [^\n<][^\n]*){1,3}){0,6}'
+)
+OVERVIEW_INSTRUCTION = (
+    "Below are a question about a user's files and the points found in them. Write one to three sentences that answer "
+    "the question directly, using only the points. Write formulas in LaTeX between \\( and \\)."
+)
+OVERVIEW_MAX_TOKENS = 300
+# Asked before a detailed answer is written, which would be made of whatever the passages do say: "how does it make dance
+# from music?" of a paper on motion from text.
+HOLDS_INSTRUCTION = (
+    "Below are passages from a user's files and a question. Can the passages answer the question, or a part of it? Answer "
+    "no only when they never mention what the question asks about, even if they are about the same subject. Answer yes or no."
+)
+REFUSE_AT = 0.9  # how sure a "no" must be, of every part: less sure ones are mostly wrong (docs/notebook-plan.md, N7)
+
+
 class AnswerFailed(Exception):
     """The model's reply was cut off, refused or invalid. The message is shown to API clients: no text in it."""
 
@@ -85,6 +135,14 @@ class _Reply(BaseModel):
     found: bool
     citations: list[_Citation]
     answer: str
+
+
+@dataclass
+class _Point:
+    heading: str
+    passage: int
+    quote: str
+    text: str
 
 
 @dataclass
@@ -147,15 +205,166 @@ def respond(
     )
 
 
-def prompt(passages: list[SearchHit], question: str, files: list[str] | None = None) -> str:
+def wants_detail(question: str) -> bool:
+    """Whether the question asks for a detailed answer (a summary, an explanation, a comparison) and not for a fact."""
+    return _write(f"{KIND_INSTRUCTION}\n\nQuestion: {question}", choice=KINDS, max_tokens=4).text == "B"
+
+
+def topics(question: str) -> list[str]:
+    """What else to search for when a question wants detail: its own words ("summarise the main terms") match few of the
+    parts an answer needs. The model guesses, so a topic may be wrong; it only finds passages, and is never shown."""
+    reply = _write(f"{TOPICS_INSTRUCTION}\n\nQuestion: {question}", regex=TOPICS_FORM, max_tokens=200)
+    return [line[2:].strip() for line in reply.text.split("\n") if line.startswith("- ")]
+
+
+def _write(prompt: str, **options) -> models.Reply:
+    try:
+        return models.chat(None, prompt, **options)
+    except httpx.HTTPStatusError as e:
+        raise AnswerFailed(f"The model server refused the prompt (HTTP {e.response.status_code}).") from None
+
+
+def respond_detail(
+    passages: list[SearchHit], question: str, make_prompt: Callable[[list[SearchHit], str], str],
+    read: Callable[[SearchHit], ParseResponse], search_s: float,
+) -> Answer:
+    """A detailed answer from passages in score order: Markdown, an overview and then points under headings, each with the
+    [n] of its citation. The passages are read in DETAIL_PARTS parts side by side: first whether a part answers the question
+    at all, and unless none does, its points. A last call writes the overview. `make_prompt` gives the prompt for some of
+    the passages and an instruction. not_found when the passages don't answer the question."""
+    if not passages:
+        return Answer("not_found", None, "low", [], passages, "search", None, search_s, 0.0)
+    started = time.perf_counter()
+    parts = _parts(passages)
+    with ThreadPoolExecutor(len(parts)) as pool:
+        replies = list(pool.map(lambda part: _ask_part(
+            part, passages, lambda p: make_prompt(p, HOLDS_INSTRUCTION), choice=["yes", "no"], max_tokens=2)[0], parts))
+        points = []
+        if not all(r.text == "no" and math.exp(r.token_logprobs[0]) >= REFUSE_AT for r in replies):
+            written = list(pool.map(lambda part: _write_points(part, passages, make_prompt), parts))
+            replies += [reply for reply, _ in written]
+            points = _merge([p for _, part_points in written for p in part_points])
+    overview = ""
+    if points:
+        told = "\n".join(f"- {p.text}" for p in points)
+        replies.append(_write(f"{OVERVIEW_INSTRUCTION}\n\nQuestion: {question}\n\nPoints:\n{told}", regex=r"[^\n<][^\n]*",
+                              max_tokens=OVERVIEW_MAX_TOKENS))
+        overview = replies[-1].text
+    generate_s = time.perf_counter() - started
+    reply = models.Reply(  # every call's tokens, as one reply
+        overview, None, replies[-1].finish_reason, sum(r.prompt_tokens for r in replies),
+        sum(r.completion_tokens for r in replies),
+    )
+    if not points:
+        return Answer("not_found", None, "low", [], passages, "search", reply, search_s, generate_s)
+    citations, confidences = _check([_Citation(passage=p.passage, quote=p.quote) for p in points], passages, read)
+    verified = all(c.match for c in citations)
+    high = verified and all(c == "high" for c in confidences)
+    return Answer("verified" if verified else "unverified", _markdown(points, overview), "high" if high else "low",
+                  citations, passages, "search", reply, search_s, generate_s)
+
+
+def _parts(passages: list[SearchHit]) -> list[list[int]]:
+    """The indexes of the passages, best first, in parts of DETAIL_PART_CHARS: one call reads the best passages, and the
+    next one what is left of them."""
+    parts: list[list[int]] = [[]]
+    size = 0
+    for i, p in enumerate(passages):
+        if size + len(p.content) > DETAIL_PART_CHARS and parts[-1] and len(parts) < DETAIL_PARTS:
+            parts.append([])
+            size = 0
+        parts[-1].append(i)
+        size += len(p.content)
+    return parts
+
+
+def _ask_part(
+    part: list[int], passages: list[SearchHit], make_prompt: Callable[[list[SearchHit]], str], **options
+) -> tuple[models.Reply, list[int]]:
+    """The reply to the prompt for a part of the passages, and the part it was sent. When the prompt doesn't fit the model
+    (formulas and tables take more tokens than prose), the last third of the part, the worst, is left out, twice at most."""
+    cuts = 0
+    while True:
+        try:
+            return models.chat(None, make_prompt([passages[i] for i in part]), timeout_s=DETAIL_TIMEOUT_S, **options), part
+        except httpx.HTTPStatusError as e:
+            if cuts == 2 or e.response.status_code != 400 or len(part) < 2:
+                raise AnswerFailed(f"The model server refused the prompt (HTTP {e.response.status_code}).") from None
+            part, cuts = part[: len(part) * 2 // 3], cuts + 1
+
+
+def _write_points(
+    part: list[int], passages: list[SearchHit], make_prompt: Callable[[list[SearchHit], str], str]
+) -> tuple[models.Reply, list[_Point]]:
+    """The reply to one part of the passages, and its points, citing passages by their number among all of them."""
+    reply, part = _ask_part(part, passages, lambda p: make_prompt(p, DETAIL_INSTRUCTION), regex=DETAIL_FORM,
+                            max_tokens=DETAIL_MAX_TOKENS)
+    points = _read_points(reply.text, cut=reply.finish_reason == "length")
+    for p in points:
+        p.passage = part[p.passage - 1] + 1 if 1 <= p.passage <= len(part) else 0
+    return reply, points
+
+
+_QUOTE_LINE = re.compile(r'\[(\d+)\] "(.+)"')
+
+
+def _read_points(text: str, cut: bool) -> list[_Point]:
+    """The points of a reply in DETAIL_FORM. A reply that was cut off loses its last line."""
+    lines = text.split("\n")
+    points, heading, quote = [], "", None
+    for line in lines[:-1] if cut else lines:
+        if line.startswith("## "):
+            heading = line[3:].strip("* ")
+        elif m := _QUOTE_LINE.fullmatch(line):
+            quote = (int(m[1]), m[2])
+        elif line.startswith("- ") and quote:
+            points.append(_Point(heading, *quote, line[2:]))
+            quote = None
+    return points
+
+
+def _merge(points: list[_Point]) -> list[_Point]:
+    """The points without those that repeat an earlier one, and those of one heading together."""
+    kept: list[_Point] = []
+    for p in points:
+        if all(fuzz.ratio(p.text, k.text) < SAME_POINT for k in kept):
+            kept.append(p)
+    headings = list(dict.fromkeys(p.heading.casefold() for p in kept))
+    return sorted(kept, key=lambda p: headings.index(p.heading.casefold()))
+
+
+_REFERENCE = re.compile(r"\s*\[\d+(?:\s*[,–-]\s*\d+)*\]")  # a paper's own [12] or [3, 7], which would read as a citation of ours
+
+
+def _markdown(points: list[_Point], overview: str) -> str:
+    """The overview, then "- point [n]" lines under "**heading**" lines; Studio's AnswerText reads this form."""
+    lines, heading = [_plain(overview)] if overview else [], None
+    for n, p in enumerate(points, 1):
+        if p.heading.casefold() != (heading or "").casefold():
+            heading = p.heading
+            lines.append(f"\n**{heading}**")
+        lines.append(f"- {_plain(p.text)} [{n}]")
+    return "\n".join(lines).strip()
+
+
+_DOLLARS = re.compile(r"(?<![$\\])\$(?=[^\s$])([^$\n]*?[\\^_{=][^$\n]*?|[A-Za-z])(?<=[^\s$])\$(?![$\d])")  # $h$ and $d_k$, not $7.00
+
+
+def _plain(text: str) -> str:
+    """One line of the answer: without a paper's own reference marks, and with formulas between \\( and \\), the one form
+    Studio typesets, where the model wrote them between dollar signs."""
+    return " ".join(_DOLLARS.sub(r"\\(\1\\)", _REFERENCE.sub("", text)).split())
+
+
+def prompt(passages: list[SearchHit], question: str, files: list[str] | None = None, instruction: str | None = None) -> str:
     """The instruction, the passages as `[n] (page p)` and their content (never embed text), then the question. With
     `files` (each passage's file label, for a notebook) a passage reads `[n] (label, page p)` and the instruction is
-    NOTEBOOK_INSTRUCTION."""
+    NOTEBOOK_INSTRUCTION, unless `instruction` gives another."""
     label = [_pages(p.pages) for p in passages]
     if files is not None:
         label = [f"{f}, {x}" for f, x in zip(files, label, strict=True)]
     body = "\n\n".join(f"[{n}] ({label[n - 1]})\n{p.content}" for n, p in enumerate(passages, 1))
-    instruction = INSTRUCTION if files is None else NOTEBOOK_INSTRUCTION
+    instruction = instruction or (INSTRUCTION if files is None else NOTEBOOK_INSTRUCTION)
     return f"{instruction}\n\nPassages:\n\n{body}\n\nQuestion: {question}"
 
 
@@ -183,10 +392,28 @@ def _passages(
     return "search", budget(search.run(session, chunk_set, question, limit=search.RERANK))
 
 
-def budget(hits: list[SearchHit]) -> list[SearchHit]:
-    """In score order up to CONTEXT_CHARS, always the top hit. A table row already held by a chunk taken before it
-    (the chunk cites its block whole, or with rows covering it) is skipped, and so are the lines of a figure entry
-    that such a chunk holds. Block ids repeat from one file to the next, so only a chunk of the same chunk set holds."""
+def widen(session: Session, searches: list[list[SearchHit]]) -> list[SearchHit]:
+    """What a detailed answer reads: the hits of its searches fused by reciprocal rank, the question's own search (the
+    first) counting twice, up to DETAIL_PARTS * DETAIL_PART_CHARS. Entries under a References or Bibliography heading are
+    left out: a paper's reference list matches any question about its subject and answers none."""
+    scores: dict[str, float] = {}
+    hits: dict[str, SearchHit] = {}
+    for n, found in enumerate(searches):
+        for rank, hit in enumerate(found, 1):
+            scores[hit.chunk_id] = scores.get(hit.chunk_id, 0.0) + (1 if n else 2) / (search.RRF_K + rank)
+            hits.setdefault(hit.chunk_id, hit)
+    heading = func.split_part(ChunkRow.embed, "\n", 1)  # the heading path is the first line of the embedded text
+    listed = set(session.scalars(select(ChunkRow.id).where(
+        ChunkRow.id.in_(hits), heading.op("~*")(r"› *[0-9. ]*(references|bibliography)[ .:]*$")
+    )))
+    best = sorted((i for i in hits if i not in listed), key=lambda i: -scores[i])
+    return budget([hits[i] for i in best], DETAIL_PARTS * DETAIL_PART_CHARS)
+
+
+def budget(hits: list[SearchHit], chars: int | None = None) -> list[SearchHit]:
+    """In score order up to `chars` (default CONTEXT_CHARS), always the top hit. A table row already held by a chunk
+    taken before it (the chunk cites its block whole, or with rows covering it) is skipped, and so are the lines of a
+    figure entry that such a chunk holds. Block ids repeat from one file to the next, so only a chunk of the same chunk set holds."""
     taken: list[SearchHit] = []
     size = 0
     for hit in hits:
@@ -198,7 +425,7 @@ def budget(hits: list[SearchHit]) -> list[SearchHit]:
             if not lines:
                 continue
             hit = hit.model_copy(update={"content": "\n".join(lines)})
-        if taken and size + len(hit.content) > CONTEXT_CHARS:
+        if taken and size + len(hit.content) > (chars or CONTEXT_CHARS):
             break
         taken.append(hit)
         size += len(hit.content)

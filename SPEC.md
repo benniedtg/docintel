@@ -1269,7 +1269,20 @@ under 1 s at 200 files).
 3. answers through the M2c pipeline (context budget, abstain threshold, quotes before the answer, quote check,
    block location), with passages labelled `[n] (path: title, page p)` (path cut to its last 120
    characters, title to 80), a notebook's own instruction, and a reply whose `found` comes last, after the answer;
+   a question that asks for more than a fact gets a detailed answer instead (below);
 4. stores the user's message (with its `document_ids` and `filters`) and the answer (content, citations, status).
+
+A **detailed answer** (a summary, explanation, comparison, steps, reasons, results or main points) takes about 20 s:
+- the model says, beside the search, which kind of question it is, and for this kind names five topics of a full answer.
+  Each topic is searched too (vector and keyword, no reranker) and all hits are fused, the question's own counting
+  twice; entries under a References or Bibliography heading are left out. It reads up to 32,000 characters;
+- it reads them in two parts side by side. First, whether a part answers the question or some of it: a sure no (0.9) of
+  both is `not_found`. Then each writes its points, every one with a heading and a quote before it, in lines a regex
+  constrains (not JSON, where a formula's backslashes are escapes). Repeated points are dropped. A last
+  call writes the overview from the points.
+
+Its `content` is Markdown: the overview, then `**heading**` lines, each followed by `- point [n]` lines, where `n` is the
+number of the point's citation from 1; formulas stand between `\(` and `\)`. Any unverified quote makes it `unverified`.
 
 It is synchronous. One message at a time per conversation (`409 conversation_busy`), at most 500 messages
 (`409 conversation_full`); deleting a conversation while a message is in progress is `409 conversation_busy` too. The

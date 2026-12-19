@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))  # as whe
 import eval_ask  # noqa: E402
 import notebook_ask_eval as ask_eval  # noqa: E402
 import notebook_eval  # noqa: E402
+from docintel.retrieval import answer  # noqa: E402
 
 GENERATED = Path(__file__).parent / "fixtures" / "generated"
 norm = notebook_eval.norm
@@ -246,6 +247,8 @@ def _scripted(server):
 
     def reply(body):
         prompt = body["messages"][0]["content"]
+        if prompt.startswith(answer.KIND_INSTRUCTION):
+            return "A"
         if "Latest message:" in prompt:
             van = re.search(r"NW-\d+", prompt.split("Latest message:")[1]).group()
             return json.dumps({"question": f"What did the brake service on {van} cost?"})
