@@ -8,6 +8,7 @@ the passages read are not stored.
 
 import time
 from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 import httpx
@@ -211,22 +212,38 @@ def ask(
     session: Session, in_scope: Scope, question: str, read: Callable[[ChunkSet], ParseResponse]
 ) -> tuple[answer.Answer, dict[str, tuple[Document, ChunkSet]]]:
     """Search the files in scope and answer from the hits as M2c does: the same budget, abstain threshold, quote check
-    and block location; the prompt has a notebook's instruction and labels each passage with its file. Also returns
+    and block location; the prompt has a notebook's instruction and labels each passage with its file. A question that
+    wants detail is searched for its topics too, and answered by `answer.respond_detail` from more text. Also returns
     each passage's file and chunk set, by chunk set id. `read` gives a chunk set's parse result, once per set."""
     started = time.perf_counter()
-    pairs = notebooks.search_hits(session, in_scope, question, search.RERANK)
-    passages = answer.budget([hit for hit, _ in pairs])
+    with ThreadPoolExecutor(1) as pool:  # beside the search, so a question for a fact waits no longer
+        named = pool.submit(lambda: answer.topics(question) if in_scope.sets and answer.wants_detail(question) else [])
+        pairs = notebooks.search_hits(session, in_scope, question, search.RERANK)
+        topics = named.result()
+    hits = [hit for hit, _ in pairs]
+    detail = bool(topics and hits and hits[0].score >= answer.MIN_SCORE)
+    if detail:
+        more = [notebooks.search_hits(session, in_scope, topic, search.RERANK, "fused") for topic in topics]
+        pairs += [pair for found in more for pair in found]
+        passages = answer.widen(session, [hits, *([hit for hit, _ in found] for found in more)])
+    else:
+        passages = answer.budget(hits)
     sets = {chunk_set.id: chunk_set for chunk_set in in_scope.sets.values()}
     by_set = {hit.chunk_set_id: (doc, sets[hit.chunk_set_id]) for hit, doc in pairs}
+    labels = {set_id: notebooks.file_label(doc) for set_id, (doc, _) in by_set.items()}
 
-    def make_prompt() -> str:
-        return answer.prompt(passages, question, [notebooks.file_label(by_set[p.chunk_set_id][0]) for p in passages])
+    def make_prompt(passages: list[SearchHit], instruction: str | None = None) -> str:
+        return answer.prompt(passages, question, [labels[p.chunk_set_id] for p in passages], instruction)
 
-    out = answer.respond(
-        passages, make_prompt, lambda hit: read(by_set[hit.chunk_set_id][1]), "search", time.perf_counter() - started,
-        answer.NOTEBOOK_SCHEMA,
-    )
-    return out, by_set
+    def read_hit(hit: SearchHit) -> ParseResponse:
+        return read(by_set[hit.chunk_set_id][1])
+
+    search_s = time.perf_counter() - started
+    if detail:
+        return answer.respond_detail(passages, question, make_prompt, read_hit, search_s), by_set
+    return answer.respond(
+        passages, lambda: make_prompt(passages), read_hit, "search", search_s, answer.NOTEBOOK_SCHEMA
+    ), by_set
 
 
 @dataclass

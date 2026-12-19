@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { AnswerText } from "@/components/AnswerText";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import {
   ApiError,
@@ -315,6 +316,8 @@ function FailedNotice({ failed, onRetry }: { failed: Failed; onRetry: () => void
   );
 }
 
+const FOLD_QUOTES = 3; // with more, as a detailed answer has, the quotes are folded under it
+
 function Message({ message, titleOf, activeCitation, onOpen }: {
   message: ChatMessage;
   titleOf: (documentId: string) => string;
@@ -344,11 +347,50 @@ function Message({ message, titleOf, activeCitation, onOpen }: {
   const citations = message.citations ?? [];
   const cite = (c: ChatCitation, i: number): OpenedCitation | null =>
     openable(c) ? { key: `${message.id}:${i}`, documentId: c.document_id!, parseResultId: c.parse_result_id!, blocks: c.blocks } : null;
+  const quotes = (
+    <ol className="space-y-2.5" aria-label="Citations">
+      {citations.map((c, i) => {
+        const opened = cite(c, i);
+        const pages = [...new Set(c.blocks.map((b) => b.page))].sort((a, b) => a - b);
+        const body = (
+          <>
+            <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-muted">
+              <span className="font-medium tabular-nums text-ink">[{i + 1}]</span>
+              <span className="min-w-0 break-words font-medium text-ink">{c.document_id ? titleOf(c.document_id) : "Unknown source"}</span>
+              {pages.length > 0 && <span>{pagesLabel(pages)}</span>}
+              <span className={`ml-auto ${c.removed ? "text-amber-300" : c.match ? "text-emerald-300" : "text-amber-300"}`}>
+                {c.removed ? "Source removed" : c.match ? MATCH[c.match] : "Not found in the passage"}
+              </span>
+            </div>
+            <p className={`leading-snug text-ink ${opened && activeCitation === opened.key ? "" : "line-clamp-4"}`}>“{c.quote}”</p>
+          </>
+        );
+        return (
+          <li key={i}>
+            {opened ? (
+              <button type="button" onClick={() => onOpen(opened)} aria-label={`Open citation ${i + 1} in the document`}
+                className={`w-full rounded-xl p-2.5 text-left transition ${activeCitation === opened.key ? "ring-2 ring-amber-500 neu-pressed" : "neu-raised-sm hover:neu-raised"}`}>
+                {body}
+              </button>
+            ) : (
+              <div className="rounded-xl border border-dashed border-edge p-2.5"
+                title={c.removed ? "This file was replaced or removed" : "No highlight: the quote was not found in the file"}>
+                {body}
+              </div>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+
   return (
     <div className="max-w-full space-y-3 text-sm">
       {status && (
         <div className={`flex items-center gap-2 rounded-xl border px-2.5 py-1.5 font-medium ${status.style}`}>
-          {status.label}
+          {message.status === "unverified" && citations.length > FOLD_QUOTES
+            ? `${citations.filter((c) => c.match).length} of ${citations.length} quotes found in the files`
+            : status.label}
           {message.status !== "not_found" && message.confidence === "low" && (
             <span className="ml-auto rounded bg-well/60 px-1.5 py-0.5 text-xs font-medium text-red-300 ring-1 ring-red-400/30" title="Some quote is not verified, or a cited block has low parse confidence">
               Low confidence
@@ -356,60 +398,25 @@ function Message({ message, titleOf, activeCitation, onOpen }: {
           )}
         </div>
       )}
-      {message.content && (
-        <p className="whitespace-pre-line leading-relaxed text-ink">
-          {message.content}
-          {citations.map((c, i) => {
-            const opened = cite(c, i);
-            return opened ? (
-              <sup key={i} className="ml-0.5">
-                <button type="button" onClick={() => onOpen(opened)} aria-label={`Open citation ${i + 1}`}
-                  className={`rounded px-0.5 font-medium ${activeCitation === opened.key ? "bg-amber-400/30 text-amber-200" : "text-accent hover:bg-shade"}`}>
-                  [{i + 1}]
-                </button>
-              </sup>
-            ) : (
-              <sup key={i} className="ml-0.5 text-ink-muted">[{i + 1}]</sup>
-            );
-          })}
-        </p>
-      )}
-      {citations.length > 0 && (
-        <ol className="space-y-2.5" aria-label="Citations">
-          {citations.map((c, i) => {
-            const opened = cite(c, i);
-            const pages = [...new Set(c.blocks.map((b) => b.page))].sort((a, b) => a - b);
-            const body = (
-              <>
-                <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-muted">
-                  <span className="font-medium tabular-nums text-ink">[{i + 1}]</span>
-                  <span className="min-w-0 break-words font-medium text-ink">{c.document_id ? titleOf(c.document_id) : "Unknown source"}</span>
-                  {pages.length > 0 && <span>{pagesLabel(pages)}</span>}
-                  <span className={`ml-auto ${c.removed ? "text-amber-300" : c.match ? "text-emerald-300" : "text-amber-300"}`}>
-                    {c.removed ? "Source removed" : c.match ? MATCH[c.match] : "Not found in the passage"}
-                  </span>
-                </div>
-                <p className={`leading-snug text-ink ${opened && activeCitation === opened.key ? "" : "line-clamp-4"}`}>“{c.quote}”</p>
-              </>
-            );
-            return (
-              <li key={i}>
-                {opened ? (
-                  <button type="button" onClick={() => onOpen(opened)} aria-label={`Open citation ${i + 1} in the document`}
-                    className={`w-full rounded-xl p-2.5 text-left transition ${activeCitation === opened.key ? "ring-2 ring-amber-500 neu-pressed" : "neu-raised-sm hover:neu-raised"}`}>
-                    {body}
-                  </button>
-                ) : (
-                  <div className="rounded-xl border border-dashed border-edge p-2.5"
-                    title={c.removed ? "This file was replaced or removed" : "No highlight: the quote was not found in the file"}>
-                    {body}
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ol>
-      )}
+      {message.content && <AnswerText content={message.content} count={citations.length} mark={(i) => {
+        const opened = cite(citations[i], i);
+        return opened ? (
+          <sup className="ml-0.5">
+            <button type="button" onClick={() => onOpen(opened)} aria-label={`Open citation ${i + 1}`}
+              className={`rounded px-0.5 font-medium ${activeCitation === opened.key ? "bg-amber-400/30 text-amber-200" : "text-accent hover:bg-shade"}`}>
+              [{i + 1}]
+            </button>
+          </sup>
+        ) : (
+          <sup className="ml-0.5 text-ink-muted">[{i + 1}]</sup>
+        );
+      }} />}
+      {citations.length > FOLD_QUOTES ? (
+        <details>
+          <summary className="cursor-pointer text-xs font-medium text-ink-muted hover:text-ink">{citations.length} quotes from the files</summary>
+          <div className="mt-2.5">{quotes}</div>
+        </details>
+      ) : citations.length > 0 && quotes}
     </div>
   );
 }

@@ -255,7 +255,8 @@ Tag values and filters are user content: they are purged with their document and
      constrained JSON, temperature 0;
   2. **Search** the notebook with that question;
   3. **Answer** with the M2c pipeline: context budget, abstain threshold, JSON reply with quotes first, quote check,
-     block location. Passages read `[n] (file name, page p)`;
+     block location. Passages read `[n] (file name, page p)`. Since N7 a question that asks for more than a fact gets
+     a detailed answer (§4, N7);
   4. **Store** both messages: content, citations and status (`verified`, `unverified`, `not_found`). The user's message
      keeps its `document_ids` and `filters`, so the history shows what each question was asked over.
 - `GET` lists conversations and messages, and `DELETE` removes a conversation.
@@ -470,9 +471,69 @@ Each phase is self-contained, ends with tests and a short result note here, and 
     - `shared_buffers` needs a line in `compose.yaml`, so a new approved copy on the VPS: not in this release.
     - The entries are the same text in every file, so a word matches far more rows than in a real notebook: a worst case.
   - **Still to measure after the deploy:** `scripts/measure_notebook.py` on the host (both question sets, both modes).
+- **N7 — Detailed answers.** Asked to summarise a paper's main terms, the chat answered in one sentence. Its prompt, its
+  8,000 characters and its evals were all made for facts. Now a question that asks for more gets an overview and cited
+  points under headings (SPEC.md §5, Chat). Built 2026-12-18/19 on branch `notebook-detailed`.
+  - **Broad questions eval.** `tools/notebook_broad_eval.py` (`check`, `run`, `score`): 318 questions over 20 public
+    documents of 766 pages (14 arXiv papers, 3 annual reports, 3 laws), in `~/datasets/notebook-broad`, outside the repo.
+    Types: summary, terms, explain, steps, compare, results, reasons, two or more files, unanswerable.
+    - 284 answerable questions hold 2,180 key points. A point is written from the PDF's text, never from our parser, with
+      its page and an evidence string the tool finds there. It counts when every group of its accepted words is in the
+      answer; the score, *coverage*, is the share of a question's points that count. No model judges.
+    - Split by document: 8 files to tune on (138 questions), 12 held back (180) and looked at once, at the end. After
+      that look only the refusal rule changed, chosen on the tuning questions, and the 18 refused questions were asked
+      again (0.542 before).
+    - The first comparison of wordings for "fact or more?" also read the questions of `notebook_check.json`. The choice
+      was then made again without them, on the golden set (68 of 69 right) and the tuning questions (117 of 120).
+    - How far to trust it: an answer about another document holds 0.6% of a question's points, so length alone earns
+      nothing. Read by hand, 15 of 16 points counted were there, and 2 of 14 not counted were there too.
+    - The comparison answer the user pasted holds 8 of 12 points of "Summarise the main terms in Attention Is All You
+      Need"; ours held 0, and now holds 8.
+  - **Result, held-back questions, the code of `057d297` against N7:**
+
+    | | `057d297` | N7 |
+    |---|---|---|
+    | Coverage of key points | 0.232 | **0.553** |
+    | Questions with half their points or more | 0.129 | 0.641 |
+    | Unanswerable questions refused | 10 of 10 | 9 of 10 |
+    | Answerable questions refused | 0.076 | 0.018 |
+    | Quotes found in the files | 0.852 | 0.887 |
+    | Summary / terms | 0.190 / 0.242 | 0.546 / 0.486 |
+    | Explain / reasons | 0.289 / 0.268 | 0.613 / 0.555 |
+    | Steps / compare / results | 0.204 / 0.264 / 0.213 | 0.598 / 0.677 / 0.549 |
+    | Two or more files | 0.138 | 0.420 |
+
+    The tuning questions reach 0.658: the held-back files are harder, or part of the gain is tuning. Expect 0.55.
+
+    Questions for facts are unchanged: golden 0.864 and abstains 1.000, check set 0.958 and 0.917, conversations 1.000.
+  - **Time, one question at a time on the live model server:** nine broad questions take a median of
+    17 s, 13–25 s in all (before: 4 s, 2–7 s), a refusal 3 s, eight facts a median of 2.3 s (before: 2.2 s).
+  - **What made the difference** (coverage on the tuning questions):
+
+    | Step | Coverage |
+    |---|---|
+    | `057d297` | 0.255 |
+    | Own prompt, 16,000 characters, points as lines of text | 0.530 |
+    | Search for five topics too, 32,000 characters in two calls, split by page | 0.591 |
+    | Split by score instead: the best passages in one call | 0.638 |
+    | Ask first whether the passages answer it | 0.658 |
+
+    - The limit was search, not writing: the model used 71% of the points whose evidence it read, but one search found the
+      evidence of 59%. With topics and 32,000 characters it is 78%. The reranker on the topic searches added one point,
+      so they go without. Reading whole files would reach 92%, at about four calls for a paper and 16 for an annual report.
+    - **JSON broke formulas**: the model writes `\frac` with one backslash, which JSON reads as an escape. A regex over
+      plain lines has no escapes. Length limits in that regex (`{1,400}`) cut the model server from 365 to 57 tokens a
+      second with six requests at once, so it has none.
+    - **Refusing.** Without the last step 4 of 6 unanswerable questions got a rich answer about something near. Any
+      "no" of the model also refused 8 to 26 of 114 good questions, so only one it is 0.9 sure of counts, and only from
+      both parts: the best one alone may hold one of the two files a question compares. It refuses 24 of 24 and 2 of 114.
+    - **Not done: cutting points that stray from the question.** Reranking or asking the model, by point or by heading:
+      each rule lost 1 to 14 points of coverage for a shorter answer. Late headings can stray.
+  - **Studio** shows headings, bullets with their citation, and formulas. More than three quotes are folded, and the
+    banner says how many were found in the files: most long answers have one or two that the model shortened.
+  - **Next, if wanted:** reading whole files for summaries (evidence 78% → 92%), a larger model, streaming.
 - **Later, not scheduled:**
   - connected folders (Google Drive, S3) with a sync job and schedule;
-  - whole-file questions ("summarize file X", "compare A and B") if N3–N4 show them failing;
   - metadata written by a model: a summary, a document type and key fields per file (possibly an M3 schema run on
     every file), and filters inferred from the question;
   - streaming replies;
