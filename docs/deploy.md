@@ -338,6 +338,19 @@ docker compose exec -T db psql -U docintel -d docintel -1 -c "delete from chunks
 
 The old release also lists notebook files as ordinary documents.
 
+#### Roll back past page summaries
+
+Releases up to `2157daf` know nothing of page summaries. They recreate the index `uq_chunk_sets_identity_fc` when they
+start, which fails while a notebook file has an entry set with page summaries beside its older one, and the API won't
+start. Where they do start, a search that meets a page's entry fails. Before rolling back to one of them, take a backup,
+stop `api`, `worker`, `worker-models` and `janitor`, and remove the sets with page summaries. Files and parse results stay:
+
+```bash
+docker compose exec -T db psql -U docintel -d docintel -1 -c "delete from chunks where chunk_set_id in (select id from chunk_sets where page_model is not null)" -c "delete from chunk_sets where page_model is not null"
+```
+
+Then run `docintel reindex` on the old release, for the files added since, which have no other set.
+
 #### After a rollback
 
 With a pending release, rollback reapplies the last healthy release. After a healthy release, rollback uses its

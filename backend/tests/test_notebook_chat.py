@@ -12,8 +12,8 @@ from docintel import api, chat, deletion, notebooks
 from docintel.auth import SCOPE_DELETE, create_org
 from docintel.config import settings
 from docintel.db import ChunkRow, ChunkSet, Conversation, Document, Message, ModelServer, Notebook, SessionLocal, new_id
-from docintel.gpu import model_server as managed
-from docintel.retrieval import answer
+from docintel.gpu import model_server as managed, models
+from docintel.retrieval import answer, search
 from docintel.schema import BBox, Block, Chunk, FullResult, GranularConfidence, ParseResponse
 from tests.conftest import auth
 from tests.test_notebook_search import _file, f, world  # noqa: F401 (world is a fixture)
@@ -822,6 +822,11 @@ def _written(points, number=lambda quote: 1):
     return text
 
 
+def _same_notes(prompt):
+    """A reply to NOTES_INSTRUCTION that changes no point."""
+    return prompt.partition("\n\nPoints:\n")[2]
+
+
 def detailed(server, points, *, overview="Two costs are given."):
     """The model server's replies: every question wants detail, and the answer has `points`: (heading, quote, point)."""
 
@@ -835,6 +840,8 @@ def detailed(server, points, *, overview="Two costs are given."):
             return "yes"
         if prompt.startswith(answer.OVERVIEW_INSTRUCTION):
             return overview
+        if prompt.startswith(answer.NOTES_INSTRUCTION):
+            return _same_notes(prompt)
         passages = _passages(prompt)
         return _written(points, lambda quote: next((n for n, (_, t) in passages.items() if quote in t), 1))
 
@@ -856,7 +863,10 @@ def test_a_broad_question_gets_an_overview_and_cited_points_under_headings(clien
     assert [c["document_id"] for c in body["citations"]] == [brake.id, brake.id, fuel.id]
     assert (body["status"], [c["match"] for c in body["citations"]]) == ("verified", ["exact"] * 3)
     assert _stored(session, cid)[-1].content == body["content"]
-    _, holds, points, overview = _chats(model_server)
+    _, holds, points, *last = _chats(model_server)
+    (overview,) = [p for p in last if p.startswith(answer.OVERVIEW_INSTRUCTION)]
+    (notes,) = [p for p in last if p.startswith(answer.NOTES_INSTRUCTION)]  # sent side by side, in either order
+    assert notes.endswith("\n\nPoints:\n1. The brake service cost $450.58 [12].\n2. It was for NW-305.\n3. The card stops at $300 a week.")
     assert BRAKE in holds and FUEL in holds
     assert points.startswith(answer.DETAIL_INSTRUCTION) and "(x/brake.pdf: Fleet ledger, page" in points
     assert overview.endswith("- The brake service cost $450.58 [12].\n- It was for NW-305.\n- The card stops at $300 a week.")
@@ -868,9 +878,52 @@ def test_a_detailed_answer_also_reads_what_its_topics_find(client, filed, model_
 
     body = _post(client, key, notebook_id, _new(client, key, notebook_id), "Summarise the brake service").json()
 
-    topics, _, points, _ = _chats(model_server)
+    topics, _, points, *_ = _chats(model_server)
     assert topics.endswith("\n\nQuestion: Summarise the brake service") and FUEL in points  # the question holds no word of it
     assert body["status"] == "verified"
+
+
+def test_a_detailed_answer_also_reads_the_pages_the_model_picks_from_their_summaries(client, filed, session, model_server):
+    key, org_id, notebook_id, *_ = filed
+    said = "Tyres are turned twice a year."  # shares no word with the question or the topics
+    tyres = _file(session, org_id, notebook_id, "z/tyres.pdf", [said, "The brake service comes first.", "Summary of costs."], title="Tyres")
+    session.execute(update(ChunkRow).where(ChunkRow.content == "Summary of costs.").values(kind="page", pages=[1]))
+    session.commit()
+    detailed(model_server, [("Tyres", said, "They are turned twice a year.")])
+
+    body = _post(client, key, notebook_id, _new(client, key, notebook_id), "Summarise the costs").json()
+
+    (pick,) = [p for p in _chats(model_server) if p.startswith(answer.PAGES_INSTRUCTION)]
+    assert pick.endswith("\n\n1. (z/tyres.pdf: Tyres, page 1) Summary of costs.\n\nQuestion: Summarise the costs")
+    assert [(c["document_id"], c["match"]) for c in body["citations"]] == [(tyres.id, "exact")]
+    assert not any("Summary of costs." in p for p in _chats(model_server) if p != pick)
+
+
+def _summaries(*lengths):
+    """Page summaries in score order: two files in turn, the later pages first."""
+    return [ChunkRow(id=str(i), chunk_set_id=f"cs{i % 2}", kind="page", ordinal=99 - i, content="s" * n, pages=[99 - i])
+            for i, n in enumerate(lengths)]
+
+
+@pytest.mark.parametrize("reply, picked", [("2, 1", [97, 95]), ("5, 5, 9, 1", [96, 95]), ("7", [])])
+def test_the_pages_are_picked_by_number_from_summaries_ordered_by_file_and_page(monkeypatch, reply, picked):
+    told = []
+    monkeypatch.setattr(models, "chat", lambda image, prompt, **options: told.append(prompt) or models.Reply(reply, None, "stop", 1, 1))
+
+    out = answer.pick_pages("Q", _summaries(*[10] * 6), {"cs0": "a.pdf", "cs1": "b.pdf"})
+
+    assert re.findall(r"^(\d+)\. \((\S+), page (\d+)\) s", told[0], re.M) == [
+        ("1", "a.pdf", "95"), ("2", "a.pdf", "97"), ("3", "a.pdf", "99"), ("4", "b.pdf", "94"), ("5", "b.pdf", "96"), ("6", "b.pdf", "98"),
+    ]
+    assert [r.pages[0] for r in out] == picked
+
+
+def test_the_summaries_the_model_picks_from_fit_its_context(monkeypatch):
+    told = []
+    monkeypatch.setattr(models, "chat", lambda image, prompt, **options: told.append(prompt) or models.Reply("1", None, "stop", 1, 1))
+    answer.pick_pages("Q", _summaries(*[answer.PAGES_CHARS // 3] * 5), {"cs0": "a.pdf", "cs1": "b.pdf"})
+    assert len(re.findall(r"^\d+\. ", told[0], re.M)) == 3
+    assert answer.pick_pages("Q", [], {}) == [] and len(told) == 1  # files indexed before page summaries: nothing to pick
 
 
 def test_a_point_whose_quote_is_not_in_the_files_makes_the_answer_unverified(client, filed, model_server):
@@ -891,7 +944,7 @@ def test_a_detailed_reply_without_points_is_not_found(client, filed, model_serve
     assert (body["status"], body["content"], body["citations"]) == ("not_found", None, [])
 
 
-@pytest.mark.parametrize("logprobs, calls", [((-0.01, -0.01), 2), ((-0.01, -0.5), 5)])  # 0.99 sure of both; 0.6 of one
+@pytest.mark.parametrize("logprobs, calls", [((-0.01, -0.01), 2), ((-0.01, -0.5), 6)])  # 0.99 sure of both; 0.6 of one
 def test_only_a_sure_no_of_every_part_stops_a_detailed_answer_before_it_is_written(monkeypatch, logprobs, calls):
     from docintel.gpu import models
 
@@ -902,6 +955,8 @@ def test_only_a_sure_no_of_every_part_stops_a_detailed_answer_before_it_is_writt
         if options.get("choice"):
             logprob = logprobs[prompt.startswith("second")]
             return models.Reply("no", logprob, "stop", 100, 1, ["no"], [logprob])
+        if prompt.startswith(answer.NOTES_INSTRUCTION):
+            return models.Reply(_same_notes(prompt), None, "stop", 1, 1)
         return models.Reply("All." if prompt.startswith(answer.OVERVIEW_INSTRUCTION) else _written([("H", "first", "It is so.")]), None, "stop", 1, 1)
 
     monkeypatch.setattr(models, "chat", chat_)
@@ -945,6 +1000,8 @@ def test_each_call_reads_its_part_and_points_cite_passages_by_their_number_among
     def chat_(image, prompt, **options):
         if prompt.startswith(answer.OVERVIEW_INSTRUCTION):
             return models.Reply("All.", None, "stop", 10, 5)
+        if prompt.startswith(answer.NOTES_INSTRUCTION):
+            return models.Reply(_same_notes(prompt), None, "stop", 10, 5)
         if options.get("choice"):
             return models.Reply("yes", 0.0, "stop", 1, 1, ["yes"], [0.0])
         return models.Reply(_written([("H", prompt.split()[0], f"It says {prompt.split()[0]}.")]), None, "stop", 100, 50)
@@ -954,9 +1011,136 @@ def test_each_call_reads_its_part_and_points_cite_passages_by_their_number_among
     out = answer.respond_detail(_hits(*texts), "Q", lambda passages, instruction: passages[0].content, lambda hit: ParseResponse.model_construct(
         result=FullResult(chunks=[])), 0.0)
 
-    assert out.answer == "All.\n\n**H**\n- It says first. [1]\n- It says second. [2]"
-    assert [c.passage for c in out.citations] == [1, 2]
-    assert (out.reply.prompt_tokens, out.reply.completion_tokens) == (212, 107)  # every call's
+    assert out.answer == "All.\n\n**H**\n- It says first. [1]\n- It says second. [2]\n- It says third. [3]"
+    assert [c.passage for c in out.citations] == [1, 2, 3]
+    # Every call's: one that asks whether they answer, reading all three, then three that write, the overview and the notes.
+    assert (out.reply.prompt_tokens, out.reply.completion_tokens) == (321, 161)
+
+
+def _points(n):
+    return [answer._Point(heading=f"Own {i}", passage=i, quote=f"q{i}", text=f"Point {i}.") for i in range(1, n + 1)]
+
+
+def test_points_under_many_headings_are_arranged_under_a_few_without_losing_one(monkeypatch):
+    sent = []
+
+    def chat_(image, prompt, **options):
+        sent.append(prompt)
+        assert re.fullmatch(options["regex"], written)
+        return models.Reply(written, None, "stop", 10, 5)
+
+    monkeypatch.setattr(models, "chat", chat_)
+    written = "A. **Costs**\nB. Fuel\nC. Staff\n\n1 B\n2 A\n3 G\n4 A\n5 C\n6 B\n7 A\n8 A"  # no heading G
+
+    points, replies = answer._arrange(_points(8), "Q")
+
+    assert sent[0].startswith(answer.ARRANGE_INSTRUCTION) and sent[0].endswith("\n\nQuestion: Q\n\nPoints:\n" + "\n".join(
+        f"{i}. Point {i}." for i in range(1, 9)))
+    assert [(p.heading, p.passage) for p in points] == [
+        ("Costs", 2), ("Costs", 4), ("Costs", 7), ("Costs", 8), ("Fuel", 1), ("Fuel", 6), ("Staff", 5), ("Own 3", 3),
+    ]
+    assert len(replies) == 1
+    assert answer._arrange(_points(7), "Q") == (_points(7), []) and len(sent) == 1  # few enough as they are
+
+
+@pytest.mark.parametrize("cut", ["A. Costs\nB. Fuel\nC. Staff\n\n1 B\n2 ", "A. Costs\nB. Fu"])
+def test_an_arrangement_cut_off_keeps_every_point(monkeypatch, cut):
+    monkeypatch.setattr(models, "chat", lambda image, prompt, **options: models.Reply(cut, None, "length", 10, 5))
+    points, _ = answer._arrange(_points(9), "Q")
+    assert sorted(p.passage for p in points) == list(range(1, 10))
+
+
+def _with_texts(*texts):
+    return [answer._Point(heading="H", passage=i, quote="q", text=t) for i, t in enumerate(texts, 1)]
+
+
+def test_the_points_kept_are_relevant_and_unlike_each_other_and_stand_in_their_order(monkeypatch):
+    asked = []
+    # Point 3 says nearly what 2 says; 4 is the least relevant; 1 is less relevant than 3 but like no other.
+    monkeypatch.setattr(models, "embed", lambda texts: asked.append(texts) or models.Embeddings(
+        [[0.0, 1.0, 0.0], [2.0, 0.0, 0.0], [1.9, 0.1, 0.0], [0.0, 0.0, 3.0]], 1))
+    monkeypatch.setattr(models, "rerank", lambda question, texts: asked.append((question, texts)) or [0.5, 0.9, 0.8, 0.1])
+    monkeypatch.setattr(answer, "POINTS", 2)
+    points = _points(4)
+
+    assert [p.passage for p in answer._best(points, "Q")] == [1, 2]
+    texts = [p.text for p in points]
+    assert asked == [texts, ("Q", texts)]
+    monkeypatch.setattr(answer, "POINTS", 4)
+    assert answer._best(points, "Q") == points and len(asked) == 2  # few enough as they are
+
+
+def test_points_over_the_cap_are_in_no_part_of_the_answer(client, filed, model_server, monkeypatch):
+    key, _, notebook_id, brake, fuel = filed
+    monkeypatch.setattr(answer, "POINTS", 2)
+    detailed(model_server, [("Costs", BRAKE, "Nobody objected."), ("Costs", BRAKE, "The brake service costs rose."), ("Fuel", FUEL, "Fuel stops early.")])
+
+    body = _post(client, key, notebook_id, _new(client, key, notebook_id), "Summarise the fuel and brake service costs").json()
+
+    assert body["content"].endswith("\n\n**Costs**\n- The brake service costs rose. [1]\n\n**Fuel**\n- Fuel stops early. [2]")
+    assert [c["document_id"] for c in body["citations"]] == [brake.id, fuel.id]
+    assert not any("Nobody objected" in p for p in _chats(model_server))
+
+
+@pytest.mark.parametrize("written, finish, notes", [
+    ("1. Paid in 2024: $450.\n2. Vans: 7.", "stop", ["Paid in 2024: $450.", "Vans: 7."]),
+    ("1. Paid in 2024: $540.\n2. Vans: 7.", "stop", [None, "Vans: 7."]),  # a number the point hasn't
+    ("1. Paid: $450.\n2. Va", "length", ["Paid: $450.", None]),  # cut off
+])
+def test_a_point_is_made_a_short_note_unless_the_note_has_another_number_or_is_cut_off(monkeypatch, written, finish, notes):
+    def chat_(image, prompt, **options):
+        assert prompt.startswith(answer.NOTES_INSTRUCTION) and prompt.endswith(
+            "\n\nQuestion: Q\n\nPoints:\n1. The sum of $450 was paid in 2024.\n2. There were 7 vans in all.")
+        assert re.fullmatch(options["regex"], written)
+        return models.Reply(written, None, finish, 10, 5)
+
+    monkeypatch.setattr(models, "chat", chat_)
+    points = _with_texts("The sum of $450 was paid in 2024.", "There were 7 vans in all.")
+
+    made, _ = answer._notes(points, "Q")
+
+    assert [made.get(p.text) for p in points] == notes
+
+
+def test_every_point_of_a_long_answer_is_made_short_a_few_at_a_time(client, filed, model_server, monkeypatch):
+    key, _, notebook_id, *_ = filed
+    monkeypatch.setattr(answer, "NOTES", 2)
+    texts = ["Costs were high in all the years.", "Fuel stops early on each day.", "Nobody has objected to this."]
+    detailed(model_server, [("Costs", BRAKE, t) for t in texts])
+    written = model_server.reply
+
+    def reply(body):
+        prompt = body["messages"][0]["content"]
+        if not prompt.startswith(answer.NOTES_INSTRUCTION):
+            return written(body)
+        return "\n".join(" ".join(line.split()[:3]) + "." for line in _same_notes(prompt).split("\n"))  # each one's first two words
+
+    model_server.reply = reply
+
+    body = _post(client, key, notebook_id, _new(client, key, notebook_id), "Summarise the brake service costs").json()
+
+    assert body["content"].endswith("**Costs**\n- Costs were. [1]\n- Fuel stops. [2]\n- Nobody has. [3]")
+    assert len([p for p in _chats(model_server) if p.startswith(answer.NOTES_INSTRUCTION)]) == 2
+
+
+def test_a_detailed_answer_numbers_its_citations_as_its_points_are_arranged(client, filed, model_server, monkeypatch):
+    monkeypatch.setattr(answer, "HEADINGS", 5)  # one call writes six at most
+    key, _, notebook_id, brake, fuel = filed
+    texts = ["Cost was high.", "Fuel stops early.", "Nobody objected.", "Rain fell often.", "Seven vans left.", "Drivers were paid."]
+    detailed(model_server, [(f"Heading {i}", FUEL if i == 1 else BRAKE, t) for i, t in enumerate(texts)])
+    points = model_server.reply
+
+    def reply(body):
+        if body["messages"][0]["content"].startswith(answer.ARRANGE_INSTRUCTION):
+            return "A. Money\nB. Fuel\nC. Rest\n\n" + "\n".join(f"{n} {'ABCCCA'[n - 1]}" for n in range(1, 7))
+        return points(body)
+
+    model_server.reply = reply
+
+    body = _post(client, key, notebook_id, _new(client, key, notebook_id), "Summarise the fuel and brake service costs").json()
+
+    assert "**Money**\n- Cost was high. [1]\n- Drivers were paid. [2]\n\n**Fuel**\n- Fuel stops early. [3]\n\n**Rest**\n" in body["content"]
+    assert [c["document_id"] for c in body["citations"]] == [brake.id, brake.id, fuel.id] + [brake.id] * 3
 
 
 def test_a_reply_cut_off_loses_its_last_line_and_keeps_the_rest():
@@ -1005,6 +1189,24 @@ def test_a_reference_list_is_left_out_of_what_a_detailed_answer_reads(session, w
     session.commit()
 
     assert answer.widen(session, [hits]) == [hits[0], hits[2]]
+    second = ChunkRow(chunk_set_id=rows[0].chunk_set_id, kind="page", pages=[2])  # the page of the reference list
+    assert answer.widen(session, [hits], [second]) == [hits[0], hits[2]]
+
+
+def test_the_chunks_of_the_picked_pages_are_read_in_turn_with_what_the_searches_found(session, world):
+    _, org_id, notebook_id = world
+    texts = ["one", "two", "three", "four", "five"]
+    _file(session, org_id, notebook_id, "a.pdf", texts)
+    _file(session, org_id, notebook_id, "b.pdf", ["other file"] * 5)
+    rows = {r.content: r for r in session.scalars(select(ChunkRow))}
+    session.execute(update(ChunkRow).where(ChunkRow.content == "two").values(pages=[2, 3]))
+    session.execute(update(ChunkRow).where(ChunkRow.content == "five").values(kind="page", pages=[3]))
+    session.commit()
+    found = [search.hit(rows[t], 0.9) for t in ("one", "three")]
+
+    read = answer.widen(session, [found], [rows["five"]])
+
+    assert [h.content for h in read] == ["one", "two", "three"]  # page 3 holds "two" and "three"; never its summary
 
 
 def test_the_searches_of_a_detailed_answer_are_fused_and_the_questions_own_counts_twice(session, world):

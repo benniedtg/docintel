@@ -1240,6 +1240,13 @@ is one `file` token and its words never reach keyword search. `content` doesn't 
 prefix (or null) and joins the chunk set identity: a set matches when it has a prefix exactly when
 `file_context` is on (the prefix is fixed for one parse result and document).
 
+**Page summaries.** With a VLM configured, the index job has it summarize each page of a notebook's file in two or three
+sentences, from the page's text (running headers and footers left out) and the heading the page starts under; a page
+under 200 characters is its own summary, and one too long for the model gets none. Each is an entry of the file's chunk
+set with `kind` `page` and the file context before it. Only a detailed answer searches them, to find pages: they are
+never a hit of a search, shown or quoted. `chunk_sets.page_model` (`model@revision`, or null) joins the identity; a file
+indexed without them keeps answering from its set until `docintel reindex` builds the new one, without a new parse.
+
 **Tags.** `documents.tags`, an object of at most 20 keys matching `[a-z0-9_]{1,40}`. A value is a string of at most
 200 characters, a number or a boolean; a date is written `YYYY-MM-DD`. Tags are set at upload or edited later.
 They are never embedded, so an edit enqueues no job.
@@ -1275,11 +1282,16 @@ under 1 s at 200 files).
 A **detailed answer** (a summary, explanation, comparison, steps, reasons, results or main points) takes about 20 s:
 - the model says, beside the search, which kind of question it is, and for this kind names five topics of a full answer.
   Each topic is searched too (vector and keyword, no reranker) and all hits are fused, the question's own counting
-  twice; entries under a References or Bibliography heading are left out. It reads up to 32,000 characters;
-- it reads them in two parts side by side. First, whether a part answers the question or some of it: a sure no (0.9) of
-  both is `not_found`. Then each writes its points, every one with a heading and a quote before it, in lines a regex
-  constrains (not JSON, where a formula's backslashes are escapes). Repeated points are dropped. A last
-  call writes the overview from the points.
+  twice; entries under a References or Bibliography heading are left out;
+- beside those searches, the question is searched in the page summaries, and the model picks the pages a full answer
+  needs from the best of them (20,000 characters). The chunks on those pages are taken in turn with the hits, up to
+  32,000 characters;
+- two calls side by side say whether their half of the text answers the question or some of it: a sure no (0.9) of both
+  is `not_found`. Then four calls side by side write points from a quarter each, every point with a heading and a quote
+  before it, in lines a regex constrains (not JSON, where a formula's backslashes are escapes). Repeated points are
+  dropped. Last, calls side by side write the overview from the points (40 words at most), write the points again as
+  short notes, eight a call, and, when they stand under more than seven headings, name three to seven and put each point
+  under one. No point is left out, and one whose note has a number it doesn't have stays as it was.
 
 Its `content` is Markdown: the overview, then `**heading**` lines, each followed by `- point [n]` lines, where `n` is the
 number of the point's citation from 1; formulas stand between `\(` and `\)`. Any unverified quote makes it `unverified`.
@@ -1453,6 +1465,7 @@ which correction scopes turn on by default. `{"summarize_figures": false, "corre
 - Rev 4.2: `notebooks(id, org_id, name, config jsonb, config_version, lifecycle, deletion_requested_at, created_at, updated_at)`
 - Rev 4.2: `documents.notebook_id` → `notebooks`, `notebook_path`, `notebook_config_version`, `replaces_id` → `documents` (a pending replacement), `title`, `tags jsonb` (default `{}`). Partial unique indexes on `(notebook_id, notebook_path)`: one current file (`replaces_id` null) and one pending replacement per path, among active documents
 - Rev 4.2: `documents.retrieval` adds `file_context` (false by default); `chunk_sets.file_context` (the prefix, or null) joins the identity: `uq_chunk_sets_identity_fc` adds `md5(file_context)` and replaces `uq_chunk_sets_identity`
+- Rev 4.2: `chunk_sets.page_model` (the model of a notebook file's page summaries, or null) joins the identity: `uq_chunk_sets_identity_pages` adds it and replaces `uq_chunk_sets_identity_fc`. `chunks.kind` adds `page`
 - Rev 4.2: `conversations(id, org_id, notebook_id, title, created_at, updated_at)`, `messages(id, org_id, conversation_id, role, content, document_ids, filters jsonb, citations jsonb, status, created_at)`
 
 Every query is filtered by `org_id`. Tenancy is built in from M1 because adding

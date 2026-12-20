@@ -11,7 +11,8 @@ import re
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from itertools import zip_longest
 from typing import Literal
 
 import httpx
@@ -86,10 +87,18 @@ TOPICS_INSTRUCTION = (
     "short phrase that the text itself would use. Do not name files."
 )
 TOPICS_FORM = r"(- [^\n]+\n){%d}- [^\n]+" % (TOPICS - 1)
-DETAIL_PART_CHARS = 16_000  # what one call reads: with DETAIL_MAX_TOKENS and dense formulas, inside the model's 8,192
-DETAIL_PARTS = 2  # calls side by side, each with its part of the passages
+PAGES_INSTRUCTION = (
+    "Below are summaries of the pages of a user's files, each with its number, and a question. Write the numbers of the "
+    "pages a full answer needs, the most important first, separated by commas."
+)
+PAGES_FORM = r"[0-9]{1,2}(, [0-9]{1,2}){0,15}"
+PAGES_CHARS = 20_000  # of summaries the model picks from, inside its 8,192 tokens
+DETAIL_CHARS = 32_000  # what a detailed answer reads
+# One call writes about eight points however much it reads, so short parts give more of them (docs/notebook-plan.md, N8).
+DETAIL_PART_CHARS = 8_000
 DETAIL_MAX_TOKENS = 1800
 SAME_POINT = 90  # fuzz.ratio at or above which a point repeats an earlier one, and is dropped
+POINTS = 24  # the most a detailed answer keeps (the user's choice: docs/notebook-plan.md, N9)
 DETAIL_TIMEOUT_S = 90.0  # the model writes about 70 tokens a second
 DETAIL_INSTRUCTION = (
     "Write the points of a detailed answer to the question using only the numbered passages below. Do not use outside "
@@ -109,17 +118,35 @@ DETAIL_FORM = (  # no line starts with the "<" of the instruction's placeholders
     r'(\n## [^\n<][^\n]*(\n\[[0-9]{1,2}\] "[^\n<][^\n]*"\n- [^\n<][^\n]*){1,3}){0,6}'
 )
 OVERVIEW_INSTRUCTION = (
-    "Below are a question about a user's files and the points found in them. Write one to three sentences that answer "
-    "the question directly, using only the points. Write formulas in LaTeX between \\( and \\)."
+    "Below are a question about a user's files and the points found in them. Write one or two short sentences, 40 words "
+    "at most, that answer the question directly, using only the points. Write formulas in LaTeX between \\( and \\)."
 )
 OVERVIEW_MAX_TOKENS = 300
+# The calls that write points don't see each other's headings: together they made 15 in the median answer, many the same.
+HEADINGS = 7  # points under more than this are arranged under new ones
+ARRANGE_INSTRUCTION = (
+    "Below are a question and the numbered points of its answer. Arrange the points under headings, so that a reader finds "
+    "what belongs together in one place. First write three to seven headings, the most important first, each with a letter: "
+    "A, B, C. No two headings may mean the same. Then write for each point its number and the letter of its heading."
+)
+ARRANGE_MAX_TOKENS = 600
+# Asked for short points at once, the model copies quotes and writes long ones all the same; given "at most 12 words", it
+# drops facts (docs/notebook-plan.md, N9).
+NOTES_INSTRUCTION = (
+    "Below are a question and numbered points of its answer. Write every point again as a short note: as few words as you "
+    "can without losing a fact. Keep every name, term, number, formula and condition; leave out filler and whole-sentence "
+    "grammar. Write each on its own line after its number."
+)
+NOTES = 8  # points one call writes again
+NOTES_MAX_TOKENS = 700
 # Asked before a detailed answer is written, which would be made of whatever the passages do say: "how does it make dance
 # from music?" of a paper on motion from text.
 HOLDS_INSTRUCTION = (
     "Below are passages from a user's files and a question. Can the passages answer the question, or a part of it? Answer "
     "no only when they never mention what the question asks about, even if they are about the same subject. Answer yes or no."
 )
-REFUSE_AT = 0.9  # how sure a "no" must be, of every part: less sure ones are mostly wrong (docs/notebook-plan.md, N7)
+HOLDS_PART_CHARS = 16_000  # what one such call reads, inside the model's 8,192 tokens
+REFUSE_AT = 0.9  # how sure a "no" must be, of every part: less sure ones are mostly wrong (docs/notebook-plan.md, N8)
 
 
 class AnswerFailed(Exception):
@@ -217,6 +244,26 @@ def topics(question: str) -> list[str]:
     return [line[2:].strip() for line in reply.text.split("\n") if line.startswith("- ")]
 
 
+def pick_pages(question: str, summaries: list[ChunkRow], labels: dict[str, str]) -> list[ChunkRow]:
+    """The pages a full answer to the question needs, the most important first, picked by the model from summaries in
+    score order. A search finds the passages that sound like the question; a page's summary says what the page is about.
+    `labels` names each chunk set's file."""
+    size, read = 0, []
+    for row in summaries:
+        size += len(row.content)
+        if size > PAGES_CHARS:
+            break
+        read.append(row)
+    if not read:
+        return []
+    files = list(dict.fromkeys(row.chunk_set_id for row in read))  # a file's pages together, in order
+    read.sort(key=lambda row: (files.index(row.chunk_set_id), row.ordinal))
+    told = "\n".join(f"{n}. ({labels[r.chunk_set_id]}, page {r.pages[0]}) {r.content}" for n, r in enumerate(read, 1))
+    reply = _write(f"{PAGES_INSTRUCTION}\n\n{told}\n\nQuestion: {question}", regex=PAGES_FORM, max_tokens=70)
+    numbers = dict.fromkeys(int(n) for n in reply.text.split(", ") if n.isdigit())
+    return [read[n - 1] for n in numbers if 1 <= n <= len(read)]
+
+
 def _write(prompt: str, **options) -> models.Reply:
     try:
         return models.chat(None, prompt, **options)
@@ -229,27 +276,36 @@ def respond_detail(
     read: Callable[[SearchHit], ParseResponse], search_s: float,
 ) -> Answer:
     """A detailed answer from passages in score order: Markdown, an overview and then points under headings, each with the
-    [n] of its citation. The passages are read in DETAIL_PARTS parts side by side: first whether a part answers the question
-    at all, and unless none does, its points. A last call writes the overview. `make_prompt` gives the prompt for some of
-    the passages and an instruction. not_found when the passages don't answer the question."""
+    [n] of its citation. Calls side by side read a part of the passages each: first whether it answers the question at all,
+    and unless none does, shorter parts for their points, of which the best POINTS stay. Last, the overview is written, and
+    the points are arranged under few headings and made short. `make_prompt` gives the prompt for some of the passages and
+    an instruction. not_found when the passages don't answer the question."""
     if not passages:
         return Answer("not_found", None, "low", [], passages, "search", None, search_s, 0.0)
     started = time.perf_counter()
-    parts = _parts(passages)
+    parts = _parts(passages, DETAIL_PART_CHARS)
     with ThreadPoolExecutor(len(parts)) as pool:
         replies = list(pool.map(lambda part: _ask_part(
-            part, passages, lambda p: make_prompt(p, HOLDS_INSTRUCTION), choice=["yes", "no"], max_tokens=2)[0], parts))
+            part, passages, lambda p: make_prompt(p, HOLDS_INSTRUCTION), choice=["yes", "no"], max_tokens=2,
+        )[0], _parts(passages, HOLDS_PART_CHARS)))
         points = []
         if not all(r.text == "no" and math.exp(r.token_logprobs[0]) >= REFUSE_AT for r in replies):
             written = list(pool.map(lambda part: _write_points(part, passages, make_prompt), parts))
             replies += [reply for reply, _ in written]
-            points = _merge([p for _, part_points in written for p in part_points])
+            points = _best(_merge([p for _, part_points in written for p in part_points]), question)
     overview = ""
     if points:
         told = "\n".join(f"- {p.text}" for p in points)
-        replies.append(_write(f"{OVERVIEW_INSTRUCTION}\n\nQuestion: {question}\n\nPoints:\n{told}", regex=r"[^\n<][^\n]*",
-                              max_tokens=OVERVIEW_MAX_TOKENS))
-        overview = replies[-1].text
+        with ThreadPoolExecutor(1 + math.ceil(len(points) / NOTES)) as pool:  # beside the overview
+            arranged = pool.submit(_arrange, points, question)
+            noted = [pool.submit(_notes, points[i : i + NOTES], question) for i in range(0, len(points), NOTES)]
+            last = _write(f"{OVERVIEW_INSTRUCTION}\n\nQuestion: {question}\n\nPoints:\n{told}", regex=r"[^\n<][^\n]*",
+                          max_tokens=OVERVIEW_MAX_TOKENS)
+            points, arranging = arranged.result()
+            notes = {text: note for future in noted for text, note in future.result()[0].items()}
+        points = [replace(p, text=notes.get(p.text, p.text)) for p in points]
+        replies += [*arranging, *(future.result()[1] for future in noted), last]
+        overview = last.text
     generate_s = time.perf_counter() - started
     reply = models.Reply(  # every call's tokens, as one reply
         overview, None, replies[-1].finish_reason, sum(r.prompt_tokens for r in replies),
@@ -264,13 +320,13 @@ def respond_detail(
                   citations, passages, "search", reply, search_s, generate_s)
 
 
-def _parts(passages: list[SearchHit]) -> list[list[int]]:
-    """The indexes of the passages, best first, in parts of DETAIL_PART_CHARS: one call reads the best passages, and the
-    next one what is left of them."""
+def _parts(passages: list[SearchHit], chars: int) -> list[list[int]]:
+    """The indexes of the passages, best first, in parts of `chars`: one call reads the best passages, and the next ones
+    what is left of them. The last part takes what is over."""
     parts: list[list[int]] = [[]]
     size = 0
     for i, p in enumerate(passages):
-        if size + len(p.content) > DETAIL_PART_CHARS and parts[-1] and len(parts) < DETAIL_PARTS:
+        if size + len(p.content) > chars and parts[-1] and len(parts) < DETAIL_CHARS // chars:
             parts.append([])
             size = 0
         parts[-1].append(i)
@@ -333,6 +389,66 @@ def _merge(points: list[_Point]) -> list[_Point]:
     return sorted(kept, key=lambda p: headings.index(p.heading.casefold()))
 
 
+def _best(points: list[_Point], question: str) -> list[_Point]:
+    """At most POINTS of the points, in their order. They are taken one at a time: the one most relevant to the question
+    (the reranker's score, from 0 for the lowest to 1) less its likeness to the nearest one already taken (cosine of the
+    embeddings), so that what is left out is beside the question or close to a point that stays. Raises
+    models.ModelServerUnavailable."""
+    if len(points) <= POINTS:
+        return points
+    texts = [p.text for p in points]
+    vectors = models.embed(texts).vectors
+    lengths = [math.hypot(*v) or 1.0 for v in vectors]
+    scores = models.rerank(question, texts)
+    low, spread = min(scores), (max(scores) - min(scores)) or 1.0
+    nearest = [0.0] * len(points)
+    left, taken = set(range(len(points))), []
+    while len(taken) < POINTS:
+        best = max(sorted(left), key=lambda i: (scores[i] - low) / spread - nearest[i])
+        left.remove(best)
+        taken.append(best)
+        for i in left:
+            nearest[i] = max(nearest[i], math.sumprod(vectors[i], vectors[best]) / (lengths[i] * lengths[best]))
+    return [points[i] for i in sorted(taken)]
+
+
+def _arrange(points: list[_Point], question: str) -> tuple[list[_Point], list[models.Reply]]:
+    """The points under at most HEADINGS headings, and the call that arranged them, if it took one. The model names the
+    headings and gives every point the letter of one: it cannot reword a point or leave one out. A point whose letter
+    names no heading keeps its own, after the others."""
+    if len({p.heading.casefold() for p in points}) <= HEADINGS:
+        return points, []
+    told = "\n".join(f"{n}. {p.text}" for n, p in enumerate(points, 1))
+    more = ""
+    for letter in "GFED":  # each only after the one before it
+        more = rf"(\n{letter}\. [^\n]+{more})?"
+    form = r"A\. [^\n]+\nB\. [^\n]+\nC\. [^\n]+" + more + r"\n" + "".join(rf"\n{n} [A-G]" for n in range(1, len(points) + 1))
+    reply = _write(f"{ARRANGE_INSTRUCTION}\n\nQuestion: {question}\n\nPoints:\n{told}", regex=form, max_tokens=ARRANGE_MAX_TOKENS)
+    named, _, placed = reply.text.partition("\n\n")
+    headings = {line[:1]: line[3:].replace("**", "").strip() for line in named.split("\n")}
+    letters = [line.partition(" ")[2] for line in placed.split("\n")]
+    letters += [""] * (len(points) - len(letters))  # a reply cut off at ARRANGE_MAX_TOKENS
+    order = list(headings)
+    pairs = sorted(zip(letters, points, strict=True), key=lambda x: order.index(x[0]) if x[0] in headings else len(order))
+    return [replace(p, heading=headings.get(letter, p.heading)) for letter, p in pairs], [reply]
+
+
+_NUMBER = re.compile(r"\d+(?:\.\d+)?")
+
+
+def _notes(points: list[_Point], question: str) -> tuple[dict[str, str], models.Reply]:
+    """Each point's text -> the same as a short note, and the call that wrote them. A note with a number that its point
+    doesn't have is left out, and so is the last one of a reply cut off: those points stay as they were."""
+    told = "\n".join(f"{n}. {p.text}" for n, p in enumerate(points, 1))
+    form = r"\n".join(rf"{n}\. [^\n]+" for n in range(1, len(points) + 1))
+    reply = _write(f"{NOTES_INSTRUCTION}\n\nQuestion: {question}\n\nPoints:\n{told}", regex=form, max_tokens=NOTES_MAX_TOKENS)
+    lines = reply.text.split("\n")
+    if reply.finish_reason == "length":
+        lines.pop()
+    notes = {p.text: line.partition(". ")[2].strip() for p, line in zip(points, lines)}
+    return {t: note for t, note in notes.items() if note and set(_NUMBER.findall(note)) <= set(_NUMBER.findall(t))}, reply
+
+
 _REFERENCE = re.compile(r"\s*\[\d+(?:\s*[,–-]\s*\d+)*\]")  # a paper's own [12] or [3, 7], which would read as a citation of ours
 
 
@@ -392,22 +508,33 @@ def _passages(
     return "search", budget(search.run(session, chunk_set, question, limit=search.RERANK))
 
 
-def widen(session: Session, searches: list[list[SearchHit]]) -> list[SearchHit]:
-    """What a detailed answer reads: the hits of its searches fused by reciprocal rank, the question's own search (the
-    first) counting twice, up to DETAIL_PARTS * DETAIL_PART_CHARS. Entries under a References or Bibliography heading are
-    left out: a paper's reference list matches any question about its subject and answers none."""
+def widen(session: Session, searches: list[list[SearchHit]], pages: list[ChunkRow] = ()) -> list[SearchHit]:
+    """What a detailed answer reads, up to DETAIL_CHARS: the hits of its searches fused by reciprocal rank, the question's
+    own search (the first) counting twice, in turn with the chunks of the picked `pages`. Entries under a References or
+    Bibliography heading are left out: a paper's reference list matches any question about its subject and answers none."""
     scores: dict[str, float] = {}
     hits: dict[str, SearchHit] = {}
     for n, found in enumerate(searches):
         for rank, hit in enumerate(found, 1):
             scores[hit.chunk_id] = scores.get(hit.chunk_id, 0.0) + (1 if n else 2) / (search.RRF_K + rank)
             hits.setdefault(hit.chunk_id, hit)
+    on_pages: list[str] = []
+    for page in pages:
+        rows = session.scalars(select(ChunkRow).where(
+            ChunkRow.chunk_set_id == page.chunk_set_id, ChunkRow.kind == "chunk", ChunkRow.pages.overlap(page.pages)
+        ).order_by(ChunkRow.ordinal))
+        for row in rows:
+            hits.setdefault(row.id, search.hit(row, 0.0))
+            on_pages.append(row.id)
     heading = func.split_part(ChunkRow.embed, "\n", 1)  # the heading path is the first line of the embedded text
     listed = set(session.scalars(select(ChunkRow.id).where(
         ChunkRow.id.in_(hits), heading.op("~*")(r"› *[0-9. ]*(references|bibliography)[ .:]*$")
     )))
-    best = sorted((i for i in hits if i not in listed), key=lambda i: -scores[i])
-    return budget([hits[i] for i in best], DETAIL_PARTS * DETAIL_PART_CHARS)
+    best = sorted(scores, key=lambda i: -scores[i])
+    in_turn = dict.fromkeys(i for pair in zip_longest(
+        (i for i in best if i not in listed), (i for i in on_pages if i not in listed)
+    ) for i in pair if i)
+    return budget([hits[i] for i in in_turn], DETAIL_CHARS)
 
 
 def budget(hits: list[SearchHit], chars: int | None = None) -> list[SearchHit]:

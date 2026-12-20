@@ -112,6 +112,19 @@ def test_with_one_set_only_that_sets_entries_are_found_in_a_fixed_order(world, s
     assert search.run(session, [], "fuel") == []
 
 
+def test_page_summaries_are_found_by_their_own_search_only(world, session):
+    _, org_id, notebook_id = world
+    first, second = (_file(session, org_id, notebook_id, f"{n}.pdf", ["pump text", "pump summary"]) for n in "ab")
+    session.execute(update(ChunkRow).where(ChunkRow.content == "pump summary").values(kind="page"))
+    session.commit()
+    sets = list(notebooks.serving_sets(session, org_id, [first.id, second.id]).values())
+
+    for mode in ("keyword", "vector", "fused", "full"):
+        assert [h.content for h in search.run(session, sets, "pump summary", mode)] == ["pump text"] * 2
+    assert [(r.kind, r.content, r.pages) for r in search.pages(session, sets, "pump summary")] == [("page", "pump summary", [2])] * 2
+    assert search.pages(session, [], "pump summary") == []
+
+
 def test_the_candidate_cap_is_over_all_the_sets_not_per_set(world, session):
     _, org_id, notebook_id = world
     many = [f"common fuel entry number {i}" for i in range(60)]
@@ -556,9 +569,9 @@ def test_an_uploaded_file_is_indexed_with_file_context_and_its_path_is_in_the_ke
     # No entry's text has the path, but the keyword index does, word by word.
     assert not any("zebra" in r.content.lower() for r in rows)
     zebra = search.run(session, chunk_set, "zebra", mode="keyword", limit=50)
-    assert len(zebra) == len(rows)
+    assert len(zebra) == sum(r.kind != "page" for r in rows)  # a page's summary is never a hit
     folder = search.run(session, chunk_set, "animals", mode="keyword", limit=50)
-    assert len(folder) == len(rows)
+    assert len(folder) == len(zebra)
 
     r = _search(client, key, notebook_id, "digital report")
     assert r.status_code == 200
