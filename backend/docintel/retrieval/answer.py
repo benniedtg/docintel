@@ -98,7 +98,9 @@ DETAIL_CHARS = 32_000  # what a detailed answer reads
 DETAIL_PART_CHARS = 8_000
 DETAIL_MAX_TOKENS = 1800
 SAME_POINT = 90  # fuzz.ratio at or above which a point repeats an earlier one, and is dropped
-POINTS = 24  # the most a detailed answer keeps (the user's choice: docs/notebook-plan.md, N9)
+# The most points a detailed answer keeps, the first ones: the first calls read the best passages. Choosing by relevance
+# and difference kept no more of the key points (docs/notebook-plan.md, N9).
+POINTS = 24
 DETAIL_TIMEOUT_S = 90.0  # the model writes about 70 tokens a second
 DETAIL_INSTRUCTION = (
     "Write the points of a detailed answer to the question using only the numbered passages below. Do not use outside "
@@ -277,7 +279,7 @@ def respond_detail(
 ) -> Answer:
     """A detailed answer from passages in score order: Markdown, an overview and then points under headings, each with the
     [n] of its citation. Calls side by side read a part of the passages each: first whether it answers the question at all,
-    and unless none does, shorter parts for their points, of which the best POINTS stay. Last, the overview is written, and
+    and unless none does, shorter parts for their points, of which the first POINTS stay. Last, the overview is written, and
     the points are arranged under few headings and made short. `make_prompt` gives the prompt for some of the passages and
     an instruction. not_found when the passages don't answer the question."""
     if not passages:
@@ -292,7 +294,7 @@ def respond_detail(
         if not all(r.text == "no" and math.exp(r.token_logprobs[0]) >= REFUSE_AT for r in replies):
             written = list(pool.map(lambda part: _write_points(part, passages, make_prompt), parts))
             replies += [reply for reply, _ in written]
-            points = _best(_merge([p for _, part_points in written for p in part_points]), question)
+            points = _merge([p for _, part_points in written for p in part_points])[:POINTS]
     overview = ""
     if points:
         told = "\n".join(f"- {p.text}" for p in points)
@@ -389,29 +391,6 @@ def _merge(points: list[_Point]) -> list[_Point]:
     return sorted(kept, key=lambda p: headings.index(p.heading.casefold()))
 
 
-def _best(points: list[_Point], question: str) -> list[_Point]:
-    """At most POINTS of the points, in their order. They are taken one at a time: the one most relevant to the question
-    (the reranker's score, from 0 for the lowest to 1) less its likeness to the nearest one already taken (cosine of the
-    embeddings), so that what is left out is beside the question or close to a point that stays. Raises
-    models.ModelServerUnavailable."""
-    if len(points) <= POINTS:
-        return points
-    texts = [p.text for p in points]
-    vectors = models.embed(texts).vectors
-    lengths = [math.hypot(*v) or 1.0 for v in vectors]
-    scores = models.rerank(question, texts)
-    low, spread = min(scores), (max(scores) - min(scores)) or 1.0
-    nearest = [0.0] * len(points)
-    left, taken = set(range(len(points))), []
-    while len(taken) < POINTS:
-        best = max(sorted(left), key=lambda i: (scores[i] - low) / spread - nearest[i])
-        left.remove(best)
-        taken.append(best)
-        for i in left:
-            nearest[i] = max(nearest[i], math.sumprod(vectors[i], vectors[best]) / (lengths[i] * lengths[best]))
-    return [points[i] for i in sorted(taken)]
-
-
 def _arrange(points: list[_Point], question: str) -> tuple[list[_Point], list[models.Reply]]:
     """The points under at most HEADINGS headings, and the call that arranged them, if it took one. The model names the
     headings and gives every point the letter of one: it cannot reword a point or leave one out. A point whose letter
@@ -458,12 +437,12 @@ def _markdown(points: list[_Point], overview: str) -> str:
     for n, p in enumerate(points, 1):
         if p.heading.casefold() != (heading or "").casefold():
             heading = p.heading
-            lines.append(f"\n**{heading}**")
+            lines.append(f"\n**{_plain(heading)}**")
         lines.append(f"- {_plain(p.text)} [{n}]")
     return "\n".join(lines).strip()
 
 
-_DOLLARS = re.compile(r"(?<![$\\])\$(?=[^\s$])([^$\n]*?[\\^_{=][^$\n]*?|[A-Za-z])(?<=[^\s$])\$(?![$\d])")  # $h$ and $d_k$, not $7.00
+_DOLLARS = re.compile(r"(?<![$\\])\$(?=[^\s$])([^$\n]*?[\\^_{=][^$\n]*?|[A-Za-z][^$\n]*?)(?<=[^\s$])\$(?![$\d])")  # $O(1)$ and $2^k$, not $7.00
 
 
 def _plain(text: str) -> str:

@@ -582,18 +582,19 @@ Each phase is self-contained, ends with tests and a short result note here, and 
     theirs has run they answer from their old index. Going back to an older release then needs a step first
     (docs/deploy.md, Roll back past page summaries).
 - **N9 — Shorter answers.** After N8 the median answer had 894 words, and the comparison answer the user liked 191 in 21
-  bullets of 9 words. The points are now written again as short notes and the overview is 40 words at most (SPEC.md §5,
-  Chat). Built 2026-12-20 on branch `notebook-detailed`.
+  bullets of 9 words. The points are now written again as short notes, the overview is 40 words at most, and the first
+  24 points stay (SPEC.md §5, Chat). Built 2026-12-20 on branch `notebook-detailed`.
   - **Result, held-back questions** (the built last step, on the points N8's writers had written):
 
-    | | N7 | N8 | N9 |
-    |---|---|---|---|
-    | Words of an answer (median) | 554 | 894 | **582** |
-    | Coverage | 0.553 | 0.686 | 0.670 |
-    | Points (median) | 17 | 32 | 32 |
+    | | N7 | N8 | Short notes | And at most 24 (built) |
+    |---|---|---|---|---|
+    | Words of an answer (median) | 554 | 894 | 582 | **442** |
+    | Coverage | 0.553 | 0.686 | 0.670 | 0.619 |
+    | Summary / two or more files | 0.546 / 0.420 | 0.699 / 0.629 | 0.677 / 0.601 | 0.579 / 0.515 |
+    | Points (median) | 17 | 32 | 32 | 24 |
 
-    The cost in coverage is 0.016 (95% interval 0.006 to 0.025). Refusals, quotes and facts come before this step and
-    don't change.
+    Short notes cost 0.016 of coverage (95% interval 0.006 to 0.025), the cap another 0.051 (0.038 to 0.064). Refusals
+    and facts come before these steps and don't change.
   - **Ways compared** on 113 tuning answers (coverage, median words; N8: 0.737, 794):
 
     | Way | Coverage | Words |
@@ -603,14 +604,21 @@ Each phase is self-contained, ends with tests and a short result note here, and 
     | The model merges points | 0.639 to 0.660 | 850, with numbers no point had |
     | Every point again, 12 words at most | 0.678 | 460 |
     | Every point again, "as few words as you can without losing a fact" | 0.725 | 561 |
-    | The same, and an overview of 40 words (built) | 0.718 | 510 |
+    | The same, and an overview of 40 words (built, before the cap) | 0.718 | 510 |
 
     - Points hardly repeat each other: dropping near-repeats took one of 30. The length was in the sentences.
     - Asked for short points at once, the writers kept 18 words of 22 and lost more coverage: they also have to find
       and copy quotes.
-  - **Time:** nine broad questions take a median of 22 s, 18 to 35 s in all (N8: 21 s, 18 to 32 s), eight facts 2.7 s.
-  - **Next, if wanted:** fewer points. At most 24 of these notes: 0.683 in 416 words; 20: 0.653 in 359 (tuning questions). Or a larger
-    model, streaming.
+  - **The cap** is the user's choice, made on the estimate from the tuning questions (0.718 to 0.683). Held back it costs
+    more, most in summaries and questions over several files. Which 24 stay matters little: on the tuning notes, the
+    first 24 cost 0.033, the best by relevance and difference 0.029 to 0.036, those adding most new words 0.033 to 0.066,
+    a random 24 0.052. Held back, the first 24 gave 0.619 and relevance and difference 0.608, so the rule without a model
+    call was built. `answer.POINTS` sets the number.
+  - **Time:** the cap changes nothing: nine broad questions asked twice with it and twice without, in turn, take a median
+    of 20 s both ways (17 to 35 s and 14 to 34 s). The slow third write 1,000 tokens or more above the others. Facts
+    take 2.3 s.
+  - **Formulas** in headings are typeset too, and forms such as `$O(1)$` no longer show their dollar signs.
+  - **Next, if wanted:** a larger model, streaming.
 - **Later, not scheduled:**
   - connected folders (Google Drive, S3) with a sync job and schedule;
   - metadata written by a model: a summary, a document type and key fields per file (possibly an M3 schema run on

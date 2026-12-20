@@ -1289,9 +1289,10 @@ A **detailed answer** (a summary, explanation, comparison, steps, reasons, resul
 - two calls side by side say whether their half of the text answers the question or some of it: a sure no (0.9) of both
   is `not_found`. Then four calls side by side write points from a quarter each, every point with a heading and a quote
   before it, in lines a regex constrains (not JSON, where a formula's backslashes are escapes). Repeated points are
-  dropped. Last, calls side by side write the overview from the points (40 words at most), write the points again as
-  short notes, eight a call, and, when they stand under more than seven headings, name three to seven and put each point
-  under one. No point is left out, and one whose note has a number it doesn't have stays as it was.
+  dropped, and the first 24 stay: the first calls read the best passages. Last, calls side by side write the overview
+  from these points (40 words at most), write them again as short notes, eight a call, and, when they stand under more
+  than seven headings, name three to seven and put each point under one. These calls leave no point out, and one whose
+  note has a number it doesn't have stays as it was.
 
 Its `content` is Markdown: the overview, then `**heading**` lines, each followed by `- point [n]` lines, where `n` is the
 number of the point's citation from 1; formulas stand between `\(` and `\)`. Any unverified quote makes it `unverified`.

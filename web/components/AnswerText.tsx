@@ -34,7 +34,7 @@ export function AnswerText({ content, count, mark }: { content: string; count: n
     }
     flush();
     const heading = HEADING.exec(line);
-    if (heading) parts.push(<h4 key={at} className="pt-1 font-semibold">{heading[1]}</h4>);
+    if (heading) parts.push(<h4 key={at} className="pt-1 font-semibold"><Text text={heading[1]} /></h4>);
     else if (line.trim()) parts.push(<p key={at}><Text text={line} /></p>);
   });
   flush();

@@ -1054,26 +1054,10 @@ def _with_texts(*texts):
     return [answer._Point(heading="H", passage=i, quote="q", text=t) for i, t in enumerate(texts, 1)]
 
 
-def test_the_points_kept_are_relevant_and_unlike_each_other_and_stand_in_their_order(monkeypatch):
-    asked = []
-    # Point 3 says nearly what 2 says; 4 is the least relevant; 1 is less relevant than 3 but like no other.
-    monkeypatch.setattr(models, "embed", lambda texts: asked.append(texts) or models.Embeddings(
-        [[0.0, 1.0, 0.0], [2.0, 0.0, 0.0], [1.9, 0.1, 0.0], [0.0, 0.0, 3.0]], 1))
-    monkeypatch.setattr(models, "rerank", lambda question, texts: asked.append((question, texts)) or [0.5, 0.9, 0.8, 0.1])
-    monkeypatch.setattr(answer, "POINTS", 2)
-    points = _points(4)
-
-    assert [p.passage for p in answer._best(points, "Q")] == [1, 2]
-    texts = [p.text for p in points]
-    assert asked == [texts, ("Q", texts)]
-    monkeypatch.setattr(answer, "POINTS", 4)
-    assert answer._best(points, "Q") == points and len(asked) == 2  # few enough as they are
-
-
 def test_points_over_the_cap_are_in_no_part_of_the_answer(client, filed, model_server, monkeypatch):
     key, _, notebook_id, brake, fuel = filed
     monkeypatch.setattr(answer, "POINTS", 2)
-    detailed(model_server, [("Costs", BRAKE, "Nobody objected."), ("Costs", BRAKE, "The brake service costs rose."), ("Fuel", FUEL, "Fuel stops early.")])
+    detailed(model_server, [("Costs", BRAKE, "The brake service costs rose."), ("Fuel", FUEL, "Fuel stops early."), ("Rest", BRAKE, "Nobody objected.")])
 
     body = _post(client, key, notebook_id, _new(client, key, notebook_id), "Summarise the fuel and brake service costs").json()
 
@@ -1166,10 +1150,17 @@ def test_a_point_said_twice_is_dropped_and_one_headings_points_stand_together():
     (r"uses $h$ heads and $h=8$", r"uses \(h\) heads and \(h=8\)"),
     (r"divides by $\sqrt{d_{k}}$ as in [12]", r"divides by \(\sqrt{d_{k}}\) as in"),
     ("costs $7.00 a search and $9.00 a metre", "costs $7.00 a search and $9.00 a metre"),
+    (r"$O(1)$ steps while $n < d$", r"\(O(1)\) steps while \(n < d\)"),
+    ("from US$5 to US$7, $5m–$7m or $300/$400", "from US$5 to US$7, $5m–$7m or $300/$400"),
     (r"from \(d_k\) [3, 7] on", r"from \(d_k\) on"),
 ])
 def test_formulas_take_one_form_and_a_papers_own_reference_marks_go(written, shown):
     assert answer._plain(written) == shown
+
+
+def test_a_formula_in_a_heading_takes_that_form_too():
+    point = answer._Point(heading="Updating $W_t$", passage=1, quote="q", text="It converges.")
+    assert answer._markdown([point], "") == "**Updating \\(W_t\\)**\n- It converges. [1]"
 
 
 def test_a_reference_list_is_left_out_of_what_a_detailed_answer_reads(session, world):
