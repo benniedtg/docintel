@@ -1,9 +1,12 @@
 import json
 import logging
+import threading
 import zlib
 from datetime import timedelta
+from types import SimpleNamespace
 
 import httpx
+import pytest
 from sqlalchemy import func, select, text, update
 
 from docintel import jobs
@@ -289,15 +292,95 @@ def test_a_set_made_without_file_context_does_not_match_a_document_that_wants_it
 def test_identity_of_a_stored_set_reads_like_the_identity_of_its_settings(session):
     retrieval = indexing.RetrievalConfig(enabled=True, file_context=True)
     columns = (
-        "mode", "chunk_size", "embedding_model", "chunker", "summary_model",
+        "mode", "chunk_size", "embedding_model", "chunker", "summary_model", "page_model",
     )
     chunk_set = ChunkSet(
         **dict(zip(columns, indexing.set_identity(retrieval), strict=False)), file_context="A — b.pdf",
     )
     assert indexing.identity_of(chunk_set) == indexing.set_identity(retrieval)
     assert len(indexing.IDENTITY_COLUMNS) == len(indexing.set_identity(retrieval))
-    chunk_set.file_context = None
+    chunk_set.file_context = chunk_set.page_model = None
     assert indexing.identity_of(chunk_set) == indexing.set_identity(indexing.RetrievalConfig(enabled=True))
+
+
+def test_a_notebook_files_pages_are_summarized_into_entries_of_their_own(client, orgs, session, model_server, monkeypatch):
+    monkeypatch.setattr(settings, "vlm_revision", "r1")
+    key, _ = orgs
+    doc_id = upload(client, key, "handbook.pdf", ON).json()["document"]["id"]
+    session.execute(update(Document).where(Document.id == doc_id).values(retrieval=CONTEXT))  # only notebooks set it
+    session.commit()
+    work_one()
+    model_server.reply = _summary
+    job = work_one()
+
+    (chunk_set,) = _sets(session, doc_id)
+    rows = session.scalars(select(ChunkRow).where(ChunkRow.chunk_set_id == chunk_set.id).order_by(ChunkRow.ordinal)).all()
+    pages = [r for r in rows if r.kind == "page"]
+    response = ParseResponse.model_validate(client.get(f"/v1/documents/{doc_id}/parse", headers=auth(key)).json())
+    assert rows[-len(pages):] == pages and [r.ordinal for r in rows] == list(range(len(rows)))  # after the other entries
+    assert [r.pages for r in pages] == [[n] for n in range(1, response.usage.num_pages + 1)]
+    assert all(r.content.startswith("SUMMARY") and r.embed == f"{chunk_set.file_context}\n{r.content}" for r in pages)
+    assert all((r.block_ids, r.cites, len(r.embedding)) == ([], [], 1024) for r in pages)
+    assert chunk_set.page_model == f"{settings.vlm_model}@r1"
+    stats = session.get(Job, job.id).stats
+    assert (stats["page_model"], stats["page_summaries"]) == (chunk_set.page_model, len(pages))
+    assert indexing.reindex(session) == []
+
+    # A set made before page summaries counts as missing, and only for a notebook's file.
+    session.execute(update(ChunkSet).values(page_model=None))
+    session.commit()
+    assert indexing.reindex(session) == [doc_id]
+    assert indexing.page_model(indexing.RetrievalConfig(enabled=True)) is None
+    monkeypatch.setattr(settings, "vlm_url", None)
+    assert indexing.page_model(indexing.RetrievalConfig.model_validate(CONTEXT)) is None
+
+
+def _page(number, *blocks):
+    return [{"type": t, "content": c, "bbox": {"left": 0, "top": 0, "width": 1, "height": 1, "page": number, "original_page": number}}
+            for t, c in blocks]
+
+
+def test_a_pages_summary_is_made_from_its_text_and_the_heading_it_starts_under(monkeypatch):
+    prompts = []
+    monkeypatch.setattr(models, "chat", lambda image, prompt, **options: prompts.append(prompt) or models.Reply(" A\nsummary. ", None, "stop", 1, 1))
+    long = "The pump is serviced every year. " * 10
+    blocks = [
+        *_page(1, ("Header", "Company name"), ("Section Header", "4 Service"), ("Text", long)),
+        *_page(2, ("Text", long), ("Section Header", "5 Costs"), ("Footer", "Page two")),
+        *_page(3, ("Text", "Left blank\non purpose.")), *_page(4, ("Footer", "Page four")), *_page(5, ("Text", "x" * 20_000)),
+    ]
+    response = ParseResponse.model_construct(result=SimpleNamespace(chunks=[SimpleNamespace(blocks=[
+        SimpleNamespace(type=b["type"], content=b["content"], bbox=SimpleNamespace(**b["bbox"])) for b in blocks
+    ])]))
+
+    assert indexing.summarize_pages(response, "Pumps") == {1: "A summary.", 2: "A summary.", 3: "Left blank on purpose.", 5: "A summary."}
+
+    first, second, last = sorted(prompts, key=lambda p: (len(p), "under the heading" in p))
+    assert 'one page of "Pumps". Summarize' in first and first.endswith(f"4 Service\n\n{long}")
+    assert 'one page of "Pumps", under the heading "4 Service". Summarize' in second
+    assert not any("Company name" in p or "Page two" in p for p in prompts)
+    assert len(last) < indexing.PAGE_CHARS + 500 and 'under the heading "5 Costs"' in last
+    stopped = threading.Event()
+    stopped.set()
+    assert indexing.summarize_pages(response, "Pumps", stopped) is None
+
+
+def test_a_page_too_long_for_the_model_goes_without_a_summary_and_other_errors_still_fail(monkeypatch):
+    status = [400]
+
+    def refuse(image, prompt, **options):
+        if "x" * 300 in prompt:
+            raise httpx.HTTPStatusError("no", request=httpx.Request("POST", "http://vlm.test"), response=httpx.Response(status[0]))
+        return models.Reply("Fine.", None, "stop", 1, 1)
+
+    monkeypatch.setattr(models, "chat", refuse)
+    response = ParseResponse.model_construct(result=SimpleNamespace(chunks=[SimpleNamespace(blocks=[
+        SimpleNamespace(type="Text", content=c * 300, bbox=SimpleNamespace(page=n)) for n, c in ((1, "x"), (2, "y"))
+    ])]))
+    assert indexing.summarize_pages(response, "T") == {2: "Fine."}
+    status[0] = 401
+    with pytest.raises(httpx.HTTPStatusError):
+        indexing.summarize_pages(response, "T")
 
 
 def _summary(body: dict) -> str:
@@ -381,8 +464,9 @@ def test_a_vlm_outage_retries_then_fails_and_parsing_is_unaffected(client, orgs,
 def test_init_db_moves_chunk_sets_from_the_old_constraint_to_the_identity_index(session):
     assert engine.url.database.endswith("_test"), engine.url.database
     with engine.begin() as conn:  # chunk_sets as an older version created it
-        conn.execute(text("DROP INDEX uq_chunk_sets_identity_fc"))
-        conn.execute(text("ALTER TABLE chunk_sets DROP COLUMN chunker, DROP COLUMN summary_model, DROP COLUMN file_context"))
+        conn.execute(text("DROP INDEX uq_chunk_sets_identity_pages"))
+        conn.execute(text("ALTER TABLE chunk_sets DROP COLUMN chunker, DROP COLUMN summary_model, "
+                          "DROP COLUMN file_context, DROP COLUMN page_model"))
         conn.execute(text("ALTER TABLE chunk_sets ADD CONSTRAINT uq_chunk_sets_setting "
                           "UNIQUE (parse_result_id, mode, chunk_size, embedding_model)"))
 
@@ -393,17 +477,20 @@ def test_init_db_moves_chunk_sets_from_the_old_constraint_to_the_identity_index(
         indexes = dict(conn.execute(text("SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'chunk_sets'")).all())
     assert "uq_chunk_sets_setting" not in constraints and "uq_chunk_sets_setting" not in indexes
     assert "uq_chunk_sets_identity" not in indexes
-    assert indexes["uq_chunk_sets_identity_fc"].endswith(
-        "(parse_result_id, mode, chunk_size, embedding_model, chunker, summary_model, md5(file_context)) "
+    assert indexes["uq_chunk_sets_identity_pages"].endswith(
+        "(parse_result_id, mode, chunk_size, embedding_model, chunker, summary_model, page_model, md5(file_context)) "
         "NULLS NOT DISTINCT"
     )
 
 
-def test_init_db_replaces_the_identity_index_that_lacks_the_file_context(session):
+def test_init_db_replaces_the_identity_indexes_of_older_versions(session):
     assert engine.url.database.endswith("_test"), engine.url.database
-    with engine.begin() as conn:  # chunk_sets as it was before file context
-        conn.execute(text("DROP INDEX uq_chunk_sets_identity_fc"))
-        conn.execute(text("ALTER TABLE chunk_sets DROP COLUMN file_context"))
+    with engine.begin() as conn:  # chunk_sets as it was before page summaries, and before file context
+        conn.execute(text("DROP INDEX uq_chunk_sets_identity_pages"))
+        conn.execute(text("ALTER TABLE chunk_sets DROP COLUMN page_model"))
+        conn.execute(text("CREATE UNIQUE INDEX uq_chunk_sets_identity_fc ON chunk_sets "
+                          "(parse_result_id, mode, chunk_size, embedding_model, chunker, summary_model, md5(file_context)) "
+                          "NULLS NOT DISTINCT"))
         conn.execute(text("CREATE UNIQUE INDEX uq_chunk_sets_identity ON chunk_sets "
                           "(parse_result_id, mode, chunk_size, embedding_model, chunker, summary_model) "
                           "NULLS NOT DISTINCT"))
@@ -415,5 +502,5 @@ def test_init_db_replaces_the_identity_index_that_lacks_the_file_context(session
         indexes = set(conn.scalars(text("SELECT indexname FROM pg_indexes WHERE tablename = 'chunk_sets'")))
         columns = set(conn.scalars(text("SELECT column_name FROM information_schema.columns "
                                         "WHERE table_name = 'chunk_sets'")))
-    assert "uq_chunk_sets_identity" not in indexes and "uq_chunk_sets_identity_fc" in indexes
-    assert "file_context" in columns
+    assert not indexes & {"uq_chunk_sets_identity", "uq_chunk_sets_identity_fc"} and "uq_chunk_sets_identity_pages" in indexes
+    assert {"file_context", "page_model"} <= columns

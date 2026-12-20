@@ -7,6 +7,9 @@ Modes (the eval compares them; the API uses "full"):
 - vector: cosine distance to the query embedding only;
 - fused: both lists, combined by reciprocal rank fusion;
 - full: fused, then the top candidates reranked by the reranker model.
+
+The page summaries of a notebook's files (kind "page") are entries too, but only `pages` searches them: a summary points
+at a page, and is never shown or quoted.
 """
 
 from collections.abc import Sequence
@@ -33,9 +36,28 @@ def run(
     """Raises models.ModelServerUnavailable when a mode needs the model server and it cannot answer. The sets are of
     one organization; each hit says which set it came from (`chunk_set_id`)."""
     sets = [chunk_sets] if isinstance(chunk_sets, ChunkSet) else list(chunk_sets)
+    return [hit(row, score) for row, score in _search(session, sets, ChunkRow.kind != "page", query, mode, limit)]
+
+
+def pages(session: Session, chunk_sets: Sequence[ChunkSet], query: str) -> list[ChunkRow]:
+    """The RERANK page summaries that fit `query` best, in order, as `run` finds entries in "full" mode."""
+    return [row for row, _ in _search(session, chunk_sets, ChunkRow.kind == "page", query, "full", RERANK)]
+
+
+def hit(row: ChunkRow, score: float) -> SearchHit:
+    return SearchHit(
+        chunk_id=row.id, kind=row.kind, score=score, content=row.content, pages=row.pages,
+        blocks=[Cite.model_validate(c) for c in row.cites], chunk_set_id=row.chunk_set_id,
+    )
+
+
+def _search(
+    session: Session, sets: Sequence[ChunkSet], kinds, query: str, mode: Mode, limit: int
+) -> list[tuple[ChunkRow, float]]:
+    """The best entries of the sets among those `kinds` (a condition) allows, with their scores."""
     if not sets:
         return []
-    in_sets = _in_sets(sets)
+    in_sets = (*_in_sets(sets), kinds)
     ranked = []
     if mode != "keyword":
         ranked.append(vector_candidates(in_sets, models.embed([query], query=True).vectors[0]))
@@ -61,13 +83,7 @@ def run(
             ((row, r) for (row, _), r in zip(scored, relevance, strict=True)),
             key=lambda s: (-s[1], s[0].ordinal, s[0].id),
         )
-    return [
-        SearchHit(
-            chunk_id=row.id, kind=row.kind, score=score, content=row.content, pages=row.pages,
-            blocks=[Cite.model_validate(c) for c in row.cites], chunk_set_id=row.chunk_set_id,
-        )
-        for row, score in scored[:limit]
-    ]
+    return scored[:limit]
 
 
 def plan_with_values(session: Session) -> None:

@@ -70,6 +70,7 @@ _ADDED_COLUMNS = [
     ("documents", "title", "VARCHAR(300)"),
     ("documents", "tags", "JSONB NOT NULL DEFAULT '{}'::jsonb"),
     ("chunk_sets", "file_context", "TEXT"),
+    ("chunk_sets", "page_model", "VARCHAR(200)"),
 ]
 # Fills a column for the rows that existed before it was added, run once in the same change: (table, column) -> SQL.
 # Every parse before parse modes was fast; a vision parse made since names its mode in its stats.
@@ -78,19 +79,20 @@ _BACKFILLS = {
 }
 # Constraints dropped since their table was created: (table, name). An attempt now publishes a preliminary and
 # a final result, which share the attempt's job and storage prefix. A chunk set's identity now includes its chunker
-# and summary model, then its file context (uq_chunk_sets_identity_fc, which replaced uq_chunk_sets_identity).
+# and summary model, then its file context and page summary model (uq_chunk_sets_identity_pages, which replaced
+# uq_chunk_sets_identity_fc).
 _DROPPED_CONSTRAINTS = [
     ("parse_results", "parse_results_job_id_key"),
     ("parse_results", "parse_results_storage_prefix_key"),
     ("chunk_sets", "uq_chunk_sets_setting"),
 ]
 # Indexes dropped since their table was created. init_db drops one when it exists; the new one is in _ADDED_INDEXES.
-_DROPPED_INDEXES = ["uq_chunk_sets_identity"]
+_DROPPED_INDEXES = ["uq_chunk_sets_identity", "uq_chunk_sets_identity_fc"]
 # Indexes added to tables that already existed: (name, definition).
 _ADDED_INDEXES = [
     ("uq_parse_results_job_phase", "CREATE UNIQUE INDEX uq_parse_results_job_phase ON parse_results (job_id, phase)"),
-    ("uq_chunk_sets_identity_fc", "CREATE UNIQUE INDEX uq_chunk_sets_identity_fc ON chunk_sets "
-     "(parse_result_id, mode, chunk_size, embedding_model, chunker, summary_model, md5(file_context)) "
+    ("uq_chunk_sets_identity_pages", "CREATE UNIQUE INDEX uq_chunk_sets_identity_pages ON chunk_sets "
+     "(parse_result_id, mode, chunk_size, embedding_model, chunker, summary_model, page_model, md5(file_context)) "
      "NULLS NOT DISTINCT"),
     ("ix_documents_org_sha256", "CREATE INDEX ix_documents_org_sha256 ON documents (org_id, sha256)"),
     ("uq_documents_upload_key",
@@ -403,6 +405,8 @@ class ChunkSet(Base):
     # table summaries (M2c Phase 7; None: none). A set made by another version or model counts as missing.
     chunker: Mapped[int] = mapped_column(Integer, server_default="1")
     summary_model: Mapped[str | None] = mapped_column(String(200))
+    # The model that wrote its page summaries (a notebook file's), or None.
+    page_model: Mapped[str | None] = mapped_column(String(200))
     # The "{title} — {path}" every entry's embed text starts with (a notebook file's), or None. Part of the identity:
     # a set made without it doesn't match a document that wants it, and the other way round.
     file_context: Mapped[str | None] = mapped_column(Text)
@@ -412,15 +416,15 @@ class ChunkSet(Base):
 
 # md5, not the text: a prefix can be long (a title and a path), and an index entry has a size limit.
 Index(
-    "uq_chunk_sets_identity_fc", ChunkSet.parse_result_id, ChunkSet.mode, ChunkSet.chunk_size, ChunkSet.embedding_model,
-    ChunkSet.chunker, ChunkSet.summary_model, func.md5(ChunkSet.file_context), unique=True,
-    postgresql_nulls_not_distinct=True,
+    "uq_chunk_sets_identity_pages", ChunkSet.parse_result_id, ChunkSet.mode, ChunkSet.chunk_size,
+    ChunkSet.embedding_model, ChunkSet.chunker, ChunkSet.summary_model, ChunkSet.page_model,
+    func.md5(ChunkSet.file_context), unique=True, postgresql_nulls_not_distinct=True,
 )
 
 
 class ChunkRow(Base):
-    """One index entry (schema.ChunkOut): a chunk, or one table row. Exact vector distance within one chunk set,
-    so no approximate index until search spans documents."""
+    """One index entry: a chunk, a table row or a figure (schema.ChunkOut), or a page's summary. Exact vector distance
+    within one chunk set, so no approximate index until search spans documents."""
 
     __tablename__ = "chunks"
     __table_args__ = (Index("ix_chunks_tsv", "tsv", postgresql_using="gin"),)
@@ -429,7 +433,7 @@ class ChunkRow(Base):
     org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"))
     chunk_set_id: Mapped[str] = mapped_column(ForeignKey("chunk_sets.id"), index=True)
     ordinal: Mapped[int] = mapped_column(Integer)
-    kind: Mapped[str] = mapped_column(String(20))  # chunk | table_row (M2b: figure)
+    kind: Mapped[str] = mapped_column(String(20))  # chunk | table_row | figure | page (a page's summary)
     content: Mapped[str] = mapped_column(Text)
     embed: Mapped[str] = mapped_column(Text)
     block_ids: Mapped[list[str]] = mapped_column(ARRAY(Text))

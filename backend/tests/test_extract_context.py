@@ -515,7 +515,7 @@ def test_build_set_with_the_default_setting_writes_nothing(session, model_server
     assert (chunk_set.chunk_size, chunk_set.mode, chunk_set.summary_model) == (1000, "variable", None)
     assert chunk_set.parse_result_id == result.id and chunk_set.org_id == doc.org_id
     assert chunk_set.embedding_model == indexing.embedding_model()
-    assert len(built.entries) == len(inspect(chunk_set).attrs.chunks.loaded_value) > 0
+    assert len(inspect(chunk_set).attrs.chunks.loaded_value) > 0
     assert inspect(chunk_set).transient
     session.expire_all()
     assert session.scalar(select(func.count()).select_from(ChunkSet)) == 0

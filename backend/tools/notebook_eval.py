@@ -208,13 +208,14 @@ def evaluate(session, files: list[dict], queries: list[dict], responses: dict, r
     return report
 
 
-def _add_file(session, org_id, notebook_id, f, response, built, vectors, prefix, size):
+def _add_file(session, org_id, notebook_id, f, response, rows, prefix, size):
     """One notebook file with its chunk set, as the parse and index jobs leave them."""
     from datetime import datetime
 
-    from docintel.db import ChunkRow, ChunkSet, Document, Job, ParseResult, new_id
+    from docintel.db import ChunkSet, Document, Job, ParseResult, new_id
     from docintel.retrieval import indexing
     from docintel.retrieval.chunking import VERSION
+    from docintel.schema import RetrievalConfig
 
     filename = f["path"].rsplit("/", 1)[-1]
     doc = Document(
@@ -230,14 +231,7 @@ def _add_file(session, org_id, notebook_id, f, response, built, vectors, prefix,
     chunk_set = ChunkSet(
         id=new_id("cs"), org_id=org_id, document_id=doc.id, parse_result_id=result.id, mode="variable",
         chunk_size=size, embedding_model=indexing.embedding_model(), chunker=VERSION, file_context=prefix,
-        chunks=[
-            ChunkRow(
-                id=new_id("ch"), org_id=org_id, ordinal=e.ordinal, kind=e.kind, content=e.content, embed=e.embed,
-                block_ids=e.block_ids, pages=e.pages, cites=[c.model_dump(exclude_none=True) for c in e.cites],
-                embedding=v,
-            )
-            for e, v in zip(built, vectors, strict=True)
-        ],
+        page_model=indexing.page_model(RetrievalConfig(file_context=prefix is not None)), chunks=rows,
     )
     for row in (doc, job, result):  # no relationships between these: insert in FK order
         session.add(row)
@@ -249,15 +243,15 @@ def _add_file(session, org_id, notebook_id, f, response, built, vectors, prefix,
 
 
 def _index(session, files, responses, on: bool, size: int) -> dict:
-    """The files as a notebook with or without file context: {org, notebook, ids (path -> document id), sets,
+    """The files as a notebook with or without file context, as the index job makes it (with it on and a VLM configured,
+    page summaries too): {org, notebook, ids (path -> document id), sets,
     entries, seconds}."""
     import time
 
     from docintel import notebooks
     from docintel.db import Organization, new_id
-    from docintel.gpu import models
     from docintel.retrieval import indexing
-    from docintel.retrieval.chunking import entries
+    from docintel.schema import RetrievalConfig
 
     org = Organization(id=new_id("org"), name="eval")
     session.add(org)
@@ -267,12 +261,11 @@ def _index(session, files, responses, on: bool, size: int) -> dict:
     for f in files:
         response, filename = responses[f["path"]], f["path"].rsplit("/", 1)[-1]
         prefix = indexing.file_prefix(response, filename, f["path"]) if on else None
-        built = entries(response, size, None, prefix)
-        vectors = []
-        for i in range(0, len(built), models.BATCH):
-            vectors += models.embed([e.embed for e in built[i : i + models.BATCH]]).vectors
-        ids[f["path"]] = _add_file(session, org.id, notebook.id, f, response, built, vectors, prefix, size).id
-        entry_count += len(built)
+        summarized = indexing.page_model(RetrievalConfig(file_context=on)) is not None
+        pages = indexing.summarize_pages(response, indexing.document_title(response, filename)) if summarized else {}
+        rows, _ = indexing.embed_entries(org.id, response, size, None, prefix, pages)
+        ids[f["path"]] = _add_file(session, org.id, notebook.id, f, response, rows, prefix, size).id
+        entry_count += len(rows)
     session.commit()
     print(f"\nfile context {'on' if on else 'off'}: {len(files)} files, {entry_count} entries indexed in "
           f"{time.perf_counter() - started:.1f}s")

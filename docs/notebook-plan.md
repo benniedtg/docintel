@@ -255,7 +255,8 @@ Tag values and filters are user content: they are purged with their document and
      constrained JSON, temperature 0;
   2. **Search** the notebook with that question;
   3. **Answer** with the M2c pipeline: context budget, abstain threshold, JSON reply with quotes first, quote check,
-     block location. Passages read `[n] (file name, page p)`;
+     block location. Passages read `[n] (file name, page p)`. Since N7 a question that asks for more than a fact gets
+     a detailed answer (§4, N7);
   4. **Store** both messages: content, citations and status (`verified`, `unverified`, `not_found`). The user's message
      keeps its `document_ids` and `filters`, so the history shows what each question was asked over.
 - `GET` lists conversations and messages, and `DELETE` removes a conversation.
@@ -470,9 +471,156 @@ Each phase is self-contained, ends with tests and a short result note here, and 
     - `shared_buffers` needs a line in `compose.yaml`, so a new approved copy on the VPS: not in this release.
     - The entries are the same text in every file, so a word matches far more rows than in a real notebook: a worst case.
   - **Still to measure after the deploy:** `scripts/measure_notebook.py` on the host (both question sets, both modes).
+- **N7 — Detailed answers.** Asked to summarise a paper's main terms, the chat answered in one sentence. Its prompt, its
+  8,000 characters and its evals were all made for facts. Now a question that asks for more gets an overview and cited
+  points under headings (SPEC.md §5, Chat). Built 2026-12-18/19 on branch `notebook-detailed`.
+  - **Broad questions eval.** `tools/notebook_broad_eval.py` (`check`, `run`, `score`): 318 questions over 20 public
+    documents of 766 pages (14 arXiv papers, 3 annual reports, 3 laws), in `~/datasets/notebook-broad`, outside the repo.
+    Types: summary, terms, explain, steps, compare, results, reasons, two or more files, unanswerable.
+    - 284 answerable questions hold 2,180 key points. A point is written from the PDF's text, never from our parser, with
+      its page and an evidence string the tool finds there. It counts when every group of its accepted words is in the
+      answer; the score, *coverage*, is the share of a question's points that count. No model judges.
+    - Split by document: 8 files to tune on (138 questions), 12 held back (180) and looked at once, at the end. After
+      that look only the refusal rule changed, chosen on the tuning questions, and the 18 refused questions were asked
+      again (0.542 before).
+    - The first comparison of wordings for "fact or more?" also read the questions of `notebook_check.json`. The choice
+      was then made again without them, on the golden set (68 of 69 right) and the tuning questions (117 of 120).
+    - How far to trust it: an answer about another document holds 0.6% of a question's points, so length alone earns
+      nothing. Read by hand, 15 of 16 points counted were there, and 2 of 14 not counted were there too.
+    - The comparison answer the user pasted holds 8 of 12 points of "Summarise the main terms in Attention Is All You
+      Need"; ours held 0, and now holds 8.
+  - **Result, held-back questions, the code of `057d297` against N7:**
+
+    | | `057d297` | N7 |
+    |---|---|---|
+    | Coverage of key points | 0.232 | **0.553** |
+    | Questions with half their points or more | 0.129 | 0.641 |
+    | Unanswerable questions refused | 10 of 10 | 9 of 10 |
+    | Answerable questions refused | 0.076 | 0.018 |
+    | Quotes found in the files | 0.852 | 0.887 |
+    | Summary / terms | 0.190 / 0.242 | 0.546 / 0.486 |
+    | Explain / reasons | 0.289 / 0.268 | 0.613 / 0.555 |
+    | Steps / compare / results | 0.204 / 0.264 / 0.213 | 0.598 / 0.677 / 0.549 |
+    | Two or more files | 0.138 | 0.420 |
+
+    The tuning questions reach 0.658: the held-back files are harder, or part of the gain is tuning. Expect 0.55.
+
+    Questions for facts are unchanged: golden 0.864 and abstains 1.000, check set 0.958 and 0.917, conversations 1.000.
+  - **Time, one question at a time on the live model server:** nine broad questions take a median of
+    17 s, 13–25 s in all (before: 4 s, 2–7 s), a refusal 3 s, eight facts a median of 2.3 s (before: 2.2 s).
+  - **What made the difference** (coverage on the tuning questions):
+
+    | Step | Coverage |
+    |---|---|
+    | `057d297` | 0.255 |
+    | Own prompt, 16,000 characters, points as lines of text | 0.530 |
+    | Search for five topics too, 32,000 characters in two calls, split by page | 0.591 |
+    | Split by score instead: the best passages in one call | 0.638 |
+    | Ask first whether the passages answer it | 0.658 |
+
+    - The limit was search, not writing: the model used 71% of the points whose evidence it read, but one search found the
+      evidence of 59%. With topics and 32,000 characters it is 78%. The reranker on the topic searches added one point,
+      so they go without. Reading whole files would reach 92%, at about four calls for a paper and 16 for an annual report.
+    - **JSON broke formulas**: the model writes `\frac` with one backslash, which JSON reads as an escape. A regex over
+      plain lines has no escapes. Length limits in that regex (`{1,400}`) cut the model server from 365 to 57 tokens a
+      second with six requests at once, so it has none.
+    - **Refusing.** Without the last step 4 of 6 unanswerable questions got a rich answer about something near. Any
+      "no" of the model also refused 8 to 26 of 114 good questions, so only one it is 0.9 sure of counts, and only from
+      both parts: the best one alone may hold one of the two files a question compares. It refuses 24 of 24 and 2 of 114.
+    - **Not done: cutting points that stray from the question.** Reranking or asking the model, by point or by heading:
+      each rule lost 1 to 14 points of coverage for a shorter answer. Late headings can stray.
+  - **Studio** shows headings, bullets with their citation, and formulas. More than three quotes are folded, and the
+    banner says how many were found in the files: most long answers have one or two that the model shortened.
+- **N8 — Page summaries and four writers.** The user asked for a summary of every page, to search with. The index job now
+  writes them for a notebook's files, and a detailed answer uses them to find pages (SPEC.md §5, Page summaries and
+  Chat). Built 2026-12-19 on branch `notebook-detailed`.
+  - **Result** (coverage of key points; held-back questions, 170 answerable and 10 not):
+
+    | | N7 | Four writers | And page summaries | And arranged (built) |
+    |---|---|---|---|---|
+    | Coverage | 0.553 | 0.657 | 0.695 | **0.686** |
+    | Questions with half their points or more | 0.641 | 0.835 | 0.841 | 0.829 |
+    | Unanswerable questions refused | 9 of 10 | 10 of 10 | 10 of 10 | 10 of 10 |
+    | Answerable questions refused | 0.018 | 0.024 | 0.000 | 0.000 |
+    | Quotes found in the files | 0.887 | 0.890 | 0.892 | 0.892 |
+    | Summary / terms | 0.546 / 0.486 | 0.633 / 0.645 | 0.707 / 0.720 | 0.699 / 0.711 |
+    | Explain / reasons | 0.613 / 0.555 | 0.730 / 0.654 | 0.747 / 0.684 | 0.728 / 0.684 |
+    | Steps / compare / results | 0.598 / 0.677 / 0.549 | 0.687 / 0.724 / 0.589 | 0.735 / 0.667 / 0.618 | 0.710 / 0.667 / 0.618 |
+    | Two or more files | 0.420 | 0.580 | 0.637 | 0.629 |
+    | Characters of an answer (median) | 3,876 | 6,490 | 6,670 | 6,230 |
+
+    Only the second column refused at 0.8 (below), the others at 0.9, so part of the third one's lead is three questions
+    no longer refused: at 0.8 it was 0.684. The last column arranges the third one's answers.
+  - **Four writers are the larger gain.** One call writes about eight points however much it reads. The same 32,000
+    characters in four calls of 8,000 instead of two of 16,000 gave 0.061 more on the tuning questions (95% interval
+    0.021 to 0.100) and 0.104 more held back. Three calls gave 0.044 less than four.
+  - **Page summaries add 0.026** over all 284 answerable questions at the same setting (0.001 to 0.050; 15 of 20 files
+    better). The rule set before the held-back run was to keep them only if the interval was above zero: it is, barely.
+    The gain is in summaries, main terms and reasons (0.065, 0.030 to 0.102). Other kinds gain nothing, and comparisons
+    lost 0.076 over 20 questions.
+    - Searching them as one more kind of entry, fused with the rest, moved the evidence read from 79% to 81%. Letting
+      the model pick pages from the best of them moves it to 88%. With two writers that gave no better answers: the
+      writing was the limit.
+    - No sign of use in the first 27 questions, then stopped: an outline for the writers made from the picked pages'
+      summaries, and the passages in page order.
+  - **Arranging.** Four writers don't see each other's headings: the median answer had 15, many the same, and up to 23.
+    One more call, beside the overview, names three to seven and gives every point one: 4 in the median answer. Asked for
+    each heading's numbers, the model left out 6,005 of 8,743 points; asked for each point's heading, in a form with a
+    line for every point, none. It costs 0.009 to 0.014 of coverage: the words of 15 headings had counted too.
+  - **Cost.** 0.35 s a page when a file is indexed (0.4 to 0.9 s with other work on the model server): 33 s for a 113-page
+    report. Nine broad questions take a median of 21 s, 18 to 32 s in all (N7: 17 s, 13 to 25 s), eight facts 2.6 s.
+  - **Refusing** is asked of two halves, as before: in four parts it refuses less of what it should. The tuning questions
+    chose 0.8, but questions naming two files are then refused 5 times in 17 ("Compare the Transformer's attention with
+    the attention in RNNsearch"), as each half is mostly about one of them. At 0.9: 1 of 17, 0 of 114 other answerable
+    questions, and 31 of 32 unanswerable ones refused. Two other wordings did no better. The 13 held-back questions
+    refused at 0.8 were asked again.
+  - **Facts are unchanged:** golden 0.864 and abstains 1.000, check set 0.958 and 1.000 (0.917 before),
+    conversations 1.000. One fact wobbles with or without this change: "What dropout rate does the base Transformer
+    use?" is `not_found` in 6 of 8 tries of the N7 code, with the right passage in front of the model.
+  - **Not solved:** late points can still come from a file the question is not about.
+  - **After the deploy:** `docintel reindex` queues the files already in notebooks (an index job each, no parse). Until
+    theirs has run they answer from their old index. Going back to an older release then needs a step first
+    (docs/deploy.md, Roll back past page summaries).
+- **N9 — Shorter answers.** After N8 the median answer had 894 words, and the comparison answer the user liked 191 in 21
+  bullets of 9 words. The points are now written again as short notes, the overview is 40 words at most, and the first
+  24 points stay (SPEC.md §5, Chat). Built 2026-12-20 on branch `notebook-detailed`.
+  - **Result, held-back questions** (the built last step, on the points N8's writers had written):
+
+    | | N7 | N8 | Short notes | And at most 24 (built) |
+    |---|---|---|---|---|
+    | Words of an answer (median) | 554 | 894 | 582 | **442** |
+    | Coverage | 0.553 | 0.686 | 0.670 | 0.619 |
+    | Summary / two or more files | 0.546 / 0.420 | 0.699 / 0.629 | 0.677 / 0.601 | 0.579 / 0.515 |
+    | Points (median) | 17 | 32 | 32 | 24 |
+
+    Short notes cost 0.016 of coverage (95% interval 0.006 to 0.025), the cap another 0.051 (0.038 to 0.064). Refusals
+    and facts come before these steps and don't change.
+  - **Ways compared** on 113 tuning answers (coverage, median words; N8: 0.737, 794):
+
+    | Way | Coverage | Words |
+    |---|---|---|
+    | Best 20 / 16 points, by relevance and difference | 0.694 / 0.655 | 584 / 488 |
+    | Best 16 / 12 points, chosen by the model | 0.633 / 0.606 | 483 / 388 |
+    | The model merges points | 0.639 to 0.660 | 850, with numbers no point had |
+    | Every point again, 12 words at most | 0.678 | 460 |
+    | Every point again, "as few words as you can without losing a fact" | 0.725 | 561 |
+    | The same, and an overview of 40 words (built, before the cap) | 0.718 | 510 |
+
+    - Points hardly repeat each other: dropping near-repeats took one of 30. The length was in the sentences.
+    - Asked for short points at once, the writers kept 18 words of 22 and lost more coverage: they also have to find
+      and copy quotes.
+  - **The cap** is the user's choice, made on the estimate from the tuning questions (0.718 to 0.683). Held back it costs
+    more, most in summaries and questions over several files. Which 24 stay matters little: on the tuning notes, the
+    first 24 cost 0.033, the best by relevance and difference 0.029 to 0.036, those adding most new words 0.033 to 0.066,
+    a random 24 0.052. Held back, the first 24 gave 0.619 and relevance and difference 0.608, so the rule without a model
+    call was built. `answer.POINTS` sets the number.
+  - **Time:** the cap changes nothing: nine broad questions asked twice with it and twice without, in turn, take a median
+    of 20 s both ways (17 to 35 s and 14 to 34 s). The slow third write 1,000 tokens or more above the others. Facts
+    take 2.3 s.
+  - **Formulas** in headings are typeset too, and forms such as `$O(1)$` no longer show their dollar signs.
+  - **Next, if wanted:** a larger model, streaming.
 - **Later, not scheduled:**
   - connected folders (Google Drive, S3) with a sync job and schedule;
-  - whole-file questions ("summarize file X", "compare A and B") if N3–N4 show them failing;
   - metadata written by a model: a summary, a document type and key fields per file (possibly an M3 schema run on
     every file), and filters inferred from the question;
   - streaming replies;
