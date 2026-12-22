@@ -1,0 +1,425 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "DocIntel · How a document is handled",
+    "locale": "en",
+    "output": ".archify/workflow-docintel-document-handling-20261126-110728/document-handling.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/benniedtg/docintel.git",
+      "revision": "2be3c0fb4cd195072c2e9e558d26d95dbe238e43"
+    },
+    "legend": {
+      "entries": {
+        "backend": {
+          "label": "DocIntel processing"
+        },
+        "security": {
+          "label": "Validation or failure"
+        },
+        "database": {
+          "label": "Stored data"
+        },
+        "messagebus": {
+          "label": "Background job"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "upload",
+      "label": "Upload and queue"
+    },
+    {
+      "id": "job",
+      "label": "Background job"
+    },
+    {
+      "id": "runtime",
+      "label": "Choose where to parse"
+    },
+    {
+      "id": "parse",
+      "label": "Process the document"
+    },
+    {
+      "id": "save",
+      "label": "Save output files"
+    },
+    {
+      "id": "publish",
+      "label": "Publish and view"
+    }
+  ],
+  "mainPath": [
+    "submit",
+    "accept",
+    "claim",
+    "choose",
+    "parse-pages",
+    "save-attempt",
+    "publish-result",
+    "view-result"
+  ],
+  "nodes": [
+    {
+      "id": "submit",
+      "lane": "upload",
+      "col": 0,
+      "type": "external",
+      "label": "Submit a document",
+      "sublabel": "PDF, PNG, JPEG or TIFF",
+      "explanation": "Studio uploads through its server proxy. It can upload first and start parsing later. API integrations can also upload and start parsing through authenticated document endpoints.",
+      "sources": [
+        {
+          "path": "web/lib/api.ts",
+          "line": 65,
+          "end_line": 97
+        },
+        {
+          "path": "backend/docintel/api.py",
+          "line": 107,
+          "end_line": 125
+        }
+      ]
+    },
+    {
+      "id": "accept",
+      "lane": "upload",
+      "col": 1,
+      "type": "security",
+      "label": "Validate and save",
+      "sublabel": "Original first, then job",
+      "explanation": "The API checks the organization key, file size and file signature. The default size limit is 50 MB. It keeps the original under the organization and document IDs, then commits the document record and requested parse job. Invalid size or type is rejected before storage.",
+      "sources": [
+        {
+          "path": "backend/docintel/api.py",
+          "line": 107,
+          "end_line": 149
+        },
+        {
+          "path": "backend/docintel/api.py",
+          "line": 152,
+          "end_line": 171
+        },
+        {
+          "path": "backend/docintel/config.py",
+          "line": 13,
+          "end_line": 17
+        }
+      ]
+    },
+    {
+      "id": "claim",
+      "lane": "job",
+      "col": 1,
+      "type": "messagebus",
+      "label": "Claim the parse job",
+      "sublabel": "Postgres job lease",
+      "explanation": "The worker claims a runnable job in Postgres and keeps a lease while it works. It asks the isolated converter to read the original into a fresh attempt directory. If the job is canceled or the lease is lost, the worker can stop the converter.",
+      "sources": [
+        {
+          "path": "backend/docintel/jobs.py",
+          "line": 42,
+          "end_line": 92
+        },
+        {
+          "path": "backend/docintel/worker.py",
+          "line": 93,
+          "end_line": 120
+        },
+        {
+          "path": "backend/docintel/conversion.py",
+          "line": 244,
+          "end_line": 260
+        }
+      ]
+    },
+    {
+      "id": "reuse",
+      "lane": "job",
+      "col": 2,
+      "type": "backend",
+      "label": "Copy an earlier result",
+      "sublabel": "Eligible identical file",
+      "explanation": "On a first parse, the worker looks for the same file bytes in the same organization with a successful final result made by the same parser version. It copies the PDF and previews and assigns a new result ID. If the source cannot be copied, it parses the file instead.",
+      "sources": [
+        {
+          "path": "backend/docintel/worker.py",
+          "line": 69,
+          "end_line": 85
+        },
+        {
+          "path": "backend/docintel/conversion.py",
+          "line": 71,
+          "end_line": 92
+        },
+        {
+          "path": "backend/docintel/conversion.py",
+          "line": 137,
+          "end_line": 156
+        }
+      ]
+    },
+    {
+      "id": "choose",
+      "lane": "runtime",
+      "col": 1,
+      "type": "backend",
+      "label": "Choose a runtime",
+      "sublabel": "Local host or Modal GPU",
+      "explanation": "With DOCINTEL_PARSE_SERVICE set, the converter tries the Modal parse app first. Without it, or if Modal is unavailable, the converter runs the same parse pipeline on the DocIntel host. A document-level rejection from the remote parser is reported as a failure.",
+      "sources": [
+        {
+          "path": "backend/docintel/conversion.py",
+          "line": 95,
+          "end_line": 117
+        },
+        {
+          "path": "backend/docintel/conversion.py",
+          "line": 137,
+          "end_line": 162
+        },
+        {
+          "path": "backend/docintel/config.py",
+          "line": 71,
+          "end_line": 77
+        }
+      ]
+    },
+    {
+      "id": "transfer",
+      "lane": "runtime",
+      "col": 0,
+      "type": "cloud",
+      "label": "Try Modal",
+      "sublabel": "Temporary volume and queue",
+      "explanation": "The converter uploads the original to a volume created for this call. The queue reports progress. Modal runs the same parser and writes a result archive to the volume. The archive contains JSON, page previews and instructions to rebuild the normalized PDF on the host. The temporary exchange is released when the call ends.",
+      "sources": [
+        {
+          "path": "backend/docintel/gpu/remote.py",
+          "line": 74,
+          "end_line": 99
+        },
+        {
+          "path": "backend/docintel/gpu/remote.py",
+          "line": 124,
+          "end_line": 154
+        },
+        {
+          "path": "backend/docintel/gpu/parse_service.py",
+          "line": 118,
+          "end_line": 130
+        }
+      ]
+    },
+    {
+      "id": "parse-pages",
+      "lane": "parse",
+      "col": 1,
+      "type": "backend",
+      "label": "Parse the pages",
+      "sublabel": "Open the page-level workflow",
+      "explanation": "The shared parser normalizes the pages, selects how to read each page, extracts text and table structure, and assembles the result with source locations. Opening this step shows what happens to the pages inside either runtime.",
+      "sources": [
+        {
+          "path": "backend/docintel/parse/pipeline.py",
+          "line": 34,
+          "end_line": 87
+        },
+        {
+          "path": "backend/docintel/gpu/parse_service.py",
+          "line": 118,
+          "end_line": 130
+        }
+      ],
+      "href": "inside-parser.html"
+    },
+    {
+      "id": "save-attempt",
+      "lane": "save",
+      "col": 1,
+      "type": "database",
+      "label": "Save attempt outputs",
+      "sublabel": "JSON, normalized PDF, WebP",
+      "explanation": "The converter writes result JSON after the parse files exist under this attempt’s own path. After a Modal run, it unpacks the previews and rebuilds normalized.pdf locally using the original and the reconstruction recipe.",
+      "sources": [
+        {
+          "path": "backend/docintel/conversion.py",
+          "line": 71,
+          "end_line": 73
+        },
+        {
+          "path": "backend/docintel/conversion.py",
+          "line": 129,
+          "end_line": 162
+        },
+        {
+          "path": "backend/docintel/gpu/remote.py",
+          "line": 140,
+          "end_line": 154
+        }
+      ]
+    },
+    {
+      "id": "publish-result",
+      "lane": "publish",
+      "col": 1,
+      "type": "backend",
+      "label": "Publish the result",
+      "sublabel": "Only while the lease is valid",
+      "explanation": "The worker verifies it still owns the job. In one Postgres transaction it records the result, finalizes the job and updates the document’s latest-result pointer. If the lease is gone, the attempt files stay unreferenced. A failed reparse leaves the previously published result available.",
+      "sources": [
+        {
+          "path": "backend/docintel/worker.py",
+          "line": 124,
+          "end_line": 137
+        },
+        {
+          "path": "backend/docintel/jobs.py",
+          "line": 214,
+          "end_line": 241
+        },
+        {
+          "path": "backend/docintel/api.py",
+          "line": 240,
+          "end_line": 258
+        }
+      ]
+    },
+    {
+      "id": "view-result",
+      "lane": "publish",
+      "col": 2,
+      "type": "frontend",
+      "label": "View the result",
+      "sublabel": "Studio fetches published files",
+      "explanation": "Studio polls while the job is active and then fetches the result. The result’s page images and normalized PDF are served through organization-scoped API routes. Citations and highlights can use a specific immutable result ID.",
+      "sources": [
+        {
+          "path": "web/components/Viewer.tsx",
+          "line": 69,
+          "end_line": 107
+        },
+        {
+          "path": "backend/docintel/api.py",
+          "line": 240,
+          "end_line": 277
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "submit-to-accept",
+      "from": "submit",
+      "to": "accept",
+      "variant": "emphasis",
+      "role": "main"
+    },
+    {
+      "id": "accept-to-claim",
+      "from": "accept",
+      "to": "claim",
+      "variant": "emphasis",
+      "role": "main",
+      "label": "When parse is queued"
+    },
+    {
+      "id": "claim-to-reuse",
+      "from": "claim",
+      "to": "reuse",
+      "variant": "default",
+      "role": "branch",
+      "label": "Copy succeeds"
+    },
+    {
+      "id": "claim-to-choose",
+      "from": "claim",
+      "to": "choose",
+      "variant": "emphasis",
+      "role": "main",
+      "label": "No reusable result"
+    },
+    {
+      "id": "choose-to-transfer",
+      "from": "choose",
+      "to": "transfer",
+      "variant": "default",
+      "role": "branch",
+      "label": "Modal configured"
+    },
+    {
+      "id": "choose-to-parse-pages",
+      "from": "choose",
+      "to": "parse-pages",
+      "variant": "emphasis",
+      "role": "main",
+      "label": "If Modal is unset"
+    },
+    {
+      "id": "transfer-to-parse-pages",
+      "from": "transfer",
+      "to": "parse-pages",
+      "variant": "default",
+      "role": "branch",
+      "label": "GPU or local fallback"
+    },
+    {
+      "id": "parse-pages-to-save-attempt",
+      "from": "parse-pages",
+      "to": "save-attempt",
+      "variant": "emphasis",
+      "role": "main",
+      "label": "Result available"
+    },
+    {
+      "id": "reuse-to-save-attempt",
+      "from": "reuse",
+      "to": "save-attempt",
+      "variant": "default",
+      "role": "branch",
+      "label": "Copied output"
+    },
+    {
+      "id": "save-attempt-to-publish-result",
+      "from": "save-attempt",
+      "to": "publish-result",
+      "variant": "emphasis",
+      "role": "main",
+      "label": "Files ready"
+    },
+    {
+      "id": "publish-result-to-view-result",
+      "from": "publish-result",
+      "to": "view-result",
+      "variant": "emphasis",
+      "role": "main"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "The original and the queue",
+      "items": [
+        "DocIntel saves the original before the job becomes visible to the worker. Studio can hold an upload until the user starts parsing."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "What leaves the DocIntel host",
+      "items": [
+        "When configured, Modal receives the original for that call and returns an archive through temporary storage. DocIntel keeps the durable original, results and job state."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "What counts as published",
+      "items": [
+        "A result is visible only after the worker records it while it still owns the job. A result with page errors can still publish as partial."
+      ]
+    }
+  ]
+}

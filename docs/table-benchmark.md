@@ -62,6 +62,56 @@ Two changes came after this run. Both were re-checked on the Mac:
 | Tables (90) | TEDS 0.995, all 90 found (34 of them recovered by figure rescue; 24 were lost as figures before rev 3.3, TEDS 0.733) |
 | Figures (98) | 4 false tables, all where the layout model itself labels a native prose note or page picture a table; none from figure rescue |
 
+### Qwen3-VL-4B, zero-shot, against the parser (2026-11-20)
+
+**How it was measured:**
+
+- Qwen3-VL-4B-Instruct (Apache-2.0) read each page image, 1,600 px on the long side, with one prompt: the
+  table as HTML, or NO_TABLE.
+- It ran on vLLM 0.11.2 on one A100 40 GB (Modal), greedy, with up to 8,192 output tokens. Its largest table
+  was scored with this tool's TEDS.
+- The parser ran the same day with `table_bench.py` as it is, on L4s: layout and tables on the GPU, OCR on
+  the CPU.
+- Nothing was tuned; RD-TableBench was only measured.
+- The script ran from a scratch folder; it is not in the repo.
+
+| Set | Measure | Parser | Qwen3-VL-4B |
+|---|---|---|---|
+| RD-TableBench holdout (508) | TEDS, all | 0.695 | 0.776 |
+| | Latin TEDS (395) | 0.713 | 0.769 |
+| | Latin TEDS-struct | 0.780 | 0.825 |
+| | Cyrillic TEDS (62) | 0.539 | 0.844 |
+| | CJK TEDS (45) | 0.737 | 0.748 |
+| | Tables found | 471 (21 lost as figures, 16 other) | 508 |
+| | Seconds per page | 2.99 (one process, L4) | 1.05 (batched, A100) |
+| Generated tables (90) | TEDS | 0.995 | 0.987 |
+| Generated figures (70 pages, no tables) | Pages with a false table | 0 | 29 |
+
+- **Most of the gain is tables the parser loses.**
+  - On the 363 Latin tables both found, they tie: 0.776 for the parser, 0.774 for Qwen.
+  - Qwen scores 0.691 on the 37 tables the parser loses.
+  - Cyrillic is where Qwen reads better (0.539 → 0.844); RapidOCR reads Latin script.
+- **Per table it's mixed:** Qwen beat the parser by more than 0.05 on 212 of 508 tables and lost by as much on
+  147, so choosing per table could beat both.
+- **Qwen makes tables out of charts:** all 14 bar charts, 11 of 14 pie charts, 2 flowcharts and 2 line charts.
+  It can't decide on its own whether a page has a table. The layout model should choose the regions it reads.
+- **10 holdout tables hit the 8,192-token cap** (looping or very long output) and score 0.33 on average.
+- **Born-digital tables don't need it:** the parser reads their native text (0.995).
+- **Speed and cost:** about $0.84 per 1,000 table pages at the A100 container's ~$2.86/h, against $1.19 for the
+  parser in one process on an L4 container (~$1.43/h). Several processes per GPU would cut the parser's cost;
+  that wasn't measured on scans.
+- **The figures set here is a 70-page copy:** charts, flowcharts and pictures. It lacks the boxed-note and
+  two-column pages of the 98-page set, which is where the parser's 4 false tables came from.
+
+**Scanned fixtures, text** (13 pages with ground truth; word F1, and CER over the word sequence):
+
+- Parser: F1 0.996, CER 0.006, 1.82 s/page.
+- Qwen: F1 0.902, CER 0.118.
+- **On the 10 upright pages they score the same.** The gap is `rotated_scans.pdf`: Qwen got the pages as
+  stored, while the parser straightens them first.
+- One upside-down page made Qwen loop to the token cap (F1 0.03). A VLM reader needs the parser's orientation
+  step in front of it.
+
 ## Speed
 
 Seconds per page on table-heavy scans, unless noted.

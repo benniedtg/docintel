@@ -1,0 +1,484 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Docintel RAG Architecture and Evaluation",
+    "locale": "en",
+    "output": ".archify/architecture-docintel-rag-evaluation-20261210-111134/docintel-rag-evaluation.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/benniedtg/docintel.git",
+      "revision": "3b7879053abf3025fd197b9bcfaa8745ee888877"
+    },
+    "views": [
+      {
+        "id": "indexing",
+        "label": "Indexing",
+        "focus": [
+          "parse",
+          "index-worker",
+          "chunk-store"
+        ],
+        "note": "Index jobs read a finished parse and write a reusable index for that document version."
+      },
+      {
+        "id": "search",
+        "label": "Search",
+        "focus": [
+          "scope",
+          "chunk-store",
+          "candidates",
+          "rank",
+          "search-results"
+        ],
+        "note": "Hybrid retrieval returns ranked passages and their source regions."
+      },
+      {
+        "id": "ask",
+        "label": "Ask",
+        "focus": [
+          "scope",
+          "candidates",
+          "rank",
+          "prompt-context",
+          "answer",
+          "abstain"
+        ],
+        "note": "The model uses the selected passages. Its quotes are resolved back to the parse result."
+      }
+    ]
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "parse",
+      "type": "backend",
+      "label": "Final Parse",
+      "sublabel": "Text, tables, source regions",
+      "explanation": "The parse worker publishes a versioned result and updates the document's latest-result pointer. It queues asynchronous indexing when retrieval is enabled and the embedding endpoint is configured.",
+      "sources": [
+        {
+          "path": "backend/docintel/jobs.py",
+          "line": 285,
+          "end_line": 312,
+          "label": "Publish and queue indexing"
+        },
+        {
+          "path": "backend/docintel/schema.py",
+          "line": 61,
+          "end_line": 86,
+          "label": "Parsed text, tables and source boxes"
+        }
+      ],
+      "pos": [
+        40,
+        40
+      ],
+      "size": [
+        220,
+        60
+      ]
+    },
+    {
+      "id": "index-worker",
+      "type": "backend",
+      "label": "Index Worker",
+      "sublabel": "Chunk and embed",
+      "explanation": "Reads the latest final parse. It reuses a matching index when available. For a new index it creates chunks, table rows and enhanced-figure entries where available, optionally summarizes tables for retrieval, and embeds each entry in batches.",
+      "sources": [
+        {
+          "path": "backend/docintel/retrieval/indexing.py",
+          "line": 51,
+          "end_line": 69,
+          "label": "Resolve a compatible index"
+        },
+        {
+          "path": "backend/docintel/retrieval/indexing.py",
+          "line": 104,
+          "end_line": 136,
+          "label": "Build entries and embeddings"
+        },
+        {
+          "path": "backend/docintel/retrieval/indexing.py",
+          "line": 153,
+          "end_line": 187,
+          "label": "Publish the index"
+        }
+      ],
+      "pos": [
+        40,
+        146
+      ],
+      "size": [
+        220,
+        60
+      ]
+    },
+    {
+      "id": "chunk-store",
+      "type": "database",
+      "label": "PostgreSQL + pgvector",
+      "sublabel": "Chunk sets and source references",
+      "explanation": "Each chunk set belongs to one organization, document and final parse result. Its identity includes chunking settings and model versions. Rows hold text, searchable vectors, page and block IDs, and evidence boxes or table cells.",
+      "sources": [
+        {
+          "path": "backend/docintel/db.py",
+          "line": 234,
+          "end_line": 256,
+          "label": "Chunk set identity"
+        },
+        {
+          "path": "backend/docintel/db.py",
+          "line": 261,
+          "end_line": 279,
+          "label": "Text, vectors and source regions"
+        }
+      ],
+      "pos": [
+        40,
+        252
+      ],
+      "size": [
+        220,
+        60
+      ]
+    },
+    {
+      "id": "scope",
+      "type": "security",
+      "label": "Search or Ask",
+      "sublabel": "One authorized document",
+      "explanation": "The API validates the organization and active document, requires retrieval to be enabled, and resolves the ready chunk set for the latest final parse. Missing indexes and unavailable model services produce API errors.",
+      "sources": [
+        {
+          "path": "backend/docintel/api.py",
+          "line": 120,
+          "end_line": 125,
+          "label": "Organization ownership check"
+        },
+        {
+          "path": "backend/docintel/api.py",
+          "line": 343,
+          "end_line": 381,
+          "label": "Resolve the retrieval scope"
+        },
+        {
+          "path": "backend/docintel/api.py",
+          "line": 384,
+          "end_line": 411,
+          "label": "Search and Ask endpoints"
+        }
+      ],
+      "pos": [
+        432,
+        146
+      ],
+      "size": [
+        216,
+        60
+      ]
+    },
+    {
+      "id": "candidates",
+      "type": "backend",
+      "label": "Hybrid Candidates",
+      "sublabel": "50 keyword + 50 vector",
+      "explanation": "Within the authorized chunk set, PostgreSQL full-text search ranks keyword matches and pgvector ranks by cosine distance to the query embedding. The two ranked lists supply candidates for fusion.",
+      "sources": [
+        {
+          "path": "backend/docintel/retrieval/search.py",
+          "line": 23,
+          "end_line": 45,
+          "label": "Candidate limits and filters"
+        }
+      ],
+      "pos": [
+        432,
+        252
+      ],
+      "size": [
+        216,
+        60
+      ]
+    },
+    {
+      "id": "rank",
+      "type": "backend",
+      "label": "Fuse and Rerank",
+      "sublabel": "RRF then top 30 reranked",
+      "explanation": "Reciprocal rank fusion combines the keyword and vector ranks. A model reranks the highest 30 fused candidates. Search uses its requested result limit. Ask takes up to 30 candidates for context selection.",
+      "sources": [
+        {
+          "path": "backend/docintel/retrieval/search.py",
+          "line": 47,
+          "end_line": 70,
+          "label": "Fusion, rerank and result limit"
+        },
+        {
+          "path": "backend/docintel/retrieval/answer.py",
+          "line": 140,
+          "end_line": 154,
+          "label": "Ask retrieval limit"
+        }
+      ],
+      "pos": [
+        432,
+        358
+      ],
+      "size": [
+        216,
+        60
+      ]
+    },
+    {
+      "id": "search-results",
+      "type": "frontend",
+      "label": "Search Results",
+      "sublabel": "Haystack · Recall@10 0.945",
+      "explanation": "The API returns ranked passages with page, block and cell references. The offline evaluator's Recall@10 counts questions whose required strings are all in the top ten results. Its reciprocal rank uses the first position with the complete evidence.",
+      "sources": [
+        {
+          "path": "backend/docintel/api.py",
+          "line": 384,
+          "end_line": 398,
+          "label": "Ranked Search response"
+        },
+        {
+          "path": "backend/tools/eval_search.py",
+          "line": 123,
+          "end_line": 136,
+          "label": "Current Search metric formulas"
+        },
+        {
+          "path": "docs/m2c-eval.md",
+          "line": 483,
+          "end_line": 487,
+          "label": "Haystack Search measurements"
+        }
+      ],
+      "pos": [
+        806,
+        358
+      ],
+      "size": [
+        214,
+        60
+      ]
+    },
+    {
+      "id": "prompt-context",
+      "type": "backend",
+      "label": "Ask Context",
+      "sublabel": "8,000-character target",
+      "explanation": "Pack reranked passages in score order and remove overlapping table rows or figure lines. The highest-ranked passage is retained. Prompt Evidence Recall would count required source regions that survive this step.",
+      "sources": [
+        {
+          "path": "backend/docintel/retrieval/answer.py",
+          "line": 27,
+          "end_line": 30,
+          "label": "Context budget and score cutoff"
+        },
+        {
+          "path": "backend/docintel/retrieval/answer.py",
+          "line": 140,
+          "end_line": 172,
+          "label": "Select and pack passages"
+        }
+      ],
+      "pos": [
+        432,
+        464
+      ],
+      "size": [
+        216,
+        60
+      ]
+    },
+    {
+      "id": "answer",
+      "type": "backend",
+      "label": "Generate and Verify",
+      "sublabel": "Haystack · accuracy 87.3%",
+      "explanation": "The model returns structured JSON with an answer and quotes. A verifier checks exact or fuzzy matches against retrieved passages and locates matching source blocks. The current verified status requires at least one citation and a match for every returned quote.",
+      "sources": [
+        {
+          "path": "backend/docintel/retrieval/answer.py",
+          "line": 97,
+          "end_line": 124,
+          "label": "Generation and verification status"
+        },
+        {
+          "path": "backend/docintel/retrieval/answer.py",
+          "line": 239,
+          "end_line": 254,
+          "label": "Resolve quotes to source blocks"
+        },
+        {
+          "path": "backend/tools/eval_ask.py",
+          "line": 118,
+          "end_line": 133,
+          "label": "Current Ask metric formulas"
+        }
+      ],
+      "pos": [
+        432,
+        570
+      ],
+      "size": [
+        216,
+        60
+      ]
+    },
+    {
+      "id": "abstain",
+      "type": "frontend",
+      "label": "Return No Answer",
+      "sublabel": "Haystack · 7/7 correct abstentions",
+      "explanation": "Ask returns not_found if the selected context is empty, the best search score is below 0.02, or the model reports that it couldn't find an answer. The evaluator scores unanswerable and answerable questions separately.",
+      "sources": [
+        {
+          "path": "backend/docintel/retrieval/answer.py",
+          "line": 27,
+          "end_line": 31,
+          "label": "Score threshold"
+        },
+        {
+          "path": "backend/docintel/retrieval/answer.py",
+          "line": 97,
+          "end_line": 117,
+          "label": "Abstention branches"
+        },
+        {
+          "path": "backend/tools/eval_ask.py",
+          "line": 119,
+          "end_line": 133,
+          "label": "Abstention denominators"
+        }
+      ],
+      "pos": [
+        806,
+        570
+      ],
+      "size": [
+        220,
+        60
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "queue-index",
+      "from": "parse",
+      "to": "index-worker",
+      "label": "If retrieval + embed URL",
+      "variant": "dashed"
+    },
+    {
+      "id": "publish-chunks",
+      "from": "index-worker",
+      "to": "chunk-store",
+      "label": "Chunks + vectors"
+    },
+    {
+      "id": "query-scope",
+      "from": "scope",
+      "to": "candidates",
+      "label": "Query + scope",
+      "variant": "emphasis"
+    },
+    {
+      "id": "read-index",
+      "from": "chunk-store",
+      "to": "candidates",
+      "label": "Scoped rows"
+    },
+    {
+      "id": "fuse-lists",
+      "from": "candidates",
+      "to": "rank",
+      "label": "Ranked lists",
+      "variant": "emphasis"
+    },
+    {
+      "id": "return-hits",
+      "from": "rank",
+      "to": "search-results",
+      "label": "Search · top K",
+      "variant": "emphasis"
+    },
+    {
+      "id": "select-context",
+      "from": "rank",
+      "to": "prompt-context",
+      "label": "Ask · top 30",
+      "variant": "emphasis"
+    },
+    {
+      "id": "ask-model",
+      "from": "prompt-context",
+      "to": "answer",
+      "label": "Evidence passes",
+      "variant": "emphasis"
+    },
+    {
+      "id": "abstain-early",
+      "from": "prompt-context",
+      "to": "abstain",
+      "label": "Empty or low score"
+    },
+    {
+      "id": "abstain-model",
+      "from": "answer",
+      "to": "abstain",
+      "label": "Model found=false"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Search · Recorded Haystack Benchmark",
+      "items": [
+        "0.945 legacy Recall@10 · 52 of 55 answerable questions found all required strings in the top 10.",
+        "0.897 MRR · average reciprocal rank of the hit that completed the required evidence.",
+        "Inspect evidence loss at parse, chunking, candidates, fusion and reranking."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Ask · Recorded Haystack Benchmark",
+      "items": [
+        "87.3% answer accuracy · 48 of 55 answerable questions matched accepted answers.",
+        "100% of returned answers passed quote verification. The verifier checks source text matches.",
+        "7 of 7 correct abstentions. 5 of 55 answerable questions wrongly returned no answer."
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Proposed Search and Context Metrics",
+      "items": [
+        "Evidence Recall@K counts required source regions found in the top K. Complete@K requires every region.",
+        "Precision@K measures shortlist relevance. First-hit MRR measures position and nDCG rewards direct evidence ranked early.",
+        "Prompt Evidence Recall measures evidence left after context packing."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Proposed Claim and Citation Metrics",
+      "items": [
+        "Faithfulness checks each claim against all prompt passages. Citation recall checks it against the attached citations.",
+        "Citation precision measures how many claim–citation links contribute support. Correct and Fully Cited also requires a complete, accurate answer.",
+        "Illustration. A change from 2.10% to 1.90% contradicts a claim of an increase even when both quotes match."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Proposed Notebook Scope",
+      "items": [
+        "Resolve checked documents to their ready chunk sets before ranking. Keep citations tied to the document, parse version, page and cell.",
+        "Evaluate multi-file comparisons with one required evidence item per side. Test an unchecked file that contains the answer."
+      ]
+    }
+  ]
+}

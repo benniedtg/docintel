@@ -30,6 +30,8 @@ TITLE_CHARS = 80
 TURN_CHARS = 1000  # an earlier answer is cut to this many characters in the rewrite prompt
 REWRITE_MAX_TOKENS = 1200  # the schema's maxLength bounds the text; other scripts need more tokens per character
 NO_ANSWER = "(the files did not answer)"  # what the rewrite sees of a not_found message
+OPENING_CHARS = 800  # maximum excerpt from a file's opening chunk
+OPENINGS_CHARS = 1600  # maximum space spent on openings in one answer
 
 REWRITE_INSTRUCTION = (
     "Rewrite the latest message as a standalone question. Use the conversation only to resolve what the message "
@@ -210,13 +212,12 @@ def rewrite(history: Sequence[Message], content: str) -> tuple[str, models.Reply
 def ask(
     session: Session, in_scope: Scope, question: str, read: Callable[[ChunkSet], ParseResponse]
 ) -> tuple[answer.Answer, dict[str, tuple[Document, ChunkSet]]]:
-    """Search the files in scope and answer from the hits as M2c does: the same budget, abstain threshold, quote check
-    and block location; the prompt has a notebook's instruction and labels each passage with its file. Also returns
+    """Answer from the files in scope, with relevant passages and opening excerpts labelled by source. Also returns
     each passage's file and chunk set, by chunk set id. `read` gives a chunk set's parse result, once per set."""
     started = time.perf_counter()
-    pairs = notebooks.search_hits(session, in_scope, question, search.RERANK)
-    passages = answer.budget([hit for hit, _ in pairs])
+    pairs = notebooks.search_hits(session, in_scope, question, search.RERANK, cover_sources=True)
     sets = {chunk_set.id: chunk_set for chunk_set in in_scope.sets.values()}
+    passages = _answer_passages(session, [hit for hit, _ in pairs], sets)
     by_set = {hit.chunk_set_id: (doc, sets[hit.chunk_set_id]) for hit, doc in pairs}
 
     def make_prompt() -> str:
@@ -227,6 +228,29 @@ def ask(
         answer.NOTEBOOK_SCHEMA,
     )
     return out, by_set
+
+
+def _answer_passages(session: Session, hits: list[SearchHit], sets: dict[str, ChunkSet]) -> list[SearchHit]:
+    """Give relevant sources room for evidence and identifying text before filling the prompt by score."""
+    if not hits or hits[0].score < answer.MIN_SCORE:
+        return answer.budget(hits)
+
+    best: dict[str, SearchHit] = {}
+    for hit in hits:
+        if hit.score >= answer.MIN_SCORE:
+            best.setdefault(hit.chunk_set_id, hit)
+    first = answer.budget(list(best.values()), chars=answer.CONTEXT_CHARS // 2)
+    ranked = {hit.chunk_id: hit for hit in [*first, *hits]}
+    evidence = answer.budget(list(ranked.values()), chars=answer.CONTEXT_CHARS - OPENINGS_CHARS)
+    included = {hit.chunk_id for hit in evidence}
+
+    openings = search.openings(session, [sets[hit.chunk_set_id] for hit in first])
+    missing = [openings[p.chunk_set_id] for p in first if p.chunk_set_id in openings]
+    missing = [p for p in missing if p.chunk_id not in included]
+    chars = min(OPENING_CHARS, OPENINGS_CHARS // max(1, len(missing)))
+    excerpts = [p.model_copy(update={"content": p.content[:chars]}) for p in missing]
+    included.update(p.chunk_id for p in excerpts)
+    return answer.budget([*evidence, *excerpts, *(p for p in ranked.values() if p.chunk_id not in included)])
 
 
 @dataclass

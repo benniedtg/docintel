@@ -1,0 +1,324 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "explainer",
+  "quality": "showcase",
+  "startedAt": "2026-12-02T03:42:35.869Z",
+  "specification": {
+    "path": "/Users/daotronggiabao/docintel/.archify/explainer-docintel-resume-20261202-143936/candidate.archify.md",
+    "sha256": "5f88fa7ff2ff6c17138557a7a4ca94db562dbae477b851d634c535c2b9a6b174",
+    "bytes": 5919
+  },
+  "artifact": {
+    "path": "/Users/daotronggiabao/docintel/.archify/explainer-docintel-resume-20261202-143936/docintel-resume.html",
+    "sha256": "01ee26723fee546984aad3e8f2d59d51298973f3bd67c0fd737faaabb8cce53e",
+    "bytes": 534106
+  },
+  "stages": {
+    "browser-check": {
+      "status": "not-run",
+      "execution": "not-requested"
+    },
+    "validate": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": null,
+      "execution": "embedded-in-deliver",
+      "command": [
+        "/Users/daotronggiabao/.nvm/versions/node/v22.21.0/bin/node",
+        "/Users/daotronggiabao/docintel/.agents/skills/archify/bin/archify.mjs",
+        "deliver",
+        "explainer",
+        "/Users/daotronggiabao/docintel/.archify/explainer-docintel-resume-20261202-143936/candidate.archify.md",
+        "/Users/daotronggiabao/docintel/.archify/explainer-docintel-resume-20261202-143936/docintel-resume.html",
+        "--quality",
+        "showcase",
+        "--repo-root",
+        "/Users/daotronggiabao/docintel",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": true,
+        "command": "validate",
+        "specification": {
+          "sha256": "5f88fa7ff2ff6c17138557a7a4ca94db562dbae477b851d634c535c2b9a6b174",
+          "bytes": 5919
+        },
+        "validation": {
+          "checksPassed": 4,
+          "checkCount": 4,
+          "compositionProfile": "showcase",
+          "compositionStatus": "pass",
+          "errors": 0,
+          "warnings": 0
+        }
+      }
+    },
+    "deliver": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": 3469,
+      "command": [
+        "/Users/daotronggiabao/.nvm/versions/node/v22.21.0/bin/node",
+        "/Users/daotronggiabao/docintel/.agents/skills/archify/bin/archify.mjs",
+        "deliver",
+        "explainer",
+        "/Users/daotronggiabao/docintel/.archify/explainer-docintel-resume-20261202-143936/candidate.archify.md",
+        "/Users/daotronggiabao/docintel/.archify/explainer-docintel-resume-20261202-143936/docintel-resume.html",
+        "--quality",
+        "showcase",
+        "--repo-root",
+        "/Users/daotronggiabao/docintel",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "receiptId": "a6cc080d-6f24-494b-82d8-7aa13078fcd3",
+        "ok": true,
+        "command": "deliver",
+        "type": "explainer",
+        "input": "/Users/daotronggiabao/docintel/.archify/explainer-docintel-resume-20261202-143936/candidate.archify.md",
+        "output": "/Users/daotronggiabao/docintel/.archify/explainer-docintel-resume-20261202-143936/docintel-resume.html",
+        "explainer": {
+          "preparedSha256": "2d687885be1f2a91bbf44fabae8949cbdd01a0c1bfcca9072212bbe96f8ebfd7",
+          "dependencies": [
+            {
+              "kind": "repository",
+              "id": "fixture-counts",
+              "path": "docs/m2c-eval.md",
+              "revision": "e2f26cfd5cf03751bf2981ea120a6439b547ced8",
+              "sha256": "678d2dfd6e513e42f5d0b8c7be3be3956a3ea63598b5e349934741fe68822c5c",
+              "bytes": 42641
+            },
+            {
+              "kind": "repository",
+              "id": "host-search",
+              "path": "docs/m2c-eval.md",
+              "revision": "e2f26cfd5cf03751bf2981ea120a6439b547ced8",
+              "sha256": "678d2dfd6e513e42f5d0b8c7be3be3956a3ea63598b5e349934741fe68822c5c",
+              "bytes": 42641
+            },
+            {
+              "kind": "repository",
+              "id": "host-ask",
+              "path": "docs/m2c-eval.md",
+              "revision": "e2f26cfd5cf03751bf2981ea120a6439b547ced8",
+              "sha256": "678d2dfd6e513e42f5d0b8c7be3be3956a3ea63598b5e349934741fe68822c5c",
+              "bytes": 42641
+            },
+            {
+              "kind": "repository",
+              "id": "deployed",
+              "path": "docs/modal-models-plan.md",
+              "revision": "e2f26cfd5cf03751bf2981ea120a6439b547ced8",
+              "sha256": "2c629249a0bcfaaa89033f4415fe6343790ee9ccbe3984405735ad63dd2f1d3a",
+              "bytes": 19895
+            },
+            {
+              "kind": "repository",
+              "id": "serving",
+              "path": "docs/model-server.md",
+              "revision": "e2f26cfd5cf03751bf2981ea120a6439b547ced8",
+              "sha256": "0768001fb099b447e1da315a84a2cf26a68a57afaf47703177d0135eab696717",
+              "bytes": 25895
+            },
+            {
+              "kind": "repository",
+              "id": "search-code",
+              "path": "backend/docintel/retrieval/search.py",
+              "revision": "e2f26cfd5cf03751bf2981ea120a6439b547ced8",
+              "sha256": "747b8a61ef03d4777507ae1b5753aa711283ae8ede029cf16a961cb04bb6b8fa",
+              "bytes": 4097
+            },
+            {
+              "kind": "repository",
+              "id": "answer-code",
+              "path": "backend/docintel/retrieval/answer.py",
+              "revision": "e2f26cfd5cf03751bf2981ea120a6439b547ced8",
+              "sha256": "143da602fea96b893519615c236edd3d60ff90e8a8e4102e28a6f05b7c265bc8",
+              "bytes": 13604
+            },
+            {
+              "kind": "repository",
+              "id": "job-orchestration",
+              "path": "backend/docintel/jobs.py",
+              "revision": "e2f26cfd5cf03751bf2981ea120a6439b547ced8",
+              "sha256": "bd7b8282865a6eeeb6cc039236b0ca5891d0e6f53e5518243052165672985024",
+              "bytes": 9943
+            },
+            {
+              "kind": "repository",
+              "id": "search-eval",
+              "path": "backend/tools/eval_search.py",
+              "revision": "e2f26cfd5cf03751bf2981ea120a6439b547ced8",
+              "sha256": "fb5bf405676f45a3f130b0e8ebbb07169a99e9ff897c9bdb385bb262604a50f3",
+              "bytes": 19722
+            },
+            {
+              "kind": "repository",
+              "id": "ask-eval",
+              "path": "backend/tools/eval_ask.py",
+              "revision": "e2f26cfd5cf03751bf2981ea120a6439b547ced8",
+              "sha256": "0cdcf94603b049fbe0c73f066f8720c755e1b9bd2e4c44a3563f162c64e46533",
+              "bytes": 18761
+            },
+            {
+              "kind": "repository",
+              "id": "tests",
+              "path": "backend/tests/test_ask.py",
+              "revision": "e2f26cfd5cf03751bf2981ea120a6439b547ced8",
+              "sha256": "c8a5f118cd92b0a4198c3b128d841d2325f517f989d2aee753fc89ba05352504",
+              "bytes": 20362
+            },
+            {
+              "kind": "repository",
+              "id": "job-logs",
+              "path": "backend/docintel/worker.py",
+              "revision": "e2f26cfd5cf03751bf2981ea120a6439b547ced8",
+              "sha256": "0ad137ed6658307a8960df9642f706621a2789e06bbc698c4fde2c69b3eb9925",
+              "bytes": 8401
+            },
+            {
+              "kind": "repository",
+              "id": "progress",
+              "path": "web/lib/api.ts",
+              "revision": "e2f26cfd5cf03751bf2981ea120a6439b547ced8",
+              "sha256": "3df05b43ffd4e6dab5c0058f0071d06bc5506ac8ce692086a470e2712fc5263a",
+              "bytes": 5449
+            },
+            {
+              "kind": "repository",
+              "id": "ask-logs",
+              "path": "backend/docintel/api.py",
+              "revision": "e2f26cfd5cf03751bf2981ea120a6439b547ced8",
+              "sha256": "d1cd34e489d965f38bf1dcc4c70db6ef80e4e4f923021876742008c9b764b079",
+              "bytes": 22269
+            },
+            {
+              "kind": "repository",
+              "id": "readiness",
+              "path": "backend/docintel/gpu/model_supervisor.py",
+              "revision": "e2f26cfd5cf03751bf2981ea120a6439b547ced8",
+              "sha256": "d809a095af1f9bed19a9a8e98d3d86981bcb63bb4d8f48f956e426e26112eec9",
+              "bytes": 8279
+            }
+          ]
+        },
+        "specification": {
+          "sha256": "5f88fa7ff2ff6c17138557a7a4ca94db562dbae477b851d634c535c2b9a6b174",
+          "bytes": 5919
+        },
+        "artifact": {
+          "sha256": "01ee26723fee546984aad3e8f2d59d51298973f3bd67c0fd737faaabb8cce53e",
+          "bytes": 534106
+        },
+        "validation": {
+          "checksPassed": 4,
+          "checkCount": 4,
+          "compositionProfile": "showcase",
+          "compositionStatus": "pass",
+          "errors": 0,
+          "warnings": 0
+        },
+        "update": {
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "disabled"
+        }
+      }
+    },
+    "check": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": 138,
+      "command": [
+        "/Users/daotronggiabao/.nvm/versions/node/v22.21.0/bin/node",
+        "/Users/daotronggiabao/docintel/.agents/skills/archify/bin/archify.mjs",
+        "check",
+        "/Users/daotronggiabao/docintel/.archify/explainer-docintel-resume-20261202-143936/docintel-resume.html",
+        "--require-provenance"
+      ],
+      "receipt": {
+        "ok": true,
+        "file": "/Users/daotronggiabao/docintel/.archify/explainer-docintel-resume-20261202-143936/docintel-resume.html",
+        "family": "explainer",
+        "artifact": {
+          "sha256": "01ee26723fee546984aad3e8f2d59d51298973f3bd67c0fd737faaabb8cce53e",
+          "bytes": 534106
+        },
+        "checks": [
+          {
+            "name": "explainer_structure",
+            "ok": true,
+            "details": [
+              "48 unique DOM IDs"
+            ]
+          },
+          {
+            "name": "explainer_payload_identity",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "explainer_dependencies",
+            "ok": true,
+            "details": [
+              "15 frozen dependencies"
+            ]
+          },
+          {
+            "name": "explainer_native_diagrams",
+            "ok": true,
+            "details": []
+          }
+        ],
+        "composition": {
+          "schemaVersion": 1,
+          "profile": "showcase",
+          "status": "pass",
+          "summary": {
+            "errors": 0,
+            "warnings": 0
+          },
+          "issues": [],
+          "nativeDiagrams": []
+        },
+        "diagnostics": [],
+        "provenance": "current",
+        "deliveryReceiptId": "a6cc080d-6f24-494b-82d8-7aa13078fcd3"
+      }
+    }
+  },
+  "browserCheck": {
+    "requested": false,
+    "ran": false
+  },
+  "diagnostics": [],
+  "evidence": {
+    "receipt": "/Users/daotronggiabao/docintel/.archify/explainer-docintel-resume-20261202-143936/docintel-resume.finalize.json",
+    "summaryReceipt": "/Users/daotronggiabao/docintel/.archify/explainer-docintel-resume-20261202-143936/docintel-resume.finalize-summary.json"
+  },
+  "visualReview": "not-requested",
+  "finishedAt": "2026-12-02T03:42:39.604Z",
+  "durationMs": 3735,
+  "update": {
+    "status": "unavailable",
+    "installedVersion": null,
+    "availableVersion": null,
+    "releaseNotes": null,
+    "checkedAt": null,
+    "source": null,
+    "noticeRequired": false,
+    "noticeText": null,
+    "reason": "timeout"
+  }
+}

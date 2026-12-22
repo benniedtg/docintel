@@ -1,0 +1,596 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "architecture",
+  "quality": "showcase",
+  "startedAt": "2026-11-25T23:52:11.580Z",
+  "specification": {
+    "path": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-parse-20261126-105038/candidate.json",
+    "sha256": "21cc324272fffdecc03cb0c717990048f75431a8da42c2a7d4330ab9512ea49a",
+    "bytes": 14489
+  },
+  "artifact": {
+    "path": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-parse-20261126-105038/docintel-parse.html",
+    "sha256": "2d15e930621c11f6bdac136b4c729f4ad3ea17f562eec939021ac4ccdf1f2701",
+    "bytes": 971918
+  },
+  "stages": {
+    "validate": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": null,
+      "execution": "embedded-in-deliver",
+      "command": [
+        "/Users/daotronggiabao/.nvm/versions/node/v22.21.0/bin/node",
+        "/Users/daotronggiabao/docintel/.agents/skills/archify/bin/archify.mjs",
+        "deliver",
+        "architecture",
+        "/Users/daotronggiabao/docintel/.archify/architecture-docintel-parse-20261126-105038/candidate.json",
+        "/Users/daotronggiabao/docintel/.archify/architecture-docintel-parse-20261126-105038/docintel-parse.html",
+        "--quality",
+        "showcase",
+        "--repo-root",
+        "/Users/daotronggiabao/docintel",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": true,
+        "command": "validate",
+        "specification": {
+          "sha256": "21cc324272fffdecc03cb0c717990048f75431a8da42c2a7d4330ab9512ea49a",
+          "bytes": 14489
+        },
+        "validation": {
+          "checksPassed": 9,
+          "checkCount": 9,
+          "compositionProfile": "showcase",
+          "compositionStatus": "pass",
+          "errors": 0,
+          "warnings": 0
+        }
+      }
+    },
+    "deliver": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": 22956,
+      "command": [
+        "/Users/daotronggiabao/.nvm/versions/node/v22.21.0/bin/node",
+        "/Users/daotronggiabao/docintel/.agents/skills/archify/bin/archify.mjs",
+        "deliver",
+        "architecture",
+        "/Users/daotronggiabao/docintel/.archify/architecture-docintel-parse-20261126-105038/candidate.json",
+        "/Users/daotronggiabao/docintel/.archify/architecture-docintel-parse-20261126-105038/docintel-parse.html",
+        "--quality",
+        "showcase",
+        "--repo-root",
+        "/Users/daotronggiabao/docintel",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "receiptId": "a14663f4-9fee-46ee-897d-eafe3079021c",
+        "ok": true,
+        "command": "deliver",
+        "type": "architecture",
+        "input": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-parse-20261126-105038/candidate.json",
+        "output": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-parse-20261126-105038/docintel-parse.html",
+        "specification": {
+          "sha256": "21cc324272fffdecc03cb0c717990048f75431a8da42c2a7d4330ab9512ea49a",
+          "bytes": 14489
+        },
+        "artifact": {
+          "sha256": "2d15e930621c11f6bdac136b4c729f4ad3ea17f562eec939021ac4ccdf1f2701",
+          "bytes": 971918
+        },
+        "validation": {
+          "checksPassed": 9,
+          "checkCount": 9,
+          "compositionProfile": "showcase",
+          "compositionStatus": "pass",
+          "errors": 0,
+          "warnings": 0
+        },
+        "evidence": {
+          "verified": true,
+          "repository": "https://github.com/benniedtg/docintel",
+          "revision": "2be3c0fb4cd195072c2e9e558d26d95dbe238e43",
+          "references": 30
+        },
+        "update": {
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "disabled"
+        }
+      }
+    },
+    "check": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": 257,
+      "command": [
+        "/Users/daotronggiabao/.nvm/versions/node/v22.21.0/bin/node",
+        "/Users/daotronggiabao/docintel/.agents/skills/archify/bin/archify.mjs",
+        "check",
+        "/Users/daotronggiabao/docintel/.archify/architecture-docintel-parse-20261126-105038/docintel-parse.html",
+        "--require-provenance"
+      ],
+      "receipt": {
+        "ok": true,
+        "file": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-parse-20261126-105038/docintel-parse.html",
+        "artifact": {
+          "sha256": "2d15e930621c11f6bdac136b4c729f4ad3ea17f562eec939021ac4ccdf1f2701",
+          "bytes": 971918
+        },
+        "checks": [
+          {
+            "name": "single_svg",
+            "ok": true,
+            "details": [
+              "found 1 <svg> block(s)"
+            ]
+          },
+          {
+            "name": "finite_svg",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "orthogonal_arrows",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "label_route_clearance",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "relationship_crossings",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "relationship_corridors",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "container_border_runs",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "route_rhythm",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "legend_clearance",
+            "ok": true,
+            "details": []
+          }
+        ],
+        "composition": {
+          "schemaVersion": 1,
+          "profile": "showcase",
+          "status": "pass",
+          "summary": {
+            "errors": 0,
+            "warnings": 0
+          },
+          "metrics": {
+            "properCrossings": 0,
+            "resolvedCrossovers": 9,
+            "ambiguousCorridors": 0,
+            "arrowheadCollisions": 0,
+            "containerBorderRuns": 0,
+            "labelRouteClearanceIssues": 0,
+            "labelCanvasOverflowIssues": 0,
+            "minLabelRouteClearance": 12.1,
+            "desktopReadabilityIssues": 0,
+            "viewportHeightIssues": 0,
+            "minProjectedNodeTextPx": 7.5,
+            "maxBends": 2,
+            "routesOverSuggestedBends": 0,
+            "maxStretch": 1.202,
+            "routesOverSuggestedStretch": 0,
+            "minSegmentPx": 8,
+            "minInteriorSegmentPx": 124,
+            "shortSegmentCount": 1,
+            "shortEndpointSegmentCount": 1,
+            "shortInteriorSegmentCount": 0,
+            "microSegmentCount": 0
+          },
+          "suggestedLimits": {
+            "bendsPerRelationship": 2,
+            "stretch": 1.35,
+            "segmentPx": 16,
+            "microSegmentPx": 8
+          },
+          "routeReview": {
+            "crossings": [
+              {
+                "left": {
+                  "id": "user-studio",
+                  "from": "users",
+                  "to": "studio",
+                  "label": "upload / review",
+                  "collectionIndex": 0,
+                  "artifactIndex": 1
+                },
+                "right": {
+                  "id": "worker-converter",
+                  "from": "worker",
+                  "to": "converter",
+                  "label": "parse attempt",
+                  "collectionIndex": 6,
+                  "artifactIndex": 7
+                },
+                "point": [
+                  268,
+                  244.05
+                ]
+              },
+              {
+                "left": {
+                  "id": "user-studio",
+                  "from": "users",
+                  "to": "studio",
+                  "label": "upload / review",
+                  "collectionIndex": 0,
+                  "artifactIndex": 1
+                },
+                "right": {
+                  "id": "converter-worker",
+                  "from": "converter",
+                  "to": "worker",
+                  "label": "progress + result",
+                  "collectionIndex": 7,
+                  "artifactIndex": 8
+                },
+                "point": [
+                  268,
+                  290
+                ]
+              },
+              {
+                "left": {
+                  "id": "user-studio",
+                  "from": "users",
+                  "to": "studio",
+                  "label": "upload / review",
+                  "collectionIndex": 0,
+                  "artifactIndex": 1
+                },
+                "right": {
+                  "id": "worker-models",
+                  "from": "worker",
+                  "to": "models",
+                  "label": "if indexing: embed",
+                  "collectionIndex": 15,
+                  "artifactIndex": 16
+                },
+                "point": [
+                  268,
+                  328
+                ]
+              },
+              {
+                "left": {
+                  "id": "converter-files",
+                  "from": "converter",
+                  "to": "files",
+                  "label": "read / write files",
+                  "collectionIndex": 8,
+                  "artifactIndex": 9
+                },
+                "right": {
+                  "id": "converter-gpu",
+                  "from": "converter",
+                  "to": "gpu-parse",
+                  "label": "if configured: RPC",
+                  "collectionIndex": 11,
+                  "artifactIndex": 12
+                },
+                "point": [
+                  458.6,
+                  290
+                ],
+                "sharedNode": "converter"
+              },
+              {
+                "left": {
+                  "id": "converter-files",
+                  "from": "converter",
+                  "to": "files",
+                  "label": "read / write files",
+                  "collectionIndex": 8,
+                  "artifactIndex": 9
+                },
+                "right": {
+                  "id": "gpu-converter",
+                  "from": "gpu-parse",
+                  "to": "converter",
+                  "label": "RPC status",
+                  "collectionIndex": 12,
+                  "artifactIndex": 13
+                },
+                "point": [
+                  472.6,
+                  290
+                ],
+                "sharedNode": "converter"
+              },
+              {
+                "left": {
+                  "id": "converter-files",
+                  "from": "converter",
+                  "to": "files",
+                  "label": "read / write files",
+                  "collectionIndex": 8,
+                  "artifactIndex": 9
+                },
+                "right": {
+                  "id": "worker-models",
+                  "from": "worker",
+                  "to": "models",
+                  "label": "if indexing: embed",
+                  "collectionIndex": 15,
+                  "artifactIndex": 16
+                },
+                "point": [
+                  609.9,
+                  328
+                ]
+              },
+              {
+                "left": {
+                  "id": "converter-gpu",
+                  "from": "converter",
+                  "to": "gpu-parse",
+                  "label": "if configured: RPC",
+                  "collectionIndex": 11,
+                  "artifactIndex": 12
+                },
+                "right": {
+                  "id": "worker-models",
+                  "from": "worker",
+                  "to": "models",
+                  "label": "if indexing: embed",
+                  "collectionIndex": 15,
+                  "artifactIndex": 16
+                },
+                "point": [
+                  458.6,
+                  328
+                ]
+              },
+              {
+                "left": {
+                  "id": "gpu-converter",
+                  "from": "gpu-parse",
+                  "to": "converter",
+                  "label": "RPC status",
+                  "collectionIndex": 12,
+                  "artifactIndex": 13
+                },
+                "right": {
+                  "id": "worker-models",
+                  "from": "worker",
+                  "to": "models",
+                  "label": "if indexing: embed",
+                  "collectionIndex": 15,
+                  "artifactIndex": 16
+                },
+                "point": [
+                  919.4,
+                  328
+                ]
+              },
+              {
+                "left": {
+                  "id": "converter-exchange",
+                  "from": "converter",
+                  "to": "exchange",
+                  "label": "upload / read archive",
+                  "collectionIndex": 13,
+                  "artifactIndex": 14
+                },
+                "right": {
+                  "id": "worker-models",
+                  "from": "worker",
+                  "to": "models",
+                  "label": "if indexing: embed",
+                  "collectionIndex": 15,
+                  "artifactIndex": 16
+                },
+                "point": [
+                  1121.8,
+                  328
+                ]
+              }
+            ],
+            "crowdedSides": [
+              {
+                "node": "converter",
+                "label": "Isolated converter",
+                "side": "right",
+                "relationships": 5,
+                "sidePx": 60,
+                "neededPx": 88
+              }
+            ],
+            "detours": []
+          },
+          "leadingSpace": {
+            "measured": true,
+            "emptyTopPx": 48,
+            "emptyTopRatio": 0.069,
+            "occupiedTop": 48,
+            "viewBoxTop": 0,
+            "canvasHeight": 694,
+            "typicalNodeHeight": 60,
+            "reviewSuggested": false
+          },
+          "desktopReadability": {
+            "budgetBasis": "recognized-declared-wide",
+            "readerContract": "declared-wide-v1",
+            "availableDiagramWidth": 1192.5,
+            "actualBudgetPx": 1192.5,
+            "actualReaderWidth": 1222.5,
+            "desiredReaderWidth": 1222.5,
+            "viewportCap": 1376,
+            "limit": "source-size",
+            "requestedTargetPx": 7.5,
+            "requestedTargetMet": true,
+            "hardFloorPx": 6,
+            "hardFloorMet": true,
+            "minimumOwner": {
+              "kind": "edge",
+              "id": "user-studio",
+              "from": "users",
+              "to": "studio"
+            },
+            "minimumSourceTextPx": 10,
+            "minimumProjectedTextPx": 7.5,
+            "semanticTextCount": 41
+          },
+          "issues": []
+        },
+        "provenance": "current",
+        "deliveryReceiptId": "a14663f4-9fee-46ee-897d-eafe3079021c"
+      }
+    },
+    "browser-check": {
+      "status": "fail",
+      "exitCode": 1,
+      "durationMs": 90,
+      "command": [
+        "/Users/daotronggiabao/.nvm/versions/node/v22.21.0/bin/node",
+        "/Users/daotronggiabao/docintel/.agents/skills/archify/bin/archify.mjs",
+        "browser-check",
+        "/Users/daotronggiabao/docintel/.archify/architecture-docintel-parse-20261126-105038/docintel-parse.html",
+        "--json",
+        "--require-provenance"
+      ],
+      "execution": "in-process",
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": false,
+        "command": "browser-check",
+        "evidenceKind": "automated-browser",
+        "status": "fail",
+        "visualReview": "not-requested",
+        "provenance": "current",
+        "deliveryReceiptId": "a14663f4-9fee-46ee-897d-eafe3079021c",
+        "artifact": {
+          "path": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-parse-20261126-105038/docintel-parse.html",
+          "sha256": "2d15e930621c11f6bdac136b4c729f4ad3ea17f562eec939021ac4ccdf1f2701",
+          "bytes": 971918
+        },
+        "state": {
+          "detail": "read",
+          "motion": "still"
+        },
+        "chrome": {
+          "status": "available",
+          "executable": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+        },
+        "diagnostics": [
+          {
+            "code": "viewer/browser-check-runtime",
+            "severity": "error",
+            "message": "browser-check could not complete its Chrome inspection.",
+            "subject": {
+              "artifact": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-parse-20261126-105038/docintel-parse.html"
+            },
+            "evidence": {
+              "reason": "Chrome DevTools read pipe failed: stream ended\nChrome process: still running.\nChrome transport: Node v22.21.0, libuv 1.51.0, darwin; pid=79313, exitCode=null, signalCode=null.\nChrome read pipe: readable=false, ended=true, destroyed=false, receivedBytes=0, messages=0, bufferedBytes=0.\nChrome write pipe: writable=true, ended=false, destroyed=false, completedWrites=1, writtenBytes=50, bufferedBytes=0."
+            },
+            "supportedFixes": [
+              "resolve the reported Chrome inspection error, then rerun browser-check"
+            ]
+          }
+        ],
+        "containment": {
+          "status": "fail",
+          "policy": "fit-or-reader-declared-readable-vertical-scroll",
+          "viewports": []
+        },
+        "themeStates": {
+          "status": "fail",
+          "viewports": []
+        },
+        "readability": {
+          "status": "fail",
+          "minimumProjectedNodeTextPx": 6,
+          "viewports": []
+        },
+        "viewerChrome": {
+          "status": "fail",
+          "viewports": []
+        },
+        "captures": {
+          "status": "not-requested",
+          "screenshots": [],
+          "contactSheet": null
+        },
+        "sidecars": {
+          "receipt": "docintel-parse.browser-check.json",
+          "files": []
+        },
+        "error": "Chrome DevTools read pipe failed: stream ended\nChrome process: still running.\nChrome transport: Node v22.21.0, libuv 1.51.0, darwin; pid=79313, exitCode=null, signalCode=null.\nChrome read pipe: readable=false, ended=true, destroyed=false, receivedBytes=0, messages=0, bufferedBytes=0.\nChrome write pipe: writable=true, ended=false, destroyed=false, completedWrites=1, writtenBytes=50, bufferedBytes=0."
+      }
+    }
+  },
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  },
+  "diagnostics": [
+    {
+      "code": "viewer/browser-check-runtime",
+      "severity": "error",
+      "message": "browser-check could not complete its Chrome inspection.",
+      "subject": {
+        "artifact": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-parse-20261126-105038/docintel-parse.html"
+      },
+      "evidence": {
+        "reason": "Chrome DevTools read pipe failed: stream ended\nChrome process: still running.\nChrome transport: Node v22.21.0, libuv 1.51.0, darwin; pid=79313, exitCode=null, signalCode=null.\nChrome read pipe: readable=false, ended=true, destroyed=false, receivedBytes=0, messages=0, bufferedBytes=0.\nChrome write pipe: writable=true, ended=false, destroyed=false, completedWrites=1, writtenBytes=50, bufferedBytes=0."
+      },
+      "supportedFixes": [
+        "resolve the reported Chrome inspection error, then rerun browser-check"
+      ]
+    }
+  ],
+  "evidence": {
+    "receipt": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-parse-20261126-105038/docintel-parse.finalize.json",
+    "summaryReceipt": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-parse-20261126-105038/docintel-parse.finalize-summary.json",
+    "browserCheckReceipt": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-parse-20261126-105038/docintel-parse.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "failedStage": "browser-check",
+  "finishedAt": "2026-11-25T23:52:35.082Z",
+  "durationMs": 23502,
+  "update": {
+    "status": "unavailable",
+    "installedVersion": null,
+    "availableVersion": null,
+    "releaseNotes": null,
+    "checkedAt": null,
+    "source": null,
+    "noticeRequired": false,
+    "noticeText": null,
+    "reason": "cache-unavailable"
+  }
+}

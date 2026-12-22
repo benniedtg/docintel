@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "explainer",
+  "quality": "showcase",
+  "specification": {
+    "path": "/Users/daotronggiabao/docintel/.archify/explainer-docintel-resume-20261202-143936/candidate.archify.md",
+    "sha256": "5f88fa7ff2ff6c17138557a7a4ca94db562dbae477b851d634c535c2b9a6b174",
+    "bytes": 5919
+  },
+  "artifact": {
+    "path": "/Users/daotronggiabao/docintel/.archify/explainer-docintel-resume-20261202-143936/docintel-resume.html",
+    "sha256": "01ee26723fee546984aad3e8f2d59d51298973f3bd67c0fd737faaabb8cce53e",
+    "bytes": 534106
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "not-run"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/Users/daotronggiabao/docintel/.archify/explainer-docintel-resume-20261202-143936/docintel-resume.finalize.json",
+    "summaryReceipt": "/Users/daotronggiabao/docintel/.archify/explainer-docintel-resume-20261202-143936/docintel-resume.finalize-summary.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 3735,
+  "browserCheck": {
+    "requested": false,
+    "ran": false
+  }
+}

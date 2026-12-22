@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-rag-20261126-105709/candidate.json",
+    "sha256": "5f2b18a56ab1769de0e77b09bb7d7f2c026a71357d1d80256ebe9726394ac353",
+    "bytes": 13966
+  },
+  "artifact": {
+    "path": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-rag-20261126-105709/docintel-rag.html",
+    "sha256": "eaea6b286fe18db7d038e299df69db5da3f07aaa8157876c9f131d085e29b5c2",
+    "bytes": 962195
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-rag-20261126-105709/review-2/docintel-rag.finalize.json",
+    "summaryReceipt": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-rag-20261126-105709/review-2/docintel-rag.finalize-summary.json",
+    "browserCheckReceipt": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-rag-20261126-105709/review-2/docintel-rag.browser-check.json"
+  },
+  "repositoryReferences": {
+    "status": "verified",
+    "revision": "2be3c0fb4cd195072c2e9e558d26d95dbe238e43",
+    "count": 26
+  },
+  "codeAnalysisOffer": {
+    "action": "offer-code-analysis",
+    "reason": "Archify’s built-in Architecture Diagnosis adds component findings, a radial star map, and a rotatable 3D view of repository dependencies.",
+    "instruction": "Use the referenced pitch once per repository and wait for consent before starting.",
+    "dependencies": "installed",
+    "diagramButton": true,
+    "quality": "showcase",
+    "start": {
+      "argv": [
+        "/Users/daotronggiabao/.nvm/versions/node/v22.21.0/bin/node",
+        "/Users/daotronggiabao/docintel/.agents/skills/archify/bin/archify.mjs",
+        "start",
+        "/Users/daotronggiabao/docintel",
+        "--ir",
+        "/Users/daotronggiabao/docintel/.archify/architecture-docintel-rag-20261126-105709/candidate.json",
+        "--quality",
+        "showcase"
+      ]
+    },
+    "reference": "references/delivery-contract.md#architecture-diagnosis-offer"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.3.1",
+    "availableVersion": "3.3.1",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-25T23:52:57.775Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 2393,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

@@ -88,3 +88,72 @@ The caption rule (`figure_classifier.captioned_regions`) turns a table back into
   its cost; figures from other kinds of documents (reports, slides, forms) are not measured.
 - The papers are native and RD-TableBench is all scans, so this does not say how the clause behaves on scanned figures.
 - A figure with no caption has only the layout model and the grid rule.
+
+## A VLM check on the type (measured 2026-12-03, not built)
+
+**Why:** could the VLM tell a table from a figure where the parser gets it wrong, so that a block's type does not
+rest on rules alone?
+
+- Regions: the built rule's run above (b7cd8fe): every table and figure region that ended as a block. 125 paper
+  regions, 1,331 regions on the 1,188 pages of the generated sets and RD-TableBench; 1,456 in all. Three RD-TableBench
+  crops were over the VLM's 8,192-token context and got no answer, as in production.
+- Each region cropped with `vlm.crop_png` at the block's box, without padding: a padded crop shows the caption, which
+  is the papers' truth.
+- The production VLM (Qwen3.5-4B, same revision, vLLM 0.32.0 with the server's flags) in a Modal function that stopped
+  when the run ended. Temperature 0, the answer constrained to the choices; certainty is the answer's probability.
+- Two questions. **Three-way** (table, figure or text), fixed before any answer. **Two-way** (table or figure), written
+  after a 24-region trial answered "text" for 12 of its 19 table blocks.
+- Scored as above: papers per region, the other sets per page.
+
+### What the VLM answers
+
+| Region (what the parser made it) | Three-way: table / figure / text | Two-way: table / figure |
+|---|---|---|
+| Paper figures (68) | 0 / 67 / 1 | 0 / 68 |
+| Paper tables (57, two of them the wrong labels) | 28 / 1 / 28 | 55 / 2 |
+| Generated figure pages: figure blocks (81) | 0 / 60 / 21 | 11 / 70 |
+| Generated figure pages: false tables (8) | 0 / 0 / 8 | 7 / 1 |
+| Generated tables: table blocks (90) | 3 / 0 / 87 | 90 / 0 |
+| RD-TableBench: table blocks (959) | 366 / 3 / 587 | 954 / 2 |
+| RD-TableBench: figure blocks (188) | 27 / 92 / 69 | 70 / 118 |
+
+- **The wording decides it.** Given "text" as a choice, the VLM calls most tables text: their cells are words.
+- **Two-way, it agrees with the parser** on all 68 paper figures, the 55 correctly labelled paper tables, all 90
+  generated tables and 954 of 959 RD-TableBench table blocks.
+
+### If its answer changed the type (two-way)
+
+Pages or regions fixed / broken, asking every block, by the certainty required:
+
+| Change | Certainty | Papers | Generated figures | Generated tables | RD-TableBench |
+|---|---|---|---|---|---|
+| Table to figure | 0.8 | 0 / 0 | 1 / 0 | 0 / 0 | 0 / 0 |
+| Table to figure | 0.9 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Figure to table | 0.8 | 0 / 0 | 0 / 4 | 0 / 0 | 24 / 0 |
+| Figure to table | 0.9 | 0 / 0 | 0 / 0 | 0 / 0 | **24 / 0** |
+| Figure to table | 0.95 | 0 / 0 | 0 / 0 | 0 / 0 | 22 / 0 |
+
+- **Table to figure has nothing left to fix.** After the grid fix the only false tables are the 8 generated boxed notes
+  and pictures of a page, and the VLM calls 7 of them tables too.
+- **Figure to table helps.** It fixes 24 of the 52 RD-TableBench pages with no table found (dev 14 of 25, holdout 10 of
+  27) and breaks none in any set at 0.9. Asking only `low` blocks fixes 5: most of these figures are `high`.
+- **The margin is narrow.** Figures the VLM wrongly calls tables reach 0.881; 68 of the 70 RD-TableBench figure blocks
+  it calls tables are at 0.92 or more.
+- Three-way, every change loses: asking `low` tables only at 0.95 fixes the 8 generated pages and breaks 27
+  RD-TableBench pages.
+
+### Not built
+
+- A figure turned into a table needs a grid: TableFormer runs in the GPU parse, before the VLM step. The VLM's own
+  table reading (`correct: table`) or a second table pass on the GPU would have to supply it.
+- No real document has shown a table read as a figure so far; the gain is on RD-TableBench's scanned table crops.
+
+### Limits of this check
+
+- The two-way question was written after seeing 24 answers (18 of them RD-TableBench). The certainty of 0.9 rests on
+  the break side (generated figures, 0.881 at most), but the same runs report the gain.
+- On RD-TableBench a region's own truth is not known, only its page's: a picture the VLM calls a table on a page that
+  already has one counts as neither a fix nor a break.
+- Figures from reports, slides and forms are not measured, nor scanned figures. One run; answers at temperature 0 can
+  still change between GPUs.
+- Production crops are padded by 15% and would show the caption.

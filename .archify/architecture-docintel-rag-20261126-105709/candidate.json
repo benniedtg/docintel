@@ -1,0 +1,459 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "DocIntel · RAG pipeline",
+    "locale": "en",
+    "output": ".archify/architecture-docintel-rag-20261126-105709/docintel-rag.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/benniedtg/docintel.git",
+      "revision": "2be3c0fb4cd195072c2e9e558d26d95dbe238e43"
+    },
+    "views": [
+      {
+        "id": "indexing",
+        "label": "1 · Build the index",
+        "focus": [
+          "parse-pipeline",
+          "parse-files",
+          "postgres",
+          "index-worker",
+          "modal-models"
+        ],
+        "note": "With retrieval on and an embedding URL set, the worker indexes final parse JSON as structural chunks and table rows."
+      },
+      {
+        "id": "searching",
+        "label": "2 · Search a document",
+        "focus": [
+          "readers",
+          "studio",
+          "rag-api",
+          "postgres",
+          "modal-models"
+        ],
+        "note": "A document-scoped query gets an embedding, combines vector and keyword candidates, then reranks them and returns cited hits."
+      },
+      {
+        "id": "answering",
+        "label": "3 · Ask and verify quotes",
+        "focus": [
+          "readers",
+          "studio",
+          "rag-api",
+          "postgres",
+          "parse-files",
+          "modal-models"
+        ],
+        "note": "With enough context, the VLM drafts an answer and quotes. The API checks the quotes and maps matches to source locations."
+      }
+    ]
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "readers",
+      "type": "external",
+      "label": "Document users",
+      "sublabel": "Search or ask within a file",
+      "explanation": "Studio users enable retrieval for a document, find relevant passages, ask questions and inspect citations against highlighted source blocks. API clients can call the same document endpoints with an organization API key.",
+      "sources": [
+        {
+          "path": "web/components/SearchPanel.tsx",
+          "line": 82,
+          "end_line": 155
+        },
+        {
+          "path": "backend/docintel/api.py",
+          "line": 340,
+          "end_line": 382
+        }
+      ],
+      "pos": [
+        40,
+        340
+      ]
+    },
+    {
+      "id": "studio",
+      "type": "frontend",
+      "label": "Studio",
+      "sublabel": "Next.js · source highlights",
+      "explanation": "Studio submits a search query or a question for the current document. Its server-side proxy forwards the request with the organization API key and returns the upstream response. The search and answer panels select the cited source blocks.",
+      "sources": [
+        {
+          "path": "web/lib/api.ts",
+          "line": 95,
+          "end_line": 111
+        },
+        {
+          "path": "web/app/api/[...path]/route.ts",
+          "line": 3,
+          "end_line": 37
+        },
+        {
+          "path": "web/components/SearchPanel.tsx",
+          "line": 116,
+          "end_line": 135
+        }
+      ],
+      "pos": [
+        320,
+        340
+      ]
+    },
+    {
+      "id": "rag-api",
+      "type": "backend",
+      "label": "RAG API",
+      "sublabel": "Hybrid search · answer checks",
+      "explanation": "FastAPI authorizes the organization and resolves the latest final parse and its matching chunk set. Search combines up to 50 exact cosine candidates and 50 keyword candidates with reciprocal rank fusion, then reranks up to 30. Ask budgets ranked text, sends the question and passages to the VLM, checks its quotes, and returns verified, unverified or not_found. A weak or empty context returns not_found before generation.",
+      "sources": [
+        {
+          "path": "backend/docintel/api.py",
+          "line": 299,
+          "end_line": 382
+        },
+        {
+          "path": "backend/docintel/retrieval/search.py",
+          "line": 23,
+          "end_line": 70
+        },
+        {
+          "path": "backend/docintel/retrieval/answer.py",
+          "line": 91,
+          "end_line": 154
+        }
+      ],
+      "pos": [
+        620,
+        325
+      ],
+      "size": [
+        192,
+        90
+      ]
+    },
+    {
+      "id": "parse-pipeline",
+      "type": "backend",
+      "label": "Parse pipeline",
+      "sublabel": "Publishes the final result",
+      "explanation": "The converter writes attempt artifacts. The worker publishes the immutable parse result and moves the document’s latest-result pointer under its lease. Publication queues indexing when the document has retrieval enabled and an embedding URL is configured.",
+      "sources": [
+        {
+          "path": "backend/docintel/conversion.py",
+          "line": 129,
+          "end_line": 156
+        },
+        {
+          "path": "backend/docintel/worker.py",
+          "line": 118,
+          "end_line": 137
+        },
+        {
+          "path": "backend/docintel/jobs.py",
+          "line": 214,
+          "end_line": 242
+        }
+      ],
+      "pos": [
+        935,
+        175
+      ]
+    },
+    {
+      "id": "index-worker",
+      "type": "backend",
+      "label": "Index worker",
+      "sublabel": "Structural chunks · table rows",
+      "explanation": "In the background worker, an index job reads the latest final parse JSON. Structural chunks and individual table rows retain source references. The worker embeds text in batches and atomically writes a versioned chunk set while its job lease is valid. Transient model outages can delay and retry the job.",
+      "sources": [
+        {
+          "path": "backend/docintel/worker.py",
+          "line": 88,
+          "end_line": 92
+        },
+        {
+          "path": "backend/docintel/retrieval/indexing.py",
+          "line": 65,
+          "end_line": 114
+        },
+        {
+          "path": "backend/docintel/retrieval/chunking.py",
+          "line": 62,
+          "end_line": 90
+        }
+      ],
+      "pos": [
+        1240,
+        340
+      ]
+    },
+    {
+      "id": "postgres",
+      "type": "database",
+      "label": "Postgres + pgvector",
+      "sublabel": "Queue · chunks · vectors",
+      "explanation": "Postgres holds jobs, readiness, and the document index. Chunk sets are tied to a parse result, chunking settings, embedding model revision and chunker version. Entries hold text, vectors and citation metadata. Search uses exact pgvector cosine distance and a GIN full-text index.",
+      "sources": [
+        {
+          "path": "backend/docintel/db.py",
+          "line": 226,
+          "end_line": 274
+        },
+        {
+          "path": "backend/docintel/retrieval/indexing.py",
+          "line": 25,
+          "end_line": 49
+        },
+        {
+          "path": "backend/docintel/jobs.py",
+          "line": 42,
+          "end_line": 92
+        }
+      ],
+      "pos": [
+        930,
+        340
+      ]
+    },
+    {
+      "id": "parse-files",
+      "type": "database",
+      "label": "Parse artifact volume",
+      "sublabel": "JSON · source blocks · boxes",
+      "explanation": "The DocIntel file volume holds the parse artifacts. The index worker reads final JSON for chunking. When an answer quote matches a passage, the API reads its pinned parse result to resolve source blocks, table cells and bounding boxes.",
+      "sources": [
+        {
+          "path": "backend/docintel/api.py",
+          "line": 216,
+          "end_line": 220
+        },
+        {
+          "path": "backend/docintel/storage.py",
+          "line": 8,
+          "end_line": 19
+        },
+        {
+          "path": "backend/docintel/retrieval/answer.py",
+          "line": 233,
+          "end_line": 279
+        }
+      ],
+      "pos": [
+        925,
+        40
+      ]
+    },
+    {
+      "id": "model-supervisor",
+      "type": "backend",
+      "label": "Model supervisor",
+      "sublabel": "Managed mode · readiness",
+      "explanation": "The Compose supervisor reads demand and pending work from Postgres, uses authenticated health and model checks to start and keep the Modal service warm, and records readiness. It stops sending requests after idle. In managed mode, search and ask report starting with an ETA and index jobs wait to claim until ready.",
+      "sources": [
+        {
+          "path": "compose.yaml",
+          "line": 12,
+          "end_line": 18
+        },
+        {
+          "path": "backend/docintel/gpu/model_supervisor.py",
+          "line": 61,
+          "end_line": 146
+        },
+        {
+          "path": "backend/docintel/gpu/model_server.py",
+          "line": 26,
+          "end_line": 63
+        }
+      ],
+      "pos": [
+        940,
+        485
+      ]
+    },
+    {
+      "id": "modal-models",
+      "type": "cloud",
+      "label": "Modal model server",
+      "sublabel": "docintel-models · one GPU",
+      "explanation": "One Modal container runs three vLLM processes behind nginx: Qwen3-Embedding-0.6B, Qwen3-Reranker-0.6B and Qwen3.5-4B. The worker sends chunk text for embeddings. The API sends query text, candidate text and the question with selected passages. The production URLs share one HTTPS ingress protected by a Modal proxy token. Hugging Face weights are pinned and downloaded at build time, with the Hub offline at runtime.",
+      "sources": [
+        {
+          "path": "backend/docintel/gpu/models_app.py",
+          "line": 38,
+          "end_line": 66
+        },
+        {
+          "path": "backend/docintel/gpu/models_app.py",
+          "line": 86,
+          "end_line": 104
+        },
+        {
+          "path": "backend/docintel/gpu/models.py",
+          "line": 46,
+          "end_line": 121
+        }
+      ],
+      "pos": [
+        925,
+        638
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "security-group",
+      "label": "DocIntel deployment",
+      "wraps": [
+        "studio",
+        "rag-api",
+        "parse-pipeline",
+        "index-worker",
+        "postgres",
+        "parse-files",
+        "model-supervisor"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "Modal GPU boundary",
+      "wraps": [
+        "modal-models"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "reader-studio",
+      "from": "readers",
+      "to": "studio",
+      "label": "search / ask",
+      "variant": "emphasis"
+    },
+    {
+      "id": "studio-api",
+      "from": "studio",
+      "to": "rag-api",
+      "label": "org-scoped request",
+      "variant": "emphasis"
+    },
+    {
+      "id": "api-studio",
+      "from": "rag-api",
+      "to": "studio",
+      "label": "hits / cited answer",
+      "variant": "default"
+    },
+    {
+      "id": "parse-files-write",
+      "from": "parse-pipeline",
+      "to": "parse-files",
+      "label": "write parse JSON",
+      "variant": "default"
+    },
+    {
+      "id": "parse-queue",
+      "from": "parse-pipeline",
+      "to": "postgres",
+      "label": "queue if enabled + URL",
+      "variant": "dashed"
+    },
+    {
+      "id": "index-db",
+      "from": "index-worker",
+      "to": "postgres",
+      "label": "claim / write index",
+      "variant": "dashed"
+    },
+    {
+      "id": "index-files",
+      "from": "index-worker",
+      "to": "parse-files",
+      "label": "read final parse",
+      "variant": "default"
+    },
+    {
+      "id": "index-embed",
+      "from": "index-worker",
+      "to": "modal-models",
+      "label": "chunk text → vectors",
+      "variant": "emphasis"
+    },
+    {
+      "id": "api-index",
+      "from": "rag-api",
+      "to": "postgres",
+      "label": "resolve set / search",
+      "variant": "emphasis"
+    },
+    {
+      "id": "api-citations",
+      "from": "rag-api",
+      "to": "parse-files",
+      "label": "locate matched quotes",
+      "variant": "default"
+    },
+    {
+      "id": "api-models",
+      "from": "rag-api",
+      "to": "modal-models",
+      "label": "embed / rerank / answer",
+      "variant": "emphasis"
+    },
+    {
+      "id": "supervisor-db",
+      "from": "model-supervisor",
+      "to": "postgres",
+      "label": "demand / readiness",
+      "variant": "default"
+    },
+    {
+      "id": "supervisor-models",
+      "from": "model-supervisor",
+      "to": "modal-models",
+      "label": "health / warm",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Build the index",
+      "items": [
+        "Retrieval is off by default. Enable it for a document and configure the embedding URL to queue indexing when a parse is published.",
+        "The worker reads the final parse, chunks it by structure, adds entries for table rows, embeds in batches and commits the chunk set in Postgres."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Search within one document",
+      "items": [
+        "The API checks organization ownership and uses the chunk set for the latest final parse and current settings.",
+        "Exact vector and keyword matches feed reciprocal rank fusion. The reranker sorts up to 30 passages before the API returns hits with source references."
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Ask and verify quotes",
+      "items": [
+        "Ask sends the question and selected text passages to the VLM after a relevance check. Empty or weak context returns not_found.",
+        "The API checks quotes against the text and resolves matches to blocks or table cells in the parse artifacts. Answers are returned synchronously."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Deployment and data boundaries",
+      "items": [
+        "Studio keeps the API key on its server. DocIntel stores the index and original parse artifacts on its own infrastructure.",
+        "Modal receives text for inference over proxy-token HTTPS. One vLLM service serves all three model routes. Hugging Face supplies weights during the image build.",
+        "In managed mode, the supervisor warms Modal and records readiness in Postgres. The upstream parse can run locally or on the separate GPU parse app."
+      ]
+    }
+  ]
+}

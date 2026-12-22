@@ -1,0 +1,449 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "DocIntel \u00b7 Parse architecture",
+    "locale": "en",
+    "output": ".archify/architecture-docintel-parse-20261126-105038/docintel-parse.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/benniedtg/docintel.git",
+      "revision": "2be3c0fb4cd195072c2e9e558d26d95dbe238e43"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "users",
+      "type": "external",
+      "label": "Document users",
+      "sublabel": "PDF / PNG / JPEG / TIFF",
+      "sources": [
+        {
+          "path": "web/lib/api.ts",
+          "line": 65,
+          "end_line": 97
+        }
+      ],
+      "explanation": "Upload a document, choose parse settings, then review text, tables and bounding boxes in Studio. API integrations can call the authenticated /v1 API directly."
+    },
+    {
+      "id": "studio",
+      "type": "frontend",
+      "label": "Studio",
+      "sublabel": "Next.js \u00b7 browser + proxy",
+      "sources": [
+        {
+          "path": "web/app/api/[...path]/route.ts",
+          "line": 3,
+          "end_line": 37
+        },
+        {
+          "path": "web/components/Viewer.tsx",
+          "line": 69,
+          "end_line": 107
+        },
+        {
+          "path": "web/lib/api.ts",
+          "line": 65,
+          "end_line": 97
+        }
+      ],
+      "explanation": "The browser calls the Next.js server proxy. The proxy adds the organization API key without exposing it to the browser. The viewer polls document/job state every 1.5 seconds while active, then fetches the published result and page images."
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "Document API",
+      "sublabel": "FastAPI \u00b7 org-scoped keys",
+      "sources": [
+        {
+          "path": "backend/docintel/api.py",
+          "line": 107,
+          "end_line": 172
+        },
+        {
+          "path": "backend/docintel/api.py",
+          "line": 209,
+          "end_line": 277
+        },
+        {
+          "path": "backend/docintel/auth.py",
+          "line": 55,
+          "end_line": 72
+        }
+      ],
+      "explanation": "Validate type and size, write the original file before committing its document and parse job, and return 202. Uploads may defer parsing. Bearer API keys determine the organization. Result routes read published JSON, images and the normalized PDF from local storage."
+    },
+    {
+      "id": "postgres",
+      "type": "database",
+      "label": "Postgres",
+      "sublabel": "Documents \u00b7 jobs \u00b7 results",
+      "sources": [
+        {
+          "path": "backend/docintel/jobs.py",
+          "line": 28,
+          "end_line": 92
+        },
+        {
+          "path": "backend/docintel/jobs.py",
+          "line": 214,
+          "end_line": 242
+        },
+        {
+          "path": "backend/docintel/config.py",
+          "line": 27,
+          "end_line": 32
+        }
+      ],
+      "explanation": "Postgres is the durable job queue as well as metadata storage. Workers claim jobs with SKIP LOCKED, renew leases and recover expired attempts. Publication is fenced by current job ownership and active document lifecycle; it atomically records an immutable result and moves the latest-result pointer."
+    },
+    {
+      "id": "files",
+      "type": "database",
+      "label": "File storage",
+      "sublabel": "Original \u00b7 JSON \u00b7 PDF \u00b7 WebP",
+      "sources": [
+        {
+          "path": "backend/docintel/storage.py",
+          "line": 8,
+          "end_line": 53
+        },
+        {
+          "path": "backend/docintel/conversion.py",
+          "line": 129,
+          "end_line": 156
+        },
+        {
+          "path": "backend/docintel/api.py",
+          "line": 261,
+          "end_line": 277
+        }
+      ],
+      "explanation": "Operator-controlled local/shared volume, separated from Postgres. Originals are written by the API. The isolated converter writes each attempt into a fresh prefix, including result JSON, normalized.pdf and page WebP images. The API serves only published references."
+    },
+    {
+      "id": "worker",
+      "type": "backend",
+      "label": "Job worker",
+      "sublabel": "Claim \u00b7 heartbeat \u00b7 publish",
+      "sources": [
+        {
+          "path": "backend/docintel/worker.py",
+          "line": 69,
+          "end_line": 137
+        },
+        {
+          "path": "backend/docintel/jobs.py",
+          "line": 214,
+          "end_line": 242
+        },
+        {
+          "path": "backend/docintel/retrieval/indexing.py",
+          "line": 65,
+          "end_line": 105
+        }
+      ],
+      "explanation": "Claims parse jobs from Postgres, selects an eligible reusable result, supervises the converter and publishes only while the attempt owns the lease. Reuse requires a first parse, an active same-org identical file, a succeeded final result and the same parse version. Index jobs run separately inside the worker."
+    },
+    {
+      "id": "converter",
+      "type": "backend",
+      "label": "Isolated converter",
+      "sublabel": "Owns attempt file writes",
+      "sources": [
+        {
+          "path": "backend/docintel/conversion.py",
+          "line": 95,
+          "end_line": 126
+        },
+        {
+          "path": "backend/docintel/conversion.py",
+          "line": 129,
+          "end_line": 156
+        },
+        {
+          "path": "backend/docintel/conversion.py",
+          "line": 223,
+          "end_line": 260
+        }
+      ],
+      "explanation": "A child process reads the original, creates the attempt directory and first copies an eligible reusable result. Otherwise it tries Modal when DOCINTEL_PARSE_SERVICE is set, then parses locally if unset or unavailable. Document rejection is returned as a failure; it does not trigger fallback. Remote archives are unpacked and the normalized PDF rebuilt locally. Cancellation kills the writer process."
+    },
+    {
+      "id": "local-parse",
+      "type": "backend",
+      "label": "Local parse pipeline",
+      "sublabel": "Docling \u00b7 CPU / MPS / CUDA",
+      "sources": [
+        {
+          "path": "backend/docintel/parse/pipeline.py",
+          "line": 22,
+          "end_line": 111
+        },
+        {
+          "path": "backend/docintel/parse/engine.py",
+          "line": 314,
+          "end_line": 329
+        },
+        {
+          "path": "backend/docintel/parse/engine.py",
+          "line": 375,
+          "end_line": 406
+        }
+      ],
+      "explanation": "Same parse pipeline as the GPU service: normalize images/PDF, split spreads, orient and deskew pages, run layout/OCR/table extraction, and build structured results plus page images. Native text is kept when usable; scanned pages and poor native text use full-page OCR. Deadlines and chunk guards can yield partial results."
+    },
+    {
+      "id": "exchange",
+      "type": "cloud",
+      "label": "Temporary exchange",
+      "sublabel": "Ephemeral Volume + Queue",
+      "sources": [
+        {
+          "path": "backend/docintel/gpu/remote.py",
+          "line": 53,
+          "end_line": 99
+        },
+        {
+          "path": "backend/docintel/gpu/parse_app.py",
+          "line": 147,
+          "end_line": 189
+        }
+      ],
+      "explanation": "The converter uploads the original and reads the result archive through a per-call Modal Volume. The GPU parser reads/writes that volume; progress travels through a per-call Queue. Both are deleted when the call exits. Document bytes are kept out of retained function arguments and replies."
+    },
+    {
+      "id": "gpu-parse",
+      "type": "backend",
+      "label": "Modal GPU parser",
+      "sublabel": "A10 / L40S \u00b7 process pool",
+      "sources": [
+        {
+          "path": "backend/docintel/gpu/parse_app.py",
+          "line": 38,
+          "end_line": 113
+        },
+        {
+          "path": "backend/docintel/gpu/parse_app.py",
+          "line": 114,
+          "end_line": 189
+        },
+        {
+          "path": "backend/docintel/gpu/parse_service.py",
+          "line": 118,
+          "end_line": 171
+        }
+      ],
+      "explanation": "gpu/parse_app.py deploys docintel-parse and relays to gpu/parse_service.py over an authenticated Unix socket. Four converter processes share one GPU; large documents may use up to three helper containers. The same parse pipeline produces an archive with JSON, page images and a PDF reconstruction recipe. Models are baked into the image; Hugging Face access is disabled at runtime."
+    },
+    {
+      "id": "models",
+      "type": "cloud",
+      "label": "Retrieval models",
+      "sublabel": "Modal \u00b7 vLLM \u00b7 optional",
+      "sources": [
+        {
+          "path": "backend/docintel/gpu/models_app.py",
+          "line": 89,
+          "end_line": 104
+        },
+        {
+          "path": "backend/docintel/retrieval/indexing.py",
+          "line": 65,
+          "end_line": 105
+        },
+        {
+          "path": "backend/docintel/gpu/__init__.py",
+          "line": 1,
+          "end_line": 14
+        }
+      ],
+      "explanation": "Separate docintel-models service for embeddings, reranking and VLM answers. After publication, retrieval enabled plus a configured embedding URL queues indexing; the worker chunks the final parse and requests embeddings over the model API. Retrieval is not required to parse a document. Both current GPU services use Modal; RunPod references describe the former deployment."
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "security-group",
+      "label": "DocIntel services \u00b7 operator controlled",
+      "wraps": [
+        "studio",
+        "api",
+        "worker",
+        "converter",
+        "local-parse"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "DocIntel persistent data",
+      "wraps": [
+        "postgres",
+        "files"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "Modal \u00b7 external GPU provider",
+      "wraps": [
+        "exchange",
+        "gpu-parse",
+        "models"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "user-studio",
+      "from": "users",
+      "to": "studio",
+      "label": "upload / review",
+      "variant": "emphasis"
+    },
+    {
+      "id": "studio-api",
+      "from": "studio",
+      "to": "api",
+      "label": "upload / poll",
+      "variant": "emphasis"
+    },
+    {
+      "id": "api-studio",
+      "from": "api",
+      "to": "studio",
+      "label": "status + result",
+      "variant": "default"
+    },
+    {
+      "id": "api-db",
+      "from": "api",
+      "to": "postgres",
+      "label": "enqueue / query",
+      "variant": "emphasis"
+    },
+    {
+      "id": "api-files",
+      "from": "api",
+      "to": "files",
+      "label": "write / serve files",
+      "variant": "default"
+    },
+    {
+      "id": "worker-db",
+      "from": "worker",
+      "to": "postgres",
+      "label": "claim / publish",
+      "variant": "emphasis"
+    },
+    {
+      "id": "worker-converter",
+      "from": "worker",
+      "to": "converter",
+      "label": "parse attempt",
+      "variant": "emphasis"
+    },
+    {
+      "id": "converter-worker",
+      "from": "converter",
+      "to": "worker",
+      "label": "progress + result",
+      "variant": "default"
+    },
+    {
+      "id": "converter-files",
+      "from": "converter",
+      "to": "files",
+      "label": "read / write files",
+      "variant": "default"
+    },
+    {
+      "id": "converter-local",
+      "from": "converter",
+      "to": "local-parse",
+      "label": "unset / unavailable",
+      "variant": "default"
+    },
+    {
+      "id": "local-converter",
+      "from": "local-parse",
+      "to": "converter",
+      "label": "parsed result",
+      "variant": "default"
+    },
+    {
+      "id": "converter-gpu",
+      "from": "converter",
+      "to": "gpu-parse",
+      "label": "if configured: RPC",
+      "variant": "dashed"
+    },
+    {
+      "id": "gpu-converter",
+      "from": "gpu-parse",
+      "to": "converter",
+      "label": "RPC status",
+      "variant": "dashed"
+    },
+    {
+      "id": "converter-exchange",
+      "from": "converter",
+      "to": "exchange",
+      "label": "upload / read archive",
+      "variant": "default"
+    },
+    {
+      "id": "gpu-exchange",
+      "from": "gpu-parse",
+      "to": "exchange",
+      "label": "read / write files",
+      "variant": "default"
+    },
+    {
+      "id": "worker-models",
+      "from": "worker",
+      "to": "models",
+      "label": "if indexing: embed",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Primary path",
+      "items": [
+        "Upload \u2192 durable original + queued job \u2192 worker claim \u2192 converter \u2192 parse \u2192 files \u2192 fenced publication \u2192 Studio polling.",
+        "Studio can upload without parsing; Start queues the parse later. Direct API clients use the same org-scoped endpoints."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "One pipeline, two runtimes",
+      "items": [
+        "Normalize, split spreads, orient/deskew \u2192 Docling layout + RapidOCR + TableFormer \u2192 structured blocks, tables, boxes and page previews.",
+        "Remote configured: try Modal. Unset or infrastructure unavailable: parse locally. A rejected document remains a failure.",
+        "Eligible same-org identical-file results are copied before either parse runtime is called."
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Boundaries and dependencies",
+      "items": [
+        "API keys stay in the Studio proxy; the API enforces organization ownership. Compose exposes Studio/API on loopback for tunnel access.",
+        "Postgres stores job state and references; the local volume stores bytes. Modal receives temporary document copies, not the durable database.",
+        "GPU parse models come from Hugging Face during image build; HF_HUB_OFFLINE=1 during execution."
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Current repository scope",
+      "items": [
+        "gpu/ groups both Modal services and their clients. RunPod is historical; it is not an active service in this architecture.",
+        "Retrieval enabled + embedding URL set: publication queues indexing. Embeddings, reranking and VLM answers use the separate Modal model service.",
+        "Evidence links pin HEAD 2be3c0f. Local worker/jobs heartbeat edits were reviewed and do not change this high-level topology."
+      ]
+    }
+  ]
+}

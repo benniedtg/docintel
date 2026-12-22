@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "skills": {
+    "archify": {
+      "source": "archify.si",
+      "sourceUrl": "https://archify.si",
+      "sourceType": "well-known",
+      "computedHash": "f0f65e8bb367133730a97ce6c1b798e9919ec636b4b8619c32caf0f4a644eace",
+      "wellKnownDigest": "sha256:4a17373c724aec1ee821e07f3516941d7c378639f82d75253091805aee0e1877"
+    }
+  }
+}

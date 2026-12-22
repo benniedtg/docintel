@@ -1,0 +1,280 @@
+{
+  "schema_version": 1,
+  "repository": {
+    "revision": null,
+    "baseRevision": "7f8927c240307899c71a5bdb5a0e9d2fdddaa203",
+    "sourceKind": "working-tree",
+    "root": "backend",
+    "url": "https://github.com/benniedtg/docintel.git",
+    "language": "py",
+    "adapter": "pyright-parser@1.1.414/python-3.12",
+    "adapterRevision": 17,
+    "snapshotId": "76c29e478d9c6801945026d0270371ad3328e198c46b85058974e325a1b79930"
+  },
+  "grouping": {
+    "depth": 2,
+    "packageBoundaries": true,
+    "groups": []
+  },
+  "excluded": {
+    "roles": [
+      "generated",
+      "test"
+    ],
+    "files": 0
+  },
+  "modules": [
+    {
+      "id": "docintel",
+      "label": "docintel",
+      "path": "docintel",
+      "files": 20,
+      "loc": 3500,
+      "fanIn": 2,
+      "fanOut": 2,
+      "instability": 0.5,
+      "entry": [
+        "docintel/config.py",
+        "docintel/errors.py",
+        "docintel/schema.py"
+      ]
+    },
+    {
+      "id": "docintel-parse",
+      "label": "docintel/parse",
+      "path": "docintel/parse",
+      "files": 18,
+      "loc": 3269,
+      "fanIn": 1,
+      "fanOut": 1,
+      "instability": 0.5,
+      "entry": [
+        "docintel/parse/__init__.py",
+        "docintel/parse/ingest.py",
+        "docintel/parse/version.py"
+      ]
+    },
+    {
+      "id": "docintel-retrieval",
+      "label": "docintel/retrieval",
+      "path": "docintel/retrieval",
+      "files": 5,
+      "loc": 1089,
+      "fanIn": 1,
+      "fanOut": 1,
+      "instability": 0.5,
+      "entry": [
+        "docintel/retrieval/__init__.py",
+        "docintel/retrieval/indexing.py",
+        "docintel/retrieval/answer.py"
+      ]
+    }
+  ],
+  "fileModules": {
+    "docintel/__init__.py": "docintel",
+    "docintel/api.py": "docintel",
+    "docintel/auth.py": "docintel",
+    "docintel/cli.py": "docintel",
+    "docintel/config.py": "docintel",
+    "docintel/conversion.py": "docintel",
+    "docintel/db.py": "docintel",
+    "docintel/deletion.py": "docintel",
+    "docintel/errors.py": "docintel",
+    "docintel/eta.py": "docintel",
+    "docintel/jobs.py": "docintel",
+    "docintel/markdown.py": "docintel",
+    "docintel/model_server.py": "docintel",
+    "docintel/model_supervisor.py": "docintel",
+    "docintel/models.py": "docintel",
+    "docintel/parse/__init__.py": "docintel-parse",
+    "docintel/parse/adapter.py": "docintel-parse",
+    "docintel/parse/budget.py": "docintel-parse",
+    "docintel/parse/engine.py": "docintel-parse",
+    "docintel/parse/fanout.py": "docintel-parse",
+    "docintel/parse/figures.py": "docintel-parse",
+    "docintel/parse/grid.py": "docintel-parse",
+    "docintel/parse/ingest.py": "docintel-parse",
+    "docintel/parse/ocr_gpu.py": "docintel-parse",
+    "docintel/parse/orientation.py": "docintel-parse",
+    "docintel/parse/pipeline.py": "docintel-parse",
+    "docintel/parse/pool.py": "docintel-parse",
+    "docintel/parse/remote.py": "docintel-parse",
+    "docintel/parse/render.py": "docintel-parse",
+    "docintel/parse/rows.py": "docintel-parse",
+    "docintel/parse/service.py": "docintel-parse",
+    "docintel/parse/sideways.py": "docintel-parse",
+    "docintel/parse/version.py": "docintel-parse",
+    "docintel/procs.py": "docintel",
+    "docintel/retrieval/__init__.py": "docintel-retrieval",
+    "docintel/retrieval/answer.py": "docintel-retrieval",
+    "docintel/retrieval/chunking.py": "docintel-retrieval",
+    "docintel/retrieval/indexing.py": "docintel-retrieval",
+    "docintel/retrieval/search.py": "docintel-retrieval",
+    "docintel/runpod.py": "docintel",
+    "docintel/schema.py": "docintel",
+    "docintel/storage.py": "docintel",
+    "docintel/worker.py": "docintel"
+  },
+  "edges": [
+    {
+      "from": "docintel",
+      "to": "docintel-parse",
+      "weight": 14,
+      "kinds": {
+        "eager": 12,
+        "implicit": 6,
+        "lazy": 2,
+        "static": 14
+      },
+      "evidence": [
+        {
+          "file": "docintel/api.py",
+          "line": 20,
+          "to": "docintel/parse/__init__.py",
+          "implicit": true
+        },
+        {
+          "file": "docintel/api.py",
+          "line": 20,
+          "to": "docintel/parse/ingest.py"
+        },
+        {
+          "file": "docintel/conversion.py",
+          "line": 29,
+          "to": "docintel/parse/__init__.py",
+          "implicit": true
+        },
+        {
+          "file": "docintel/conversion.py",
+          "line": 29,
+          "to": "docintel/parse/ingest.py"
+        },
+        {
+          "file": "docintel/conversion.py",
+          "line": 29,
+          "to": "docintel/parse/remote.py"
+        }
+      ]
+    },
+    {
+      "from": "docintel",
+      "to": "docintel-retrieval",
+      "weight": 12,
+      "kinds": {
+        "conditional": 2,
+        "eager": 10,
+        "implicit": 5,
+        "lazy": 2,
+        "static": 12
+      },
+      "evidence": [
+        {
+          "file": "docintel/api.py",
+          "line": 21,
+          "to": "docintel/retrieval/__init__.py",
+          "implicit": true
+        },
+        {
+          "file": "docintel/api.py",
+          "line": 21,
+          "to": "docintel/retrieval/answer.py"
+        },
+        {
+          "file": "docintel/api.py",
+          "line": 21,
+          "to": "docintel/retrieval/indexing.py"
+        },
+        {
+          "file": "docintel/api.py",
+          "line": 21,
+          "to": "docintel/retrieval/search.py"
+        },
+        {
+          "file": "docintel/api.py",
+          "line": 22,
+          "to": "docintel/retrieval/__init__.py",
+          "implicit": true
+        }
+      ]
+    },
+    {
+      "from": "docintel-parse",
+      "to": "docintel",
+      "weight": 23,
+      "kinds": {
+        "eager": 22,
+        "lazy": 1,
+        "static": 23
+      },
+      "evidence": [
+        {
+          "file": "docintel/parse/adapter.py",
+          "line": 24,
+          "to": "docintel/errors.py"
+        },
+        {
+          "file": "docintel/parse/adapter.py",
+          "line": 25,
+          "to": "docintel/markdown.py"
+        },
+        {
+          "file": "docintel/parse/adapter.py",
+          "line": 27,
+          "to": "docintel/schema.py"
+        },
+        {
+          "file": "docintel/parse/budget.py",
+          "line": 7,
+          "to": "docintel/config.py"
+        },
+        {
+          "file": "docintel/parse/budget.py",
+          "line": 8,
+          "to": "docintel/errors.py"
+        }
+      ]
+    },
+    {
+      "from": "docintel-retrieval",
+      "to": "docintel",
+      "weight": 16,
+      "kinds": {
+        "eager": 16,
+        "static": 16
+      },
+      "evidence": [
+        {
+          "file": "docintel/retrieval/answer.py",
+          "line": 21,
+          "to": "docintel/models.py"
+        },
+        {
+          "file": "docintel/retrieval/answer.py",
+          "line": 22,
+          "to": "docintel/db.py"
+        },
+        {
+          "file": "docintel/retrieval/answer.py",
+          "line": 23,
+          "to": "docintel/markdown.py"
+        },
+        {
+          "file": "docintel/retrieval/answer.py",
+          "line": 25,
+          "to": "docintel/schema.py"
+        },
+        {
+          "file": "docintel/retrieval/chunking.py",
+          "line": 31,
+          "to": "docintel/markdown.py"
+        }
+      ]
+    }
+  ],
+  "unresolved": {
+    "external": 270,
+    "outside": 0,
+    "unknown": 0,
+    "opaque": 0
+  }
+}

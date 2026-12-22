@@ -1,0 +1,534 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "DocIntel from upload to cited answer",
+    "locale": "en",
+    "output": ".archify/architecture-docintel-20261202-142450/docintel.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/benniedtg/docintel.git",
+      "revision": "589c47853b62fb6ea75eb1bde98d0c9056592dad",
+      "link_mode": "local-only"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "studio-user",
+      "type": "external",
+      "icon": "person",
+      "label": "Studio user",
+      "sublabel": "Browser",
+      "sources": [
+        {
+          "path": "web/components/ProcessView.tsx",
+          "line": 44,
+          "end_line": 59,
+          "label": "Upload and start processing"
+        },
+        {
+          "path": "web/components/SearchPanel.tsx",
+          "line": 117,
+          "end_line": 136,
+          "label": "Ask and view citations"
+        }
+      ],
+      "pos": [
+        56,
+        46
+      ],
+      "size": [
+        180,
+        60
+      ]
+    },
+    {
+      "id": "studio",
+      "type": "frontend",
+      "label": "DocIntel Studio",
+      "sublabel": "Next.js UI and server proxy",
+      "explanation": "The browser talks to Studio. Studio’s server adds the organization API key when forwarding requests to FastAPI and relays results back to the browser.",
+      "sources": [
+        {
+          "path": "web/app/api/[...path]/route.ts",
+          "line": 3,
+          "end_line": 37,
+          "label": "Add bearer key and relay response"
+        },
+        {
+          "path": "web/lib/api.ts",
+          "line": 65,
+          "end_line": 103,
+          "label": "Upload, process and ask requests"
+        }
+      ],
+      "pos": [
+        61,
+        174
+      ],
+      "size": [
+        170,
+        60
+      ]
+    },
+    {
+      "id": "document-api",
+      "type": "backend",
+      "label": "Document API",
+      "sublabel": "FastAPI · organization-scoped",
+      "explanation": "The API identifies the organization from the bearer key, saves the original and records the document. Studio starts parsing with a separate request. Document access is restricted to the key’s organization.",
+      "sources": [
+        {
+          "path": "backend/docintel/auth.py",
+          "line": 55,
+          "end_line": 72,
+          "label": "Resolve organization from API key"
+        },
+        {
+          "path": "backend/docintel/api.py",
+          "line": 97,
+          "end_line": 137,
+          "label": "Document scope and upload persistence"
+        },
+        {
+          "path": "backend/docintel/api.py",
+          "line": 152,
+          "end_line": 168,
+          "label": "Enqueue parse on request"
+        }
+      ],
+      "pos": [
+        372,
+        174
+      ],
+      "size": [
+        184,
+        60
+      ]
+    },
+    {
+      "id": "jobs",
+      "type": "messagebus",
+      "label": "Job queue",
+      "sublabel": "PostgreSQL · async parse and index",
+      "explanation": "The worker polls and claims jobs from PostgreSQL. It publishes the parse result and queues indexing when retrieval is enabled for the document and an embedding endpoint is configured.",
+      "sources": [
+        {
+          "path": "backend/docintel/jobs.py",
+          "line": 42,
+          "end_line": 86,
+          "label": "Claim runnable jobs"
+        },
+        {
+          "path": "backend/docintel/jobs.py",
+          "line": 224,
+          "end_line": 251,
+          "label": "Publish result and queue indexing"
+        },
+        {
+          "path": "backend/docintel/worker.py",
+          "line": 174,
+          "end_line": 181,
+          "label": "Worker polls the queue"
+        }
+      ],
+      "pos": [
+        709,
+        174
+      ],
+      "size": [
+        202,
+        60
+      ]
+    },
+    {
+      "id": "document-intelligence",
+      "type": "backend",
+      "label": "Document Intelligence",
+      "sublabel": "Parse worker · layout, OCR, tables",
+      "explanation": "The worker’s converter reads the original and writes structured blocks and page artifacts. It can reuse an eligible prior result. Otherwise it tries Modal when configured and parses locally when the service is unavailable.",
+      "sources": [
+        {
+          "path": "backend/docintel/worker.py",
+          "line": 105,
+          "end_line": 136,
+          "label": "Dispatch conversion and publish"
+        },
+        {
+          "path": "backend/docintel/conversion.py",
+          "line": 129,
+          "end_line": 157,
+          "label": "Read, reuse, parse and write"
+        },
+        {
+          "path": "backend/docintel/parse/pipeline.py",
+          "line": 61,
+          "end_line": 87,
+          "label": "Normalize pages and build results"
+        }
+      ],
+      "pos": [
+        704,
+        331
+      ],
+      "size": [
+        212,
+        60
+      ]
+    },
+    {
+      "id": "document-files",
+      "type": "database",
+      "label": "Document files",
+      "sublabel": "Local volume · originals and results",
+      "explanation": "The API saves the original upload here. The converter reads it and writes normalized PDFs, page images and parse JSON to the same volume.",
+      "sources": [
+        {
+          "path": "backend/docintel/storage.py",
+          "line": 112,
+          "end_line": 118,
+          "label": "Organization and parse artifact keys"
+        },
+        {
+          "path": "backend/docintel/conversion.py",
+          "line": 71,
+          "end_line": 78,
+          "label": "Write structured parse JSON"
+        },
+        {
+          "path": "compose.yaml",
+          "line": 26,
+          "end_line": 29,
+          "label": "Shared local storage volume"
+        }
+      ],
+      "pos": [
+        355,
+        331
+      ],
+      "size": [
+        218,
+        60
+      ]
+    },
+    {
+      "id": "rag-indexing",
+      "type": "backend",
+      "label": "RAG indexing",
+      "sublabel": "Worker · chunk and embed",
+      "explanation": "The same worker handles the index job. It reads the latest final parse, builds chunks and table rows, requests embeddings, and stores indexed entries with their source references.",
+      "sources": [
+        {
+          "path": "backend/docintel/worker.py",
+          "line": 91,
+          "end_line": 95,
+          "label": "Dispatch index jobs in the worker"
+        },
+        {
+          "path": "backend/docintel/retrieval/indexing.py",
+          "line": 105,
+          "end_line": 131,
+          "label": "Read final parse and embed chunks"
+        },
+        {
+          "path": "backend/docintel/retrieval/indexing.py",
+          "line": 141,
+          "end_line": 162,
+          "label": "Store vectors, text and citations"
+        }
+      ],
+      "pos": [
+        373,
+        490
+      ],
+      "size": [
+        182,
+        60
+      ]
+    },
+    {
+      "id": "search-index",
+      "type": "database",
+      "label": "Search index",
+      "sublabel": "PostgreSQL + pgvector",
+      "explanation": "The search index and job queue use the same PostgreSQL database. The index stores text, embeddings and citation locations keyed to a document’s parse result and settings.",
+      "sources": [
+        {
+          "path": "backend/docintel/db.py",
+          "line": 14,
+          "end_line": 27,
+          "label": "Shared PostgreSQL connection"
+        },
+        {
+          "path": "backend/docintel/db.py",
+          "line": 253,
+          "end_line": 271,
+          "label": "Text search, vectors and citations"
+        },
+        {
+          "path": "backend/docintel/retrieval/indexing.py",
+          "line": 50,
+          "end_line": 68,
+          "label": "Select matching chunk set"
+        }
+      ],
+      "pos": [
+        58,
+        490
+      ],
+      "size": [
+        176,
+        60
+      ]
+    },
+    {
+      "id": "rag-answers",
+      "type": "backend",
+      "label": "RAG answers",
+      "sublabel": "FastAPI · context and citation checks",
+      "explanation": "A separate Ask request requires retrieval, an index and configured models. Short documents use their full indexed text. Longer documents use keyword and vector search with reranking. FastAPI checks quotes against the chosen passages and reads parse artifacts to locate matched citations.",
+      "sources": [
+        {
+          "path": "backend/docintel/api.py",
+          "line": 302,
+          "end_line": 337,
+          "label": "Retrieval and index readiness checks"
+        },
+        {
+          "path": "backend/docintel/api.py",
+          "line": 357,
+          "end_line": 382,
+          "label": "Ask and return answer with citations"
+        },
+        {
+          "path": "backend/docintel/retrieval/answer.py",
+          "line": 91,
+          "end_line": 154,
+          "label": "Select context and verify citations"
+        }
+      ],
+      "pos": [
+        37,
+        649
+      ],
+      "size": [
+        218,
+        60
+      ]
+    },
+    {
+      "id": "remote-parser",
+      "type": "cloud",
+      "label": "GPU parse service",
+      "sublabel": "Modal · optional",
+      "explanation": "When configured, the converter sends the original through a temporary Modal volume and retrieves a results archive. The converter falls back to local parsing if the service is unavailable.",
+      "sources": [
+        {
+          "path": "backend/docintel/gpu/remote.py",
+          "line": 74,
+          "end_line": 99,
+          "label": "Send original and read archive"
+        },
+        {
+          "path": "backend/docintel/conversion.py",
+          "line": 141,
+          "end_line": 156,
+          "label": "Conditional GPU path and fallback"
+        }
+      ],
+      "pos": [
+        1056,
+        331
+      ],
+      "size": [
+        172,
+        60
+      ]
+    },
+    {
+      "id": "model-server",
+      "type": "cloud",
+      "label": "RAG model server",
+      "sublabel": "vLLM · embeddings, rerank, generation",
+      "explanation": "The documented deployment runs these models on Modal. The worker sends chunk text and the API sends questions and passages. The model HTTPS endpoint uses a proxy token in that deployment.",
+      "sources": [
+        {
+          "path": "docs/model-server.md",
+          "line": 18,
+          "end_line": 32,
+          "label": "Reference service and HTTPS boundary"
+        },
+        {
+          "path": "backend/docintel/gpu/models.py",
+          "line": 50,
+          "end_line": 85,
+          "label": "Embed and rerank text requests"
+        },
+        {
+          "path": "backend/docintel/retrieval/answer.py",
+          "line": 98,
+          "end_line": 118,
+          "label": "Send text prompt and check reply"
+        }
+      ],
+      "pos": [
+        1030,
+        649
+      ],
+      "size": [
+        224,
+        60
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "DocIntel host · Compose reference",
+      "wraps": [
+        "studio",
+        "document-api",
+        "jobs",
+        "document-intelligence",
+        "document-files",
+        "rag-indexing",
+        "search-index",
+        "rag-answers"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "Modal GPU services",
+      "wraps": [
+        "remote-parser",
+        "model-server"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "upload-in-studio",
+      "from": "studio-user",
+      "to": "studio",
+      "label": "Upload and start",
+      "variant": "emphasis"
+    },
+    {
+      "id": "forward-request",
+      "from": "studio",
+      "to": "document-api",
+      "label": "Proxy with API key",
+      "variant": "emphasis"
+    },
+    {
+      "id": "queue-parse",
+      "from": "document-api",
+      "to": "jobs",
+      "label": "Queue parse",
+      "variant": "emphasis"
+    },
+    {
+      "id": "claim-parse",
+      "from": "jobs",
+      "to": "document-intelligence",
+      "label": "Worker claims job",
+      "variant": "emphasis"
+    },
+    {
+      "id": "write-parse",
+      "from": "document-intelligence",
+      "to": "document-files",
+      "label": "Write parse result",
+      "variant": "emphasis"
+    },
+    {
+      "id": "load-final-parse",
+      "from": "document-files",
+      "to": "rag-indexing",
+      "label": "Final parse JSON",
+      "variant": "emphasis"
+    },
+    {
+      "id": "write-index",
+      "from": "rag-indexing",
+      "to": "search-index",
+      "label": "Chunks and vectors",
+      "variant": "emphasis"
+    },
+    {
+      "id": "load-context",
+      "from": "search-index",
+      "to": "rag-answers",
+      "label": "Indexed context",
+      "variant": "emphasis"
+    },
+    {
+      "id": "save-upload",
+      "from": "document-api",
+      "to": "document-files",
+      "label": "Save original"
+    },
+    {
+      "id": "claim-index",
+      "from": "jobs",
+      "to": "rag-indexing",
+      "label": "Opt-in index job",
+      "variant": "dashed"
+    },
+    {
+      "id": "ask-request",
+      "from": "document-api",
+      "to": "rag-answers",
+      "label": "Ask once indexed"
+    },
+    {
+      "id": "remote-parse",
+      "from": "document-intelligence",
+      "to": "remote-parser",
+      "label": "File if configured",
+      "variant": "dashed"
+    },
+    {
+      "id": "embed-chunks",
+      "from": "rag-indexing",
+      "to": "model-server",
+      "label": "Chunk text"
+    },
+    {
+      "id": "run-models",
+      "from": "rag-answers",
+      "to": "model-server",
+      "label": "Question and passages"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Upload to answer",
+      "items": [
+        "In Studio, upload a document, enable retrieval and start processing.",
+        "After publishing the parse, the worker queues indexing if retrieval is on and an embedding endpoint is configured.",
+        "Once indexed, ask in Studio. The API returns an answer with citation status, or reports that it found no answer."
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Storage and access",
+      "items": [
+        "Studio keeps the API key on its server. The API scopes document access to its organization.",
+        "One PostgreSQL database holds the job queue and search index. A local volume holds originals and parse artifacts.",
+        "The documented VPS setup uses an SSH tunnel to reach Studio. Hugging Face supplies parser weights during build or setup."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Live deployment unknowns",
+      "items": [
+        "The deployed host, who can access Studio and whether remote GPU parsing is enabled are unconfirmed."
+      ]
+    }
+  ]
+}

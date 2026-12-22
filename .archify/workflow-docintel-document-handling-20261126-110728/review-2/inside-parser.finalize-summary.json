@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "workflow",
+  "quality": "showcase",
+  "specification": {
+    "path": "/Users/daotronggiabao/docintel/.archify/workflow-docintel-document-handling-20261126-110728/inside-parser.json",
+    "sha256": "595b97ffd9b05a5cb9212ba898223a2d513484a874a9cf69878fd52a4c8f2bbf",
+    "bytes": 11605
+  },
+  "artifact": {
+    "path": "/Users/daotronggiabao/docintel/.archify/workflow-docintel-document-handling-20261126-110728/inside-parser.html",
+    "sha256": "195c613a8e0e2ed83b9d8c1622f376cd962524f4ff5eb4bf234b3e4db5b47cc5",
+    "bytes": 946761
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/Users/daotronggiabao/docintel/.archify/workflow-docintel-document-handling-20261126-110728/review-2/inside-parser.finalize.json",
+    "summaryReceipt": "/Users/daotronggiabao/docintel/.archify/workflow-docintel-document-handling-20261126-110728/review-2/inside-parser.finalize-summary.json",
+    "browserCheckReceipt": "/Users/daotronggiabao/docintel/.archify/workflow-docintel-document-handling-20261126-110728/review-2/inside-parser.browser-check.json"
+  },
+  "repositoryReferences": {
+    "status": "verified",
+    "revision": "2be3c0fb4cd195072c2e9e558d26d95dbe238e43",
+    "count": 25
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.3.1",
+    "availableVersion": "3.3.1",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-25T23:52:57.775Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 3034,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

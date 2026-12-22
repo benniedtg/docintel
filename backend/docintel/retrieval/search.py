@@ -25,22 +25,27 @@ Mode = Literal["keyword", "vector", "fused", "full"]
 CANDIDATES = 50  # from each list
 RRF_K = 10  # at 60, an entry in one list only, even at rank 1, fell behind dozens in both (docs/m2c-eval.md)
 RERANK = 30  # fused candidates the reranker sees
+# Reserve room in the fused list for other sources even when a file contributes different hits to each candidate list.
+CANDIDATES_PER_SOURCE = RERANK // 3
 
 
 def run(
-    session: Session, chunk_sets: ChunkSet | Sequence[ChunkSet], query: str, mode: Mode = "full", limit: int = 10
+    session: Session, chunk_sets: ChunkSet | Sequence[ChunkSet], query: str, mode: Mode = "full", limit: int = 10,
+    *, cover_sources: bool = False,
 ) -> list[SearchHit]:
     """Raises models.ModelServerUnavailable when a mode needs the model server and it cannot answer. The sets are of
-    one organization; each hit says which set it came from (`chunk_set_id`)."""
+    one organization; each hit says which set it came from (`chunk_set_id`). Notebook chat caps each source's share
+    of a candidate list before fusion so a long file cannot supply every passage."""
     sets = [chunk_sets] if isinstance(chunk_sets, ChunkSet) else list(chunk_sets)
     if not sets:
         return []
     in_sets = _in_sets(sets)
+    per_source = cover_sources and len(sets) > 1
     ranked = []
     if mode != "keyword":
-        ranked.append(vector_candidates(in_sets, models.embed([query], query=True).vectors[0]))
+        ranked.append(vector_candidates(in_sets, models.embed([query], query=True).vectors[0], per_source=per_source))
     if mode != "vector":
-        ranked.append(keyword_candidates(in_sets, query))
+        ranked.append(keyword_candidates(in_sets, query, per_source=per_source))
 
     lists = union_all(*ranked).subquery() if len(ranked) > 1 else ranked[0].subquery()
     fused = (
@@ -61,13 +66,20 @@ def run(
             ((row, r) for (row, _), r in zip(scored, relevance, strict=True)),
             key=lambda s: (-s[1], s[0].ordinal, s[0].id),
         )
-    return [
-        SearchHit(
-            chunk_id=row.id, kind=row.kind, score=score, content=row.content, pages=row.pages,
-            blocks=[Cite.model_validate(c) for c in row.cites], chunk_set_id=row.chunk_set_id,
-        )
-        for row, score in scored[:limit]
-    ]
+    return [hit(row, score) for row, score in scored[:limit]]
+
+
+def hit(row: ChunkRow, score: float) -> SearchHit:
+    return SearchHit(
+        chunk_id=row.id, kind=row.kind, score=score, content=row.content, pages=row.pages,
+        blocks=[Cite.model_validate(c) for c in row.cites], chunk_set_id=row.chunk_set_id,
+    )
+
+
+def openings(session: Session, sets: Sequence[ChunkSet]) -> dict[str, SearchHit]:
+    """The first indexed text chunk of each file, for context alongside that file's search hits."""
+    rows = session.scalars(select(ChunkRow).where(*_in_sets(sets), ChunkRow.kind == "chunk", ChunkRow.ordinal == 0))
+    return {row.chunk_set_id: hit(row, 0.0) for row in rows}
 
 
 def plan_with_values(session: Session) -> None:
@@ -83,12 +95,12 @@ def _in_sets(sets: Sequence[ChunkSet]) -> tuple:
     return (ChunkRow.org_id == sets[0].org_id, ChunkRow.chunk_set_id.in_([s.id for s in sets]))
 
 
-def vector_candidates(in_sets: tuple, vector: list[float]):
+def vector_candidates(in_sets: tuple, vector: list[float], *, per_source: bool = False):
     """The CANDIDATES entries nearest to `vector`, with their rank (exact distance)."""
-    return _ranked(in_sets, (ChunkRow.embedding.cosine_distance(vector), ChunkRow.ordinal, ChunkRow.id))
+    return _ranked(in_sets, (ChunkRow.embedding.cosine_distance(vector), ChunkRow.ordinal, ChunkRow.id), per_source)
 
 
-def keyword_candidates(in_sets: tuple, query: str):
+def keyword_candidates(in_sets: tuple, query: str, *, per_source: bool = False):
     """The CANDIDATES best full-text matches for `query`, with their rank."""
     all_q = func.websearch_to_tsquery(literal_column("'english'::regconfig"), query)
     if _plain(query):
@@ -99,9 +111,11 @@ def keyword_candidates(in_sets: tuple, query: str):
             ChunkRow.tsv.op("@@")(all_q).desc(), func.ts_rank_cd(ChunkRow.tsv, any_q).desc(), ChunkRow.ordinal,
             ChunkRow.id,
         )
-        return _ranked((*in_sets, ChunkRow.tsv.op("@@")(any_q)), order)
-    rank_cd = func.ts_rank_cd(ChunkRow.tsv, all_q)
-    return _ranked((*in_sets, ChunkRow.tsv.op("@@")(all_q)), (rank_cd.desc(), ChunkRow.ordinal, ChunkRow.id))
+        condition = ChunkRow.tsv.op("@@")(any_q)
+    else:
+        order = (func.ts_rank_cd(ChunkRow.tsv, all_q).desc(), ChunkRow.ordinal, ChunkRow.id)
+        condition = ChunkRow.tsv.op("@@")(all_q)
+    return _ranked((*in_sets, condition), order, per_source)
 
 
 def _plain(query: str) -> bool:
@@ -110,10 +124,20 @@ def _plain(query: str) -> bool:
     return '"' not in query and not any(w.startswith("-") or w.lower() == "or" for w in query.split())
 
 
-def _ranked(where, order):
+def _ranked(where, order, per_source: bool):
     """The CANDIDATES best entries by `order`, with their rank (1 = best)."""
+    rank = func.row_number().over(order_by=order).label("rank")
+    if per_source:
+        source_rank = func.row_number().over(partition_by=ChunkRow.chunk_set_id, order_by=order).label("source_rank")
+        rows = select(ChunkRow.id, rank, source_rank).where(*where).subquery()
+        return (
+            select(rows.c.id, func.row_number().over(order_by=rows.c.rank).label("rank"))
+            .where(rows.c.source_rank <= CANDIDATES_PER_SOURCE)
+            .order_by(rows.c.rank)
+            .limit(CANDIDATES)
+        )
     return (
-        select(ChunkRow.id, func.row_number().over(order_by=order).label("rank"))
+        select(ChunkRow.id, rank)
         .where(*where)
         .order_by(*order)
         .limit(CANDIDATES)

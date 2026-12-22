@@ -1,0 +1,558 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Docintel system architecture",
+    "locale": "en",
+    "output": ".archify/architecture-docintel-current-20261218-193245/docintel-architecture.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/benniedtg/docintel.git",
+      "provider": "github",
+      "revision": "057d297c73b688c6fee343debb6dfec235653860"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "clients",
+      "type": "external",
+      "label": "Clients",
+      "sublabel": "Browser and REST clients",
+      "explanation": "People use Studio in a browser. Integrations can call the REST API with an organization API key. The documented Compose deployment binds Studio and the API to loopback and uses an SSH tunnel for remote access.",
+      "sources": [
+        {
+          "path": "web/lib/api.ts",
+          "line": 46,
+          "end_line": 66,
+          "label": "Browser API and page requests"
+        },
+        {
+          "path": "backend/docintel/auth.py",
+          "line": 55,
+          "end_line": 72,
+          "label": "API keys and organizations"
+        },
+        {
+          "path": "docs/deploy.md",
+          "line": 1,
+          "end_line": 10,
+          "label": "Deployment access"
+        }
+      ],
+      "pos": [
+        208,
+        32
+      ]
+    },
+    {
+      "id": "studio",
+      "type": "frontend",
+      "label": "Studio",
+      "sublabel": "Next.js",
+      "explanation": "Studio covers document review, batch processing, and notebooks. Its server-side proxy forwards requests to FastAPI with the configured bearer key and relays responses back to the browser.",
+      "sources": [
+        {
+          "path": "web/app/api/[...path]/route.ts",
+          "line": 3,
+          "end_line": 40,
+          "label": "Studio proxy"
+        },
+        {
+          "path": "web/lib/api.ts",
+          "line": 253,
+          "end_line": 303,
+          "label": "Notebook uploads, search, and chat"
+        },
+        {
+          "path": "compose.yaml",
+          "line": 87,
+          "end_line": 95,
+          "label": "Studio container"
+        }
+      ],
+      "pos": [
+        76,
+        146
+      ]
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "FastAPI",
+      "sublabel": "Jobs and notebooks",
+      "explanation": "The API scopes calls to the key's organization. It stores uploads, queues parse and extraction work, and serves job status and published files. It runs hybrid search and notebook chat in the request path, calling the model server for inference.",
+      "sources": [
+        {
+          "path": "backend/docintel/api.py",
+          "line": 230,
+          "end_line": 259,
+          "label": "Write upload and enqueue parse"
+        },
+        {
+          "path": "backend/docintel/retrieval/search.py",
+          "line": 30,
+          "end_line": 70,
+          "label": "Hybrid search and reranking"
+        },
+        {
+          "path": "backend/docintel/api.py",
+          "line": 1380,
+          "end_line": 1415,
+          "label": "Notebook chat request"
+        }
+      ],
+      "pos": [
+        346,
+        146
+      ]
+    },
+    {
+      "id": "postgres",
+      "type": "database",
+      "label": "PostgreSQL",
+      "sublabel": "pgvector, jobs, metadata",
+      "explanation": "Postgres stores organization and document records, parse and extraction status, notebook conversations, and the retrieval index. Workers use SKIP LOCKED to claim jobs and renew leases while working. Search combines exact vector distance and Postgres full-text search.",
+      "sources": [
+        {
+          "path": "compose.yaml",
+          "line": 37,
+          "end_line": 50,
+          "label": "Postgres container and volume"
+        },
+        {
+          "path": "backend/docintel/jobs.py",
+          "line": 133,
+          "end_line": 170,
+          "label": "Queue claims and readiness gate"
+        },
+        {
+          "path": "backend/docintel/db.py",
+          "line": 421,
+          "end_line": 439,
+          "label": "Searchable chunks and vectors"
+        }
+      ],
+      "pos": [
+        76,
+        404
+      ]
+    },
+    {
+      "id": "files",
+      "type": "database",
+      "label": "Shared file volume",
+      "sublabel": "/data/storage",
+      "explanation": "This Docker volume holds the original files, immutable parse JSON, normalized PDFs, page images, and extraction JSON. SQL records point to the published artifacts.",
+      "sources": [
+        {
+          "path": "compose.yaml",
+          "line": 23,
+          "end_line": 32,
+          "label": "Shared backend mounts"
+        },
+        {
+          "path": "backend/docintel/storage.py",
+          "line": 112,
+          "end_line": 125,
+          "label": "Document and parse artifact keys"
+        },
+        {
+          "path": "backend/docintel/extract/job.py",
+          "line": 226,
+          "end_line": 239,
+          "label": "Extraction JSON and its SQL record"
+        }
+      ],
+      "pos": [
+        689,
+        270
+      ]
+    },
+    {
+      "id": "worker",
+      "type": "backend",
+      "label": "Main worker",
+      "sublabel": "Parse, index, and extract",
+      "explanation": "The general worker runs a converter subprocess for parsing. A compatible result from an identical file can be reused. Fast mode uses local Docling if the GPU parse service is unset or unavailable. Vision mode runs the page pipeline on the worker and uses local Docling for pages the Vision parser cannot read. With VLM enhancement enabled, the converter may publish a preliminary result before adding figure summaries or corrections.",
+      "sources": [
+        {
+          "path": "backend/docintel/worker.py",
+          "line": 196,
+          "end_line": 231,
+          "label": "Worker job loop and converter"
+        },
+        {
+          "path": "backend/docintel/conversion.py",
+          "line": 148,
+          "end_line": 201,
+          "label": "Parse routing and published files"
+        },
+        {
+          "path": "backend/docintel/jobs.py",
+          "line": 342,
+          "end_line": 372,
+          "label": "Publish final parse and queue indexing"
+        }
+      ],
+      "pos": [
+        698,
+        448
+      ]
+    },
+    {
+      "id": "model-worker",
+      "type": "backend",
+      "label": "Model worker",
+      "sublabel": "Index and extract only",
+      "explanation": "This container can process index and extraction jobs independently of a long parse. It reads parse results, embeds passages and table rows for indexing, or calls the VLM for schema-guided extraction. It records index rows and extraction status in Postgres and saves extraction JSON to the shared volume.",
+      "sources": [
+        {
+          "path": "compose.yaml",
+          "line": 69,
+          "end_line": 74,
+          "label": "Worker limited to index and extract"
+        },
+        {
+          "path": "backend/docintel/retrieval/indexing.py",
+          "line": 159,
+          "end_line": 199,
+          "label": "Chunk and embed a parse"
+        },
+        {
+          "path": "backend/docintel/extract/job.py",
+          "line": 205,
+          "end_line": 239,
+          "label": "Run and save schema extraction"
+        }
+      ],
+      "pos": [
+        346,
+        398
+      ]
+    },
+    {
+      "id": "supervisor",
+      "type": "backend",
+      "label": "Model supervisor",
+      "sublabel": "Demand and readiness",
+      "explanation": "In managed mode, the supervisor reads demand from Postgres, probes the model server to bring it up and keep it available, and records readiness in Postgres. After demand goes idle it stops probing, so the remote container can scale down.",
+      "sources": [
+        {
+          "path": "backend/docintel/gpu/model_supervisor.py",
+          "line": 33,
+          "end_line": 44,
+          "label": "Model health request"
+        },
+        {
+          "path": "backend/docintel/gpu/model_supervisor.py",
+          "line": 61,
+          "end_line": 85,
+          "label": "Demand and idle handling"
+        },
+        {
+          "path": "backend/docintel/gpu/model_supervisor.py",
+          "line": 133,
+          "end_line": 146,
+          "label": "Persist readiness state"
+        }
+      ],
+      "pos": [
+        76,
+        533
+      ]
+    },
+    {
+      "id": "janitor",
+      "type": "backend",
+      "label": "Janitor",
+      "sublabel": "Retention and deletion",
+      "explanation": "The janitor expires eligible documents and advances requested deletions. After writers stop, it fences and purges document files, then purges associated content rows from Postgres.",
+      "sources": [
+        {
+          "path": "compose.yaml",
+          "line": 76,
+          "end_line": 78,
+          "label": "Janitor container"
+        },
+        {
+          "path": "backend/docintel/deletion.py",
+          "line": 270,
+          "end_line": 300,
+          "label": "Fence files and purge data"
+        },
+        {
+          "path": "backend/docintel/deletion.py",
+          "line": 421,
+          "end_line": 440,
+          "label": "Retention and deletion loop"
+        }
+      ],
+      "pos": [
+        76,
+        272
+      ]
+    },
+    {
+      "id": "fast-parser",
+      "type": "cloud",
+      "label": "GPU parse service",
+      "sublabel": "Docling and OCR",
+      "explanation": "For a fresh Fast parse with DOCINTEL_PARSE_SERVICE set, the worker uses the Modal SDK. It stages input in an ephemeral Modal Volume, gets progress via an ephemeral Modal Queue, and retrieves the resulting archive for local publication.",
+      "sources": [
+        {
+          "path": "backend/docintel/conversion.py",
+          "line": 154,
+          "end_line": 175,
+          "label": "Fast parse service selection"
+        },
+        {
+          "path": "backend/docintel/gpu/remote.py",
+          "line": 75,
+          "end_line": 95,
+          "label": "Modal RPC and temporary I/O"
+        },
+        {
+          "path": "backend/docintel/gpu/parse_app.py",
+          "line": 166,
+          "end_line": 201,
+          "label": "Remote parse execution and output"
+        }
+      ],
+      "pos": [
+        900,
+        654
+      ]
+    },
+    {
+      "id": "vision-parser",
+      "type": "cloud",
+      "label": "Vision parser",
+      "sublabel": "OvisOCR3",
+      "explanation": "Vision mode requires DOCINTEL_VLM_PARSER_URL. The worker sends rendered page images to the configured model endpoint and uses its page readings to assemble the result. OvisOCR3 is the documented deployment.",
+      "sources": [
+        {
+          "path": "backend/docintel/api.py",
+          "line": 151,
+          "end_line": 156,
+          "label": "Vision configuration requirement"
+        },
+        {
+          "path": "backend/docintel/vlmparse/pipeline.py",
+          "line": 134,
+          "end_line": 168,
+          "label": "Page-image requests and fallback"
+        },
+        {
+          "path": "backend/docintel/gpu/vlmparse_app.py",
+          "line": 195,
+          "end_line": 208,
+          "label": "OvisOCR3 GPU server"
+        }
+      ],
+      "pos": [
+        705,
+        654
+      ]
+    },
+    {
+      "id": "model-server",
+      "type": "cloud",
+      "label": "Model server",
+      "sublabel": "Embeddings, reranker, VLM",
+      "explanation": "A single Modal endpoint routes embedding, reranking, and chat completion requests to three vLLM processes. FastAPI uses them for search and answers. The workers use them for indexing, parse enhancement, and extraction.",
+      "sources": [
+        {
+          "path": "backend/docintel/gpu/models_app.py",
+          "line": 1,
+          "end_line": 15,
+          "label": "Three vLLM processes on Modal"
+        },
+        {
+          "path": "backend/docintel/gpu/models_app.py",
+          "line": 96,
+          "end_line": 105,
+          "label": "Inference and health endpoints"
+        },
+        {
+          "path": "backend/docintel/retrieval/answer.py",
+          "line": 115,
+          "end_line": 146,
+          "label": "Model answer and citation checking"
+        }
+      ],
+      "pos": [
+        445,
+        654
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Docker Compose host",
+      "wraps": [
+        "studio",
+        "api",
+        "postgres",
+        "files",
+        "worker",
+        "model-worker",
+        "supervisor",
+        "janitor"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "Modal GPU services",
+      "wraps": [
+        "fast-parser",
+        "vision-parser",
+        "model-server"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "browser-studio",
+      "from": "clients",
+      "to": "studio",
+      "label": "Studio in browser",
+      "variant": "emphasis"
+    },
+    {
+      "id": "direct-rest",
+      "from": "clients",
+      "to": "api",
+      "label": "Direct REST with key"
+    },
+    {
+      "id": "studio-api",
+      "from": "studio",
+      "to": "api",
+      "label": "Proxy /v1 with key",
+      "variant": "emphasis"
+    },
+    {
+      "id": "queue-and-query",
+      "from": "api",
+      "to": "postgres",
+      "label": "Queue jobs and query"
+    },
+    {
+      "id": "upload-and-serve",
+      "from": "api",
+      "to": "files",
+      "label": "Save and serve files"
+    },
+    {
+      "id": "search-inference",
+      "from": "api",
+      "to": "model-server",
+      "label": "Embed, rerank, answer"
+    },
+    {
+      "id": "claim-and-publish",
+      "from": "worker",
+      "to": "postgres",
+      "label": "Claim and publish",
+      "variant": "dashed"
+    },
+    {
+      "id": "parse-files",
+      "from": "worker",
+      "to": "files",
+      "label": "Read originals, save parse"
+    },
+    {
+      "id": "fast-on-gpu",
+      "from": "worker",
+      "to": "fast-parser",
+      "label": "Fast if configured"
+    },
+    {
+      "id": "vision-pages",
+      "from": "worker",
+      "to": "vision-parser",
+      "label": "Vision if configured"
+    },
+    {
+      "id": "worker-inference",
+      "from": "worker",
+      "to": "model-server",
+      "label": "Enhance and infer"
+    },
+    {
+      "id": "index-and-extract-jobs",
+      "from": "model-worker",
+      "to": "postgres",
+      "label": "Claim and save results",
+      "variant": "dashed"
+    },
+    {
+      "id": "model-worker-files",
+      "from": "model-worker",
+      "to": "files",
+      "label": "Read parse, save JSON"
+    },
+    {
+      "id": "model-worker-inference",
+      "from": "model-worker",
+      "to": "model-server",
+      "label": "Embed and extract"
+    },
+    {
+      "id": "track-model-readiness",
+      "from": "supervisor",
+      "to": "postgres",
+      "label": "Read demand, set state"
+    },
+    {
+      "id": "probe-inference",
+      "from": "supervisor",
+      "to": "model-server",
+      "label": "Probe /health"
+    },
+    {
+      "id": "purge-data",
+      "from": "janitor",
+      "to": "postgres",
+      "label": "Expire and purge rows"
+    },
+    {
+      "id": "purge-artifacts",
+      "from": "janitor",
+      "to": "files",
+      "label": "Purge files"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Parse",
+      "items": [
+        "Follow FastAPI → PostgreSQL for the queued job. The main worker reads the original from the shared file volume and saves the parsed pages and JSON there.",
+        "Fast mode can use the GPU parse service and fall back to local Docling. Vision mode sends page images to the Vision parser and uses local Docling for pages it cannot read.",
+        "Enable retrieval on a standalone document to search its indexed passages and rows or ask a question with checked citations."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Extract",
+      "items": [
+        "Follow the model worker to the shared file volume for the published parse and to the model server for schema-guided extraction.",
+        "The worker saves extraction JSON to the shared volume and records its status in PostgreSQL. The main worker can also claim extraction jobs."
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Notebook",
+      "items": [
+        "Files share a notebook's parse and indexing settings. Retrieval is enabled for each file.",
+        "Search and chat across ready files. File selection, metadata, and tags narrow the scope. Citations identify the file and page."
+      ]
+    }
+  ]
+}

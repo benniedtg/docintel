@@ -294,6 +294,65 @@ def test_citations_from_two_files_cite_their_blocks_and_each_file_is_read_once(c
     assert sorted(reads) == sorted([brake.id, fuel.id])  # once per document, though brake was cited twice
 
 
+def test_a_comparison_gets_the_issuer_and_profit_from_both_reports(client, org, session, model_server):
+    org_id, key = org
+    notebook_id = notebooks.create(session, org_id, "Annual reports", notebooks.valid_config(None)).id
+    alder_name, juniper_name = "Alder Glass Ltd.", "Juniper Motors Inc."
+    alder_profit = "Annual profit of the company: USD 17 million for 2025."
+    juniper_profit = "Annual profit: USD 8 million for 2024."
+    filler = "Annual profit of the company is discussed below. " + "See the accompanying notes. " * 35
+    alder = _file(
+        session, org_id, notebook_id, "01.pdf",
+        [alder_name, alder_profit] + [filler] * 55, title="Annual report",
+    )
+    juniper = _file(
+        session, org_id, notebook_id, "02.pdf", [juniper_name, juniper_profit], title="Annual report",
+    )
+
+    def reply(request):
+        passages = _passages(request["messages"][0]["content"])
+        citations, lines = [], []
+        for path, issuer, profit in [("01.pdf", alder_name, alder_profit), ("02.pdf", juniper_name, juniper_profit)]:
+            same_file = {n: text for n, (label, text) in passages.items() if label.startswith(f"{path}: ")}
+            number = next((n for n, text in same_file.items() if profit in text), None)
+            if number is not None and any(issuer in text for text in same_file.values()):
+                citations.append((number, profit))
+                lines.append(f"{issuer} {profit}")
+        return _reply(found=bool(lines), citations=citations, answer_text="\n".join(lines))
+
+    model_server.reply = reply
+    cid = _new(client, key, notebook_id)
+    response = _post(client, key, notebook_id, cid, "What was the annual profit of each company?")
+    assert response.status_code == 200
+    body = response.json()
+
+    assert body["status"] == "verified"
+    assert body["content"] == (
+        "Alder Glass Ltd. Annual profit of the company: USD 17 million for 2025.\n"
+        "Juniper Motors Inc. Annual profit: USD 8 million for 2024."
+    )
+    assert [c["document_id"] for c in body["citations"]] == [alder.id, juniper.id]
+
+
+@pytest.mark.parametrize("quote", [FUEL, "The brake service on NW-305 cost 300.58 dollars."])
+def test_a_misattributed_or_changed_quote_does_not_verify_a_notebook_answer(client, filed, model_server, quote):
+    key, _, notebook_id, brake, _ = filed
+
+    def reply(request):
+        passages = _passages(request["messages"][0]["content"])
+        brake_passage = next(n for n, (label, _) in passages.items() if label.startswith("x/brake.pdf: "))
+        assert any(FUEL in text for _, text in passages.values())
+        return _reply(citations=[(brake_passage, quote)], answer_text=quote)
+
+    model_server.reply = reply
+    cid = _new(client, key, notebook_id)
+    body = _post(client, key, notebook_id, cid, "brake service cost and fuel card limit dollars").json()
+
+    assert (body["status"], body["confidence"]) == ("unverified", "low")
+    (citation,) = body["citations"]
+    assert (citation["document_id"], citation["match"], citation["blocks"]) == (brake.id, None, [])
+
+
 def test_a_quote_that_is_not_in_the_passages_is_unverified_and_cites_no_blocks(client, filed, session, model_server, monkeypatch):
     key, _, notebook_id, brake, _ = filed
     reads = _blocked(session, monkeypatch, brake)

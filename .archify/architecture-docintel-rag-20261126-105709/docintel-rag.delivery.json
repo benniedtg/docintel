@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "20234be7-0234-4240-8e59-6be148fefb69",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-rag-20261126-105709/candidate.json",
+  "output": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-rag-20261126-105709/docintel-rag.html",
+  "specification": {
+    "sha256": "5f2b18a56ab1769de0e77b09bb7d7f2c026a71357d1d80256ebe9726394ac353",
+    "bytes": 13966
+  },
+  "artifact": {
+    "sha256": "eaea6b286fe18db7d038e299df69db5da3f07aaa8157876c9f131d085e29b5c2",
+    "bytes": 962195
+  }
+}

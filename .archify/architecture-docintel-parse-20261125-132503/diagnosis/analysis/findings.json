@@ -1,0 +1,1906 @@
+{
+  "schema_version": 1,
+  "repository": {
+    "revision": null,
+    "baseRevision": "7f8927c240307899c71a5bdb5a0e9d2fdddaa203",
+    "sourceKind": "working-tree",
+    "root": ".",
+    "url": "https://github.com/benniedtg/docintel.git",
+    "language": "py",
+    "adapter": "pyright-parser@1.1.414/python-3.14",
+    "adapterRevision": 17,
+    "snapshotId": "cb4105cb230036e96a70bd9b61ef0de0b5ac11d63ff98053c7255cfc49905390"
+  },
+  "rules": [
+    "coupling/import-cycle",
+    "coupling/cycle",
+    "coupling/hub",
+    "coupling/concentration",
+    "coupling/internal-leak",
+    "complexity/function"
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 16,
+    "info": 21,
+    "suppressed": 0
+  },
+  "analysis": {
+    "analyzer": {
+      "name": "@archify/code-analysis",
+      "version": "0.1.0-dev.1"
+    },
+    "language": "py",
+    "adapter": "pyright-parser@1.1.414/python-3.14",
+    "adapterRevision": 17,
+    "configDigest": "6352ac7c60ad60d648d6bc7c05bf1960a6db7ad20370d972b422f9e8c9d446a2",
+    "ruleVersions": {
+      "complexity/function": 1,
+      "coupling/concentration": 1,
+      "coupling/cycle": 2,
+      "coupling/hub": 1,
+      "coupling/import-cycle": 3,
+      "coupling/internal-leak": 1
+    },
+    "coverage": {
+      "files": 56,
+      "excludedRoles": [
+        "generated",
+        "test"
+      ],
+      "parseErrors": []
+    }
+  },
+  "diagnostics": [
+    {
+      "id": "COMP-9169b39cec14",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "warning",
+      "confidence": 1,
+      "message": "collect_calls in .agents/skills/archify/modules/code-analysis/extract/cpp/extract.py has cyclomatic complexity 34 and nesting depth 6 (54 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": ".agents/skills/archify/modules/code-analysis/extract/cpp/extract.py",
+        "function": "collect_calls",
+        "line": 200,
+        "endLine": 253
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 25,
+          "nesting": 6
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 34,
+        "nesting": 6,
+        "deepestLine": 240,
+        "length": 54
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          ".agents/skills/archify/modules/code-analysis/extract/cpp/extract.py"
+        ],
+        "lines": [
+          200,
+          253
+        ],
+        "sha256": "2f29601fd27cafeea5bfe59b42a25ba9738c11f782588fe3b9e8e83b0ce0574a"
+      }
+    },
+    {
+      "id": "COMP-139d77ccf1dc",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "collect_functions in .agents/skills/archify/modules/code-analysis/extract/cpp/extract.py has cyclomatic complexity 17 and nesting depth 5 (32 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": ".agents/skills/archify/modules/code-analysis/extract/cpp/extract.py",
+        "function": "collect_functions",
+        "line": 131,
+        "endLine": 162
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 17,
+        "nesting": 5,
+        "deepestLine": 143,
+        "length": 32
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          ".agents/skills/archify/modules/code-analysis/extract/cpp/extract.py"
+        ],
+        "lines": [
+          131,
+          162
+        ],
+        "sha256": "5689326ca7a60a73b115f08c7b7fa596bace038f45f12e214d84304487d1024f"
+      }
+    },
+    {
+      "id": "COMP-de6f59860117",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "warning",
+      "confidence": 1,
+      "message": "flags in .agents/skills/archify/modules/code-analysis/extract/cpp/extract.py has cyclomatic complexity 25 (47 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": ".agents/skills/archify/modules/code-analysis/extract/cpp/extract.py",
+        "function": "flags",
+        "line": 52,
+        "endLine": 98
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 25,
+          "nesting": 6
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 25,
+        "nesting": 3,
+        "deepestLine": 76,
+        "length": 47
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          ".agents/skills/archify/modules/code-analysis/extract/cpp/extract.py"
+        ],
+        "lines": [
+          52,
+          98
+        ],
+        "sha256": "d3675d6732bc0bd31c456232885ea1bc6d3cedefb022882dfca4e57d7f12b2eb"
+      }
+    },
+    {
+      "id": "COMP-679c1c099ff4",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "warning",
+      "confidence": 1,
+      "message": "main in .agents/skills/archify/modules/code-analysis/extract/cpp/extract.py has cyclomatic complexity 71 (189 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": ".agents/skills/archify/modules/code-analysis/extract/cpp/extract.py",
+        "function": "main",
+        "line": 256,
+        "endLine": 444
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 25,
+          "nesting": 6
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 71,
+        "nesting": 5,
+        "deepestLine": 414,
+        "length": 189
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          ".agents/skills/archify/modules/code-analysis/extract/cpp/extract.py"
+        ],
+        "lines": [
+          256,
+          444
+        ],
+        "sha256": "81adf7582e065c9b69c71903a7306af0e63f375a14d4d11e8e6cb6c253443a6f"
+      }
+    },
+    {
+      "id": "COMP-56e6b25a0961",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "warning",
+      "confidence": 1,
+      "message": "collect_calls in .claude/skills/archify/modules/code-analysis/extract/cpp/extract.py has cyclomatic complexity 34 and nesting depth 6 (54 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": ".claude/skills/archify/modules/code-analysis/extract/cpp/extract.py",
+        "function": "collect_calls",
+        "line": 200,
+        "endLine": 253
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 25,
+          "nesting": 6
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 34,
+        "nesting": 6,
+        "deepestLine": 240,
+        "length": 54
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          ".claude/skills/archify/modules/code-analysis/extract/cpp/extract.py"
+        ],
+        "lines": [
+          200,
+          253
+        ],
+        "sha256": "56bfc6a76cc0c51b300ff8db1b7ef064402af73df08623faae1ea4325c2b1cef"
+      }
+    },
+    {
+      "id": "COMP-f328f18d5006",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "collect_functions in .claude/skills/archify/modules/code-analysis/extract/cpp/extract.py has cyclomatic complexity 17 and nesting depth 5 (32 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": ".claude/skills/archify/modules/code-analysis/extract/cpp/extract.py",
+        "function": "collect_functions",
+        "line": 131,
+        "endLine": 162
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 17,
+        "nesting": 5,
+        "deepestLine": 143,
+        "length": 32
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          ".claude/skills/archify/modules/code-analysis/extract/cpp/extract.py"
+        ],
+        "lines": [
+          131,
+          162
+        ],
+        "sha256": "0397662cff298727b6673c1ad473aa48a9ef8ffe9b1f3883601929374b069759"
+      }
+    },
+    {
+      "id": "COMP-6becb834e0c5",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "warning",
+      "confidence": 1,
+      "message": "flags in .claude/skills/archify/modules/code-analysis/extract/cpp/extract.py has cyclomatic complexity 25 (47 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": ".claude/skills/archify/modules/code-analysis/extract/cpp/extract.py",
+        "function": "flags",
+        "line": 52,
+        "endLine": 98
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 25,
+          "nesting": 6
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 25,
+        "nesting": 3,
+        "deepestLine": 76,
+        "length": 47
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          ".claude/skills/archify/modules/code-analysis/extract/cpp/extract.py"
+        ],
+        "lines": [
+          52,
+          98
+        ],
+        "sha256": "1fb28d4883a06a8721395e6f2737447732b1a826414f3451aac65bc5e7603239"
+      }
+    },
+    {
+      "id": "COMP-1214af8d9725",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "warning",
+      "confidence": 1,
+      "message": "main in .claude/skills/archify/modules/code-analysis/extract/cpp/extract.py has cyclomatic complexity 71 (189 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": ".claude/skills/archify/modules/code-analysis/extract/cpp/extract.py",
+        "function": "main",
+        "line": 256,
+        "endLine": 444
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 25,
+          "nesting": 6
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 71,
+        "nesting": 5,
+        "deepestLine": 414,
+        "length": 189
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          ".claude/skills/archify/modules/code-analysis/extract/cpp/extract.py"
+        ],
+        "lines": [
+          256,
+          444
+        ],
+        "sha256": "e3dac187603cbc7907311fa0bfdcfd11c910eba5a3d5d968665956ce05c6b5a3"
+      }
+    },
+    {
+      "id": "COMP-5aa7a25293c2",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "convert in backend/docintel/conversion.py has cyclomatic complexity 16 (64 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "backend/docintel/conversion.py",
+        "function": "convert",
+        "line": 128,
+        "endLine": 191
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 16,
+        "nesting": 3,
+        "deepestLine": 143,
+        "length": 64
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "backend/docintel/conversion.py"
+        ],
+        "lines": [
+          128,
+          191
+        ],
+        "sha256": "68e40813b50d088a7f2d8e9800c707465b1a8fc2800d6012d7e4a09f7da7666d"
+      }
+    },
+    {
+      "id": "COMP-5db4699890f1",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "estimates in backend/docintel/eta.py has cyclomatic complexity 19 (35 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "backend/docintel/eta.py",
+        "function": "estimates",
+        "line": 91,
+        "endLine": 125
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 19,
+        "nesting": 2,
+        "deepestLine": 97,
+        "length": 35
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "backend/docintel/eta.py"
+        ],
+        "lines": [
+          91,
+          125
+        ],
+        "sha256": "3ecb71c5393118b3b51594464c070e19ac361dd6d85a34e460103a299c3776ab"
+      }
+    },
+    {
+      "id": "COMP-b0f5b0c9305d",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "_blocks in backend/docintel/parse/adapter.py has cyclomatic complexity 23 (54 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "backend/docintel/parse/adapter.py",
+        "function": "_blocks",
+        "line": 318,
+        "endLine": 371
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 23,
+        "nesting": 3,
+        "deepestLine": 347,
+        "length": 54
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "backend/docintel/parse/adapter.py"
+        ],
+        "lines": [
+          318,
+          371
+        ],
+        "sha256": "6cedce1eca9480ed1d1083990adae5299ab5284d2c20cc5407f34fe514337e9f"
+      }
+    },
+    {
+      "id": "COMP-a175c0e0d11d",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "build_response in backend/docintel/parse/adapter.py has cyclomatic complexity 23 (72 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "backend/docintel/parse/adapter.py",
+        "function": "build_response",
+        "line": 451,
+        "endLine": 522
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 23,
+        "nesting": 2,
+        "deepestLine": 489,
+        "length": 72
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "backend/docintel/parse/adapter.py"
+        ],
+        "lines": [
+          451,
+          522
+        ],
+        "sha256": "391b5e486fbca6b2d3bf2f25c601d4aeef217ea93b05900ab4ead693d51bb9ab"
+      }
+    },
+    {
+      "id": "COMP-bca80024e28f",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "_grow_tables in backend/docintel/parse/engine.py has cyclomatic complexity 15 (19 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "backend/docintel/parse/engine.py",
+        "function": "_grow_tables",
+        "line": 192,
+        "endLine": 210
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 15,
+        "nesting": 3,
+        "deepestLine": 202,
+        "length": 19
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "backend/docintel/parse/engine.py"
+        ],
+        "lines": [
+          192,
+          210
+        ],
+        "sha256": "4da1d49f70e14b006c66f65b64fb9d8c9877bd08c271c6c934b8c6feb70e21d0"
+      }
+    },
+    {
+      "id": "COMP-3e3761f0ab2e",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "_join_wrapped in backend/docintel/parse/grid.py has cyclomatic complexity 22 (34 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "backend/docintel/parse/grid.py",
+        "function": "_join_wrapped",
+        "line": 186,
+        "endLine": 219
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 22,
+        "nesting": 4,
+        "deepestLine": 204,
+        "length": 34
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "backend/docintel/parse/grid.py"
+        ],
+        "lines": [
+          186,
+          219
+        ],
+        "sha256": "8e92dbb866c2069377e276812f90bf7c97c4a9df1d3d142bdb78f2f5b2cc99a5"
+      }
+    },
+    {
+      "id": "COMP-49fdcd8a6425",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "warning",
+      "confidence": 1,
+      "message": "rebuild in backend/docintel/parse/grid.py has cyclomatic complexity 31 (50 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "backend/docintel/parse/grid.py",
+        "function": "rebuild",
+        "line": 134,
+        "endLine": 183
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 25,
+          "nesting": 6
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 31,
+        "nesting": 4,
+        "deepestLine": 155,
+        "length": 50
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "backend/docintel/parse/grid.py"
+        ],
+        "lines": [
+          134,
+          183
+        ],
+        "sha256": "24ed6d1edb858d55f81871ac2e71b777ea5fec1b4b7048e0680af397f379270b"
+      }
+    },
+    {
+      "id": "COMP-ff068ec027d2",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "parse_document in backend/docintel/parse/pipeline.py has cyclomatic complexity 16 (94 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "backend/docintel/parse/pipeline.py",
+        "function": "parse_document",
+        "line": 22,
+        "endLine": 115
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 16,
+        "nesting": 3,
+        "deepestLine": 68,
+        "length": 94
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "backend/docintel/parse/pipeline.py"
+        ],
+        "lines": [
+          22,
+          115
+        ],
+        "sha256": "27c333a19db29f8e3e610b6743c331f3fee45fd4e0017d2eff601ed623e2daff"
+      }
+    },
+    {
+      "id": "COMP-f70870026b28",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "call in backend/docintel/parse/remote.py has cyclomatic complexity 17 (69 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "backend/docintel/parse/remote.py",
+        "function": "call",
+        "line": 52,
+        "endLine": 120
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 17,
+        "nesting": 3,
+        "deepestLine": 77,
+        "length": 69
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "backend/docintel/parse/remote.py"
+        ],
+        "lines": [
+          52,
+          120
+        ],
+        "sha256": "7b781acabd277916fcb0c78dfaa1e5a10625c62963af6aa2f40c00887faadb23"
+      }
+    },
+    {
+      "id": "COMP-4e6377fefd31",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "warning",
+      "confidence": 1,
+      "message": "_split in backend/docintel/parse/rows.py has cyclomatic complexity 33 (45 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "backend/docintel/parse/rows.py",
+        "function": "_split",
+        "line": 53,
+        "endLine": 97
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 25,
+          "nesting": 6
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 33,
+        "nesting": 3,
+        "deepestLine": 63,
+        "length": 45
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "backend/docintel/parse/rows.py"
+        ],
+        "lines": [
+          53,
+          97
+        ],
+        "sha256": "95634bcefb1e709b050b4ea5b22bec669e54fdd81bd709551afd72bb7774e4a0"
+      }
+    },
+    {
+      "id": "COMP-cd97910f68dd",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "serve in backend/docintel/parse/service.py has cyclomatic complexity 15 (79 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "backend/docintel/parse/service.py",
+        "function": "serve",
+        "line": 156,
+        "endLine": 234
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 15,
+        "nesting": 4,
+        "deepestLine": 225,
+        "length": 79
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "backend/docintel/parse/service.py"
+        ],
+        "lines": [
+          156,
+          234
+        ],
+        "sha256": "b2445101ea032ce13950a7b5893186c03fa9fe60f5dc4f046c145e6256d69b26"
+      }
+    },
+    {
+      "id": "COMP-1d96734e10c1",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "upright_tables in backend/docintel/parse/sideways.py has cyclomatic complexity 20 (48 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "backend/docintel/parse/sideways.py",
+        "function": "upright_tables",
+        "line": 206,
+        "endLine": 253
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 20,
+        "nesting": 4,
+        "deepestLine": 221,
+        "length": 48
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "backend/docintel/parse/sideways.py"
+        ],
+        "lines": [
+          206,
+          253
+        ],
+        "sha256": "4e59e4e78a2724d6a4be9773acf9917af0add77f837a70b94bed1be76dd17edb"
+      }
+    },
+    {
+      "id": "COMP-71ad02bd1d79",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "_locate in backend/docintel/retrieval/answer.py has cyclomatic complexity 16 (14 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "backend/docintel/retrieval/answer.py",
+        "function": "_locate",
+        "line": 266,
+        "endLine": 279
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 16,
+        "nesting": 1,
+        "deepestLine": 269,
+        "length": 14
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "backend/docintel/retrieval/answer.py"
+        ],
+        "lines": [
+          266,
+          279
+        ],
+        "sha256": "566d2c5b2949a836d58937b2babc432214c493480e97262f6c3ce18955ae4d47"
+      }
+    },
+    {
+      "id": "COMP-e23f2a8d14c8",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "_rows in backend/docintel/retrieval/answer.py has cyclomatic complexity 21 (18 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "backend/docintel/retrieval/answer.py",
+        "function": "_rows",
+        "line": 282,
+        "endLine": 299
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 21,
+        "nesting": 2,
+        "deepestLine": 294,
+        "length": 18
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "backend/docintel/retrieval/answer.py"
+        ],
+        "lines": [
+          282,
+          299
+        ],
+        "sha256": "9e07cee69333888f6868a041b75c7edd71d64dc17e93bb46ddcd7950fbee620f"
+      }
+    },
+    {
+      "id": "COMP-30871981840b",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "_Table.of in backend/docintel/retrieval/chunking.py has cyclomatic complexity 22 (33 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "backend/docintel/retrieval/chunking.py",
+        "function": "_Table.of",
+        "line": 317,
+        "endLine": 349
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 22,
+        "nesting": 3,
+        "deepestLine": 328,
+        "length": 33
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "backend/docintel/retrieval/chunking.py"
+        ],
+        "lines": [
+          317,
+          349
+        ],
+        "sha256": "d89e7930e648ffc3159d0750b9448fd155ee94dc342cb11a759e4810515ca128"
+      }
+    },
+    {
+      "id": "COMP-f67d5487c29b",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "_chunk in backend/docintel/retrieval/chunking.py has cyclomatic complexity 19 (25 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "backend/docintel/retrieval/chunking.py",
+        "function": "_chunk",
+        "line": 537,
+        "endLine": 561
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 19,
+        "nesting": 2,
+        "deepestLine": 544,
+        "length": 25
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "backend/docintel/retrieval/chunking.py"
+        ],
+        "lines": [
+          537,
+          561
+        ],
+        "sha256": "0a7f35e8551e5968652b9435cf5a6398c9ca38af391b30adb63b7a7e3f797db1"
+      }
+    },
+    {
+      "id": "COMP-f7a47d60226c",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "_split_unit in backend/docintel/retrieval/chunking.py has cyclomatic complexity 23 (41 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "backend/docintel/retrieval/chunking.py",
+        "function": "_split_unit",
+        "line": 221,
+        "endLine": 261
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 23,
+        "nesting": 2,
+        "deepestLine": 227,
+        "length": 41
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "backend/docintel/retrieval/chunking.py"
+        ],
+        "lines": [
+          221,
+          261
+        ],
+        "sha256": "af6a23f68b329b0a5f4fc58dbcb88912cd93a0a96c7104919fe2c4183754c271"
+      }
+    },
+    {
+      "id": "COMP-f0657091b828",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "warning",
+      "confidence": 1,
+      "message": "_units in backend/docintel/retrieval/chunking.py has cyclomatic complexity 34 (55 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "backend/docintel/retrieval/chunking.py",
+        "function": "_units",
+        "line": 96,
+        "endLine": 150
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 25,
+          "nesting": 6
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 34,
+        "nesting": 3,
+        "deepestLine": 115,
+        "length": 55
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "backend/docintel/retrieval/chunking.py"
+        ],
+        "lines": [
+          96,
+          150
+        ],
+        "sha256": "6fb118f1b3601fa7ff591f1fe09a8be9473f8d67d6c7bda4ca2450455736ec49"
+      }
+    },
+    {
+      "id": "COMP-d3944bc88700",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "entries in backend/docintel/retrieval/chunking.py has cyclomatic complexity 21 (29 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "backend/docintel/retrieval/chunking.py",
+        "function": "entries",
+        "line": 62,
+        "endLine": 90
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 21,
+        "nesting": 2,
+        "deepestLine": 74,
+        "length": 29
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "backend/docintel/retrieval/chunking.py"
+        ],
+        "lines": [
+          62,
+          90
+        ],
+        "sha256": "b33f576c632c75641817bb708c20e6a5d8a68c3cad77340d0408b265fe1318a0"
+      }
+    },
+    {
+      "id": "COMP-b244358ec243",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "warning",
+      "confidence": 1,
+      "message": "Parser.help in backend/modal_app.py has nesting depth 6 (49 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "backend/modal_app.py",
+        "function": "Parser.help",
+        "line": 203,
+        "endLine": 251
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 25,
+          "nesting": 6
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 13,
+        "nesting": 6,
+        "deepestLine": 227,
+        "length": 49
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "backend/modal_app.py"
+        ],
+        "lines": [
+          203,
+          251
+        ],
+        "sha256": "85a19b2a0e0c6c0623ed066f46bd7eec178729a7672dbf86d090fde0ca169c76"
+      }
+    },
+    {
+      "id": "COMP-fb280b7bcc7a",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "main in backend/tools/bench.py has cyclomatic complexity 16 (50 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "backend/tools/bench.py",
+        "function": "main",
+        "line": 88,
+        "endLine": 137
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 16,
+        "nesting": 2,
+        "deepestLine": 127,
+        "length": 50
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "backend/tools/bench.py"
+        ],
+        "lines": [
+          88,
+          137
+        ],
+        "sha256": "57e7c643e43f730e417f69fbc52a6f94565dd5bb3d2a9d962b093f9aed96db30"
+      }
+    },
+    {
+      "id": "COMP-7f8d6899a14f",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "warning",
+      "confidence": 1,
+      "message": "ask in backend/tools/eval_ask.py has cyclomatic complexity 25 (38 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "backend/tools/eval_ask.py",
+        "function": "ask",
+        "line": 69,
+        "endLine": 106
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 25,
+          "nesting": 6
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 25,
+        "nesting": 2,
+        "deepestLine": 91,
+        "length": 38
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "backend/tools/eval_ask.py"
+        ],
+        "lines": [
+          69,
+          106
+        ],
+        "sha256": "abe71b5fdfb8206b3daa52d9fc58f859f301dc0b76a7aab4b4c568f47f8cab01"
+      }
+    },
+    {
+      "id": "COMP-6296ed2c6fbc",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "warning",
+      "confidence": 1,
+      "message": "main in backend/tools/eval_ask.py has cyclomatic complexity 67 (139 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "backend/tools/eval_ask.py",
+        "function": "main",
+        "line": 169,
+        "endLine": 307
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 25,
+          "nesting": 6
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 67,
+        "nesting": 5,
+        "deepestLine": 250,
+        "length": 139
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "backend/tools/eval_ask.py"
+        ],
+        "lines": [
+          169,
+          307
+        ],
+        "sha256": "a6a530d254b19c0130ab9be762ef3ddafaff7cac8b912ec8fe9a4dd3d1ced4f7"
+      }
+    },
+    {
+      "id": "COMP-d05574d55686",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "warning",
+      "confidence": 1,
+      "message": "summary in backend/tools/eval_ask.py has cyclomatic complexity 61 (49 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "backend/tools/eval_ask.py",
+        "function": "summary",
+        "line": 118,
+        "endLine": 166
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 25,
+          "nesting": 6
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 61,
+        "nesting": 2,
+        "deepestLine": 147,
+        "length": 49
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "backend/tools/eval_ask.py"
+        ],
+        "lines": [
+          118,
+          166
+        ],
+        "sha256": "ac721f36c0019aac3c6638d69a2dcea56f71d2811fe464e888aacceddea43aeb"
+      }
+    },
+    {
+      "id": "COMP-943ae6785722",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "attribution in backend/tools/eval_search.py has cyclomatic complexity 20 (44 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "backend/tools/eval_search.py",
+        "function": "attribution",
+        "line": 143,
+        "endLine": 186
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 20,
+        "nesting": 3,
+        "deepestLine": 161,
+        "length": 44
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "backend/tools/eval_search.py"
+        ],
+        "lines": [
+          143,
+          186
+        ],
+        "sha256": "e267c7dd18409569f331816f9f14387204d9c866e67e76a2d37215ff523ec977"
+      }
+    },
+    {
+      "id": "COMP-fb39c6769e02",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "warning",
+      "confidence": 1,
+      "message": "main in backend/tools/eval_search.py has cyclomatic complexity 58 and nesting depth 6 (125 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "backend/tools/eval_search.py",
+        "function": "main",
+        "line": 225,
+        "endLine": 349
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 25,
+          "nesting": 6
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 58,
+        "nesting": 6,
+        "deepestLine": 332,
+        "length": 125
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "backend/tools/eval_search.py"
+        ],
+        "lines": [
+          225,
+          349
+        ],
+        "sha256": "1bb0b7d2002d0da8b38b7997e551f838374b71b4d51b5da3307d1c2de05ab798"
+      }
+    },
+    {
+      "id": "COMP-117c112dd33d",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "draw_table in backend/tools/make_table_set.py has cyclomatic complexity 16 (20 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "backend/tools/make_table_set.py",
+        "function": "draw_table",
+        "line": 106,
+        "endLine": 125
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 16,
+        "nesting": 2,
+        "deepestLine": 121,
+        "length": 20
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "backend/tools/make_table_set.py"
+        ],
+        "lines": [
+          106,
+          125
+        ],
+        "sha256": "85853a528b082830b9edd0d63f85952de62bfea5da4660486a0c3853e91dc832"
+      }
+    },
+    {
+      "id": "COMP-597dcf8d9aba",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "warning",
+      "confidence": 1,
+      "message": "main in backend/tools/table_bench.py has cyclomatic complexity 38 (110 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "backend/tools/table_bench.py",
+        "function": "main",
+        "line": 479,
+        "endLine": 588
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 25,
+          "nesting": 6
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 38,
+        "nesting": 3,
+        "deepestLine": 562,
+        "length": 110
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "backend/tools/table_bench.py"
+        ],
+        "lines": [
+          479,
+          588
+        ],
+        "sha256": "8605df4c8dea5f67f68b8b5d7e824e013d2d0a0d3fab5f0e4ab7e89a805d8d04"
+      }
+    },
+    {
+      "id": "COMP-b040eaa2912d",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "warning",
+      "confidence": 1,
+      "message": "summarize in backend/tools/table_bench.py has cyclomatic complexity 33 (49 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "backend/tools/table_bench.py",
+        "function": "summarize",
+        "line": 428,
+        "endLine": 476
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 25,
+          "nesting": 6
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 33,
+        "nesting": 2,
+        "deepestLine": 452,
+        "length": 49
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "backend/tools/table_bench.py"
+        ],
+        "lines": [
+          428,
+          476
+        ],
+        "sha256": "46ede0615e2614adac6cddbdc7696ec098e1f0fc9bfde2810b17066e6cc26c40"
+      }
+    }
+  ]
+}

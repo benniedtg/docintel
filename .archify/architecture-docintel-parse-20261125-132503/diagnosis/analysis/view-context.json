@@ -1,0 +1,343 @@
+{
+  "schema_version": 1,
+  "mode": "diagram",
+  "ir": {
+    "schema_version": 1,
+    "diagram_type": "architecture",
+    "meta": {
+      "title": "Docintel · Parse Architecture",
+      "locale": "en",
+      "output": ".archify/architecture-docintel-parse-20261125-132503/docintel-parse.html",
+      "quality_profile": "showcase",
+      "repository": {
+        "url": "https://github.com/benniedtg/docintel.git",
+        "revision": "7f8927c240307899c71a5bdb5a0e9d2fdddaa203"
+      }
+    },
+    "layout": {
+      "mode": "auto"
+    },
+    "components": [
+      {
+        "id": "client",
+        "type": "frontend",
+        "label": "Studio / API client",
+        "sublabel": "Upload • start • poll • view",
+        "sources": [
+          {
+            "path": "web/lib/api.ts",
+            "line": 65,
+            "end_line": 97
+          }
+        ],
+        "explanation": "Studio uploads with parse=false and starts parsing in a separate request. Direct API uploads start parsing by default. Results are fetched separately after the job runs."
+      },
+      {
+        "id": "api",
+        "type": "backend",
+        "label": "FastAPI",
+        "sublabel": "Validate upload; serve results",
+        "sources": [
+          {
+            "path": "backend/docintel/api.py",
+            "line": 106,
+            "end_line": 148
+          },
+          {
+            "path": "backend/docintel/api.py",
+            "line": 151,
+            "end_line": 171
+          },
+          {
+            "path": "backend/docintel/api.py",
+            "line": 215,
+            "end_line": 276
+          }
+        ],
+        "explanation": "Accepts PDF, PNG, JPEG and TIFF. Writes the original file before committing the document and parse job. Reads job/result metadata from PostgreSQL and serves published JSON, processed PDF and page images from storage."
+      },
+      {
+        "id": "db",
+        "type": "database",
+        "label": "PostgreSQL",
+        "sublabel": "Documents • jobs • result pointers",
+        "sources": [
+          {
+            "path": "backend/docintel/jobs.py",
+            "line": 28,
+            "end_line": 92
+          },
+          {
+            "path": "backend/docintel/jobs.py",
+            "line": 95,
+            "end_line": 101
+          },
+          {
+            "path": "backend/docintel/jobs.py",
+            "line": 214,
+            "end_line": 242
+          }
+        ],
+        "explanation": "The database is also the job queue: workers claim queued or expired jobs using SKIP LOCKED. Publishing finishes the job and moves the latest-result pointer in one ownership-fenced transaction. Indexing is queued only when retrieval is enabled and an embedding URL is configured."
+      },
+      {
+        "id": "worker",
+        "type": "backend",
+        "label": "Worker + converter",
+        "sublabel": "Leased job; isolated child process",
+        "sources": [
+          {
+            "path": "backend/docintel/worker.py",
+            "line": 69,
+            "end_line": 135
+          },
+          {
+            "path": "backend/docintel/conversion.py",
+            "line": 94,
+            "end_line": 155
+          },
+          {
+            "path": "backend/docintel/conversion.py",
+            "line": 200,
+            "end_line": 219
+          }
+        ],
+        "explanation": "The worker renews the lease and delegates to a persistent child converter that owns attempt artifacts. The converter reads the upload, tries the configured GPU service, and falls back locally on service unavailability (not a document rejection). A first parse can instead copy a successful final same-organization, same-SHA256, current-version result from an active other document; an explicit re-parse does not reuse a prior result. The worker publishes metadata only while it still owns the lease."
+      },
+      {
+        "id": "local",
+        "type": "backend",
+        "label": "Local parse pipeline",
+        "sublabel": "Normalize → Docling → adapt",
+        "sources": [
+          {
+            "path": "backend/docintel/parse/pipeline.py",
+            "line": 46,
+            "end_line": 111
+          },
+          {
+            "path": "backend/docintel/parse/engine.py",
+            "line": 314,
+            "end_line": 329
+          },
+          {
+            "path": "backend/docintel/parse/engine.py",
+            "line": 375,
+            "end_line": 460
+          }
+        ],
+        "explanation": "Runs inside the converter process when no parse service is configured or the remote service is unavailable. Image uploads become PDF; spreads are split, pages oriented and scans deskewed. Docling extracts layout, text, OCR and table structure. Poor native text triggers full-page OCR; unfinished chunks retry in halves within the job deadline. Page-level failures can produce a partial result."
+      },
+      {
+        "id": "gpu",
+        "type": "cloud",
+        "label": "Modal GPU parse service",
+        "sublabel": "Optional; same parsing pipeline",
+        "sources": [
+          {
+            "path": "backend/docintel/parse/remote.py",
+            "line": 73,
+            "end_line": 98
+          },
+          {
+            "path": "backend/docintel/parse/service.py",
+            "line": 118,
+            "end_line": 130
+          },
+          {
+            "path": "backend/docintel/parse/pipeline.py",
+            "line": 46,
+            "end_line": 87
+          }
+        ],
+        "explanation": "When DOCINTEL_PARSE_SERVICE is set, the converter sends the document through the Modal SDK using an ephemeral volume and progress queue. The GPU service runs the shared parse_document pipeline with converter pools/fan-out, then returns result.json, page images and a normalization recipe archive. The converter unpacks it and rebuilds normalized.pdf locally."
+      },
+      {
+        "id": "files",
+        "type": "database",
+        "label": "Artifact volume",
+        "sublabel": "Original • PDF • images • JSON",
+        "sources": [
+          {
+            "path": "backend/docintel/storage.py",
+            "line": 8,
+            "end_line": 30
+          },
+          {
+            "path": "backend/docintel/conversion.py",
+            "line": 70,
+            "end_line": 91
+          },
+          {
+            "path": "backend/docintel/conversion.py",
+            "line": 128,
+            "end_line": 155
+          }
+        ],
+        "explanation": "Local filesystem storage shared by the API and converter. Each attempt has its own prefix: normalized.pdf, pages/*.webp and result.json. On the local path, pipeline stages write PDF/images directly to this work directory; on the remote path, the converter materializes the returned archive. PostgreSQL holds the published artifact pointer, not the document bytes."
+      }
+    ],
+    "connections": [
+      {
+        "id": "upload",
+        "from": "client",
+        "to": "api",
+        "label": "Upload / start / poll",
+        "variant": "emphasis"
+      },
+      {
+        "id": "response",
+        "from": "api",
+        "to": "client",
+        "label": "Status / result",
+        "variant": "default"
+      },
+      {
+        "id": "enqueue",
+        "from": "api",
+        "to": "db",
+        "label": "Queue / read state",
+        "variant": "default"
+      },
+      {
+        "id": "api-files",
+        "from": "api",
+        "to": "files",
+        "label": "Save upload / read result",
+        "variant": "default"
+      },
+      {
+        "id": "claim",
+        "from": "worker",
+        "to": "db",
+        "label": "Claim / renew / publish",
+        "variant": "default"
+      },
+      {
+        "id": "worker-files",
+        "from": "worker",
+        "to": "files",
+        "label": "Read / write artifacts",
+        "variant": "default"
+      },
+      {
+        "id": "local-run",
+        "from": "worker",
+        "to": "local",
+        "label": "No service / unavailable",
+        "variant": "emphasis"
+      },
+      {
+        "id": "local-return",
+        "from": "local",
+        "to": "worker",
+        "label": "ParseResponse",
+        "variant": "default"
+      },
+      {
+        "id": "remote-run",
+        "from": "worker",
+        "to": "gpu",
+        "label": "If service configured",
+        "variant": "dashed"
+      },
+      {
+        "id": "remote-return",
+        "from": "gpu",
+        "to": "worker",
+        "label": "Archive / progress",
+        "variant": "dashed"
+      },
+      {
+        "id": "local-files",
+        "from": "local",
+        "to": "files",
+        "label": "Write PDF / images",
+        "variant": "default"
+      }
+    ],
+    "cards": [
+      {
+        "dot": "cyan",
+        "title": "1 · Prepare pages",
+        "items": [
+          "PDF or image → normalized PDF",
+          "Split spreads; orient; deskew scans",
+          "Render WebP page images alongside parsing"
+        ]
+      },
+      {
+        "dot": "emerald",
+        "title": "2 · Extract and check",
+        "items": [
+          "Docling: layout + OCR + table structure",
+          "Native text first; full OCR for scans or poor text",
+          "Check sideways tables; retry timed-out chunks"
+        ]
+      },
+      {
+        "dot": "violet",
+        "title": "3 · Build and publish",
+        "items": [
+          "Adapter: ordered blocks, tables, boxes, confidence",
+          "Markdown + page outcomes → ParseResponse JSON",
+          "Publish only with a valid lease; partial pages retained"
+        ]
+      },
+      {
+        "dot": "amber",
+        "title": "Scope and shortcuts",
+        "items": [
+          "Overview of committed parse code; RAG internals omitted",
+          "Eligible identical uploads can reuse a final result",
+          "Retrieval indexing is an optional downstream job"
+        ]
+      }
+    ]
+  },
+  "map": null,
+  "run": {
+    "locale": "en",
+    "openAnalysis": false,
+    "resume": {
+      "command": "node /Users/daotronggiabao/docintel/.agents/skills/archify/bin/archify.mjs start /Users/daotronggiabao/docintel --ir /Users/daotronggiabao/docintel/.archify/architecture-docintel-parse-20261125-132503/candidate.json --out /Users/daotronggiabao/docintel/.archify/architecture-docintel-parse-20261125-132503/diagnosis --locale en --language py --baseline /Users/daotronggiabao/docintel/.archify/architecture-docintel-parse-20261125-132503/diagnosis/baseline.json --quality showcase",
+      "shell": "POSIX sh"
+    },
+    "suppressed": [],
+    "exclude": [
+      "**/node_modules/**",
+      "**/dist/**",
+      "**/build/**",
+      "**/target/**/*.java",
+      "**/coverage/**",
+      "**/*.d.ts",
+      "**/venv/**",
+      "**/venv-*/**",
+      "**/.venv/**",
+      "**/site-packages/**",
+      "**/__pycache__/**",
+      "**/.pytest_cache/**",
+      "**/.git/**",
+      "**/_archive/**"
+    ],
+    "otherLanguages": [
+      {
+        "adapter": "ts",
+        "files": 820
+      },
+      {
+        "adapter": "java",
+        "files": 2
+      },
+      {
+        "adapter": "go",
+        "files": 2
+      },
+      {
+        "adapter": "rust",
+        "files": 2
+      }
+    ],
+    "boundaries": null
+  }
+}

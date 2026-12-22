@@ -1,0 +1,525 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Docintel \u00b7 RAG Pipelines",
+    "locale": "en",
+    "output": ".archify/architecture-docintel-rag-20261125-145317/docintel-rag.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/benniedtg/docintel.git",
+      "revision": "7f8927c240307899c71a5bdb5a0e9d2fdddaa203"
+    },
+    "views": [
+      {
+        "id": "indexing",
+        "label": "1 \u00b7 Build the index",
+        "focus": [
+          "jobs",
+          "indexer",
+          "artifacts",
+          "embed",
+          "index"
+        ],
+        "note": "After parsing: chunk final blocks, embed entries, publish one immutable chunk set."
+      },
+      {
+        "id": "retrieval",
+        "label": "2 \u00b7 Search a document",
+        "focus": [
+          "api",
+          "search",
+          "index",
+          "embed",
+          "rerank"
+        ],
+        "note": "Organization + document scope: vector and full-text candidates, RRF, reranking."
+      },
+      {
+        "id": "answering",
+        "label": "3 \u00b7 Answer and cite",
+        "focus": [
+          "api",
+          "search",
+          "generate",
+          "artifacts"
+        ],
+        "note": "Budget retrieved passages, generate quote-first JSON, verify quotes and locate citations."
+      }
+    ]
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "jobs",
+      "type": "messagebus",
+      "label": "Index jobs \u00b7 PostgreSQL",
+      "sublabel": "After parse; retrieval enabled",
+      "sources": [
+        {
+          "path": "backend/docintel/jobs.py",
+          "line": 214,
+          "end_line": 242
+        },
+        {
+          "path": "backend/docintel/jobs.py",
+          "line": 42,
+          "end_line": 92
+        },
+        {
+          "path": "backend/docintel/worker.py",
+          "line": 88,
+          "end_line": 92
+        }
+      ],
+      "explanation": "Parse publication queues an index job in the same transaction only when retrieval is enabled and an embedding URL is configured. Workers claim jobs with SKIP LOCKED and renew leases. In managed mode an index job waits for model readiness. The indexing worker ignores results that are not final and skips an existing matching chunk set.",
+      "pos": [
+        40,
+        40
+      ],
+      "size": [
+        220,
+        100
+      ]
+    },
+    {
+      "id": "indexer",
+      "type": "backend",
+      "label": "Index worker + chunker",
+      "sublabel": "Final blocks \u2192 chunks + table rows",
+      "sources": [
+        {
+          "path": "backend/docintel/retrieval/indexing.py",
+          "line": 30,
+          "end_line": 113
+        },
+        {
+          "path": "backend/docintel/retrieval/chunking.py",
+          "line": 1,
+          "end_line": 23
+        },
+        {
+          "path": "backend/docintel/retrieval/chunking.py",
+          "line": 62,
+          "end_line": 90
+        }
+      ],
+      "explanation": "Runs in a job worker under a heartbeat, without the parse converter process. Reads result.json and deterministically builds variable-size, structure-aware chunks plus individual table-row entries. Embeds passage text in batches; persists the complete ChunkSet with its ChunkRows only through an ownership-fenced finish transaction. An unavailable embedding service requeues the job after a delay; a lost lease publishes nothing. Chunk-set identity includes parse result, chunking settings, embedding model/revision and chunker version.",
+      "pos": [
+        40,
+        300
+      ],
+      "size": [
+        220,
+        100
+      ]
+    },
+    {
+      "id": "artifacts",
+      "type": "database",
+      "label": "Parse artifact volume",
+      "sublabel": "result.json \u00b7 blocks \u00b7 page boxes",
+      "sources": [
+        {
+          "path": "backend/docintel/storage.py",
+          "line": 8,
+          "end_line": 30
+        },
+        {
+          "path": "backend/docintel/retrieval/indexing.py",
+          "line": 64,
+          "end_line": 82
+        },
+        {
+          "path": "backend/docintel/api.py",
+          "line": 215,
+          "end_line": 219
+        }
+      ],
+      "explanation": "Filesystem storage holds immutable published parse JSON, processed PDF and page images. The index worker reads JSON here to construct entries. During answer verification, a callback supplied by the API reads the referenced result JSON to locate matching quotes in original blocks, rows and cells. The answer model receives text passages, not these page images.",
+      "pos": [
+        440,
+        300
+      ],
+      "size": [
+        220,
+        100
+      ]
+    },
+    {
+      "id": "index",
+      "type": "database",
+      "label": "Retrieval index \u00b7 PostgreSQL",
+      "sublabel": "pgvector + full-text + citations",
+      "sources": [
+        {
+          "path": "backend/docintel/db.py",
+          "line": 226,
+          "end_line": 271
+        },
+        {
+          "path": "backend/docintel/retrieval/search.py",
+          "line": 28,
+          "end_line": 70
+        },
+        {
+          "path": "backend/docintel/retrieval/indexing.py",
+          "line": 94,
+          "end_line": 113
+        }
+      ],
+      "explanation": "ChunkSet and ChunkRow tables share PostgreSQL with the job queue. Entries contain text, table-row variants, 1,024-dimensional half-precision vectors, a generated English tsvector and citation references. Full-text uses a GIN index. Vector distance is exact within one chunk set; there is no approximate vector index. Query scope is the active organization and one document/result chunk set, not cross-document retrieval.",
+      "pos": [
+        440,
+        500
+      ],
+      "size": [
+        220,
+        100
+      ]
+    },
+    {
+      "id": "embed",
+      "type": "cloud",
+      "label": "Embedding endpoint",
+      "sublabel": "Qwen3-Embedding-0.6B",
+      "sources": [
+        {
+          "path": "backend/docintel/config.py",
+          "line": 47,
+          "end_line": 57
+        },
+        {
+          "path": "backend/docintel/models.py",
+          "line": 46,
+          "end_line": 72
+        },
+        {
+          "path": "backend/docintel/models.py",
+          "line": 171,
+          "end_line": 196
+        }
+      ],
+      "explanation": "A configured model URL, accessed through models.py with HTTP POST /v1/embeddings. The index worker embeds passage texts; the retriever embeds the query with its retrieval instruction. Returns 1,024-dimensional vectors, transported as base64 float32 and stored by PostgreSQL as half vectors. The diagram represents application calls to configured endpoints, not a claim about the current deployment host.",
+      "pos": [
+        40,
+        700
+      ],
+      "size": [
+        220,
+        100
+      ]
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "RAG API + answer assembly",
+      "sublabel": "/search \u00b7 /ask \u00b7 quote verification",
+      "sources": [
+        {
+          "path": "backend/docintel/api.py",
+          "line": 298,
+          "end_line": 381
+        },
+        {
+          "path": "backend/docintel/retrieval/answer.py",
+          "line": 91,
+          "end_line": 169
+        },
+        {
+          "path": "backend/docintel/retrieval/answer.py",
+          "line": 233,
+          "end_line": 279
+        }
+      ],
+      "explanation": "Synchronous FastAPI requests operate on one active organization-owned document. Retrieval must be enabled, required model URLs configured, the managed server ready if enabled, and a matching final chunk set available. Search returns ranked hits directly. Ask uses the shared retriever, skips model generation when there is no context or the best reranker score is below 0.02, and otherwise builds an approximately 8,000-character context budget (always retaining the top hit). The VLM returns quote-first JSON. Quotes are checked against passages with normalized exact/fuzzy matching, then mapped through the API parse callback to blocks and table cells. Status is verified, unverified or not_found; verified means quote matches, not proof of every answer claim. Questions and answers are not stored.",
+      "pos": [
+        840,
+        300
+      ],
+      "size": [
+        220,
+        100
+      ]
+    },
+    {
+      "id": "search",
+      "type": "backend",
+      "label": "Hybrid retriever",
+      "sublabel": "Vector + FTS \u2192 RRF \u2192 rerank",
+      "sources": [
+        {
+          "path": "backend/docintel/retrieval/search.py",
+          "line": 1,
+          "end_line": 86
+        },
+        {
+          "path": "backend/docintel/models.py",
+          "line": 46,
+          "end_line": 91
+        }
+      ],
+      "explanation": "Executes in the API process. Embeds the question, selects up to 50 vector and 50 full-text candidates from the same organization and chunk set, fuses ranks with RRF (k=10), and reranks up to 30 candidates. Returns ranked SearchHits with their stored citations. The public /search and /ask paths use full mode. Evaluation-only modes can omit vector, keyword or reranking stages.",
+      "pos": [
+        840,
+        700
+      ],
+      "size": [
+        220,
+        100
+      ]
+    },
+    {
+      "id": "rerank",
+      "type": "cloud",
+      "label": "Reranking endpoint",
+      "sublabel": "Qwen3-Reranker-0.6B",
+      "sources": [
+        {
+          "path": "backend/docintel/config.py",
+          "line": 47,
+          "end_line": 57
+        },
+        {
+          "path": "backend/docintel/models.py",
+          "line": 75,
+          "end_line": 91
+        }
+      ],
+      "explanation": "A separately configured model URL and model process. models.py posts the question and fused passage texts to /v1/rerank and returns relevance scores in input order. It is used at query time, not to build the stored index.",
+      "pos": [
+        1240,
+        700
+      ],
+      "size": [
+        220,
+        100
+      ]
+    },
+    {
+      "id": "generate",
+      "type": "cloud",
+      "label": "Answer model endpoint",
+      "sublabel": "Qwen3.5-4B \u00b7 text-only request",
+      "sources": [
+        {
+          "path": "backend/docintel/config.py",
+          "line": 58,
+          "end_line": 63
+        },
+        {
+          "path": "backend/docintel/models.py",
+          "line": 94,
+          "end_line": 120
+        },
+        {
+          "path": "backend/docintel/retrieval/answer.py",
+          "line": 27,
+          "end_line": 60
+        }
+      ],
+      "explanation": "The configured VLM URL receives HTTP POST /v1/chat/completions. In the RAG answer path, models.chat is called with image_png=None: only numbered text passages and the question are sent. A JSON schema requires found, citations and answer, with quotes before answer. The API verifies the returned quotes; invalid or truncated output fails the request. Model availability and reply errors remain distinct from not_found.",
+      "pos": [
+        1240,
+        300
+      ],
+      "size": [
+        220,
+        100
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "claim",
+      "from": "indexer",
+      "to": "jobs",
+      "label": "Claim / renew lease",
+      "variant": "dashed"
+    },
+    {
+      "id": "job",
+      "from": "jobs",
+      "to": "indexer",
+      "label": "Claimed index job",
+      "variant": "dashed"
+    },
+    {
+      "id": "read-parse",
+      "from": "indexer",
+      "to": "artifacts",
+      "label": "Read parse JSON",
+      "variant": "default"
+    },
+    {
+      "id": "blocks",
+      "from": "artifacts",
+      "to": "indexer",
+      "label": "Final blocks / cites",
+      "variant": "default"
+    },
+    {
+      "id": "embed-passages",
+      "from": "indexer",
+      "to": "embed",
+      "label": "Embed passage text",
+      "variant": "default"
+    },
+    {
+      "id": "passage-vectors",
+      "from": "embed",
+      "to": "indexer",
+      "label": "Passage vectors",
+      "variant": "default"
+    },
+    {
+      "id": "persist",
+      "from": "indexer",
+      "to": "index",
+      "label": "Fenced chunk-set write",
+      "variant": "emphasis"
+    },
+    {
+      "id": "index-lookup",
+      "from": "api",
+      "to": "index",
+      "label": "Resolve matching set",
+      "variant": "default"
+    },
+    {
+      "id": "index-metadata",
+      "from": "index",
+      "to": "api",
+      "label": "Index metadata",
+      "variant": "default"
+    },
+    {
+      "id": "query",
+      "from": "api",
+      "to": "search",
+      "label": "Search / ask query",
+      "variant": "emphasis"
+    },
+    {
+      "id": "hits",
+      "from": "search",
+      "to": "api",
+      "label": "Ranked hits + cites",
+      "variant": "emphasis"
+    },
+    {
+      "id": "embed-query",
+      "from": "search",
+      "to": "embed",
+      "label": "Embed question",
+      "variant": "default"
+    },
+    {
+      "id": "query-vector",
+      "from": "embed",
+      "to": "search",
+      "label": "Query vector",
+      "variant": "default"
+    },
+    {
+      "id": "retrieve",
+      "from": "search",
+      "to": "index",
+      "label": "Vector + FTS query",
+      "variant": "default"
+    },
+    {
+      "id": "candidates",
+      "from": "index",
+      "to": "search",
+      "label": "Candidate entries",
+      "variant": "default"
+    },
+    {
+      "id": "rerank-call",
+      "from": "search",
+      "to": "rerank",
+      "label": "Top 30 passages",
+      "variant": "default"
+    },
+    {
+      "id": "relevance",
+      "from": "rerank",
+      "to": "search",
+      "label": "Relevance scores",
+      "variant": "default"
+    },
+    {
+      "id": "generate-call",
+      "from": "api",
+      "to": "generate",
+      "label": "If context gate passes",
+      "variant": "emphasis"
+    },
+    {
+      "id": "model-json",
+      "from": "generate",
+      "to": "api",
+      "label": "Answer + quote JSON",
+      "variant": "emphasis"
+    },
+    {
+      "id": "verify-read",
+      "from": "api",
+      "to": "artifacts",
+      "label": "If quote matches: read",
+      "variant": "default"
+    },
+    {
+      "id": "verify-blocks",
+      "from": "artifacts",
+      "to": "api",
+      "label": "Blocks / row boxes",
+      "variant": "default"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Indexing \u00b7 asynchronous",
+      "items": [
+        "Enabled retrieval + embedding URL \u2192 index job",
+        "Final parse \u2192 structural chunks + table-row entries",
+        "Embed batches; publish under a valid job lease",
+        "Identity pins parse, chunking, model and chunker"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Retrieval \u00b7 synchronous",
+      "items": [
+        "One organization, one document, one chunk set",
+        "Up to 50 vector + 50 keyword candidates",
+        "RRF \u2192 top 30 reranked \u2192 cited search hits",
+        "Exact pgvector distance; GIN full-text index"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Answers \u00b7 grounded in passages",
+      "items": [
+        "No context or low best score \u2192 not_found",
+        "Text passages \u2192 VLM \u2192 quote-first answer JSON",
+        "Match quotes; locate source blocks, rows and boxes",
+        "verified / unverified / not_found; no answer storage"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Reading this overview",
+      "items": [
+        "Job queue and retrieval index share PostgreSQL",
+        "Retriever and answer assembly run inside FastAPI",
+        "Three configurable HTTP model endpoints",
+        "Committed application flow; deployment scripts omitted"
+      ]
+    }
+  ]
+}

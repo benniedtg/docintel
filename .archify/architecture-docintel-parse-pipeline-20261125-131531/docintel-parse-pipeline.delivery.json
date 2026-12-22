@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "c202d3db-30b6-4539-b7ec-05bfea732d99",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-parse-pipeline-20261125-131531/candidate.json",
+  "output": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-parse-pipeline-20261125-131531/docintel-parse-pipeline.html",
+  "specification": {
+    "sha256": "dfda55e2f04c3dcd316c1375b603d8f8d2012553dc379f1fa6934cc5c4149c5c",
+    "bytes": 6646
+  },
+  "artifact": {
+    "sha256": "aa1a5d23f8490f0bab0582d6844066c04bc3af6e75e33e6a4b3ee201a6d0a009",
+    "bytes": 956845
+  }
+}

@@ -1,0 +1,837 @@
+{
+  "verdict": "attention",
+  "counts": {
+    "findings": 24,
+    "error": 1,
+    "warning": 4,
+    "info": 19,
+    "accepted": 0,
+    "acceptedErrors": 0,
+    "offDiagram": 0
+  },
+  "review": null,
+  "groups": [
+    {
+      "code": "coupling/cycle",
+      "severity": "error",
+      "count": 1,
+      "ids": [
+        "COUP-353a5e9b1c8e"
+      ]
+    },
+    {
+      "code": "complexity/function",
+      "severity": "warning",
+      "count": 19,
+      "ids": [
+        "COMP-fdbccfdbf7b2",
+        "COMP-c9dfba6073b1",
+        "COMP-1f862bff6e16",
+        "COMP-7289d04e6be6",
+        "COMP-e6c50a85c479",
+        "COMP-635621f7abe0",
+        "COMP-6e8d0c9b322e",
+        "COMP-a3c8bfdf9e64",
+        "COMP-7f1394c52470",
+        "COMP-e5e3767cdd8f",
+        "COMP-ba6e461b94eb",
+        "COMP-69156dbea89f",
+        "COMP-b785effbf72d",
+        "COMP-d8a58948d171",
+        "COMP-6a9fcace70c4",
+        "COMP-801faae50338",
+        "COMP-59dfd8c5d47b",
+        "COMP-4d4ca5f529ef",
+        "COMP-ddadcd67ec97"
+      ]
+    },
+    {
+      "code": "coupling/import-cycle",
+      "severity": "warning",
+      "count": 1,
+      "ids": [
+        "COUP-e57d51f23d53"
+      ]
+    },
+    {
+      "code": "coupling/internal-leak",
+      "severity": "info",
+      "count": 3,
+      "ids": [
+        "COUP-92f2020ae20f",
+        "COUP-2b018bbb068f",
+        "COUP-b3ae2969a263"
+      ]
+    }
+  ],
+  "priorities": [
+    "COUP-353a5e9b1c8e",
+    "COMP-fdbccfdbf7b2",
+    "COMP-c9dfba6073b1"
+  ],
+  "investigation": {
+    "leads": [
+      {
+        "id": "COUP-353a5e9b1c8e",
+        "code": "coupling/cycle",
+        "severity": "error",
+        "message": "3 modules depend on each other at package level: docintel → docintel/parse → docintel. See coupling/import-cycle for whether any file actually cycles.",
+        "where": "docintel/api.py:20",
+        "symbol": null,
+        "impact": {
+          "modules": 3,
+          "size": 0,
+          "fanIn": 4,
+          "files": 43
+        }
+      },
+      {
+        "id": "COMP-fdbccfdbf7b2",
+        "code": "complexity/function",
+        "severity": "warning",
+        "message": "_units in docintel/retrieval/chunking.py has cyclomatic complexity 34 (55 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+        "where": "docintel/retrieval/chunking.py:96",
+        "symbol": "_units",
+        "impact": {
+          "modules": 1,
+          "size": 34,
+          "fanIn": 1,
+          "files": 5
+        }
+      },
+      {
+        "id": "COMP-c9dfba6073b1",
+        "code": "complexity/function",
+        "severity": "warning",
+        "message": "_split in docintel/parse/rows.py has cyclomatic complexity 33 (45 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+        "where": "docintel/parse/rows.py:53",
+        "symbol": "_split",
+        "impact": {
+          "modules": 1,
+          "size": 33,
+          "fanIn": 1,
+          "files": 18
+        }
+      }
+    ],
+    "architecture": {
+      "modules": 3,
+      "edges": 4,
+      "hotspots": [
+        {
+          "id": "docintel",
+          "path": "docintel",
+          "files": 20,
+          "loc": 3500,
+          "fanIn": 2,
+          "fanOut": 2,
+          "instability": 0.5,
+          "entry": [
+            "docintel/config.py",
+            "docintel/errors.py",
+            "docintel/schema.py"
+          ],
+          "readingWeight": 9047.369
+        },
+        {
+          "id": "docintel-parse",
+          "path": "docintel/parse",
+          "files": 18,
+          "loc": 3269,
+          "fanIn": 1,
+          "fanOut": 1,
+          "instability": 0.5,
+          "entry": [
+            "docintel/parse/__init__.py",
+            "docintel/parse/ingest.py",
+            "docintel/parse/version.py"
+          ],
+          "readingWeight": 6538
+        },
+        {
+          "id": "docintel-retrieval",
+          "path": "docintel/retrieval",
+          "files": 5,
+          "loc": 1089,
+          "fanIn": 1,
+          "fanOut": 1,
+          "instability": 0.5,
+          "entry": [
+            "docintel/retrieval/__init__.py",
+            "docintel/retrieval/indexing.py",
+            "docintel/retrieval/answer.py"
+          ],
+          "readingWeight": 2178
+        }
+      ],
+      "hotspotRanking": "Connected modules ordered by loc * (1 + log2(1 + fanIn)), then fanIn, fanOut and id. A bounded reading order, not inferred business importance, defect severity or refactoring advice.",
+      "strongestEdges": [
+        {
+          "from": "docintel-parse",
+          "to": "docintel",
+          "weight": 23,
+          "sample": "docintel/parse/adapter.py:24"
+        },
+        {
+          "from": "docintel-retrieval",
+          "to": "docintel",
+          "weight": 16,
+          "sample": "docintel/retrieval/answer.py:21"
+        },
+        {
+          "from": "docintel",
+          "to": "docintel-parse",
+          "weight": 14,
+          "sample": "docintel/api.py:20"
+        },
+        {
+          "from": "docintel",
+          "to": "docintel-retrieval",
+          "weight": 12,
+          "sample": "docintel/api.py:21"
+        }
+      ],
+      "structuralSignals": [
+        {
+          "id": "COUP-e57d51f23d53",
+          "code": "coupling/import-cycle",
+          "severity": "warning",
+          "message": "3 files form a dependency cycle containing deferred or conditional imports: docintel/parse/adapter.py → docintel/parse/engine.py → docintel/parse/sideways.py → docintel/parse/adapter.py. Initialization-time behavior is not proven: functions can be called during import, and dynamic imports or guards need execution context. Any module-scope subcycles are reported separately.",
+          "where": "docintel/parse/adapter.py:26",
+          "impact": {
+            "modules": 1,
+            "size": 0,
+            "fanIn": 1,
+            "files": 3
+          }
+        },
+        {
+          "id": "COUP-92f2020ae20f",
+          "code": "coupling/internal-leak",
+          "severity": "info",
+          "message": "docintel has an entry point (docintel/__init__.py), but 39 imports from 2 modules reach 9 of its internal files directly.",
+          "where": "docintel/parse/adapter.py:24",
+          "impact": {
+            "modules": 1,
+            "size": 0,
+            "fanIn": 2,
+            "files": 20
+          }
+        },
+        {
+          "id": "COUP-2b018bbb068f",
+          "code": "coupling/internal-leak",
+          "severity": "info",
+          "message": "docintel/parse has an entry point (docintel/parse/__init__.py), but 8 imports from 1 module reach 6 of its internal files directly.",
+          "where": "docintel/api.py:20",
+          "impact": {
+            "modules": 1,
+            "size": 0,
+            "fanIn": 1,
+            "files": 18
+          }
+        },
+        {
+          "id": "COUP-b3ae2969a263",
+          "code": "coupling/internal-leak",
+          "severity": "info",
+          "message": "docintel/retrieval has an entry point (docintel/retrieval/__init__.py), but 7 imports from 1 module reach 4 of its internal files directly.",
+          "where": "docintel/api.py:21",
+          "impact": {
+            "modules": 1,
+            "size": 0,
+            "fanIn": 1,
+            "files": 5
+          }
+        }
+      ]
+    }
+  },
+  "findings": [
+    {
+      "id": "COUP-353a5e9b1c8e",
+      "code": "coupling/cycle",
+      "severity": "error",
+      "componentIds": [
+        "api",
+        "db",
+        "worker",
+        "local",
+        "gpu",
+        "files"
+      ],
+      "moduleIds": [
+        "docintel",
+        "docintel-parse",
+        "docintel-retrieval"
+      ],
+      "impact": {
+        "modules": 3,
+        "size": 0,
+        "fanIn": 4,
+        "files": 43
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-fdbccfdbf7b2",
+      "code": "complexity/function",
+      "severity": "warning",
+      "componentIds": [
+        "api",
+        "db",
+        "worker",
+        "files"
+      ],
+      "moduleIds": [
+        "docintel-retrieval"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 34,
+        "fanIn": 1,
+        "files": 5
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-c9dfba6073b1",
+      "code": "complexity/function",
+      "severity": "warning",
+      "componentIds": [
+        "local",
+        "gpu"
+      ],
+      "moduleIds": [
+        "docintel-parse"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 33,
+        "fanIn": 1,
+        "files": 18
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-1f862bff6e16",
+      "code": "complexity/function",
+      "severity": "warning",
+      "componentIds": [
+        "local",
+        "gpu"
+      ],
+      "moduleIds": [
+        "docintel-parse"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 31,
+        "fanIn": 1,
+        "files": 18
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COUP-e57d51f23d53",
+      "code": "coupling/import-cycle",
+      "severity": "warning",
+      "componentIds": [
+        "local",
+        "gpu"
+      ],
+      "moduleIds": [
+        "docintel-parse"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 0,
+        "fanIn": 1,
+        "files": 3
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-7289d04e6be6",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [
+        "local",
+        "gpu"
+      ],
+      "moduleIds": [
+        "docintel-parse"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 23,
+        "fanIn": 1,
+        "files": 18
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-e6c50a85c479",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [
+        "local",
+        "gpu"
+      ],
+      "moduleIds": [
+        "docintel-parse"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 23,
+        "fanIn": 1,
+        "files": 18
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-635621f7abe0",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [
+        "api",
+        "db",
+        "worker",
+        "files"
+      ],
+      "moduleIds": [
+        "docintel-retrieval"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 23,
+        "fanIn": 1,
+        "files": 5
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-6e8d0c9b322e",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [
+        "local",
+        "gpu"
+      ],
+      "moduleIds": [
+        "docintel-parse"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 22,
+        "fanIn": 1,
+        "files": 18
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-a3c8bfdf9e64",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [
+        "api",
+        "db",
+        "worker",
+        "files"
+      ],
+      "moduleIds": [
+        "docintel-retrieval"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 22,
+        "fanIn": 1,
+        "files": 5
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-7f1394c52470",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [
+        "api",
+        "db",
+        "worker",
+        "files"
+      ],
+      "moduleIds": [
+        "docintel-retrieval"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 21,
+        "fanIn": 1,
+        "files": 5
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-e5e3767cdd8f",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [
+        "api",
+        "db",
+        "worker",
+        "files"
+      ],
+      "moduleIds": [
+        "docintel-retrieval"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 21,
+        "fanIn": 1,
+        "files": 5
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-ba6e461b94eb",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [
+        "local",
+        "gpu"
+      ],
+      "moduleIds": [
+        "docintel-parse"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 20,
+        "fanIn": 1,
+        "files": 18
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-69156dbea89f",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [
+        "api",
+        "db",
+        "worker",
+        "files"
+      ],
+      "moduleIds": [
+        "docintel"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 19,
+        "fanIn": 2,
+        "files": 20
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-b785effbf72d",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [
+        "api",
+        "db",
+        "worker",
+        "files"
+      ],
+      "moduleIds": [
+        "docintel-retrieval"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 19,
+        "fanIn": 1,
+        "files": 5
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-d8a58948d171",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [
+        "local",
+        "gpu"
+      ],
+      "moduleIds": [
+        "docintel-parse"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 17,
+        "fanIn": 1,
+        "files": 18
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-6a9fcace70c4",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [
+        "api",
+        "db",
+        "worker",
+        "files"
+      ],
+      "moduleIds": [
+        "docintel"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 16,
+        "fanIn": 2,
+        "files": 20
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-801faae50338",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [
+        "local",
+        "gpu"
+      ],
+      "moduleIds": [
+        "docintel-parse"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 16,
+        "fanIn": 1,
+        "files": 18
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-59dfd8c5d47b",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [
+        "api",
+        "db",
+        "worker",
+        "files"
+      ],
+      "moduleIds": [
+        "docintel-retrieval"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 16,
+        "fanIn": 1,
+        "files": 5
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-4d4ca5f529ef",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [
+        "local",
+        "gpu"
+      ],
+      "moduleIds": [
+        "docintel-parse"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 15,
+        "fanIn": 1,
+        "files": 18
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-ddadcd67ec97",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [
+        "local",
+        "gpu"
+      ],
+      "moduleIds": [
+        "docintel-parse"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 15,
+        "fanIn": 1,
+        "files": 18
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COUP-92f2020ae20f",
+      "code": "coupling/internal-leak",
+      "severity": "info",
+      "componentIds": [
+        "api",
+        "db",
+        "worker",
+        "files"
+      ],
+      "moduleIds": [
+        "docintel"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 0,
+        "fanIn": 2,
+        "files": 20
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COUP-2b018bbb068f",
+      "code": "coupling/internal-leak",
+      "severity": "info",
+      "componentIds": [
+        "local",
+        "gpu"
+      ],
+      "moduleIds": [
+        "docintel-parse"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 0,
+        "fanIn": 1,
+        "files": 18
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COUP-b3ae2969a263",
+      "code": "coupling/internal-leak",
+      "severity": "info",
+      "componentIds": [
+        "api",
+        "db",
+        "worker",
+        "files"
+      ],
+      "moduleIds": [
+        "docintel-retrieval"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 0,
+        "fanIn": 1,
+        "files": 5
+      },
+      "relatedIds": [],
+      "status": "open"
+    }
+  ],
+  "coverage": {
+    "language": "py",
+    "adapter": "pyright-parser@1.1.414/python-3.12",
+    "files": {
+      "analyzed": 43,
+      "excludedByRole": 0,
+      "excludedRoles": [
+        "generated",
+        "test"
+      ],
+      "excludePatterns": [
+        "**/node_modules/**",
+        "**/dist/**",
+        "**/build/**",
+        "**/target/**/*.java",
+        "**/coverage/**",
+        "**/*.d.ts",
+        "**/venv/**",
+        "**/venv-*/**",
+        "**/.venv/**",
+        "**/site-packages/**",
+        "**/__pycache__/**",
+        "**/.pytest_cache/**",
+        "**/.git/**",
+        "**/_archive/**"
+      ],
+      "parseErrors": []
+    },
+    "otherLanguages": [],
+    "unresolved": {
+      "external": 270,
+      "outside": 0,
+      "unknown": 0,
+      "opaque": 0
+    },
+    "rules": {
+      "run": [
+        "coupling/import-cycle",
+        "coupling/cycle",
+        "coupling/hub",
+        "coupling/concentration",
+        "coupling/internal-leak",
+        "complexity/function"
+      ],
+      "suppressed": []
+    },
+    "unmappedModules": [],
+    "ambiguousModules": [
+      {
+        "id": "docintel",
+        "components": [
+          "api",
+          "db",
+          "files",
+          "worker"
+        ]
+      },
+      {
+        "id": "docintel-parse",
+        "components": [
+          "gpu",
+          "local"
+        ]
+      },
+      {
+        "id": "docintel-retrieval",
+        "components": [
+          "api",
+          "db",
+          "files",
+          "worker"
+        ]
+      }
+    ],
+    "boundaries": null,
+    "duplicates": null
+  }
+}

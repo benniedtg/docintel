@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "48123fbb-7807-4e93-a342-3fbe3321d78d",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-current-20261218-193245/candidate.json",
+  "output": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-current-20261218-193245/docintel-architecture.html",
+  "specification": {
+    "sha256": "9a3197bd1814e328234c4d684a793c9a1e2ab68c747dc52d28d08f3a4738289f",
+    "bytes": 16440
+  },
+  "artifact": {
+    "sha256": "0525a379ecb019c6c21a0d64dddc4aef6c6028615ec1d0bad29fef9381f00171",
+    "bytes": 979932
+  }
+}

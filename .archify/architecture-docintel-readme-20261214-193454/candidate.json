@@ -1,0 +1,404 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "docintel: from upload to cited data",
+    "locale": "en",
+    "output": ".archify/architecture-docintel-readme-20261214-193454/docintel-readme.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/benniedtg/docintel.git",
+      "revision": "366f1dc96da930e54a5a8547e2a97b0d3de1d509"
+    }
+  },
+  "components": [
+    {
+      "id": "reader",
+      "type": "external",
+      "label": "Analyst or API client",
+      "sublabel": "browser · REST /v1",
+      "pos": [
+        40,
+        40
+      ],
+      "size": [
+        200,
+        62
+      ]
+    },
+    {
+      "id": "studio",
+      "type": "frontend",
+      "label": "Studio",
+      "sublabel": "Next.js · key stays server-side",
+      "sources": [
+        {
+          "path": "web/app/api/[...path]/route.ts",
+          "line": 1,
+          "end_line": 42
+        }
+      ],
+      "pos": [
+        40,
+        170
+      ],
+      "size": [
+        200,
+        62
+      ]
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "API",
+      "sublabel": "FastAPI · org-scoped keys",
+      "sources": [
+        {
+          "path": "backend/docintel/api.py",
+          "line": 153,
+          "end_line": 160
+        },
+        {
+          "path": "backend/docintel/api.py",
+          "line": 442,
+          "end_line": 486
+        },
+        {
+          "path": "backend/docintel/api.py",
+          "line": 712,
+          "end_line": 723
+        }
+      ],
+      "pos": [
+        410,
+        170
+      ],
+      "size": [
+        200,
+        62
+      ]
+    },
+    {
+      "id": "postgres",
+      "type": "database",
+      "label": "PostgreSQL + pgvector",
+      "sublabel": "metadata · jobs · search index",
+      "sources": [
+        {
+          "path": "backend/docintel/jobs.py",
+          "line": 108,
+          "end_line": 153
+        },
+        {
+          "path": "backend/docintel/db.py",
+          "line": 302,
+          "end_line": 347
+        },
+        {
+          "path": "compose.yaml",
+          "line": 38,
+          "end_line": 50
+        }
+      ],
+      "pos": [
+        40,
+        300
+      ],
+      "size": [
+        200,
+        62
+      ]
+    },
+    {
+      "id": "storage",
+      "type": "database",
+      "label": "Object storage",
+      "sublabel": "originals · result.json · pages",
+      "sources": [
+        {
+          "path": "backend/docintel/storage.py",
+          "line": 112,
+          "end_line": 121
+        },
+        {
+          "path": "compose.yaml",
+          "line": 97,
+          "end_line": 100
+        }
+      ],
+      "pos": [
+        410,
+        300
+      ],
+      "size": [
+        200,
+        62
+      ]
+    },
+    {
+      "id": "workers",
+      "type": "backend",
+      "label": "Workers",
+      "sublabel": "parse · index · extract jobs",
+      "sources": [
+        {
+          "path": "backend/docintel/worker.py",
+          "line": 108,
+          "end_line": 173
+        },
+        {
+          "path": "backend/docintel/conversion.py",
+          "line": 160,
+          "end_line": 175
+        },
+        {
+          "path": "compose.yaml",
+          "line": 57,
+          "end_line": 74
+        }
+      ],
+      "pos": [
+        770,
+        300
+      ],
+      "size": [
+        200,
+        62
+      ]
+    },
+    {
+      "id": "janitor",
+      "type": "backend",
+      "label": "Janitor",
+      "sublabel": "deletions · 48 h expiry",
+      "sources": [
+        {
+          "path": "backend/docintel/deletion.py",
+          "line": 341,
+          "end_line": 367
+        },
+        {
+          "path": "compose.yaml",
+          "line": 76,
+          "end_line": 78
+        }
+      ],
+      "pos": [
+        40,
+        430
+      ],
+      "size": [
+        200,
+        62
+      ]
+    },
+    {
+      "id": "gpu_parse",
+      "type": "cloud",
+      "label": "GPU parse service",
+      "sublabel": "Docling on an A10",
+      "sources": [
+        {
+          "path": "backend/docintel/gpu/parse_app.py",
+          "line": 1,
+          "end_line": 12
+        },
+        {
+          "path": "backend/docintel/conversion.py",
+          "line": 100,
+          "end_line": 124
+        }
+      ],
+      "pos": [
+        1070,
+        300
+      ],
+      "size": [
+        200,
+        62
+      ]
+    },
+    {
+      "id": "vision",
+      "type": "cloud",
+      "label": "Vision parser",
+      "sublabel": "OvisOCR3 · every page",
+      "sources": [
+        {
+          "path": "backend/docintel/vlmparse/client.py",
+          "line": 189,
+          "end_line": 196
+        },
+        {
+          "path": "backend/docintel/parse/pipeline.py",
+          "line": 47,
+          "end_line": 50
+        },
+        {
+          "path": "docs/deploy.md",
+          "line": 124,
+          "end_line": 148
+        }
+      ],
+      "pos": [
+        1070,
+        430
+      ],
+      "size": [
+        200,
+        62
+      ]
+    },
+    {
+      "id": "models",
+      "type": "cloud",
+      "label": "Model server",
+      "sublabel": "vLLM · Qwen3 embed, rerank, VLM",
+      "sources": [
+        {
+          "path": "backend/docintel/gpu/models_app.py",
+          "line": 1,
+          "end_line": 12
+        },
+        {
+          "path": "backend/docintel/gpu/models.py",
+          "line": 56,
+          "end_line": 125
+        }
+      ],
+      "pos": [
+        1070,
+        170
+      ],
+      "size": [
+        200,
+        62
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Docker Compose host",
+      "wraps": [
+        "studio",
+        "api",
+        "postgres",
+        "storage",
+        "workers",
+        "janitor"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "Modal GPUs · on demand",
+      "wraps": [
+        "gpu_parse",
+        "vision",
+        "models"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "use-studio",
+      "from": "reader",
+      "to": "studio",
+      "label": "upload · ask · extract",
+      "variant": "emphasis"
+    },
+    {
+      "id": "proxy",
+      "from": "studio",
+      "to": "api",
+      "label": "/v1 + API key",
+      "variant": "emphasis"
+    },
+    {
+      "id": "enqueue",
+      "from": "api",
+      "to": "postgres",
+      "label": "doc + job · search SQL",
+      "variant": "emphasis"
+    },
+    {
+      "id": "save-original",
+      "from": "api",
+      "to": "storage",
+      "label": "save original"
+    },
+    {
+      "id": "claim",
+      "from": "workers",
+      "to": "postgres",
+      "label": "claim jobs · write chunks",
+      "variant": "emphasis"
+    },
+    {
+      "id": "write-results",
+      "from": "workers",
+      "to": "storage",
+      "label": "results · extractions",
+      "variant": "emphasis"
+    },
+    {
+      "id": "fast-mode",
+      "from": "workers",
+      "to": "gpu_parse",
+      "label": "fast mode",
+      "variant": "dashed"
+    },
+    {
+      "id": "vision-mode",
+      "from": "workers",
+      "to": "vision",
+      "label": "vision mode",
+      "variant": "dashed"
+    },
+    {
+      "id": "worker-models",
+      "from": "workers",
+      "to": "models",
+      "label": "embed · extract"
+    },
+    {
+      "id": "api-models",
+      "from": "api",
+      "to": "models",
+      "label": "embed query · rerank · answer"
+    },
+    {
+      "id": "expire",
+      "from": "janitor",
+      "to": "postgres",
+      "label": "expire + purge",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Parse",
+      "items": [
+        "Every block, table cell and value keeps its page and bounding box.",
+        "fast: Docling on a Modal GPU; vision: a document VLM reads each page."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "RAG in Postgres",
+      "items": [
+        "Chunks hold a halfvec(1024) embedding and a generated tsvector.",
+        "Vector + full-text top 50, RRF fusion, reranker, cited answer."
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Extract",
+      "items": [
+        "A JSON Schema in; values, lists and evidence out, each checked against the page.",
+        "Index and extract jobs run on their own worker, beside long parses."
+      ]
+    }
+  ]
+}

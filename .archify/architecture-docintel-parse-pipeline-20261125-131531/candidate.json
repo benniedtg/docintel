@@ -1,0 +1,163 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "layout": { "mode": "auto" },
+  "meta": {
+    "title": "docintel parse pipeline",
+    "output": ".archify/architecture-docintel-parse-pipeline-20261125-131531/docintel-parse-pipeline.html",
+    "quality_profile": "showcase",
+    "locale": "en",
+    "repository": {
+      "url": "https://github.com/benniedtg/docintel.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "7f8927c240307899c71a5bdb5a0e9d2fdddaa203"
+    }
+  },
+  "components": [
+    {
+      "id": "client",
+      "type": "external",
+      "label": "Studio / API client",
+      "sublabel": "PDF, PNG, JPEG, TIFF",
+      "sources": [{ "path": "web/app/api/[...path]/route.ts", "line": 7, "end_line": 30, "label": "Studio proxy" }]
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "API",
+      "sublabel": "FastAPI POST /v1/documents",
+      "sources": [{ "path": "backend/docintel/api.py", "line": 106, "end_line": 148, "label": "upload_document" }]
+    },
+    {
+      "id": "store",
+      "type": "database",
+      "label": "File storage",
+      "sublabel": "original, pages, result.json",
+      "sources": [{ "path": "backend/docintel/storage.py", "line": 112, "end_line": 125, "label": "storage keys" }]
+    },
+    {
+      "id": "pg",
+      "type": "database",
+      "label": "Postgres",
+      "sublabel": "documents, jobs, results",
+      "sources": [
+        { "path": "backend/docintel/db.py", "line": 157, "end_line": 220, "label": "Job, ParseResult" },
+        { "path": "backend/docintel/jobs.py", "line": 214, "end_line": 242, "label": "publish" }
+      ]
+    },
+    {
+      "id": "worker",
+      "type": "backend",
+      "label": "Worker",
+      "sublabel": "claims job, keeps lease",
+      "sources": [
+        { "path": "backend/docintel/worker.py", "line": 69, "end_line": 85, "label": "reusable" },
+        { "path": "backend/docintel/worker.py", "line": 88, "end_line": 137, "label": "process" },
+        { "path": "backend/docintel/worker.py", "line": 151, "end_line": 180, "label": "run loop" }
+      ]
+    },
+    {
+      "id": "conv",
+      "type": "backend",
+      "label": "Converter process",
+      "sublabel": "holds models, sole writer",
+      "sources": [
+        { "path": "backend/docintel/conversion.py", "line": 128, "end_line": 191, "label": "convert" },
+        { "path": "backend/docintel/conversion.py", "line": 222, "end_line": 241, "label": "Converter" }
+      ]
+    },
+    {
+      "id": "modal",
+      "type": "cloud",
+      "label": "Modal GPU parse service",
+      "sublabel": "A10 or L40S, 4 processes",
+      "tag": "optional",
+      "sources": [
+        { "path": "backend/modal_app.py", "line": 111, "end_line": 200, "label": "Parser.parse" },
+        { "path": "backend/docintel/parse/remote.py", "line": 73, "end_line": 91, "label": "remote.call" },
+        { "path": "backend/docintel/parse/service.py", "line": 92, "end_line": 130, "label": "service.parse" }
+      ]
+    },
+    {
+      "id": "ingest",
+      "type": "backend",
+      "label": "Ingest and prepare",
+      "sublabel": "split spreads, orient, deskew",
+      "sources": [
+        { "path": "backend/docintel/parse/pipeline.py", "line": 56, "end_line": 65, "label": "parse_document" },
+        { "path": "backend/docintel/parse/ingest.py", "line": 154, "end_line": 230, "label": "prepare" }
+      ]
+    },
+    {
+      "id": "convert",
+      "type": "backend",
+      "label": "Docling convert",
+      "sublabel": "layout, tables, OCR in chunks",
+      "sources": [
+        { "path": "backend/docintel/parse/engine.py", "line": 273, "end_line": 298, "label": "_Pipeline" },
+        { "path": "backend/docintel/parse/engine.py", "line": 375, "end_line": 406, "label": "convert" }
+      ]
+    },
+    {
+      "id": "assemble",
+      "type": "backend",
+      "label": "Assemble result",
+      "sublabel": "blocks, headings, page images",
+      "sources": [
+        { "path": "backend/docintel/parse/adapter.py", "line": 451, "end_line": 522, "label": "build_response" },
+        { "path": "backend/docintel/parse/pipeline.py", "line": 84, "end_line": 111, "label": "ParseResponse" }
+      ]
+    }
+  ],
+  "connections": [
+    { "id": "upload", "from": "client", "to": "api", "label": "upload", "variant": "emphasis" },
+    { "id": "api-original", "from": "api", "to": "store", "label": "write original" },
+    { "id": "api-enqueue", "from": "api", "to": "pg", "label": "enqueue job" },
+    { "id": "worker-jobs", "from": "worker", "to": "pg", "label": "claim, publish" },
+    { "id": "worker-convert", "from": "worker", "to": "conv", "label": "convert request", "variant": "emphasis" },
+    { "id": "conv-store", "from": "conv", "to": "store", "label": "read, write result" },
+    { "id": "conv-modal", "from": "conv", "to": "modal", "label": "doc via Volume" },
+    { "id": "modal-conv", "from": "modal", "to": "conv", "label": "archive back" },
+    { "id": "modal-ingest", "from": "modal", "to": "ingest", "label": "parse_document" },
+    { "id": "conv-ingest", "from": "conv", "to": "ingest", "label": "else parse here", "variant": "dashed" },
+    { "id": "ingest-convert", "from": "ingest", "to": "convert", "label": "upright pages" },
+    { "id": "convert-assemble", "from": "convert", "to": "assemble", "label": "chunk runs" },
+    { "id": "assemble-conv", "from": "assemble", "to": "conv", "label": "local result", "variant": "dashed" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Where it parses",
+      "items": [
+        "The GPU service is used only when settings.parse_service is set (default: empty)",
+        "No GPU in time, a failed call or a parser crash: the converter parses locally in the same attempt",
+        "On Modal: A10, else L40S; large documents share chunks with up to 3 helper containers"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Reuse",
+      "items": [
+        "Same org, same SHA256, current parse version, every page ok: the converter copies that result instead of parsing",
+        "A re-parse always parses again"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Stages",
+      "items": [
+        "Ingest: spreads cut, orientation read, skewed scans straightened",
+        "Convert: chunks of up to 16 pages; image-only pages get full-page OCR; poor native text is re-run with OCR",
+        "Assemble: blocks, heading levels and title; page images written as WebP"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Outcome",
+      "items": [
+        "The worker publishes in one fenced transaction: job status, ParseResult row, document's latest-result pointer"
+      ]
+    }
+  ]
+}

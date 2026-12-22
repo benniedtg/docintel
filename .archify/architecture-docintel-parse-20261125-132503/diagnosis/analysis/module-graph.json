@@ -1,0 +1,162 @@
+{
+  "schema_version": 1,
+  "repository": {
+    "revision": null,
+    "baseRevision": "7f8927c240307899c71a5bdb5a0e9d2fdddaa203",
+    "sourceKind": "working-tree",
+    "root": ".",
+    "url": "https://github.com/benniedtg/docintel.git",
+    "language": "py",
+    "adapter": "pyright-parser@1.1.414/python-3.14",
+    "adapterRevision": 17,
+    "snapshotId": "cb4105cb230036e96a70bd9b61ef0de0b5ac11d63ff98053c7255cfc49905390"
+  },
+  "grouping": {
+    "depth": 2,
+    "packageBoundaries": true,
+    "groups": []
+  },
+  "excluded": {
+    "roles": [
+      "generated",
+      "test"
+    ],
+    "files": 35
+  },
+  "modules": [
+    {
+      "id": "agents-skills",
+      "label": ".agents/skills",
+      "path": ".agents/skills",
+      "files": 1,
+      "loc": 452,
+      "fanIn": 0,
+      "fanOut": 0,
+      "instability": null,
+      "entry": [
+        ".agents/skills/archify/modules/code-analysis/extract/cpp/extract.py"
+      ]
+    },
+    {
+      "id": "backend",
+      "label": "backend",
+      "path": "backend",
+      "files": 10,
+      "loc": 2803,
+      "fanIn": 0,
+      "fanOut": 0,
+      "instability": null,
+      "entry": [
+        "backend/modal_app.py",
+        "backend/modal_models.py",
+        "backend/reducto_test/parse_time.py"
+      ]
+    },
+    {
+      "id": "backend-docintel",
+      "label": "backend/docintel",
+      "path": "backend/docintel",
+      "files": 43,
+      "loc": 7858,
+      "fanIn": 0,
+      "fanOut": 0,
+      "instability": null,
+      "entry": [
+        "backend/docintel/__init__.py",
+        "backend/docintel/cli.py",
+        "backend/docintel/parse/__init__.py"
+      ]
+    },
+    {
+      "id": "claude-skills",
+      "label": ".claude/skills",
+      "path": ".claude/skills",
+      "files": 1,
+      "loc": 452,
+      "fanIn": 0,
+      "fanOut": 0,
+      "instability": null,
+      "entry": [
+        ".claude/skills/archify/modules/code-analysis/extract/cpp/extract.py"
+      ]
+    },
+    {
+      "id": "scripts",
+      "label": "scripts",
+      "path": "scripts",
+      "files": 1,
+      "loc": 256,
+      "fanIn": 0,
+      "fanOut": 0,
+      "instability": null,
+      "entry": [
+        "scripts/measure_host.py"
+      ]
+    }
+  ],
+  "fileModules": {
+    ".agents/skills/archify/modules/code-analysis/extract/cpp/extract.py": "agents-skills",
+    ".claude/skills/archify/modules/code-analysis/extract/cpp/extract.py": "claude-skills",
+    "backend/docintel/__init__.py": "backend-docintel",
+    "backend/docintel/api.py": "backend-docintel",
+    "backend/docintel/auth.py": "backend-docintel",
+    "backend/docintel/cli.py": "backend-docintel",
+    "backend/docintel/config.py": "backend-docintel",
+    "backend/docintel/conversion.py": "backend-docintel",
+    "backend/docintel/db.py": "backend-docintel",
+    "backend/docintel/deletion.py": "backend-docintel",
+    "backend/docintel/errors.py": "backend-docintel",
+    "backend/docintel/eta.py": "backend-docintel",
+    "backend/docintel/jobs.py": "backend-docintel",
+    "backend/docintel/markdown.py": "backend-docintel",
+    "backend/docintel/model_server.py": "backend-docintel",
+    "backend/docintel/model_supervisor.py": "backend-docintel",
+    "backend/docintel/models.py": "backend-docintel",
+    "backend/docintel/parse/__init__.py": "backend-docintel",
+    "backend/docintel/parse/adapter.py": "backend-docintel",
+    "backend/docintel/parse/budget.py": "backend-docintel",
+    "backend/docintel/parse/engine.py": "backend-docintel",
+    "backend/docintel/parse/fanout.py": "backend-docintel",
+    "backend/docintel/parse/figures.py": "backend-docintel",
+    "backend/docintel/parse/grid.py": "backend-docintel",
+    "backend/docintel/parse/ingest.py": "backend-docintel",
+    "backend/docintel/parse/ocr_gpu.py": "backend-docintel",
+    "backend/docintel/parse/orientation.py": "backend-docintel",
+    "backend/docintel/parse/pipeline.py": "backend-docintel",
+    "backend/docintel/parse/pool.py": "backend-docintel",
+    "backend/docintel/parse/remote.py": "backend-docintel",
+    "backend/docintel/parse/render.py": "backend-docintel",
+    "backend/docintel/parse/rows.py": "backend-docintel",
+    "backend/docintel/parse/service.py": "backend-docintel",
+    "backend/docintel/parse/sideways.py": "backend-docintel",
+    "backend/docintel/parse/version.py": "backend-docintel",
+    "backend/docintel/procs.py": "backend-docintel",
+    "backend/docintel/retrieval/__init__.py": "backend-docintel",
+    "backend/docintel/retrieval/answer.py": "backend-docintel",
+    "backend/docintel/retrieval/chunking.py": "backend-docintel",
+    "backend/docintel/retrieval/indexing.py": "backend-docintel",
+    "backend/docintel/retrieval/search.py": "backend-docintel",
+    "backend/docintel/runpod.py": "backend-docintel",
+    "backend/docintel/schema.py": "backend-docintel",
+    "backend/docintel/storage.py": "backend-docintel",
+    "backend/docintel/worker.py": "backend-docintel",
+    "backend/modal_app.py": "backend",
+    "backend/modal_models.py": "backend",
+    "backend/reducto_test/parse_time.py": "backend",
+    "backend/tools/bench.py": "backend",
+    "backend/tools/compare_tables.py": "backend",
+    "backend/tools/eval_ask.py": "backend",
+    "backend/tools/eval_search.py": "backend",
+    "backend/tools/make_table_set.py": "backend",
+    "backend/tools/modal_bench.py": "backend",
+    "backend/tools/table_bench.py": "backend",
+    "scripts/measure_host.py": "scripts"
+  },
+  "edges": [],
+  "unresolved": {
+    "external": 941,
+    "outside": 0,
+    "unknown": 0,
+    "opaque": 0
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-parse-20261125-132503/candidate.json",
+    "sha256": "8cff64bb8f75ca390632128bdec27ada292e3fe171ec935204529edc7fc241c6",
+    "bytes": 9202
+  },
+  "artifact": {
+    "path": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-parse-20261125-132503/docintel-parse.html",
+    "sha256": "4bed1d1560061fc12487834d1d2e4c826543d6279f2d2cc801b3538e13c1ab49",
+    "bytes": 952882
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "fail"
+  },
+  "failedStage": "browser-check",
+  "diagnostics": [
+    {
+      "code": "viewer/browser-check-runtime",
+      "severity": "error",
+      "message": "browser-check could not complete its Chrome inspection.",
+      "subject": {
+        "artifact": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-parse-20261125-132503/docintel-parse.html"
+      },
+      "evidence": {
+        "reason": "Chrome DevTools read pipe failed: stream ended\nChrome process: still running.\nChrome transport: Node v22.21.0, libuv 1.51.0, darwin; pid=17427, exitCode=null, signalCode=null.\nChrome read pipe: readable=false, ended=true, destroyed=false, receivedBytes=0, messages=0, bufferedBytes=0.\nChrome write pipe: writable=true, ended=false, destroyed=false, completedWrites=1, writtenBytes=50, bufferedBytes=0."
+      },
+      "supportedFixes": [
+        "resolve the reported Chrome inspection error, then rerun browser-check"
+      ]
+    }
+  ],
+  "diagnosticSummary": {
+    "total": 1,
+    "shown": 1,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-parse-20261125-132503/docintel-parse.finalize.json",
+    "summaryReceipt": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-parse-20261125-132503/docintel-parse.finalize-summary.json",
+    "browserCheckReceipt": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-parse-20261125-132503/docintel-parse.browser-check.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.3.1",
+    "availableVersion": "3.3.1",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-25T02:16:45.654Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 3059,
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  }
+}

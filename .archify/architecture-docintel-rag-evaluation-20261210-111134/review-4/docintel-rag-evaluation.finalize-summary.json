@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-rag-evaluation-20261210-111134/candidate.json",
+    "sha256": "9dc9a3018a5313fc8feb1a40a62f12a34d751a81f97f4fa7a2f676430b427a3a",
+    "bytes": 13303
+  },
+  "artifact": {
+    "path": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-rag-evaluation-20261210-111134/docintel-rag-evaluation.html",
+    "sha256": "9b98c00973af720ae44b619c7c1b5d6d82c929766927b22e72770dea726f2844",
+    "bytes": 958890
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "fail"
+  },
+  "failedStage": "browser-check",
+  "diagnostics": [
+    {
+      "code": "viewer/browser-check-runtime",
+      "severity": "error",
+      "message": "browser-check could not complete its Chrome inspection.",
+      "subject": {
+        "artifact": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-rag-evaluation-20261210-111134/docintel-rag-evaluation.html"
+      },
+      "evidence": {
+        "reason": "Chrome DevTools read pipe failed: stream ended\nChrome process: still running.\nChrome transport: Node v23.11.0, libuv 1.51.0, darwin; pid=2912, exitCode=null, signalCode=null.\nChrome read pipe: readable=false, ended=true, destroyed=false, receivedBytes=0, messages=0, bufferedBytes=0.\nChrome write pipe: writable=true, ended=false, destroyed=false, completedWrites=1, writtenBytes=50, bufferedBytes=0."
+      },
+      "supportedFixes": [
+        "resolve the reported Chrome inspection error, then rerun browser-check"
+      ]
+    }
+  ],
+  "diagnosticSummary": {
+    "total": 1,
+    "shown": 1,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-rag-evaluation-20261210-111134/review-4/docintel-rag-evaluation.finalize.json",
+    "summaryReceipt": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-rag-evaluation-20261210-111134/review-4/docintel-rag-evaluation.finalize-summary.json",
+    "browserCheckReceipt": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-rag-evaluation-20261210-111134/review-4/docintel-rag-evaluation.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 1178,
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  }
+}

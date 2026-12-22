@@ -1,0 +1,395 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "DocIntel · What happens inside the parser",
+    "locale": "en",
+    "output": ".archify/workflow-docintel-document-handling-20261126-110728/inside-parser.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/benniedtg/docintel.git",
+      "revision": "2be3c0fb4cd195072c2e9e558d26d95dbe238e43"
+    },
+    "legend": {
+      "entries": {
+        "backend": {
+          "label": "DocIntel processing"
+        },
+        "security": {
+          "label": "Validation or failure"
+        },
+        "database": {
+          "label": "Stored data"
+        },
+        "messagebus": {
+          "label": "Background job"
+        }
+      }
+    },
+    "parentHref": "document-handling.html"
+  },
+  "lanes": [
+    {
+      "id": "input",
+      "label": "Open the document"
+    },
+    {
+      "id": "prepare",
+      "label": "Prepare the pages"
+    },
+    {
+      "id": "extract",
+      "label": "Read text and tables"
+    },
+    {
+      "id": "quality",
+      "label": "Check extraction quality"
+    },
+    {
+      "id": "merge",
+      "label": "Assemble the result"
+    },
+    {
+      "id": "finish",
+      "label": "Return the outcome"
+    }
+  ],
+  "mainPath": [
+    "open",
+    "normalize",
+    "extract-pages",
+    "check-text",
+    "assemble",
+    "return-result"
+  ],
+  "nodes": [
+    {
+      "id": "open",
+      "lane": "input",
+      "col": 1,
+      "type": "security",
+      "label": "Open as PDF",
+      "sublabel": "Image frames become pages",
+      "explanation": "PDFs are opened directly. PNG, JPEG and TIFF frames are converted to a PDF, with image orientation metadata applied. Locked, unreadable or empty PDFs are rejected. The default page limit is 500, checked before spread splitting.",
+      "sources": [
+        {
+          "path": "backend/docintel/parse/ingest.py",
+          "line": 65,
+          "end_line": 78
+        },
+        {
+          "path": "backend/docintel/parse/ingest.py",
+          "line": 96,
+          "end_line": 105
+        },
+        {
+          "path": "backend/docintel/parse/pipeline.py",
+          "line": 46,
+          "end_line": 57
+        }
+      ]
+    },
+    {
+      "id": "normalize",
+      "lane": "prepare",
+      "col": 1,
+      "type": "backend",
+      "label": "Normalize the pages",
+      "sublabel": "Split, rotate, straighten",
+      "explanation": "The parser splits detected two-page spreads with upright embedded text and a clear center gutter. It rotates pages with embedded text based on the characters’ direction. It uses image checks to turn scanned pages upright and straighten skewed scans. It records which original page each normalized page came from.",
+      "sources": [
+        {
+          "path": "backend/docintel/parse/ingest.py",
+          "line": 136,
+          "end_line": 178
+        },
+        {
+          "path": "backend/docintel/parse/ingest.py",
+          "line": 206,
+          "end_line": 266
+        },
+        {
+          "path": "backend/docintel/parse/pipeline.py",
+          "line": 54,
+          "end_line": 73
+        }
+      ]
+    },
+    {
+      "id": "previews",
+      "lane": "prepare",
+      "col": 2,
+      "type": "database",
+      "label": "Render page previews",
+      "sublabel": "WebP in parallel",
+      "explanation": "After normalizing the PDF, a background thread renders WebP previews while extraction runs. The final result waits for rendering to finish. The page sizes from that render help describe how locations appear in Studio.",
+      "sources": [
+        {
+          "path": "backend/docintel/parse/pipeline.py",
+          "line": 63,
+          "end_line": 87
+        },
+        {
+          "path": "backend/docintel/parse/render.py",
+          "line": 17,
+          "end_line": 58
+        }
+      ]
+    },
+    {
+      "id": "extract-pages",
+      "lane": "extract",
+      "col": 1,
+      "type": "backend",
+      "label": "Read page batches",
+      "sublabel": "Native text or full-page OCR",
+      "explanation": "Docling detects layout. On a page with embedded text it reads that text and uses OCR in image regions. On a scanned page it uses RapidOCR across the page. TableFormer recognizes rows and columns. A slow batch is retried in smaller groups of unfinished pages, down to one page while the job has time left.",
+      "sources": [
+        {
+          "path": "backend/docintel/parse/engine.py",
+          "line": 314,
+          "end_line": 329
+        },
+        {
+          "path": "backend/docintel/parse/engine.py",
+          "line": 375,
+          "end_line": 406
+        },
+        {
+          "path": "backend/docintel/parse/engine.py",
+          "line": 421,
+          "end_line": 489
+        }
+      ]
+    },
+    {
+      "id": "check-text",
+      "lane": "quality",
+      "col": 1,
+      "type": "backend",
+      "label": "Check text quality",
+      "sublabel": "Poor native text triggers OCR",
+      "explanation": "The parser checks Docling’s confidence in the embedded text. Pages that score below its threshold are read again with full-page OCR. Each batch also checks eligible tables for rotated or misordered embedded text and can reread or rebuild the table cells.",
+      "sources": [
+        {
+          "path": "backend/docintel/parse/engine.py",
+          "line": 393,
+          "end_line": 406
+        },
+        {
+          "path": "backend/docintel/parse/engine.py",
+          "line": 445,
+          "end_line": 474
+        },
+        {
+          "path": "backend/docintel/parse/sideways.py",
+          "line": 206,
+          "end_line": 249
+        }
+      ]
+    },
+    {
+      "id": "redo-ocr",
+      "lane": "quality",
+      "col": 0,
+      "type": "backend",
+      "label": "Reread with OCR",
+      "sublabel": "Scan the entire page",
+      "explanation": "This pass reads the full page from its image. If it finishes, its output replaces the earlier page extraction. If it fails after an earlier pass finished, DocIntel keeps the earlier content and records the page error.",
+      "sources": [
+        {
+          "path": "backend/docintel/parse/engine.py",
+          "line": 393,
+          "end_line": 406
+        },
+        {
+          "path": "backend/docintel/parse/adapter.py",
+          "line": 395,
+          "end_line": 409
+        }
+      ]
+    },
+    {
+      "id": "assemble",
+      "lane": "merge",
+      "col": 1,
+      "type": "backend",
+      "label": "Assemble page results",
+      "sublabel": "Reading order and source boxes",
+      "explanation": "For each page, DocIntel takes the latest pass that finished. It assigns IDs, orders blocks as they appear in the document and keeps coordinates for blocks and table cells on normalized pages, plus the original page mapping. It includes text as Markdown, structured blocks and per-page scores and errors.",
+      "sources": [
+        {
+          "path": "backend/docintel/parse/adapter.py",
+          "line": 395,
+          "end_line": 409
+        },
+        {
+          "path": "backend/docintel/parse/adapter.py",
+          "line": 451,
+          "end_line": 521
+        },
+        {
+          "path": "backend/docintel/parse/pipeline.py",
+          "line": 78,
+          "end_line": 111
+        }
+      ]
+    },
+    {
+      "id": "return-result",
+      "lane": "finish",
+      "col": 1,
+      "type": "database",
+      "label": "Return the parsed document",
+      "sublabel": "Succeeded or partial",
+      "explanation": "The result is succeeded when there are no page errors and partial when some page work failed but there is usable output. The converter can save the result JSON alongside the normalized PDF and previews. The remote parser first packages its files for transfer.",
+      "sources": [
+        {
+          "path": "backend/docintel/parse/adapter.py",
+          "line": 467,
+          "end_line": 521
+        },
+        {
+          "path": "backend/docintel/conversion.py",
+          "line": 137,
+          "end_line": 156
+        },
+        {
+          "path": "backend/docintel/gpu/parse_service.py",
+          "line": 118,
+          "end_line": 130
+        }
+      ]
+    },
+    {
+      "id": "no-pages",
+      "lane": "finish",
+      "col": 2,
+      "type": "security",
+      "label": "Fail the parse",
+      "sublabel": "No page finished",
+      "explanation": "If no page could be processed, the parser raises a document-level error and the worker marks the job failed. A locked or corrupt file can be rejected earlier. The previous published result stays available if this was a reparse.",
+      "sources": [
+        {
+          "path": "backend/docintel/parse/adapter.py",
+          "line": 466,
+          "end_line": 471
+        },
+        {
+          "path": "backend/docintel/parse/ingest.py",
+          "line": 96,
+          "end_line": 105
+        },
+        {
+          "path": "backend/docintel/worker.py",
+          "line": 121,
+          "end_line": 127
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "open-to-normalize",
+      "from": "open",
+      "to": "normalize",
+      "variant": "emphasis",
+      "role": "main",
+      "label": "Valid document"
+    },
+    {
+      "id": "normalize-to-previews",
+      "from": "normalize",
+      "to": "previews",
+      "variant": "dashed",
+      "role": "async",
+      "label": "In parallel"
+    },
+    {
+      "id": "normalize-to-extract-pages",
+      "from": "normalize",
+      "to": "extract-pages",
+      "variant": "emphasis",
+      "role": "main",
+      "label": "Normalized pages"
+    },
+    {
+      "id": "extract-pages-to-check-text",
+      "from": "extract-pages",
+      "to": "check-text",
+      "variant": "emphasis",
+      "role": "main"
+    },
+    {
+      "id": "check-text-to-redo-ocr",
+      "from": "check-text",
+      "to": "redo-ocr",
+      "variant": "default",
+      "role": "branch",
+      "label": "Poor native text"
+    },
+    {
+      "id": "check-text-to-assemble",
+      "from": "check-text",
+      "to": "assemble",
+      "variant": "emphasis",
+      "role": "main",
+      "label": "No OCR rerun needed"
+    },
+    {
+      "id": "redo-ocr-to-assemble",
+      "from": "redo-ocr",
+      "to": "assemble",
+      "variant": "default",
+      "role": "branch",
+      "label": "Pass results"
+    },
+    {
+      "id": "previews-to-assemble",
+      "from": "previews",
+      "to": "assemble",
+      "variant": "dashed",
+      "role": "async",
+      "label": "Preview sizes"
+    },
+    {
+      "id": "assemble-to-return-result",
+      "from": "assemble",
+      "to": "return-result",
+      "variant": "emphasis",
+      "role": "main",
+      "label": "At least one page finished"
+    },
+    {
+      "id": "assemble-to-no-pages",
+      "from": "assemble",
+      "to": "no-pages",
+      "variant": "security",
+      "role": "error",
+      "label": "No page finished"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Digital pages and scans",
+      "items": [
+        "A single PDF can contain both. DocIntel chooses the reading method by page and can retry embedded text that scores poorly."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Tables and page locations",
+      "items": [
+        "Layout, text and table structure come from the normalized pages. The result keeps the source page number and locations so Studio can highlight the correct region."
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "How partial results happen",
+      "items": [
+        "Timed-out groups retry just unfinished pages. If a later OCR pass fails, DocIntel can keep earlier content and include an error for that page."
+      ]
+    }
+  ]
+}

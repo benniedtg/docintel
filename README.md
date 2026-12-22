@@ -4,11 +4,9 @@
 
 **Turn documents into data you can check against the original page.**
 
-docintel is a document processing API and a workspace for reviewing results. Parse complex page layouts,
-extract fields and line items as JSON or markdown, with checked quotes with selecting a citation to
-highlight the passage or table cell that supports the result. RAG pipeline searches within an indexed document by combining
-vector similarity with full-text search. The search endpoint reranks the top matches and returns passages and
-table rows with citations to the source page.
+Docintel is a document processing API and review workspace for PDFs and scans. It parses page layouts, extracts
+fields and line items into JSON using a schema you supply, and lets you search or ask questions about an indexed
+document or notebook. In Studio, citations open the supporting passage or table cell on the source page.
 
 
 <p>
@@ -24,7 +22,7 @@ table rows with citations to the source page.
 [Features](#features) · [Run it locally](#run-it-locally) · [Results](#results-at-a-glance) ·
 [Architecture](#architecture) · [RAG evaluation](#rag-evaluation) ·
 [Postgres storage](#how-postgres-stores-documents-and-answers-questions) · [Extraction and parsing](#extraction-and-parsing-benchmarks) ·
-[Docs](#documentation)
+[Docs](#documentation) · [Project writeup](docs/project-writeup.md) · [Case studies](docs/case-studies.md)
 
 </div>
 
@@ -61,6 +59,8 @@ Choose the fields you need and get JSON shaped by your schema.
 
 - **Find a section or an individual row.** Search an indexed document by keyword or meaning. Table rows stay
   searchable with their column names, including when the table continues across pages.
+- **Search and chat across a notebook.** Group files under one configuration and scope questions by file selection,
+  metadata, or tags. A chat citation opens the cited file and highlights the passage in Studio.
 - **Check the answer on the page.** docintel checks quoted citations against the retrieved passages and marks
   each answer as `verified`, `unverified`, or `not_found`.
 
@@ -78,7 +78,7 @@ Choose the fields you need and get JSON shaped by your schema.
 | What | Result | Measured on |
 |---|---|---|
 | Search in a 200-page document | recall@10 **0.945**, MRR **0.897** | 55 golden questions, hybrid search + reranker |
-| Answers with checked quotes | accuracy **0.87–0.91**, **100%** of unanswerable questions answered "not found" | 3 golden documents, 135 questions |
+| Single-document answers with checked quotes | accuracy **0.87–0.91**, **100%** of unanswerable questions answered "not found" | 3 golden documents, 135 questions |
 | Answer latency, 200 pages | ask p95 **2.82 s**, search p95 **1.02 s** | production host (VPS) calling an A10 on Modal |
 | Field extraction | **0.944** of values right on 89 generated documents; **0** wrong high-confidence values on the real holdout | `tools/eval_extract.py` |
 | Line items and other lists | **0.999** of 2,904 cells right on generated documents | `tools/eval_extract.py --lists` |
@@ -89,19 +89,22 @@ Choose the fields you need and get JSON shaped by your schema.
 <a href="docs/assets/architecture-light.svg">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-dark.svg">
-    <img alt="docintel architecture: Studio and API on a Docker Compose host with PostgreSQL, object storage, workers and a janitor; GPU parsing, a vision parser and the model server on Modal" src="docs/assets/architecture-light.svg" width="100%">
+    <img alt="Studio, FastAPI, PostgreSQL, file storage, and workers on the Docker Compose host, with separate parsing and inference services on Modal" src="docs/assets/architecture-light.svg" width="100%">
   </picture>
 </a>
 
 
-1. **Upload.** Studio forwards the request to the API, which stores the original and inserts the document and its parse job in one transaction.
-2. **Parse.** A worker claims the job (`FOR UPDATE SKIP LOCKED`), sends the file to the GPU parse service (`fast`)
-   or the vision parser (`vision`), and writes an immutable `result.json` with page images. A second worker runs
-   only index and extract jobs, so a long parse never holds them up.
-3. **Index.** With retrieval on, the worker chunks the final result, embeds the entries on the model server and
-   writes them to Postgres.
-4. **Ask or extract.** The API embeds the question, searches Postgres, reranks and has the VLM answer, then checks
-   every quote. Extraction jobs call the same model server and store values with their evidence.
+1. **Upload.** Studio proxies the request to FastAPI. The API saves the original to the shared file volume before
+   committing the document and any parse job to Postgres.
+2. **Parse.** The main worker claims the job with `FOR UPDATE SKIP LOCKED`. Fast mode can use the GPU parse service
+   or run Docling locally. Vision mode sends page images to a separate model endpoint and uses local Docling for
+   pages it cannot read. The worker saves immutable parse artifacts. A dedicated index and extraction worker can
+   keep claiming jobs during a long parse.
+3. **Index.** With retrieval enabled, the worker chunks the final result, embeds the entries on the model server,
+   and writes them to Postgres. Notebook files enable retrieval automatically.
+4. **Search, ask, or extract.** The API combines vector and keyword matches in Postgres and calls the model server
+   for reranking and answers. It checks answer quotes against the retrieved passages. Extraction jobs use the same
+   model server and save values with their evidence.
 5. **Expire.** The janitor deletes documents when their retention ends and finishes requested deletions.
 
 The API never runs a model. Embedding, reranking and the VLM are three vLLM processes in one container on one GPU
@@ -205,10 +208,10 @@ billed per second, and stops after 5 idle minutes.
 
 ## How Postgres stores documents and answers questions
 
-One PostgreSQL 18 database holds the metadata, the job queue and the search index. Large immutable files go to
-object storage: Postgres keeps what is queried, storage keeps what is read whole.
+One PostgreSQL 18 database holds metadata, the job queue, and the search index. The shared file volume holds
+originals and immutable artifacts such as parse JSON, normalized PDFs, and page images.
 
-| PostgreSQL | Object storage |
+| PostgreSQL | Shared file volume |
 |---|---|
 | organizations, hashed API keys and scopes | original uploads |
 | documents and their settings (retrieval, parse mode, retention) | `result.json` of every parse attempt, page images, normalized PDF |
@@ -483,9 +486,10 @@ own server (`web/app/api/[...path]/route.ts`), so the key never reaches the brow
 
 ### 5. Search and answers
 
-Parsing works without it. Chunking, indexing, search and ask need the embedding model, the reranker and the VLM,
-which run on a GPU model server (vLLM on Modal), not on the laptop. Set it up with `docs/model-server.md` (deploy,
-then a proxy token and `~/.config/docintel/models.env`), then start the API and worker with:
+Fast parsing can run locally. Indexing needs an embedding endpoint, search also needs a reranker, and answers
+need a vision-language model. The documented deployment runs all three on a GPU model server on Modal.
+Configure the endpoints and a proxy token, then load the model settings before starting the API and worker.
+[Model server setup](docs/model-server.md)
 
 ```bash
 set -a; . ~/.config/docintel/models.env; set +a
@@ -493,9 +497,12 @@ uv run docintel models-check      # the three models answer as search and answer
 uv run python -m docintel.parse.figure_classifier   # once: installs the model that labels figures for the VLM
 ```
 
-Then turn retrieval on for a document in Studio's Configuration panel (it is off by default), or index documents
-parsed earlier with `uv run docintel reindex`. With `DOCINTEL_MODELS_MANAGED=true`, run `uv run docintel
-models-supervisor` beside them: it keeps the server running while retrieval needs it (managed mode, same doc).
+For a standalone document, turn retrieval on in Studio's Configuration panel. Use `uv run docintel reindex` to
+queue indexing for previously parsed documents with retrieval enabled and a missing current index. To search and
+chat across files, create a notebook in Studio and add files or a folder. Queries can use each file as soon as its
+index is ready.
+With `DOCINTEL_MODELS_MANAGED=true`, run `uv run docintel models-supervisor` alongside the API and workers to keep
+the server available while jobs and queries need it.
 
 ### 6. Tests and tools
 
@@ -582,6 +589,8 @@ SPEC.md         product and technical spec
 
 | Topic | Where |
 |---|---|
+| Project overview | [Project writeup](docs/project-writeup.md) |
+| Engineering case studies | [Parsing, extraction, and cited search](docs/case-studies.md) |
 | Product and technical spec | [`SPEC.md`](SPEC.md) |
 | Deploy on one server, GPU apps, CI/CD | [`docs/deploy.md`](docs/deploy.md), [`docs/model-server.md`](docs/model-server.md), [`docs/worker.md`](docs/worker.md) |
 | Search and answer evaluation | [`docs/m2c-eval.md`](docs/m2c-eval.md) |

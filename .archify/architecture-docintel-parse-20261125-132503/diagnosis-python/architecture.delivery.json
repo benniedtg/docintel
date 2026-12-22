@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "4658e000-379c-46c9-a0e9-804a1a8b0ea3",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-parse-20261125-132503/diagnosis-python/.analysis-input-9ab337d9dcf9555810e4f553.json",
+  "output": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-parse-20261125-132503/diagnosis-python/architecture.html",
+  "specification": {
+    "sha256": "8adda44033adc69488a458b8d38097f583fc7b91d3d89254824a5ff985b8cea4",
+    "bytes": 6745
+  },
+  "artifact": {
+    "sha256": "4bed1d1560061fc12487834d1d2e4c826543d6279f2d2cc801b3538e13c1ab49",
+    "bytes": 952882
+  }
+}

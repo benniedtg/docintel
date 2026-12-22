@@ -1,0 +1,1702 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "startedAt": "2026-11-25T03:53:32.216Z",
+  "specification": {
+    "path": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-rag-20261125-145317/candidate.json",
+    "sha256": "3f6150ae82ac96b387f3a4f5ab8e5aa6dafd06f9fa6f694193e80f2fa03530f2",
+    "bytes": 14704
+  },
+  "artifact": {
+    "path": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-rag-20261125-145317/docintel-rag.html",
+    "sha256": "409cdf0805b754e6e2fe4834afc2c7bcce3169dd6a9cc44fd1bcb14a41fe597a",
+    "bytes": 973842
+  },
+  "stages": {
+    "validate": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": null,
+      "execution": "embedded-in-deliver",
+      "command": [
+        "/Users/daotronggiabao/.nvm/versions/node/v22.21.0/bin/node",
+        "/Users/daotronggiabao/docintel/.agents/skills/archify/bin/archify.mjs",
+        "deliver",
+        "architecture",
+        "/Users/daotronggiabao/docintel/.archify/architecture-docintel-rag-20261125-145317/candidate.json",
+        "/Users/daotronggiabao/docintel/.archify/architecture-docintel-rag-20261125-145317/docintel-rag.html",
+        "--quality",
+        "showcase",
+        "--repo-root",
+        "/Users/daotronggiabao/docintel",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": true,
+        "command": "validate",
+        "specification": {
+          "sha256": "3f6150ae82ac96b387f3a4f5ab8e5aa6dafd06f9fa6f694193e80f2fa03530f2",
+          "bytes": 14704
+        },
+        "validation": {
+          "checksPassed": 9,
+          "checkCount": 9,
+          "compositionProfile": "showcase",
+          "compositionStatus": "pass",
+          "errors": 0,
+          "warnings": 0
+        }
+      }
+    },
+    "deliver": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": 64078,
+      "command": [
+        "/Users/daotronggiabao/.nvm/versions/node/v22.21.0/bin/node",
+        "/Users/daotronggiabao/docintel/.agents/skills/archify/bin/archify.mjs",
+        "deliver",
+        "architecture",
+        "/Users/daotronggiabao/docintel/.archify/architecture-docintel-rag-20261125-145317/candidate.json",
+        "/Users/daotronggiabao/docintel/.archify/architecture-docintel-rag-20261125-145317/docintel-rag.html",
+        "--quality",
+        "showcase",
+        "--repo-root",
+        "/Users/daotronggiabao/docintel",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "receiptId": "7cb3e49a-f19b-466c-9c75-99db5bad910a",
+        "ok": true,
+        "command": "deliver",
+        "type": "architecture",
+        "input": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-rag-20261125-145317/candidate.json",
+        "output": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-rag-20261125-145317/docintel-rag.html",
+        "specification": {
+          "sha256": "3f6150ae82ac96b387f3a4f5ab8e5aa6dafd06f9fa6f694193e80f2fa03530f2",
+          "bytes": 14704
+        },
+        "artifact": {
+          "sha256": "409cdf0805b754e6e2fe4834afc2c7bcce3169dd6a9cc44fd1bcb14a41fe597a",
+          "bytes": 973842
+        },
+        "validation": {
+          "checksPassed": 9,
+          "checkCount": 9,
+          "compositionProfile": "showcase",
+          "compositionStatus": "pass",
+          "errors": 0,
+          "warnings": 0
+        },
+        "evidence": {
+          "verified": true,
+          "repository": "https://github.com/benniedtg/docintel",
+          "revision": "7f8927c240307899c71a5bdb5a0e9d2fdddaa203",
+          "references": 25
+        },
+        "update": {
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "disabled"
+        }
+      }
+    },
+    "check": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": 185,
+      "command": [
+        "/Users/daotronggiabao/.nvm/versions/node/v22.21.0/bin/node",
+        "/Users/daotronggiabao/docintel/.agents/skills/archify/bin/archify.mjs",
+        "check",
+        "/Users/daotronggiabao/docintel/.archify/architecture-docintel-rag-20261125-145317/docintel-rag.html",
+        "--require-provenance"
+      ],
+      "receipt": {
+        "ok": true,
+        "file": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-rag-20261125-145317/docintel-rag.html",
+        "artifact": {
+          "sha256": "409cdf0805b754e6e2fe4834afc2c7bcce3169dd6a9cc44fd1bcb14a41fe597a",
+          "bytes": 973842
+        },
+        "checks": [
+          {
+            "name": "single_svg",
+            "ok": true,
+            "details": [
+              "found 1 <svg> block(s)"
+            ]
+          },
+          {
+            "name": "finite_svg",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "orthogonal_arrows",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "label_route_clearance",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "relationship_crossings",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "relationship_corridors",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "container_border_runs",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "route_rhythm",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "legend_clearance",
+            "ok": true,
+            "details": []
+          }
+        ],
+        "composition": {
+          "schemaVersion": 1,
+          "profile": "showcase",
+          "status": "pass",
+          "summary": {
+            "errors": 0,
+            "warnings": 0
+          },
+          "metrics": {
+            "properCrossings": 0,
+            "resolvedCrossovers": 24,
+            "ambiguousCorridors": 0,
+            "arrowheadCollisions": 0,
+            "containerBorderRuns": 0,
+            "labelRouteClearanceIssues": 0,
+            "labelCanvasOverflowIssues": 0,
+            "minLabelRouteClearance": 5,
+            "desktopReadabilityIssues": 0,
+            "viewportHeightIssues": 0,
+            "minProjectedNodeTextPx": 8.916586768935762,
+            "maxBends": 6,
+            "routesOverSuggestedBends": 5,
+            "maxStretch": 1.513,
+            "routesOverSuggestedStretch": 1,
+            "minSegmentPx": 16,
+            "minInteriorSegmentPx": 37.6,
+            "shortSegmentCount": 0,
+            "shortEndpointSegmentCount": 0,
+            "shortInteriorSegmentCount": 0,
+            "microSegmentCount": 0
+          },
+          "suggestedLimits": {
+            "bendsPerRelationship": 2,
+            "stretch": 1.35,
+            "segmentPx": 16,
+            "microSegmentPx": 8
+          },
+          "routeReview": {
+            "crossings": [
+              {
+                "left": {
+                  "id": "claim",
+                  "from": "indexer",
+                  "to": "jobs",
+                  "label": "Claim / renew lease",
+                  "collectionIndex": 0,
+                  "artifactIndex": 1
+                },
+                "right": {
+                  "id": "index-lookup",
+                  "from": "api",
+                  "to": "index",
+                  "label": "Resolve matching set",
+                  "collectionIndex": 7,
+                  "artifactIndex": 8
+                },
+                "point": [
+                  107.45,
+                  130
+                ]
+              },
+              {
+                "left": {
+                  "id": "job",
+                  "from": "jobs",
+                  "to": "indexer",
+                  "label": "Claimed index job",
+                  "collectionIndex": 1,
+                  "artifactIndex": 2
+                },
+                "right": {
+                  "id": "persist",
+                  "from": "indexer",
+                  "to": "index",
+                  "label": "Fenced chunk-set write",
+                  "collectionIndex": 6,
+                  "artifactIndex": 7
+                },
+                "point": [
+                  154.5,
+                  164
+                ],
+                "sharedNode": "indexer"
+              },
+              {
+                "left": {
+                  "id": "job",
+                  "from": "jobs",
+                  "to": "indexer",
+                  "label": "Claimed index job",
+                  "collectionIndex": 1,
+                  "artifactIndex": 2
+                },
+                "right": {
+                  "id": "index-lookup",
+                  "from": "api",
+                  "to": "index",
+                  "label": "Resolve matching set",
+                  "collectionIndex": 7,
+                  "artifactIndex": 8
+                },
+                "point": [
+                  154.5,
+                  130
+                ]
+              },
+              {
+                "left": {
+                  "id": "read-parse",
+                  "from": "indexer",
+                  "to": "artifacts",
+                  "label": "Read parse JSON",
+                  "collectionIndex": 2,
+                  "artifactIndex": 3
+                },
+                "right": {
+                  "id": "verify-blocks",
+                  "from": "artifacts",
+                  "to": "api",
+                  "label": "Blocks / row boxes",
+                  "collectionIndex": 20,
+                  "artifactIndex": 21
+                },
+                "point": [
+                  291.55,
+                  272
+                ],
+                "sharedNode": "artifacts"
+              },
+              {
+                "left": {
+                  "id": "blocks",
+                  "from": "artifacts",
+                  "to": "indexer",
+                  "label": "Final blocks / cites",
+                  "collectionIndex": 3,
+                  "artifactIndex": 4
+                },
+                "right": {
+                  "id": "passage-vectors",
+                  "from": "embed",
+                  "to": "indexer",
+                  "label": "Passage vectors",
+                  "collectionIndex": 5,
+                  "artifactIndex": 6
+                },
+                "point": [
+                  290,
+                  212
+                ],
+                "sharedNode": "indexer"
+              },
+              {
+                "left": {
+                  "id": "embed-passages",
+                  "from": "indexer",
+                  "to": "embed",
+                  "label": "Embed passage text",
+                  "collectionIndex": 4,
+                  "artifactIndex": 5
+                },
+                "right": {
+                  "id": "passage-vectors",
+                  "from": "embed",
+                  "to": "indexer",
+                  "label": "Passage vectors",
+                  "collectionIndex": 5,
+                  "artifactIndex": 6
+                },
+                "point": [
+                  290,
+                  180
+                ],
+                "sharedNode": "indexer"
+              },
+              {
+                "left": {
+                  "id": "embed-passages",
+                  "from": "indexer",
+                  "to": "embed",
+                  "label": "Embed passage text",
+                  "collectionIndex": 4,
+                  "artifactIndex": 5
+                },
+                "right": {
+                  "id": "persist",
+                  "from": "indexer",
+                  "to": "index",
+                  "label": "Fenced chunk-set write",
+                  "collectionIndex": 6,
+                  "artifactIndex": 7
+                },
+                "point": [
+                  805,
+                  164
+                ],
+                "sharedNode": "indexer"
+              },
+              {
+                "left": {
+                  "id": "embed-passages",
+                  "from": "indexer",
+                  "to": "embed",
+                  "label": "Embed passage text",
+                  "collectionIndex": 4,
+                  "artifactIndex": 5
+                },
+                "right": {
+                  "id": "index-lookup",
+                  "from": "api",
+                  "to": "index",
+                  "label": "Resolve matching set",
+                  "collectionIndex": 7,
+                  "artifactIndex": 8
+                },
+                "point": [
+                  729,
+                  180
+                ]
+              },
+              {
+                "left": {
+                  "id": "embed-passages",
+                  "from": "indexer",
+                  "to": "embed",
+                  "label": "Embed passage text",
+                  "collectionIndex": 4,
+                  "artifactIndex": 5
+                },
+                "right": {
+                  "id": "embed-query",
+                  "from": "search",
+                  "to": "embed",
+                  "label": "Embed question",
+                  "collectionIndex": 11,
+                  "artifactIndex": 12
+                },
+                "point": [
+                  750,
+                  180
+                ],
+                "sharedNode": "embed"
+              },
+              {
+                "left": {
+                  "id": "embed-passages",
+                  "from": "indexer",
+                  "to": "embed",
+                  "label": "Embed passage text",
+                  "collectionIndex": 4,
+                  "artifactIndex": 5
+                },
+                "right": {
+                  "id": "query-vector",
+                  "from": "embed",
+                  "to": "search",
+                  "label": "Query vector",
+                  "collectionIndex": 12,
+                  "artifactIndex": 13
+                },
+                "point": [
+                  635.55,
+                  180
+                ],
+                "sharedNode": "embed"
+              },
+              {
+                "left": {
+                  "id": "passage-vectors",
+                  "from": "embed",
+                  "to": "indexer",
+                  "label": "Passage vectors",
+                  "collectionIndex": 5,
+                  "artifactIndex": 6
+                },
+                "right": {
+                  "id": "persist",
+                  "from": "indexer",
+                  "to": "index",
+                  "label": "Fenced chunk-set write",
+                  "collectionIndex": 6,
+                  "artifactIndex": 7
+                },
+                "point": [
+                  290,
+                  164
+                ],
+                "sharedNode": "indexer"
+              },
+              {
+                "left": {
+                  "id": "passage-vectors",
+                  "from": "embed",
+                  "to": "indexer",
+                  "label": "Passage vectors",
+                  "collectionIndex": 5,
+                  "artifactIndex": 6
+                },
+                "right": {
+                  "id": "index-lookup",
+                  "from": "api",
+                  "to": "index",
+                  "label": "Resolve matching set",
+                  "collectionIndex": 7,
+                  "artifactIndex": 8
+                },
+                "point": [
+                  729,
+                  146.79795897113272
+                ]
+              },
+              {
+                "left": {
+                  "id": "passage-vectors",
+                  "from": "embed",
+                  "to": "indexer",
+                  "label": "Passage vectors",
+                  "collectionIndex": 5,
+                  "artifactIndex": 6
+                },
+                "right": {
+                  "id": "query-vector",
+                  "from": "embed",
+                  "to": "search",
+                  "label": "Query vector",
+                  "collectionIndex": 12,
+                  "artifactIndex": 13
+                },
+                "point": [
+                  732,
+                  84
+                ],
+                "sharedNode": "embed"
+              },
+              {
+                "left": {
+                  "id": "persist",
+                  "from": "indexer",
+                  "to": "index",
+                  "label": "Fenced chunk-set write",
+                  "collectionIndex": 6,
+                  "artifactIndex": 7
+                },
+                "right": {
+                  "id": "index-lookup",
+                  "from": "api",
+                  "to": "index",
+                  "label": "Resolve matching set",
+                  "collectionIndex": 7,
+                  "artifactIndex": 8
+                },
+                "point": [
+                  729,
+                  164
+                ],
+                "sharedNode": "index"
+              },
+              {
+                "left": {
+                  "id": "persist",
+                  "from": "indexer",
+                  "to": "index",
+                  "label": "Fenced chunk-set write",
+                  "collectionIndex": 6,
+                  "artifactIndex": 7
+                },
+                "right": {
+                  "id": "embed-query",
+                  "from": "search",
+                  "to": "embed",
+                  "label": "Embed question",
+                  "collectionIndex": 11,
+                  "artifactIndex": 12
+                },
+                "point": [
+                  750,
+                  164
+                ]
+              },
+              {
+                "left": {
+                  "id": "persist",
+                  "from": "indexer",
+                  "to": "index",
+                  "label": "Fenced chunk-set write",
+                  "collectionIndex": 6,
+                  "artifactIndex": 7
+                },
+                "right": {
+                  "id": "query-vector",
+                  "from": "embed",
+                  "to": "search",
+                  "label": "Query vector",
+                  "collectionIndex": 12,
+                  "artifactIndex": 13
+                },
+                "point": [
+                  635.55,
+                  164
+                ]
+              },
+              {
+                "left": {
+                  "id": "index-lookup",
+                  "from": "api",
+                  "to": "index",
+                  "label": "Resolve matching set",
+                  "collectionIndex": 7,
+                  "artifactIndex": 8
+                },
+                "right": {
+                  "id": "embed-query",
+                  "from": "search",
+                  "to": "embed",
+                  "label": "Embed question",
+                  "collectionIndex": 11,
+                  "artifactIndex": 12
+                },
+                "point": [
+                  750,
+                  219
+                ]
+              },
+              {
+                "left": {
+                  "id": "index-lookup",
+                  "from": "api",
+                  "to": "index",
+                  "label": "Resolve matching set",
+                  "collectionIndex": 7,
+                  "artifactIndex": 8
+                },
+                "right": {
+                  "id": "query-vector",
+                  "from": "embed",
+                  "to": "search",
+                  "label": "Query vector",
+                  "collectionIndex": 12,
+                  "artifactIndex": 13
+                },
+                "point": [
+                  635.5500000000001,
+                  130
+                ]
+              },
+              {
+                "left": {
+                  "id": "index-metadata",
+                  "from": "index",
+                  "to": "api",
+                  "label": "Index metadata",
+                  "collectionIndex": 8,
+                  "artifactIndex": 9
+                },
+                "right": {
+                  "id": "embed-query",
+                  "from": "search",
+                  "to": "embed",
+                  "label": "Embed question",
+                  "collectionIndex": 11,
+                  "artifactIndex": 12
+                },
+                "point": [
+                  750,
+                  233
+                ]
+              },
+              {
+                "left": {
+                  "id": "index-metadata",
+                  "from": "index",
+                  "to": "api",
+                  "label": "Index metadata",
+                  "collectionIndex": 8,
+                  "artifactIndex": 9
+                },
+                "right": {
+                  "id": "query-vector",
+                  "from": "embed",
+                  "to": "search",
+                  "label": "Query vector",
+                  "collectionIndex": 12,
+                  "artifactIndex": 13
+                },
+                "point": [
+                  635.55,
+                  272
+                ]
+              },
+              {
+                "left": {
+                  "id": "embed-query",
+                  "from": "search",
+                  "to": "embed",
+                  "label": "Embed question",
+                  "collectionIndex": 11,
+                  "artifactIndex": 12
+                },
+                "right": {
+                  "id": "query-vector",
+                  "from": "embed",
+                  "to": "search",
+                  "label": "Query vector",
+                  "collectionIndex": 12,
+                  "artifactIndex": 13
+                },
+                "point": [
+                  635.55,
+                  328
+                ],
+                "sharedNode": "search"
+              },
+              {
+                "left": {
+                  "id": "embed-query",
+                  "from": "search",
+                  "to": "embed",
+                  "label": "Embed question",
+                  "collectionIndex": 11,
+                  "artifactIndex": 12
+                },
+                "right": {
+                  "id": "candidates",
+                  "from": "index",
+                  "to": "search",
+                  "label": "Candidate entries",
+                  "collectionIndex": 14,
+                  "artifactIndex": 15
+                },
+                "point": [
+                  750,
+                  304
+                ],
+                "sharedNode": "search"
+              },
+              {
+                "left": {
+                  "id": "query-vector",
+                  "from": "embed",
+                  "to": "search",
+                  "label": "Query vector",
+                  "collectionIndex": 12,
+                  "artifactIndex": 13
+                },
+                "right": {
+                  "id": "candidates",
+                  "from": "index",
+                  "to": "search",
+                  "label": "Candidate entries",
+                  "collectionIndex": 14,
+                  "artifactIndex": 15
+                },
+                "point": [
+                  635.55,
+                  304
+                ],
+                "sharedNode": "search"
+              },
+              {
+                "left": {
+                  "id": "retrieve",
+                  "from": "search",
+                  "to": "index",
+                  "label": "Vector + FTS query",
+                  "collectionIndex": 13,
+                  "artifactIndex": 14
+                },
+                "right": {
+                  "id": "candidates",
+                  "from": "index",
+                  "to": "search",
+                  "label": "Candidate entries",
+                  "collectionIndex": 14,
+                  "artifactIndex": 15
+                },
+                "point": [
+                  769,
+                  304
+                ],
+                "sharedNode": "search"
+              }
+            ],
+            "crowdedSides": [
+              {
+                "node": "indexer",
+                "label": "Index worker + chunker",
+                "side": "right",
+                "relationships": 7,
+                "sidePx": 60,
+                "neededPx": 116
+              },
+              {
+                "node": "artifacts",
+                "label": "Parse artifact volume",
+                "side": "left",
+                "relationships": 4,
+                "sidePx": 60,
+                "neededPx": 74
+              },
+              {
+                "node": "embed",
+                "label": "Embedding endpoint",
+                "side": "left",
+                "relationships": 4,
+                "sidePx": 60,
+                "neededPx": 74
+              },
+              {
+                "node": "index",
+                "label": "Retrieval index · PostgreSQL",
+                "side": "left",
+                "relationships": 5,
+                "sidePx": 60,
+                "neededPx": 88
+              },
+              {
+                "node": "api",
+                "label": "RAG API + answer assembly",
+                "side": "right",
+                "relationships": 6,
+                "sidePx": 60,
+                "neededPx": 102
+              },
+              {
+                "node": "search",
+                "label": "Hybrid retriever",
+                "side": "right",
+                "relationships": 6,
+                "sidePx": 60,
+                "neededPx": 102
+              }
+            ],
+            "detours": [
+              {
+                "relationship": {
+                  "id": "passage-vectors",
+                  "from": "embed",
+                  "to": "indexer",
+                  "label": "Passage vectors",
+                  "collectionIndex": 5,
+                  "artifactIndex": 6
+                },
+                "bends": 4,
+                "stretch": 1
+              },
+              {
+                "relationship": {
+                  "id": "index-lookup",
+                  "from": "api",
+                  "to": "index",
+                  "label": "Resolve matching set",
+                  "collectionIndex": 7,
+                  "artifactIndex": 8
+                },
+                "bends": 5,
+                "stretch": 1.513
+              },
+              {
+                "relationship": {
+                  "id": "index-metadata",
+                  "from": "index",
+                  "to": "api",
+                  "label": "Index metadata",
+                  "collectionIndex": 8,
+                  "artifactIndex": 9
+                },
+                "bends": 6,
+                "stretch": 1
+              },
+              {
+                "relationship": {
+                  "id": "embed-query",
+                  "from": "search",
+                  "to": "embed",
+                  "label": "Embed question",
+                  "collectionIndex": 11,
+                  "artifactIndex": 12
+                },
+                "bends": 4,
+                "stretch": 1
+              },
+              {
+                "relationship": {
+                  "id": "verify-blocks",
+                  "from": "artifacts",
+                  "to": "api",
+                  "label": "Blocks / row boxes",
+                  "collectionIndex": 20,
+                  "artifactIndex": 21
+                },
+                "bends": 3,
+                "stretch": 1
+              }
+            ]
+          },
+          "leadingSpace": {
+            "measured": true,
+            "emptyTopPx": 40,
+            "emptyTopRatio": 0.063,
+            "occupiedTop": 40,
+            "viewBoxTop": 0,
+            "canvasHeight": 636,
+            "typicalNodeHeight": 60,
+            "reviewSuggested": false
+          },
+          "desktopReadability": {
+            "budgetBasis": "recognized-declared-wide",
+            "readerContract": "declared-wide-v1",
+            "availableDiagramWidth": 930,
+            "actualBudgetPx": 930,
+            "actualReaderWidth": 960,
+            "desiredReaderWidth": 960,
+            "viewportCap": 1376,
+            "limit": "source-size",
+            "requestedTargetPx": 7.5,
+            "requestedTargetMet": true,
+            "hardFloorPx": 6,
+            "hardFloorMet": true,
+            "minimumOwner": {
+              "kind": "edge",
+              "id": "claim",
+              "from": "indexer",
+              "to": "jobs"
+            },
+            "minimumSourceTextPx": 10,
+            "minimumProjectedTextPx": 8.916586768935762,
+            "semanticTextCount": 39
+          },
+          "issues": []
+        },
+        "provenance": "current",
+        "deliveryReceiptId": "7cb3e49a-f19b-466c-9c75-99db5bad910a"
+      }
+    },
+    "browser-check": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": 2137,
+      "command": [
+        "/Users/daotronggiabao/.nvm/versions/node/v22.21.0/bin/node",
+        "/Users/daotronggiabao/docintel/.agents/skills/archify/bin/archify.mjs",
+        "browser-check",
+        "/Users/daotronggiabao/docintel/.archify/architecture-docintel-rag-20261125-145317/docintel-rag.html",
+        "--json",
+        "--require-provenance"
+      ],
+      "execution": "in-process",
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": true,
+        "command": "browser-check",
+        "evidenceKind": "automated-browser",
+        "status": "pass",
+        "visualReview": "not-requested",
+        "provenance": "current",
+        "deliveryReceiptId": "7cb3e49a-f19b-466c-9c75-99db5bad910a",
+        "artifact": {
+          "path": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-rag-20261125-145317/docintel-rag.html",
+          "sha256": "409cdf0805b754e6e2fe4834afc2c7bcce3169dd6a9cc44fd1bcb14a41fe597a",
+          "bytes": 973842
+        },
+        "state": {
+          "detail": "read",
+          "motion": "still"
+        },
+        "chrome": {
+          "status": "available",
+          "executable": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+        },
+        "diagnostics": [],
+        "containment": {
+          "status": "pass",
+          "policy": "fit-or-reader-declared-readable-vertical-scroll",
+          "viewports": [
+            {
+              "width": 1440,
+              "height": 900,
+              "theme": "light",
+              "innerWidth": 1440,
+              "innerHeight": 900,
+              "scrollWidth": 1440,
+              "scrollHeight": 900,
+              "overflowX": false,
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
+              "readerLayout": "adaptive",
+              "readerOverflow": null,
+              "readerFit": "intrinsic-height",
+              "ok": true,
+              "readerWidth": 1253,
+              "diagramWidth": 1223,
+              "pageComposition": {
+                "bodyPaddingPx": 12,
+                "headerPx": 52,
+                "diagramChromePx": 78,
+                "svgPx": 746,
+                "cardsPx": 0,
+                "viewBoxHeight": 636
+              },
+              "viewBoxWidth": 1043,
+              "minimumProjectedNodeTextPx": 10,
+              "minimumProjectedNonEdgeTextPx": 10.5,
+              "minimumProjectedEdgeTextPx": 10,
+              "minimumProjectedNodeText": "Claim / renew lease",
+              "minimumProjectedNodeTextDetail": "edge",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "edge",
+                "id": "claim",
+                "from": "indexer",
+                "to": "jobs"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 1600,
+              "height": 1000,
+              "theme": "light",
+              "innerWidth": 1600,
+              "innerHeight": 1000,
+              "scrollWidth": 1600,
+              "scrollHeight": 1000,
+              "overflowX": false,
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
+              "readerLayout": "adaptive",
+              "readerOverflow": null,
+              "readerFit": "intrinsic-height",
+              "ok": true,
+              "readerWidth": 1309,
+              "diagramWidth": 1279,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 60,
+                "diagramChromePx": 84,
+                "svgPx": 780,
+                "cardsPx": 0,
+                "viewBoxHeight": 636
+              },
+              "viewBoxWidth": 1043,
+              "minimumProjectedNodeTextPx": 10,
+              "minimumProjectedNonEdgeTextPx": 10.5,
+              "minimumProjectedEdgeTextPx": 10,
+              "minimumProjectedNodeText": "Claim / renew lease",
+              "minimumProjectedNodeTextDetail": "edge",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "edge",
+                "id": "claim",
+                "from": "indexer",
+                "to": "jobs"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 1920,
+              "height": 1080,
+              "theme": "light",
+              "innerWidth": 1920,
+              "innerHeight": 1080,
+              "scrollWidth": 1920,
+              "scrollHeight": 1080,
+              "overflowX": false,
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
+              "readerLayout": "adaptive",
+              "readerOverflow": null,
+              "readerFit": "intrinsic-height",
+              "ok": true,
+              "readerWidth": 1440,
+              "diagramWidth": 1410,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 60,
+                "diagramChromePx": 84,
+                "svgPx": 860,
+                "cardsPx": 0,
+                "viewBoxHeight": 636
+              },
+              "viewBoxWidth": 1043,
+              "minimumProjectedNodeTextPx": 10,
+              "minimumProjectedNonEdgeTextPx": 10.5,
+              "minimumProjectedEdgeTextPx": 10,
+              "minimumProjectedNodeText": "Claim / renew lease",
+              "minimumProjectedNodeTextDetail": "edge",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "edge",
+                "id": "claim",
+                "from": "indexer",
+                "to": "jobs"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 2048,
+              "height": 1320,
+              "theme": "light",
+              "innerWidth": 2048,
+              "innerHeight": 1320,
+              "scrollWidth": 2048,
+              "scrollHeight": 1320,
+              "overflowX": false,
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
+              "readerLayout": "adaptive",
+              "readerOverflow": null,
+              "readerFit": "intrinsic-height",
+              "ok": true,
+              "readerWidth": 1897,
+              "diagramWidth": 1564.5,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 68,
+                "diagramChromePx": 222,
+                "svgPx": 954,
+                "cardsPx": 0,
+                "viewBoxHeight": 636
+              },
+              "viewBoxWidth": 1043,
+              "minimumProjectedNodeTextPx": 10,
+              "minimumProjectedNonEdgeTextPx": 10.5,
+              "minimumProjectedEdgeTextPx": 10,
+              "minimumProjectedNodeText": "Claim / renew lease",
+              "minimumProjectedNodeTextDetail": "edge",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "edge",
+                "id": "claim",
+                "from": "indexer",
+                "to": "jobs"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 52,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 0,
+              "viewerChromeActive": false,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            }
+          ]
+        },
+        "themeStates": {
+          "status": "pass",
+          "viewports": [
+            {
+              "width": 1440,
+              "height": 900,
+              "requestedTheme": "light",
+              "resolvedTheme": "light",
+              "ok": true
+            },
+            {
+              "width": 1600,
+              "height": 1000,
+              "requestedTheme": "light",
+              "resolvedTheme": "light",
+              "ok": true
+            },
+            {
+              "width": 1920,
+              "height": 1080,
+              "requestedTheme": "light",
+              "resolvedTheme": "light",
+              "ok": true
+            },
+            {
+              "width": 2048,
+              "height": 1320,
+              "requestedTheme": "light",
+              "resolvedTheme": "light",
+              "ok": true
+            },
+            {
+              "width": 1440,
+              "height": 900,
+              "requestedTheme": "dark",
+              "resolvedTheme": "dark",
+              "ok": true
+            },
+            {
+              "width": 2048,
+              "height": 1320,
+              "requestedTheme": "dark",
+              "resolvedTheme": "dark",
+              "ok": true
+            }
+          ]
+        },
+        "readability": {
+          "status": "pass",
+          "minimumProjectedNodeTextPx": 6,
+          "viewports": [
+            {
+              "width": 1440,
+              "height": 900,
+              "theme": "light",
+              "innerWidth": 1440,
+              "innerHeight": 900,
+              "scrollWidth": 1440,
+              "scrollHeight": 900,
+              "overflowX": false,
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
+              "readerLayout": "adaptive",
+              "readerOverflow": null,
+              "readerFit": "intrinsic-height",
+              "ok": true,
+              "readerWidth": 1253,
+              "diagramWidth": 1223,
+              "pageComposition": {
+                "bodyPaddingPx": 12,
+                "headerPx": 52,
+                "diagramChromePx": 78,
+                "svgPx": 746,
+                "cardsPx": 0,
+                "viewBoxHeight": 636
+              },
+              "viewBoxWidth": 1043,
+              "minimumProjectedNodeTextPx": 10,
+              "minimumProjectedNonEdgeTextPx": 10.5,
+              "minimumProjectedEdgeTextPx": 10,
+              "minimumProjectedNodeText": "Claim / renew lease",
+              "minimumProjectedNodeTextDetail": "edge",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "edge",
+                "id": "claim",
+                "from": "indexer",
+                "to": "jobs"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 1600,
+              "height": 1000,
+              "theme": "light",
+              "innerWidth": 1600,
+              "innerHeight": 1000,
+              "scrollWidth": 1600,
+              "scrollHeight": 1000,
+              "overflowX": false,
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
+              "readerLayout": "adaptive",
+              "readerOverflow": null,
+              "readerFit": "intrinsic-height",
+              "ok": true,
+              "readerWidth": 1309,
+              "diagramWidth": 1279,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 60,
+                "diagramChromePx": 84,
+                "svgPx": 780,
+                "cardsPx": 0,
+                "viewBoxHeight": 636
+              },
+              "viewBoxWidth": 1043,
+              "minimumProjectedNodeTextPx": 10,
+              "minimumProjectedNonEdgeTextPx": 10.5,
+              "minimumProjectedEdgeTextPx": 10,
+              "minimumProjectedNodeText": "Claim / renew lease",
+              "minimumProjectedNodeTextDetail": "edge",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "edge",
+                "id": "claim",
+                "from": "indexer",
+                "to": "jobs"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 1920,
+              "height": 1080,
+              "theme": "light",
+              "innerWidth": 1920,
+              "innerHeight": 1080,
+              "scrollWidth": 1920,
+              "scrollHeight": 1080,
+              "overflowX": false,
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
+              "readerLayout": "adaptive",
+              "readerOverflow": null,
+              "readerFit": "intrinsic-height",
+              "ok": true,
+              "readerWidth": 1440,
+              "diagramWidth": 1410,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 60,
+                "diagramChromePx": 84,
+                "svgPx": 860,
+                "cardsPx": 0,
+                "viewBoxHeight": 636
+              },
+              "viewBoxWidth": 1043,
+              "minimumProjectedNodeTextPx": 10,
+              "minimumProjectedNonEdgeTextPx": 10.5,
+              "minimumProjectedEdgeTextPx": 10,
+              "minimumProjectedNodeText": "Claim / renew lease",
+              "minimumProjectedNodeTextDetail": "edge",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "edge",
+                "id": "claim",
+                "from": "indexer",
+                "to": "jobs"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 2048,
+              "height": 1320,
+              "theme": "light",
+              "innerWidth": 2048,
+              "innerHeight": 1320,
+              "scrollWidth": 2048,
+              "scrollHeight": 1320,
+              "overflowX": false,
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
+              "readerLayout": "adaptive",
+              "readerOverflow": null,
+              "readerFit": "intrinsic-height",
+              "ok": true,
+              "readerWidth": 1897,
+              "diagramWidth": 1564.5,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 68,
+                "diagramChromePx": 222,
+                "svgPx": 954,
+                "cardsPx": 0,
+                "viewBoxHeight": 636
+              },
+              "viewBoxWidth": 1043,
+              "minimumProjectedNodeTextPx": 10,
+              "minimumProjectedNonEdgeTextPx": 10.5,
+              "minimumProjectedEdgeTextPx": 10,
+              "minimumProjectedNodeText": "Claim / renew lease",
+              "minimumProjectedNodeTextDetail": "edge",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "edge",
+                "id": "claim",
+                "from": "indexer",
+                "to": "jobs"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 52,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 0,
+              "viewerChromeActive": false,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            }
+          ]
+        },
+        "viewerChrome": {
+          "status": "pass",
+          "viewports": [
+            {
+              "width": 1440,
+              "height": 900,
+              "theme": "light",
+              "innerWidth": 1440,
+              "innerHeight": 900,
+              "scrollWidth": 1440,
+              "scrollHeight": 900,
+              "overflowX": false,
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
+              "readerLayout": "adaptive",
+              "readerOverflow": null,
+              "readerFit": "intrinsic-height",
+              "ok": true,
+              "readerWidth": 1253,
+              "diagramWidth": 1223,
+              "pageComposition": {
+                "bodyPaddingPx": 12,
+                "headerPx": 52,
+                "diagramChromePx": 78,
+                "svgPx": 746,
+                "cardsPx": 0,
+                "viewBoxHeight": 636
+              },
+              "viewBoxWidth": 1043,
+              "minimumProjectedNodeTextPx": 10,
+              "minimumProjectedNonEdgeTextPx": 10.5,
+              "minimumProjectedEdgeTextPx": 10,
+              "minimumProjectedNodeText": "Claim / renew lease",
+              "minimumProjectedNodeTextDetail": "edge",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "edge",
+                "id": "claim",
+                "from": "indexer",
+                "to": "jobs"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 1600,
+              "height": 1000,
+              "theme": "light",
+              "innerWidth": 1600,
+              "innerHeight": 1000,
+              "scrollWidth": 1600,
+              "scrollHeight": 1000,
+              "overflowX": false,
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
+              "readerLayout": "adaptive",
+              "readerOverflow": null,
+              "readerFit": "intrinsic-height",
+              "ok": true,
+              "readerWidth": 1309,
+              "diagramWidth": 1279,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 60,
+                "diagramChromePx": 84,
+                "svgPx": 780,
+                "cardsPx": 0,
+                "viewBoxHeight": 636
+              },
+              "viewBoxWidth": 1043,
+              "minimumProjectedNodeTextPx": 10,
+              "minimumProjectedNonEdgeTextPx": 10.5,
+              "minimumProjectedEdgeTextPx": 10,
+              "minimumProjectedNodeText": "Claim / renew lease",
+              "minimumProjectedNodeTextDetail": "edge",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "edge",
+                "id": "claim",
+                "from": "indexer",
+                "to": "jobs"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 1920,
+              "height": 1080,
+              "theme": "light",
+              "innerWidth": 1920,
+              "innerHeight": 1080,
+              "scrollWidth": 1920,
+              "scrollHeight": 1080,
+              "overflowX": false,
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
+              "readerLayout": "adaptive",
+              "readerOverflow": null,
+              "readerFit": "intrinsic-height",
+              "ok": true,
+              "readerWidth": 1440,
+              "diagramWidth": 1410,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 60,
+                "diagramChromePx": 84,
+                "svgPx": 860,
+                "cardsPx": 0,
+                "viewBoxHeight": 636
+              },
+              "viewBoxWidth": 1043,
+              "minimumProjectedNodeTextPx": 10,
+              "minimumProjectedNonEdgeTextPx": 10.5,
+              "minimumProjectedEdgeTextPx": 10,
+              "minimumProjectedNodeText": "Claim / renew lease",
+              "minimumProjectedNodeTextDetail": "edge",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "edge",
+                "id": "claim",
+                "from": "indexer",
+                "to": "jobs"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 2048,
+              "height": 1320,
+              "theme": "light",
+              "innerWidth": 2048,
+              "innerHeight": 1320,
+              "scrollWidth": 2048,
+              "scrollHeight": 1320,
+              "overflowX": false,
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
+              "readerLayout": "adaptive",
+              "readerOverflow": null,
+              "readerFit": "intrinsic-height",
+              "ok": true,
+              "readerWidth": 1897,
+              "diagramWidth": 1564.5,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 68,
+                "diagramChromePx": 222,
+                "svgPx": 954,
+                "cardsPx": 0,
+                "viewBoxHeight": 636
+              },
+              "viewBoxWidth": 1043,
+              "minimumProjectedNodeTextPx": 10,
+              "minimumProjectedNonEdgeTextPx": 10.5,
+              "minimumProjectedEdgeTextPx": 10,
+              "minimumProjectedNodeText": "Claim / renew lease",
+              "minimumProjectedNodeTextDetail": "edge",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "edge",
+                "id": "claim",
+                "from": "indexer",
+                "to": "jobs"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 52,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 0,
+              "viewerChromeActive": false,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            }
+          ]
+        },
+        "captures": {
+          "status": "not-requested",
+          "screenshots": [],
+          "contactSheet": null
+        },
+        "sidecars": {
+          "receipt": "docintel-rag.browser-check.json",
+          "files": []
+        }
+      }
+    }
+  },
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  },
+  "diagnostics": [],
+  "evidence": {
+    "receipt": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-rag-20261125-145317/docintel-rag.finalize.json",
+    "summaryReceipt": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-rag-20261125-145317/docintel-rag.finalize-summary.json",
+    "browserCheckReceipt": "/Users/daotronggiabao/docintel/.archify/architecture-docintel-rag-20261125-145317/docintel-rag.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "repositoryReferences": {
+    "status": "verified",
+    "revision": "7f8927c240307899c71a5bdb5a0e9d2fdddaa203",
+    "count": 25
+  },
+  "codeAnalysisOffer": {
+    "action": "offer-code-analysis",
+    "reason": "Archify’s built-in Architecture Diagnosis adds component findings, a radial star map, and a rotatable 3D view of repository dependencies.",
+    "instruction": "Use the referenced pitch once per repository and wait for consent before starting.",
+    "dependencies": "installed",
+    "diagramButton": true,
+    "quality": "showcase",
+    "start": {
+      "argv": [
+        "/Users/daotronggiabao/.nvm/versions/node/v22.21.0/bin/node",
+        "/Users/daotronggiabao/docintel/.agents/skills/archify/bin/archify.mjs",
+        "start",
+        "/Users/daotronggiabao/docintel",
+        "--ir",
+        "/Users/daotronggiabao/docintel/.archify/architecture-docintel-rag-20261125-145317/candidate.json",
+        "--quality",
+        "showcase"
+      ]
+    },
+    "reference": "references/delivery-contract.md#architecture-diagnosis-offer"
+  },
+  "finishedAt": "2026-11-25T03:54:38.771Z",
+  "durationMs": 66555,
+  "update": {
+    "status": "current",
+    "installedVersion": "3.3.1",
+    "availableVersion": "3.3.1",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-25T02:16:45.654Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  }
+}

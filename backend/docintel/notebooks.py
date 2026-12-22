@@ -777,11 +777,15 @@ def scope(
     return Scope(docs, serving_sets(session, org_id, [d.id for d in docs]))
 
 
-def search_hits(session: Session, in_scope: Scope, query: str, limit: int) -> list[tuple[SearchHit, Document]]:
+def search_hits(
+    session: Session, in_scope: Scope, query: str, limit: int, *, cover_sources: bool = False,
+) -> list[tuple[SearchHit, Document]]:
     """M2a search over the chunk sets of the files that are ready; each hit with its file. Raises
     models.ModelServerUnavailable."""
     ready = {in_scope.sets[d.id].id: d for d in in_scope.files if d.id in in_scope.sets}
-    hits = search.run(session, [in_scope.sets[d.id] for d in ready.values()], query, limit=limit)
+    hits = search.run(
+        session, [in_scope.sets[d.id] for d in ready.values()], query, limit=limit, cover_sources=cover_sources,
+    )
     return [(hit, ready[hit.chunk_set_id]) for hit in hits]
 
 

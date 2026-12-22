@@ -1,0 +1,1743 @@
+{
+  "schema_version": 1,
+  "repository": {
+    "revision": null,
+    "baseRevision": "7f8927c240307899c71a5bdb5a0e9d2fdddaa203",
+    "sourceKind": "working-tree",
+    "root": "backend",
+    "url": "https://github.com/benniedtg/docintel.git",
+    "language": "py",
+    "adapter": "pyright-parser@1.1.414/python-3.12",
+    "adapterRevision": 17,
+    "snapshotId": "76c29e478d9c6801945026d0270371ad3328e198c46b85058974e325a1b79930"
+  },
+  "rules": [
+    "coupling/import-cycle",
+    "coupling/cycle",
+    "coupling/hub",
+    "coupling/concentration",
+    "coupling/internal-leak",
+    "complexity/function"
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 4,
+    "info": 19,
+    "suppressed": 0
+  },
+  "analysis": {
+    "analyzer": {
+      "name": "@archify/code-analysis",
+      "version": "0.1.0-dev.1"
+    },
+    "language": "py",
+    "adapter": "pyright-parser@1.1.414/python-3.12",
+    "adapterRevision": 17,
+    "configDigest": "00e4791fb0807c18e0bab0c662b5917db3e6cc9c83473ec04723ac72513ca1f4",
+    "ruleVersions": {
+      "complexity/function": 1,
+      "coupling/concentration": 1,
+      "coupling/cycle": 2,
+      "coupling/hub": 1,
+      "coupling/import-cycle": 3,
+      "coupling/internal-leak": 1
+    },
+    "coverage": {
+      "files": 43,
+      "excludedRoles": [
+        "generated",
+        "test"
+      ],
+      "parseErrors": []
+    }
+  },
+  "diagnostics": [
+    {
+      "id": "COMP-6a9fcace70c4",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "convert in docintel/conversion.py has cyclomatic complexity 16 (64 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "docintel/conversion.py",
+        "function": "convert",
+        "line": 128,
+        "endLine": 191
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 16,
+        "nesting": 3,
+        "deepestLine": 143,
+        "length": 64
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "docintel/conversion.py"
+        ],
+        "lines": [
+          128,
+          191
+        ],
+        "sha256": "ed91b0e90c420d72e352ec4f344be6050b741f28127ca580c30e65d0735449f6"
+      }
+    },
+    {
+      "id": "COMP-69156dbea89f",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "estimates in docintel/eta.py has cyclomatic complexity 19 (35 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "docintel/eta.py",
+        "function": "estimates",
+        "line": 91,
+        "endLine": 125
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 19,
+        "nesting": 2,
+        "deepestLine": 97,
+        "length": 35
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "docintel/eta.py"
+        ],
+        "lines": [
+          91,
+          125
+        ],
+        "sha256": "441334185e8d1e6051c556f26fa9d67871e2e936a5988e819d922dcba95442b3"
+      }
+    },
+    {
+      "id": "COMP-e6c50a85c479",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "_blocks in docintel/parse/adapter.py has cyclomatic complexity 23 (54 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "docintel/parse/adapter.py",
+        "function": "_blocks",
+        "line": 318,
+        "endLine": 371
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 23,
+        "nesting": 3,
+        "deepestLine": 347,
+        "length": 54
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "docintel/parse/adapter.py"
+        ],
+        "lines": [
+          318,
+          371
+        ],
+        "sha256": "4ee7038efaca23b324f02ee78ed23fa6cc190135acbf215ec86f48455fb41089"
+      }
+    },
+    {
+      "id": "COMP-7289d04e6be6",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "build_response in docintel/parse/adapter.py has cyclomatic complexity 23 (72 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "docintel/parse/adapter.py",
+        "function": "build_response",
+        "line": 451,
+        "endLine": 522
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 23,
+        "nesting": 2,
+        "deepestLine": 489,
+        "length": 72
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "docintel/parse/adapter.py"
+        ],
+        "lines": [
+          451,
+          522
+        ],
+        "sha256": "b4cc39d3079293d508d88af953449a09023b64b56708fe4b4468f193ad4de36f"
+      }
+    },
+    {
+      "id": "COMP-ddadcd67ec97",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "_grow_tables in docintel/parse/engine.py has cyclomatic complexity 15 (19 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "docintel/parse/engine.py",
+        "function": "_grow_tables",
+        "line": 192,
+        "endLine": 210
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 15,
+        "nesting": 3,
+        "deepestLine": 202,
+        "length": 19
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "docintel/parse/engine.py"
+        ],
+        "lines": [
+          192,
+          210
+        ],
+        "sha256": "65326219335392e6c1383b8063283432b679faf9ac4b6e8681d6012f46617bba"
+      }
+    },
+    {
+      "id": "COMP-6e8d0c9b322e",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "_join_wrapped in docintel/parse/grid.py has cyclomatic complexity 22 (34 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "docintel/parse/grid.py",
+        "function": "_join_wrapped",
+        "line": 186,
+        "endLine": 219
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 22,
+        "nesting": 4,
+        "deepestLine": 204,
+        "length": 34
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "docintel/parse/grid.py"
+        ],
+        "lines": [
+          186,
+          219
+        ],
+        "sha256": "e65d4d1134338f2a0b3de9fd151ad2bb830641f3780e3cd29bdfa89b4902e83f"
+      }
+    },
+    {
+      "id": "COMP-1f862bff6e16",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "warning",
+      "confidence": 1,
+      "message": "rebuild in docintel/parse/grid.py has cyclomatic complexity 31 (50 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "docintel/parse/grid.py",
+        "function": "rebuild",
+        "line": 134,
+        "endLine": 183
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 25,
+          "nesting": 6
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 31,
+        "nesting": 4,
+        "deepestLine": 155,
+        "length": 50
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "docintel/parse/grid.py"
+        ],
+        "lines": [
+          134,
+          183
+        ],
+        "sha256": "3c02dbe2d212c50f9b63236955e10606087a77f5bf98a111eebdd3bd8d373ce5"
+      }
+    },
+    {
+      "id": "COMP-801faae50338",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "parse_document in docintel/parse/pipeline.py has cyclomatic complexity 16 (94 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "docintel/parse/pipeline.py",
+        "function": "parse_document",
+        "line": 22,
+        "endLine": 115
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 16,
+        "nesting": 3,
+        "deepestLine": 68,
+        "length": 94
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "docintel/parse/pipeline.py"
+        ],
+        "lines": [
+          22,
+          115
+        ],
+        "sha256": "95af6af350dbd73c3e7671d4b313690ac321bcdaaf7af1241fdf1a281c7468ea"
+      }
+    },
+    {
+      "id": "COMP-d8a58948d171",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "call in docintel/parse/remote.py has cyclomatic complexity 17 (69 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "docintel/parse/remote.py",
+        "function": "call",
+        "line": 52,
+        "endLine": 120
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 17,
+        "nesting": 3,
+        "deepestLine": 77,
+        "length": 69
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "docintel/parse/remote.py"
+        ],
+        "lines": [
+          52,
+          120
+        ],
+        "sha256": "602a399c22ea9417e668e3b14937eb7214b73a555cd75cff370ac79ca7f2d266"
+      }
+    },
+    {
+      "id": "COMP-c9dfba6073b1",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "warning",
+      "confidence": 1,
+      "message": "_split in docintel/parse/rows.py has cyclomatic complexity 33 (45 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "docintel/parse/rows.py",
+        "function": "_split",
+        "line": 53,
+        "endLine": 97
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 25,
+          "nesting": 6
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 33,
+        "nesting": 3,
+        "deepestLine": 63,
+        "length": 45
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "docintel/parse/rows.py"
+        ],
+        "lines": [
+          53,
+          97
+        ],
+        "sha256": "0a767b7ee94620e51844f5bc1c58c7155496676672b641a1a803d4f3d1cdbdfe"
+      }
+    },
+    {
+      "id": "COMP-4d4ca5f529ef",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "serve in docintel/parse/service.py has cyclomatic complexity 15 (79 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "docintel/parse/service.py",
+        "function": "serve",
+        "line": 156,
+        "endLine": 234
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 15,
+        "nesting": 4,
+        "deepestLine": 225,
+        "length": 79
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "docintel/parse/service.py"
+        ],
+        "lines": [
+          156,
+          234
+        ],
+        "sha256": "cfd29abb93493806d0c12218b2da2c7f24f5cdfcb596452e43d9f73ad36988c4"
+      }
+    },
+    {
+      "id": "COMP-ba6e461b94eb",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "upright_tables in docintel/parse/sideways.py has cyclomatic complexity 20 (48 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "docintel/parse/sideways.py",
+        "function": "upright_tables",
+        "line": 206,
+        "endLine": 253
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 20,
+        "nesting": 4,
+        "deepestLine": 221,
+        "length": 48
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "docintel/parse/sideways.py"
+        ],
+        "lines": [
+          206,
+          253
+        ],
+        "sha256": "77dc0ccb288b34a9f8250c5b35029a9c349d10ba78aada5b84aa63902bd90eea"
+      }
+    },
+    {
+      "id": "COMP-59dfd8c5d47b",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "_locate in docintel/retrieval/answer.py has cyclomatic complexity 16 (14 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "docintel/retrieval/answer.py",
+        "function": "_locate",
+        "line": 266,
+        "endLine": 279
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 16,
+        "nesting": 1,
+        "deepestLine": 269,
+        "length": 14
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "docintel/retrieval/answer.py"
+        ],
+        "lines": [
+          266,
+          279
+        ],
+        "sha256": "830cb5864de91e9d719940c45e6ffaa226344e5295480d4aa5a0cd50e2b8110f"
+      }
+    },
+    {
+      "id": "COMP-7f1394c52470",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "_rows in docintel/retrieval/answer.py has cyclomatic complexity 21 (18 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "docintel/retrieval/answer.py",
+        "function": "_rows",
+        "line": 282,
+        "endLine": 299
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 21,
+        "nesting": 2,
+        "deepestLine": 294,
+        "length": 18
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "docintel/retrieval/answer.py"
+        ],
+        "lines": [
+          282,
+          299
+        ],
+        "sha256": "89f89f9bce07e9e5898770c5270c2f789f7328d428275640fefee1a6760734ab"
+      }
+    },
+    {
+      "id": "COMP-a3c8bfdf9e64",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "_Table.of in docintel/retrieval/chunking.py has cyclomatic complexity 22 (33 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "docintel/retrieval/chunking.py",
+        "function": "_Table.of",
+        "line": 317,
+        "endLine": 349
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 22,
+        "nesting": 3,
+        "deepestLine": 328,
+        "length": 33
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "docintel/retrieval/chunking.py"
+        ],
+        "lines": [
+          317,
+          349
+        ],
+        "sha256": "f99a731ec791fab1ba0202b83d96b4e3de9152efac822fcc6dc75bea55cbddd6"
+      }
+    },
+    {
+      "id": "COMP-b785effbf72d",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "_chunk in docintel/retrieval/chunking.py has cyclomatic complexity 19 (25 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "docintel/retrieval/chunking.py",
+        "function": "_chunk",
+        "line": 537,
+        "endLine": 561
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 19,
+        "nesting": 2,
+        "deepestLine": 544,
+        "length": 25
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "docintel/retrieval/chunking.py"
+        ],
+        "lines": [
+          537,
+          561
+        ],
+        "sha256": "95b77a8b1b281ff83a367bafe59dd0ed8c42321cf76bfd43a8c31f00a125a853"
+      }
+    },
+    {
+      "id": "COMP-635621f7abe0",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "_split_unit in docintel/retrieval/chunking.py has cyclomatic complexity 23 (41 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "docintel/retrieval/chunking.py",
+        "function": "_split_unit",
+        "line": 221,
+        "endLine": 261
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 23,
+        "nesting": 2,
+        "deepestLine": 227,
+        "length": 41
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "docintel/retrieval/chunking.py"
+        ],
+        "lines": [
+          221,
+          261
+        ],
+        "sha256": "a0b9a4960d5aa599e9dcbbfd03d8f6c4ec511d17d3396417fd1d05c3367a3c36"
+      }
+    },
+    {
+      "id": "COMP-fdbccfdbf7b2",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "warning",
+      "confidence": 1,
+      "message": "_units in docintel/retrieval/chunking.py has cyclomatic complexity 34 (55 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "docintel/retrieval/chunking.py",
+        "function": "_units",
+        "line": 96,
+        "endLine": 150
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 25,
+          "nesting": 6
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 34,
+        "nesting": 3,
+        "deepestLine": 115,
+        "length": 55
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "docintel/retrieval/chunking.py"
+        ],
+        "lines": [
+          96,
+          150
+        ],
+        "sha256": "1a61f16e794a1bac8066a008b1067db6fa3b0d08142b90cfed2df36d02441a5e"
+      }
+    },
+    {
+      "id": "COMP-e5e3767cdd8f",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "entries in docintel/retrieval/chunking.py has cyclomatic complexity 21 (29 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "docintel/retrieval/chunking.py",
+        "function": "entries",
+        "line": 62,
+        "endLine": 90
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 21,
+        "nesting": 2,
+        "deepestLine": 74,
+        "length": 29
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "docintel/retrieval/chunking.py"
+        ],
+        "lines": [
+          62,
+          90
+        ],
+        "sha256": "45a6355e4ec68dbb9a1290184d3fe394bb45c38f03890669d1acd98086bb5413"
+      }
+    },
+    {
+      "id": "COUP-353a5e9b1c8e",
+      "code": "coupling/cycle",
+      "dimension": "coupling",
+      "severity": "error",
+      "confidence": 1,
+      "message": "3 modules depend on each other at package level: docintel → docintel/parse → docintel. See coupling/import-cycle for whether any file actually cycles.",
+      "subject": {
+        "modules": [
+          "docintel",
+          "docintel-parse",
+          "docintel-retrieval"
+        ]
+      },
+      "evidence": {
+        "kind": "eager",
+        "path": [
+          "docintel",
+          "docintel-parse"
+        ],
+        "edges": [
+          {
+            "from": "docintel",
+            "to": "docintel-parse",
+            "weight": 14,
+            "lazy": 2,
+            "deferred": false
+          },
+          {
+            "from": "docintel",
+            "to": "docintel-retrieval",
+            "weight": 12,
+            "lazy": 2,
+            "deferred": false
+          },
+          {
+            "from": "docintel-parse",
+            "to": "docintel",
+            "weight": 23,
+            "lazy": 1,
+            "deferred": false
+          },
+          {
+            "from": "docintel-retrieval",
+            "to": "docintel",
+            "weight": 16,
+            "lazy": 0,
+            "deferred": false
+          }
+        ],
+        "closingLazyImports": [],
+        "imports": [
+          {
+            "file": "docintel/api.py",
+            "line": 20,
+            "to": "docintel/parse/__init__.py"
+          },
+          {
+            "file": "docintel/api.py",
+            "line": 20,
+            "to": "docintel/parse/ingest.py"
+          },
+          {
+            "file": "docintel/api.py",
+            "line": 21,
+            "to": "docintel/retrieval/__init__.py"
+          },
+          {
+            "file": "docintel/api.py",
+            "line": 21,
+            "to": "docintel/retrieval/answer.py"
+          },
+          {
+            "file": "docintel/parse/adapter.py",
+            "line": 24,
+            "to": "docintel/errors.py"
+          },
+          {
+            "file": "docintel/parse/adapter.py",
+            "line": 25,
+            "to": "docintel/markdown.py"
+          },
+          {
+            "file": "docintel/retrieval/answer.py",
+            "line": 21,
+            "to": "docintel/models.py"
+          },
+          {
+            "file": "docintel/retrieval/answer.py",
+            "line": 22,
+            "to": "docintel/db.py"
+          }
+        ],
+        "totalImports": 65,
+        "threshold": null
+      },
+      "supportedFixes": [
+        "move the shared piece both sides need into a new leaf module",
+        "invert one edge by passing the dependency in as a parameter",
+        "if one direction is a single import, check whether it is a convenience re-export that can be dropped"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "docintel/__init__.py",
+          "docintel/api.py",
+          "docintel/auth.py",
+          "docintel/cli.py",
+          "docintel/config.py",
+          "docintel/conversion.py",
+          "docintel/db.py",
+          "docintel/deletion.py",
+          "docintel/errors.py",
+          "docintel/eta.py",
+          "docintel/jobs.py",
+          "docintel/markdown.py",
+          "docintel/model_server.py",
+          "docintel/model_supervisor.py",
+          "docintel/models.py",
+          "docintel/parse/__init__.py",
+          "docintel/parse/adapter.py",
+          "docintel/parse/budget.py",
+          "docintel/parse/engine.py",
+          "docintel/parse/fanout.py",
+          "docintel/parse/figures.py",
+          "docintel/parse/grid.py",
+          "docintel/parse/ingest.py",
+          "docintel/parse/ocr_gpu.py",
+          "docintel/parse/orientation.py",
+          "docintel/parse/pipeline.py",
+          "docintel/parse/pool.py",
+          "docintel/parse/remote.py",
+          "docintel/parse/render.py",
+          "docintel/parse/rows.py",
+          "docintel/parse/service.py",
+          "docintel/parse/sideways.py",
+          "docintel/parse/version.py",
+          "docintel/procs.py",
+          "docintel/retrieval/__init__.py",
+          "docintel/retrieval/answer.py",
+          "docintel/retrieval/chunking.py",
+          "docintel/retrieval/indexing.py",
+          "docintel/retrieval/search.py",
+          "docintel/runpod.py",
+          "docintel/schema.py",
+          "docintel/storage.py",
+          "docintel/worker.py"
+        ],
+        "sha256": "e65a43efdb49e8fc0b273b82e50166b23fde2d54782ede95d8eef164cc5f2c27"
+      }
+    },
+    {
+      "id": "COUP-e57d51f23d53",
+      "code": "coupling/import-cycle",
+      "dimension": "coupling",
+      "confidence": 0.7,
+      "severity": "warning",
+      "message": "3 files form a dependency cycle containing deferred or conditional imports: docintel/parse/adapter.py → docintel/parse/engine.py → docintel/parse/sideways.py → docintel/parse/adapter.py. Initialization-time behavior is not proven: functions can be called during import, and dynamic imports or guards need execution context. Any module-scope subcycles are reported separately.",
+      "subject": {
+        "files": [
+          "docintel/parse/adapter.py",
+          "docintel/parse/engine.py",
+          "docintel/parse/sideways.py"
+        ]
+      },
+      "evidence": {
+        "kind": "deferred",
+        "risk": {
+          "loading": "not-proven",
+          "coupling": "present",
+          "loadingNote": "call timing and conditional execution are not modeled; no import-safety guarantee"
+        },
+        "path": [
+          "docintel/parse/adapter.py",
+          "docintel/parse/engine.py",
+          "docintel/parse/sideways.py"
+        ],
+        "pathImports": [
+          {
+            "file": "docintel/parse/adapter.py",
+            "to": "docintel/parse/engine.py",
+            "line": 26,
+            "deferred": false
+          },
+          {
+            "file": "docintel/parse/engine.py",
+            "to": "docintel/parse/sideways.py",
+            "line": 458,
+            "deferred": true
+          },
+          {
+            "file": "docintel/parse/sideways.py",
+            "to": "docintel/parse/adapter.py",
+            "line": 37,
+            "deferred": false
+          }
+        ],
+        "imports": [
+          {
+            "file": "docintel/parse/adapter.py",
+            "line": 26,
+            "to": "docintel/parse/engine.py",
+            "names": [
+              "HEADINGS",
+              "Run"
+            ],
+            "kind": "static"
+          },
+          {
+            "file": "docintel/parse/engine.py",
+            "line": 458,
+            "to": "docintel/parse/sideways.py",
+            "names": [
+              "*"
+            ],
+            "lazy": true,
+            "kind": "static"
+          },
+          {
+            "file": "docintel/parse/sideways.py",
+            "line": 36,
+            "to": "docintel/parse/engine.py",
+            "names": [
+              "*"
+            ],
+            "kind": "static"
+          },
+          {
+            "file": "docintel/parse/sideways.py",
+            "line": 37,
+            "to": "docintel/parse/adapter.py",
+            "names": [
+              "_elements_by_page",
+              "_iou",
+              "_region"
+            ],
+            "kind": "static"
+          }
+        ],
+        "lazyImports": 1,
+        "totalImports": 4,
+        "threshold": null
+      },
+      "supportedFixes": [
+        "keep the lazy import if the call-back is intentional, and say so in a comment at the import",
+        "if the two sides should be testable in isolation, inject the callee (a callback or protocol) from the composition root instead of importing it"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "docintel/parse/adapter.py",
+          "docintel/parse/engine.py",
+          "docintel/parse/sideways.py"
+        ],
+        "sha256": "e11ae8c25e50e57b41f51bb3f6f81d7b7ad112f14becbcc65073b642f0b69ff2"
+      }
+    },
+    {
+      "id": "COUP-92f2020ae20f",
+      "code": "coupling/internal-leak",
+      "dimension": "coupling",
+      "severity": "info",
+      "confidence": 1,
+      "message": "docintel has an entry point (docintel/__init__.py), but 39 imports from 2 modules reach 9 of its internal files directly.",
+      "subject": {
+        "module": "docintel"
+      },
+      "evidence": {
+        "entries": [
+          "docintel/__init__.py"
+        ],
+        "entrySource": "detected",
+        "internalFiles": [
+          "docintel/config.py",
+          "docintel/db.py",
+          "docintel/errors.py",
+          "docintel/eta.py",
+          "docintel/jobs.py",
+          "docintel/markdown.py",
+          "docintel/models.py",
+          "docintel/schema.py",
+          "docintel/storage.py"
+        ],
+        "moduleFiles": 20,
+        "consumers": [
+          "docintel-parse",
+          "docintel-retrieval"
+        ],
+        "viaEntry": 0,
+        "totalImports": 39,
+        "files": [
+          "docintel/parse/adapter.py",
+          "docintel/parse/budget.py",
+          "docintel/parse/engine.py",
+          "docintel/parse/fanout.py",
+          "docintel/parse/ingest.py",
+          "docintel/parse/ocr_gpu.py",
+          "docintel/parse/pipeline.py",
+          "docintel/parse/pool.py",
+          "docintel/parse/remote.py",
+          "docintel/parse/render.py",
+          "docintel/parse/service.py",
+          "docintel/parse/version.py",
+          "docintel/retrieval/answer.py",
+          "docintel/retrieval/chunking.py",
+          "docintel/retrieval/indexing.py",
+          "docintel/retrieval/search.py"
+        ],
+        "imports": [
+          {
+            "file": "docintel/parse/adapter.py",
+            "line": 24,
+            "to": "docintel/errors.py"
+          },
+          {
+            "file": "docintel/parse/adapter.py",
+            "line": 25,
+            "to": "docintel/markdown.py"
+          },
+          {
+            "file": "docintel/parse/adapter.py",
+            "line": 27,
+            "to": "docintel/schema.py"
+          },
+          {
+            "file": "docintel/parse/budget.py",
+            "line": 7,
+            "to": "docintel/config.py"
+          },
+          {
+            "file": "docintel/parse/budget.py",
+            "line": 8,
+            "to": "docintel/errors.py"
+          },
+          {
+            "file": "docintel/parse/engine.py",
+            "line": 33,
+            "to": "docintel/eta.py"
+          },
+          {
+            "file": "docintel/parse/engine.py",
+            "line": 34,
+            "to": "docintel/config.py"
+          },
+          {
+            "file": "docintel/parse/fanout.py",
+            "line": 35,
+            "to": "docintel/config.py"
+          },
+          {
+            "file": "docintel/parse/ingest.py",
+            "line": 22,
+            "to": "docintel/config.py"
+          },
+          {
+            "file": "docintel/parse/ingest.py",
+            "line": 23,
+            "to": "docintel/errors.py"
+          },
+          {
+            "file": "docintel/parse/ocr_gpu.py",
+            "line": 17,
+            "to": "docintel/config.py"
+          },
+          {
+            "file": "docintel/parse/pipeline.py",
+            "line": 9,
+            "to": "docintel/eta.py"
+          },
+          {
+            "file": "docintel/parse/pipeline.py",
+            "line": 10,
+            "to": "docintel/config.py"
+          },
+          {
+            "file": "docintel/parse/pipeline.py",
+            "line": 11,
+            "to": "docintel/errors.py"
+          },
+          {
+            "file": "docintel/parse/pipeline.py",
+            "line": 15,
+            "to": "docintel/schema.py"
+          },
+          {
+            "file": "docintel/parse/pool.py",
+            "line": 94,
+            "to": "docintel/config.py",
+            "lazy": true
+          },
+          {
+            "file": "docintel/parse/remote.py",
+            "line": 28,
+            "to": "docintel/config.py"
+          },
+          {
+            "file": "docintel/parse/remote.py",
+            "line": 29,
+            "to": "docintel/errors.py"
+          },
+          {
+            "file": "docintel/parse/remote.py",
+            "line": 31,
+            "to": "docintel/schema.py"
+          },
+          {
+            "file": "docintel/parse/render.py",
+            "line": 8,
+            "to": "docintel/config.py"
+          },
+          {
+            "file": "docintel/parse/service.py",
+            "line": 30,
+            "to": "docintel/config.py"
+          },
+          {
+            "file": "docintel/parse/service.py",
+            "line": 31,
+            "to": "docintel/errors.py"
+          },
+          {
+            "file": "docintel/parse/version.py",
+            "line": 15,
+            "to": "docintel/config.py"
+          },
+          {
+            "file": "docintel/retrieval/answer.py",
+            "line": 21,
+            "to": "docintel/models.py"
+          },
+          {
+            "file": "docintel/retrieval/answer.py",
+            "line": 22,
+            "to": "docintel/db.py"
+          },
+          {
+            "file": "docintel/retrieval/answer.py",
+            "line": 23,
+            "to": "docintel/markdown.py"
+          },
+          {
+            "file": "docintel/retrieval/answer.py",
+            "line": 25,
+            "to": "docintel/schema.py"
+          },
+          {
+            "file": "docintel/retrieval/chunking.py",
+            "line": 31,
+            "to": "docintel/markdown.py"
+          },
+          {
+            "file": "docintel/retrieval/chunking.py",
+            "line": 32,
+            "to": "docintel/schema.py"
+          },
+          {
+            "file": "docintel/retrieval/indexing.py",
+            "line": 11,
+            "to": "docintel/jobs.py"
+          },
+          {
+            "file": "docintel/retrieval/indexing.py",
+            "line": 11,
+            "to": "docintel/models.py"
+          },
+          {
+            "file": "docintel/retrieval/indexing.py",
+            "line": 12,
+            "to": "docintel/config.py"
+          },
+          {
+            "file": "docintel/retrieval/indexing.py",
+            "line": 13,
+            "to": "docintel/db.py"
+          },
+          {
+            "file": "docintel/retrieval/indexing.py",
+            "line": 14,
+            "to": "docintel/errors.py"
+          },
+          {
+            "file": "docintel/retrieval/indexing.py",
+            "line": 16,
+            "to": "docintel/schema.py"
+          },
+          {
+            "file": "docintel/retrieval/indexing.py",
+            "line": 17,
+            "to": "docintel/storage.py"
+          },
+          {
+            "file": "docintel/retrieval/search.py",
+            "line": 17,
+            "to": "docintel/models.py"
+          },
+          {
+            "file": "docintel/retrieval/search.py",
+            "line": 18,
+            "to": "docintel/db.py"
+          },
+          {
+            "file": "docintel/retrieval/search.py",
+            "line": 19,
+            "to": "docintel/schema.py"
+          }
+        ],
+        "threshold": {
+          "minFiles": 3
+        }
+      },
+      "supportedFixes": [
+        "export what consumers need from docintel/__init__.py and change the cited imports to use it",
+        "if a file is meant to be public, add it to rules.coupling.internalLeak.entries"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "docintel/config.py",
+          "docintel/db.py",
+          "docintel/errors.py",
+          "docintel/eta.py",
+          "docintel/jobs.py",
+          "docintel/markdown.py",
+          "docintel/models.py",
+          "docintel/parse/adapter.py",
+          "docintel/parse/budget.py",
+          "docintel/parse/engine.py",
+          "docintel/parse/fanout.py",
+          "docintel/parse/ingest.py",
+          "docintel/parse/ocr_gpu.py",
+          "docintel/parse/pipeline.py",
+          "docintel/parse/pool.py",
+          "docintel/parse/remote.py",
+          "docintel/parse/render.py",
+          "docintel/parse/service.py",
+          "docintel/parse/version.py",
+          "docintel/retrieval/answer.py",
+          "docintel/retrieval/chunking.py",
+          "docintel/retrieval/indexing.py",
+          "docintel/retrieval/search.py",
+          "docintel/schema.py",
+          "docintel/storage.py"
+        ],
+        "sha256": "7a2aa0a70817caa10d89b996cd54db70733ffe2bd3b49185a03eb06ced2ac88f"
+      }
+    },
+    {
+      "id": "COUP-2b018bbb068f",
+      "code": "coupling/internal-leak",
+      "dimension": "coupling",
+      "severity": "info",
+      "confidence": 1,
+      "message": "docintel/parse has an entry point (docintel/parse/__init__.py), but 8 imports from 1 module reach 6 of its internal files directly.",
+      "subject": {
+        "module": "docintel-parse"
+      },
+      "evidence": {
+        "entries": [
+          "docintel/parse/__init__.py"
+        ],
+        "entrySource": "detected",
+        "internalFiles": [
+          "docintel/parse/budget.py",
+          "docintel/parse/engine.py",
+          "docintel/parse/ingest.py",
+          "docintel/parse/pipeline.py",
+          "docintel/parse/remote.py",
+          "docintel/parse/version.py"
+        ],
+        "moduleFiles": 18,
+        "consumers": [
+          "docintel"
+        ],
+        "viaEntry": 6,
+        "totalImports": 8,
+        "files": [
+          "docintel/api.py",
+          "docintel/conversion.py",
+          "docintel/worker.py"
+        ],
+        "imports": [
+          {
+            "file": "docintel/api.py",
+            "line": 20,
+            "to": "docintel/parse/ingest.py"
+          },
+          {
+            "file": "docintel/conversion.py",
+            "line": 29,
+            "to": "docintel/parse/ingest.py"
+          },
+          {
+            "file": "docintel/conversion.py",
+            "line": 29,
+            "to": "docintel/parse/remote.py"
+          },
+          {
+            "file": "docintel/conversion.py",
+            "line": 29,
+            "to": "docintel/parse/version.py"
+          },
+          {
+            "file": "docintel/conversion.py",
+            "line": 30,
+            "to": "docintel/parse/budget.py"
+          },
+          {
+            "file": "docintel/conversion.py",
+            "line": 31,
+            "to": "docintel/parse/pipeline.py"
+          },
+          {
+            "file": "docintel/conversion.py",
+            "line": 205,
+            "to": "docintel/parse/engine.py",
+            "lazy": true
+          },
+          {
+            "file": "docintel/worker.py",
+            "line": 23,
+            "to": "docintel/parse/version.py"
+          }
+        ],
+        "threshold": {
+          "minFiles": 3
+        }
+      },
+      "supportedFixes": [
+        "export what consumers need from docintel/parse/__init__.py and change the cited imports to use it",
+        "if a file is meant to be public, add it to rules.coupling.internalLeak.entries"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "docintel/api.py",
+          "docintel/conversion.py",
+          "docintel/parse/budget.py",
+          "docintel/parse/engine.py",
+          "docintel/parse/ingest.py",
+          "docintel/parse/pipeline.py",
+          "docintel/parse/remote.py",
+          "docintel/parse/version.py",
+          "docintel/worker.py"
+        ],
+        "sha256": "57c67eb549798a06d91bfd6394b2479352d78ded5a34d0af0236c0a365b2294d"
+      }
+    },
+    {
+      "id": "COUP-b3ae2969a263",
+      "code": "coupling/internal-leak",
+      "dimension": "coupling",
+      "severity": "info",
+      "confidence": 1,
+      "message": "docintel/retrieval has an entry point (docintel/retrieval/__init__.py), but 7 imports from 1 module reach 4 of its internal files directly.",
+      "subject": {
+        "module": "docintel-retrieval"
+      },
+      "evidence": {
+        "entries": [
+          "docintel/retrieval/__init__.py"
+        ],
+        "entrySource": "detected",
+        "internalFiles": [
+          "docintel/retrieval/answer.py",
+          "docintel/retrieval/chunking.py",
+          "docintel/retrieval/indexing.py",
+          "docintel/retrieval/search.py"
+        ],
+        "moduleFiles": 5,
+        "consumers": [
+          "docintel"
+        ],
+        "viaEntry": 5,
+        "totalImports": 7,
+        "files": [
+          "docintel/api.py",
+          "docintel/cli.py",
+          "docintel/deletion.py",
+          "docintel/worker.py"
+        ],
+        "imports": [
+          {
+            "file": "docintel/api.py",
+            "line": 21,
+            "to": "docintel/retrieval/answer.py"
+          },
+          {
+            "file": "docintel/api.py",
+            "line": 21,
+            "to": "docintel/retrieval/indexing.py"
+          },
+          {
+            "file": "docintel/api.py",
+            "line": 21,
+            "to": "docintel/retrieval/search.py"
+          },
+          {
+            "file": "docintel/api.py",
+            "line": 22,
+            "to": "docintel/retrieval/chunking.py"
+          },
+          {
+            "file": "docintel/cli.py",
+            "line": 60,
+            "to": "docintel/retrieval/indexing.py",
+            "lazy": true,
+            "conditional": true
+          },
+          {
+            "file": "docintel/deletion.py",
+            "line": 30,
+            "to": "docintel/retrieval/indexing.py"
+          },
+          {
+            "file": "docintel/worker.py",
+            "line": 25,
+            "to": "docintel/retrieval/indexing.py"
+          }
+        ],
+        "threshold": {
+          "minFiles": 3
+        }
+      },
+      "supportedFixes": [
+        "export what consumers need from docintel/retrieval/__init__.py and change the cited imports to use it",
+        "if a file is meant to be public, add it to rules.coupling.internalLeak.entries"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "docintel/api.py",
+          "docintel/cli.py",
+          "docintel/deletion.py",
+          "docintel/retrieval/answer.py",
+          "docintel/retrieval/chunking.py",
+          "docintel/retrieval/indexing.py",
+          "docintel/retrieval/search.py",
+          "docintel/worker.py"
+        ],
+        "sha256": "1729f103bd69f66ea1e7d4c19b0a97f257478d334109af2b92ebc57656c0e2d0"
+      }
+    }
+  ]
+}

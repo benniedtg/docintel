@@ -1,0 +1,747 @@
+{
+  "ok": true,
+  "diagram_type": "architecture",
+  "layout": {
+    "mode": "auto"
+  },
+  "routedPlacementCandidates": 15,
+  "viewBox": [
+    1590,
+    694
+  ],
+  "components": [
+    {
+      "id": "users",
+      "type": "external",
+      "label": "Document users",
+      "x": 400,
+      "y": 48,
+      "width": 153,
+      "height": 60
+    },
+    {
+      "id": "studio",
+      "type": "frontend",
+      "label": "Studio",
+      "x": 78,
+      "y": 338,
+      "width": 166,
+      "height": 60
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "Document API",
+      "x": 336,
+      "y": 358,
+      "width": 166,
+      "height": 60
+    },
+    {
+      "id": "postgres",
+      "type": "database",
+      "label": "Postgres",
+      "x": 262,
+      "y": 546,
+      "width": 172,
+      "height": 60
+    },
+    {
+      "id": "files",
+      "type": "database",
+      "label": "File storage",
+      "x": 506,
+      "y": 546,
+      "width": 185,
+      "height": 60
+    },
+    {
+      "id": "worker",
+      "type": "backend",
+      "label": "Job worker",
+      "x": 78,
+      "y": 206,
+      "width": 179,
+      "height": 60
+    },
+    {
+      "id": "converter",
+      "type": "backend",
+      "label": "Isolated converter",
+      "x": 377,
+      "y": 206,
+      "width": 178,
+      "height": 60
+    },
+    {
+      "id": "local-parse",
+      "type": "backend",
+      "label": "Local parse pipeline",
+      "x": 684,
+      "y": 206,
+      "width": 192,
+      "height": 60
+    },
+    {
+      "id": "exchange",
+      "type": "cloud",
+      "label": "Temporary exchange",
+      "x": 1106,
+      "y": 546,
+      "width": 178,
+      "height": 60
+    },
+    {
+      "id": "gpu-parse",
+      "type": "backend",
+      "label": "Modal GPU parser",
+      "x": 815,
+      "y": 546,
+      "width": 166,
+      "height": 60
+    },
+    {
+      "id": "models",
+      "type": "cloud",
+      "label": "Retrieval models",
+      "x": 1356,
+      "y": 546,
+      "width": 164,
+      "height": 60
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "security-group",
+      "label": "DocIntel services · operator controlled",
+      "x": 48,
+      "y": 176,
+      "width": 858,
+      "height": 262,
+      "wraps": [
+        "studio",
+        "api",
+        "worker",
+        "converter",
+        "local-parse"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "DocIntel persistent data",
+      "x": 232,
+      "y": 516,
+      "width": 489,
+      "height": 110,
+      "wraps": [
+        "postgres",
+        "files"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "Modal · external GPU provider",
+      "x": 785,
+      "y": 516,
+      "width": 764,
+      "height": 110,
+      "wraps": [
+        "exchange",
+        "gpu-parse",
+        "models"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "from": "users",
+      "to": "studio",
+      "label": "upload / review",
+      "variant": "emphasis",
+      "route": "auto",
+      "points": [
+        [
+          400.4,
+          78
+        ],
+        [
+          268,
+          78
+        ],
+        [
+          268,
+          354
+        ],
+        [
+          244,
+          354
+        ]
+      ],
+      "labelAt": [
+        334,
+        68
+      ]
+    },
+    {
+      "from": "studio",
+      "to": "api",
+      "label": "upload / poll",
+      "variant": "emphasis",
+      "route": "auto",
+      "points": [
+        [
+          228,
+          398
+        ],
+        [
+          228,
+          426
+        ],
+        [
+          352,
+          426
+        ],
+        [
+          352,
+          418
+        ]
+      ],
+      "labelAt": [
+        290,
+        416
+      ]
+    },
+    {
+      "from": "api",
+      "to": "studio",
+      "label": "status + result",
+      "variant": "default",
+      "route": "auto",
+      "points": [
+        [
+          336,
+          381
+        ],
+        [
+          244,
+          381
+        ]
+      ],
+      "labelAt": [
+        290,
+        397
+      ]
+    },
+    {
+      "from": "api",
+      "to": "postgres",
+      "label": "enqueue / query",
+      "variant": "emphasis",
+      "route": "auto",
+      "points": [
+        [
+          418.4,
+          418
+        ],
+        [
+          418.4,
+          546
+        ]
+      ],
+      "labelAt": [
+        371,
+        485
+      ]
+    },
+    {
+      "from": "api",
+      "to": "files",
+      "label": "write / serve files",
+      "variant": "default",
+      "route": "auto",
+      "points": [
+        [
+          502,
+          388
+        ],
+        [
+          591.9,
+          388
+        ],
+        [
+          591.9,
+          546
+        ]
+      ],
+      "labelAt": [
+        535,
+        470
+      ]
+    },
+    {
+      "from": "worker",
+      "to": "postgres",
+      "label": "claim / publish",
+      "variant": "emphasis",
+      "route": "auto",
+      "points": [
+        [
+          78,
+          236
+        ],
+        [
+          60,
+          236
+        ],
+        [
+          60,
+          576
+        ],
+        [
+          262.4,
+          576
+        ]
+      ],
+      "labelAt": [
+        107,
+        324
+      ]
+    },
+    {
+      "from": "worker",
+      "to": "converter",
+      "label": "parse attempt",
+      "variant": "emphasis",
+      "route": "auto",
+      "points": [
+        [
+          257,
+          244.05
+        ],
+        [
+          376.6,
+          244.05
+        ]
+      ],
+      "labelAt": [
+        317,
+        234
+      ]
+    },
+    {
+      "from": "converter",
+      "to": "worker",
+      "label": "progress + result",
+      "variant": "default",
+      "route": "auto",
+      "points": [
+        [
+          426.6,
+          266
+        ],
+        [
+          426.6,
+          290
+        ],
+        [
+          188.5,
+          290
+        ],
+        [
+          188.5,
+          266
+        ]
+      ],
+      "labelAt": [
+        367,
+        280
+      ]
+    },
+    {
+      "from": "converter",
+      "to": "files",
+      "label": "read / write files",
+      "variant": "default",
+      "route": "auto",
+      "points": [
+        [
+          444.6,
+          266
+        ],
+        [
+          444.6,
+          290
+        ],
+        [
+          609.9,
+          290
+        ],
+        [
+          609.9,
+          546
+        ]
+      ],
+      "labelAt": [
+        610,
+        285
+      ]
+    },
+    {
+      "from": "converter",
+      "to": "local-parse",
+      "label": "unset / unavailable",
+      "variant": "default",
+      "route": "auto",
+      "points": [
+        [
+          554.6,
+          229
+        ],
+        [
+          683.8,
+          229
+        ]
+      ],
+      "labelAt": [
+        619,
+        219
+      ]
+    },
+    {
+      "from": "local-parse",
+      "to": "converter",
+      "label": "parsed result",
+      "variant": "default",
+      "route": "auto",
+      "points": [
+        [
+          683.8,
+          243
+        ],
+        [
+          554.6,
+          243
+        ]
+      ],
+      "labelAt": [
+        619,
+        263
+      ]
+    },
+    {
+      "from": "converter",
+      "to": "gpu-parse",
+      "label": "if configured: RPC",
+      "variant": "dashed",
+      "route": "auto",
+      "points": [
+        [
+          458.6,
+          266
+        ],
+        [
+          458.6,
+          346
+        ],
+        [
+          891.4,
+          346
+        ],
+        [
+          891.4,
+          546
+        ]
+      ],
+      "labelAt": [
+        735,
+        357
+      ]
+    },
+    {
+      "from": "gpu-parse",
+      "to": "converter",
+      "label": "RPC status",
+      "variant": "dashed",
+      "route": "auto",
+      "points": [
+        [
+          919.4,
+          546
+        ],
+        [
+          919.4,
+          310
+        ],
+        [
+          472.6,
+          310
+        ],
+        [
+          472.6,
+          266
+        ]
+      ],
+      "labelAt": [
+        696,
+        300
+      ]
+    },
+    {
+      "from": "converter",
+      "to": "exchange",
+      "label": "upload / read archive",
+      "variant": "default",
+      "route": "auto",
+      "points": [
+        [
+          538.6,
+          206
+        ],
+        [
+          538.6,
+          190
+        ],
+        [
+          1121.8,
+          190
+        ],
+        [
+          1121.8,
+          546
+        ]
+      ],
+      "labelAt": [
+        1000,
+        201
+      ]
+    },
+    {
+      "from": "gpu-parse",
+      "to": "exchange",
+      "label": "read / write files",
+      "variant": "default",
+      "route": "auto",
+      "points": [
+        [
+          981.4,
+          576
+        ],
+        [
+          1105.8,
+          576
+        ]
+      ],
+      "labelAt": [
+        1044,
+        566
+      ]
+    },
+    {
+      "from": "worker",
+      "to": "models",
+      "label": "if indexing: embed",
+      "variant": "dashed",
+      "route": "auto",
+      "points": [
+        [
+          174.5,
+          266
+        ],
+        [
+          174.5,
+          328
+        ],
+        [
+          1437.8,
+          328
+        ],
+        [
+          1437.8,
+          546
+        ]
+      ],
+      "labelAt": [
+        120,
+        300
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "upload / review",
+      "x": 293,
+      "y": 58,
+      "width": 82,
+      "height": 14,
+      "labelAt": [
+        334,
+        68
+      ]
+    },
+    {
+      "text": "upload / poll",
+      "x": 254,
+      "y": 406,
+      "width": 72,
+      "height": 14,
+      "labelAt": [
+        290,
+        416
+      ]
+    },
+    {
+      "text": "status + result",
+      "x": 249,
+      "y": 387,
+      "width": 82,
+      "height": 14,
+      "labelAt": [
+        290,
+        397
+      ]
+    },
+    {
+      "text": "enqueue / query",
+      "x": 330,
+      "y": 475,
+      "width": 82,
+      "height": 14,
+      "labelAt": [
+        371,
+        485
+      ]
+    },
+    {
+      "text": "write / serve files",
+      "x": 485,
+      "y": 460,
+      "width": 101,
+      "height": 14,
+      "labelAt": [
+        535,
+        470
+      ]
+    },
+    {
+      "text": "claim / publish",
+      "x": 66,
+      "y": 314,
+      "width": 82,
+      "height": 14,
+      "labelAt": [
+        107,
+        324
+      ]
+    },
+    {
+      "text": "parse attempt",
+      "x": 281,
+      "y": 224,
+      "width": 72,
+      "height": 14,
+      "labelAt": [
+        317,
+        234
+      ]
+    },
+    {
+      "text": "progress + result",
+      "x": 321,
+      "y": 270,
+      "width": 92,
+      "height": 14,
+      "labelAt": [
+        367,
+        280
+      ]
+    },
+    {
+      "text": "read / write files",
+      "x": 562,
+      "y": 275,
+      "width": 96,
+      "height": 14,
+      "labelAt": [
+        610,
+        285
+      ]
+    },
+    {
+      "text": "unset / unavailable",
+      "x": 569,
+      "y": 209,
+      "width": 101,
+      "height": 14,
+      "labelAt": [
+        619,
+        219
+      ]
+    },
+    {
+      "text": "parsed result",
+      "x": 583,
+      "y": 253,
+      "width": 72,
+      "height": 14,
+      "labelAt": [
+        619,
+        263
+      ]
+    },
+    {
+      "text": "if configured: RPC",
+      "x": 687,
+      "y": 347,
+      "width": 96,
+      "height": 14,
+      "labelAt": [
+        735,
+        357
+      ]
+    },
+    {
+      "text": "RPC status",
+      "x": 667,
+      "y": 290,
+      "width": 58,
+      "height": 14,
+      "labelAt": [
+        696,
+        300
+      ]
+    },
+    {
+      "text": "upload / read archive",
+      "x": 945,
+      "y": 191,
+      "width": 111,
+      "height": 14,
+      "labelAt": [
+        1000,
+        201
+      ]
+    },
+    {
+      "text": "read / write files",
+      "x": 995,
+      "y": 556,
+      "width": 96,
+      "height": 14,
+      "labelAt": [
+        1044,
+        566
+      ]
+    },
+    {
+      "text": "if indexing: embed",
+      "x": 72,
+      "y": 290,
+      "width": 96,
+      "height": 14,
+      "labelAt": [
+        120,
+        300
+      ]
+    }
+  ]
+}

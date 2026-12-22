@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "d0f0b9aa-74f7-4e35-8734-bdf7e0e567f6",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "/Users/daotronggiabao/docintel/.archify/workflow-docintel-document-handling-20261126-110728/document-handling.json",
+  "output": "/Users/daotronggiabao/docintel/.archify/workflow-docintel-document-handling-20261126-110728/document-handling.html",
+  "specification": {
+    "sha256": "d26dd5c24c2c42b270cc4b90120c789beff9b62b85dc61e7e4c12f27fc38c15a",
+    "bytes": 12269
+  },
+  "artifact": {
+    "sha256": "a819181a8fe52ad972b674b2c6b050b18ebd80d64e9fd3cfa70eaf86eb56102a",
+    "bytes": 950917
+  }
+}
