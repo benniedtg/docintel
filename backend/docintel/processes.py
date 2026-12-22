@@ -13,7 +13,7 @@ from docintel.db import Document, Extraction, Job, ParseResult, Process, Process
 from docintel.errors import ErrorCode
 from docintel.extract.job import enqueue_extraction, extraction_settings
 from docintel.extract.schema import SchemaError, compile_schema
-from docintel.schema import EnhanceConfig, ParseConfig
+from docintel.schema import EnhanceConfig, ParseConfig, RetrievalConfig
 
 log = logging.getLogger(__name__)
 
@@ -146,11 +146,13 @@ def _start_next(session: Session, process: Process) -> None:
             continue
 
         if item.parse_job_id is None:
-            # The document keeps its saved retrieval settings, so a re-parse is still indexed.
-            parsing = process.settings.get("parsing")  # absent: the document keeps its saved mode
+            # Absent: the document keeps its saved mode and retrieval settings, so a re-parse is still indexed.
+            parsing = process.settings.get("parsing")
+            retrieval = process.settings.get("retrieval")
             job = jobs.enqueue_parse(
                 session, doc, enhance=EnhanceConfig.model_validate(process.settings["enhance"]),
                 parsing=ParseConfig.model_validate(parsing) if parsing else None,
+                retrieval=RetrievalConfig.model_validate(retrieval) if retrieval else None,
             )
             session.flush()
             item.parse_job_id = job.id

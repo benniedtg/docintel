@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from threading import Barrier
 
+import pytest
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import OperationalError
 
@@ -387,6 +388,48 @@ def test_batch_parse_keeps_the_documents_retrieval_settings(client, session, org
     doc = session.get(Document, doc_id)
     assert doc.retrieval["enabled"] is True
     assert doc.enhance["summarize_figures"] is False
+
+
+def test_batch_retrieval_settings_index_every_document(client, session, orgs, monkeypatch):
+    key, _ = orgs
+    monkeypatch.setattr(settings, "embedding_url", "http://embedding.test")
+    ids = documents(client, key, "digital.pdf", "digital.pdf")
+    retrieval = {"enabled": True, "chunking": {"mode": "variable", "size": 600}, "table_summaries": True}
+    body = {"kind": "parse", "document_ids": ids, "retrieval": retrieval}
+    headers = {**auth(key), "Idempotency-Key": "rag"}
+    process = client.post("/v1/processes", headers=headers, json=body)
+    assert process.status_code == 202
+    assert client.post("/v1/processes", headers=headers, json=body).json()["id"] == process.json()["id"]
+    changed = {**body, "retrieval": {**retrieval, "enabled": False}}
+    assert client.post("/v1/processes", headers=headers, json=changed).status_code == 409
+
+    for doc_id in ids:
+        job = claim(["parse"])
+        assert job.document_id == doc_id
+        publish(job)
+        processes.reconcile()
+    session.expire_all()
+    for doc_id in ids:
+        doc = session.get(Document, doc_id)
+        assert doc.retrieval == {**retrieval, "file_context": False}
+        assert doc.enhance["summarize_figures"] is True  # on unless a client turns it off
+        assert session.scalar(select(func.count()).select_from(Job).where(
+            Job.document_id == doc_id, Job.kind == "index")) == 1
+
+
+@pytest.mark.parametrize(("retrieval", "message"), [
+    ({"enabled": True, "chunking": {"mode": "variable", "size": 10}}, "retrieval: "),
+    ({"enabled": True, "file_context": True}, "file_context is set by notebooks."),
+])
+def test_process_rejects_bad_retrieval_settings(client, session, orgs, retrieval, message):
+    key, _ = orgs
+    ids = documents(client, key, "digital.pdf")
+    rejected = client.post(
+        "/v1/processes", headers=auth(key), json={"kind": "parse", "document_ids": ids, "retrieval": retrieval}
+    )
+    assert rejected.status_code == 422
+    assert message in rejected.json()["error"]["message"]
+    assert session.scalar(select(func.count()).select_from(Process)) == 0
 
 
 def test_process_rejects_more_than_the_document_limit(client, session, orgs):

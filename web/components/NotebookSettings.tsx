@@ -10,11 +10,11 @@ import type { Notebook, NotebookConfig, NotebookFile } from "@/lib/types";
 const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
 
-/** What saving a config re-processes: a re-parse when the parse mode or the enhancement changed (it takes the index
+/** What saving a config re-processes: a re-parse when the parse mode changed (it takes the index
  *  with it), otherwise a re-index when only chunking or table summaries changed; null when nothing changed. */
 function impact(before: NotebookConfig, after: NotebookConfig, files: NotebookFile[]) {
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-  const kind = !same(before.parsing, after.parsing) || !same(before.enhance, after.enhance)
+  const kind = !same(before.parsing, after.parsing)
     ? "re-parsed"
     : !same(before.retrieval, after.retrieval) ? "re-indexed" : null;
   const pages = files.reduce((sum, f) => sum + (f.file.pages ?? 0), 0);
@@ -144,7 +144,7 @@ export function NotebookSettings({ notebook, files, canDelete, onChanged, onClos
               : <>This re-{change.kind === "re-parsed" ? "parses" : "indexes"}{" "}
                 <span className="font-medium text-ink">{plural(change.files, "file")}</span>
                 {" "}({plural(change.pages, "page")}{change.unknownPages > 0 ? `, ${plural(change.unknownPages, "file")} of unknown length not counted` : ""}).
-                {change.kind === "re-parsed" ? " The parse mode or figure summaries changed, so every page is read again." : " Only chunking or table summaries changed, so the pages are not read again."}</>}
+                {change.kind === "re-parsed" ? " The parse mode changed, so every page is read again." : " Only chunking or table summaries changed, so the pages are not read again."}</>}
           </p>
           {change.files > 0 && <p>Each file keeps answering from its old index until its new one is ready.</p>}
         </ConfirmDialog>
