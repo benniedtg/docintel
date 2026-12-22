@@ -893,7 +893,7 @@ async def create_process(
     request: Request, idempotency_key: str | None = Header(None, min_length=1, max_length=200),
     org_id: str = Depends(require_org), session: Session = Depends(get_session),
 ):
-    body = await _json_body(request, {"kind", "document_ids", "enhance", "parsing", "schema", "instructions"})
+    body = await _json_body(request, {"kind", "document_ids", "enhance", "parsing", "retrieval", "schema", "instructions"})
     return await run_in_threadpool(_create_process, session, org_id, idempotency_key, body)
 
 
@@ -921,6 +921,14 @@ def _create_process(session: Session, org_id: str, key: str | None, body: dict) 
         except ValidationError as e:
             raise _bad_request(f"parsing: {e.errors()[0]['msg']}") from None
         _require_vision_available(parsing)
+    retrieval = None
+    if body.get("retrieval") is not None:
+        try:
+            retrieval = RetrievalConfig.model_validate(body["retrieval"])
+        except ValidationError as e:
+            raise _bad_request(f"retrieval: {e.errors()[0]['msg']}") from None
+        if retrieval.file_context:
+            raise _bad_request("file_context is set by notebooks.")
     if kind == "parse" and ("schema" in body or "instructions" in body):
         raise _bad_request("Only Extract processes accept schema and instructions.")
     if kind == "extract" and "schema" not in body:
@@ -928,13 +936,17 @@ def _create_process(session: Session, org_id: str, key: str | None, body: dict) 
     instructions = _read_instructions(body)
 
     signature = processes.fingerprint(
-        [kind, document_ids, enhance, body.get("schema"), instructions, *([parsing.model_dump()] if parsing else [])]
+        [kind, document_ids, enhance, body.get("schema"), instructions, *([parsing.model_dump()] if parsing else []),
+         *([retrieval.model_dump()] if retrieval else [])]
     )
     existing = processes.find_submission(session, org_id, key, signature)
     if existing is not None:
         return processes.detail(session, existing, 50, 0)
 
-    config = {"enhance": enhance, **({"parsing": parsing.model_dump()} if parsing else {})}
+    config = {
+        "enhance": enhance, **({"parsing": parsing.model_dump()} if parsing else {}),
+        **({"retrieval": retrieval.model_dump()} if retrieval else {}),
+    }
     if kind == "extract":
         compiled = _compile(body["schema"])
         _require_extract_model()

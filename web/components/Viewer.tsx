@@ -82,7 +82,8 @@ function scrollToBlock(el: Element): (() => void) | undefined {
 
 /**
  * A document's source pages beside its parse result. `process`: the /process layout, two panels from the start of
- * the parse, with the document's configuration above the result, and the Explore tab only when retrieval is on.
+ * the parse, with the document's configuration above the result, and the Explore tab only when retrieval is on. A
+ * `pinned` result has both while it is the document's latest parse, the one search reads.
  * `extract`: the /extract layout, the pages beside the Extract panel only; the parse runs behind it and its blocks
  * are neither listed nor drawn.
  */
@@ -160,7 +161,8 @@ export function Viewer({ id, process = false, extract = false, pinned, highlight
   }, [id, pinnedParseId, version]);
 
   const status = pinnedParseId ? parse?.status : doc?.job?.status;
-  const server = useModelServer(!pinnedParseId && !!doc?.retrieval.enabled);
+  const current = !pinnedParseId || (process && !!parse && parse.job_id === doc?.job?.id);
+  const server = useModelServer(current && !!doc?.retrieval.enabled);
   const start = () =>
     startParse(id)
       .then(() => setVersion((v) => v + 1))
@@ -278,7 +280,7 @@ export function Viewer({ id, process = false, extract = false, pinned, highlight
   if (!doc) return <p className="p-6 text-sm text-ink-muted">Loading…</p>;
 
   const stats = pinned ? null : doc.job?.stats;
-  const searchEnabled = !pinned && (!process || doc.retrieval.enabled);
+  const searchEnabled = current && (!process || doc.retrieval.enabled);
   const tabs = searchEnabled ? TABS : TABS.filter((t) => t !== "search");
   // Job status: above both panels in the document viewer, in the right panel in the process layout.
   const notice = (
@@ -439,8 +441,8 @@ export function Viewer({ id, process = false, extract = false, pinned, highlight
           }
           output={
             <div className="relative flex min-h-0 flex-1 flex-col">
-            {process && !pinned && <ConfigSummary value={doc.retrieval} />}
-            {process && !pinned && notice}
+            {process && current && <ConfigSummary value={doc.retrieval} />}
+            {process && current && notice}
             {extract && !pinned && <ParseStatus doc={doc} onStart={start} />}
             {extract && pinned?.extractionId ? (
               <BatchExtractionResult id={pinned.extractionId} parseResultId={pinned.parseResultId} onEvidence={setEvidence} />

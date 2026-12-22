@@ -4,13 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-import { Switch } from "@/components/ConfigPanel";
+import { ConfigPanel, retrievalValid } from "@/components/ConfigPanel";
 import { IssueList } from "@/components/ExtractRuns";
 import { ParseModeField } from "@/components/ParseModeField";
 import { TemplatePicker } from "@/components/TemplatePicker";
-import { ApiError, startBatch, uploadFile, validateSchema } from "@/lib/api";
+import { ApiError, DEFAULT_RETRIEVAL, startBatch, uploadFile, validateSchema, warmModelServer } from "@/lib/api";
 import { MANUAL_SCHEMA_TEXT } from "@/lib/extractTemplates";
-import type { BatchKind, EnhanceConfig, ParseMode, SchemaIssue } from "@/lib/types";
+import type { BatchKind, ParseMode, RetrievalConfig, SchemaIssue } from "@/lib/types";
 
 type StagedFile = {
   id: string;
@@ -53,8 +53,8 @@ export function BatchProcessForm({ kind }: { kind: BatchKind }) {
   const submission = useRef<{ body: string; key: string } | null>(null);
   const [files, setFiles] = useState<StagedFile[]>([]);
   const [dragging, setDragging] = useState(false);
-  const [enhance, setEnhance] = useState<EnhanceConfig>({ summarize_figures: true, correct: [] });
   const [mode, setMode] = useState<ParseMode>("fast");
+  const [retrieval, setRetrieval] = useState<RetrievalConfig>(DEFAULT_RETRIEVAL);
   const [schema, setSchema] = useState<string | null>(null);
   const [instructions, setInstructions] = useState("");
   const [checkingAgain, setCheckingAgain] = useState(0);
@@ -65,7 +65,7 @@ export function BatchProcessForm({ kind }: { kind: BatchKind }) {
 
   const currentCheck = check?.text === schema ? check : null;
   const ready = files.length > 0 && files.every((file) => file.status === "uploaded");
-  const canStart = ready && (!extract || currentCheck?.valid === true);
+  const canStart = ready && (extract ? currentCheck?.valid === true : retrievalValid(retrieval));
 
   useEffect(() => {
     if (!extract || !schema?.trim()) return;
@@ -91,6 +91,12 @@ export function BatchProcessForm({ kind }: { kind: BatchKind }) {
       clearTimeout(timer);
     };
   }, [extract, schema, checkingAgain]);
+
+  function configureRetrieval(next: RetrievalConfig) {
+    // Turning retrieval on starts the search server now, so it may be ready by the time the parse is.
+    if (next.enabled && !retrieval.enabled) warmModelServer().catch(() => {});
+    setRetrieval(next);
+  }
 
   function updateFile(id: string, changes: Partial<StagedFile>) {
     setFiles((list) => list.map((entry) => entry.id === id ? { ...entry, ...changes } : entry));
@@ -140,7 +146,7 @@ export function BatchProcessForm({ kind }: { kind: BatchKind }) {
     setStarting(true);
     setStartError(null);
     const documentIds = files.map((file) => file.documentId);
-    const settings = JSON.stringify({ kind, document_ids: documentIds, enhance, parsing: { mode }, ...(extract && { instructions }) });
+    const settings = JSON.stringify({ kind, document_ids: documentIds, parsing: { mode }, ...(extract ? { instructions } : { retrieval }) });
     const body = extract ? settings.slice(0, -1) + ',"schema":' + schema + "}" : settings;
     if (submission.current?.body !== body) submission.current = { body, key: newKey() };
     try {
@@ -252,13 +258,8 @@ export function BatchProcessForm({ kind }: { kind: BatchKind }) {
                 </label>
               </>
             ) : (
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <p id="batch-figures" className="font-medium">Figure summaries</p>
-                  <p className="text-xs text-ink-muted">Describe figures when a vision model is available.</p>
-                </div>
-                <Switch on={enhance.summarize_figures} labelledBy="batch-figures"
-                  onToggle={() => setEnhance((value) => ({ ...value, summarize_figures: !value.summarize_figures }))} />
+              <div className="-mx-4 border-t border-edge">
+                <ConfigPanel value={retrieval} onChange={configureRetrieval} />
               </div>
             )}
           </fieldset>
