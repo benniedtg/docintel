@@ -71,6 +71,7 @@ _ADDED_COLUMNS = [
     ("documents", "tags", "JSONB NOT NULL DEFAULT '{}'::jsonb"),
     ("chunk_sets", "file_context", "TEXT"),
     ("chunk_sets", "page_model", "VARCHAR(200)"),
+    ("documents", "user_metadata", "JSONB"),
 ]
 # Fills a column for the rows that existed before it was added, run once in the same change: (table, column) -> SQL.
 # Every parse before parse modes was fast; a vision parse made since names its mode in its stats.
@@ -229,6 +230,8 @@ class Document(Base):
     # Written by the index job (retrieval.indexing.document_title). Tags are the user's key/value pairs, never embedded.
     title: Mapped[str | None] = mapped_column(String(300))
     tags: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
+    # The uploader's own JSON object, given back with the job's result (result.ResultJob) and never read.
+    user_metadata: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
 
 
 class Notebook(Base):

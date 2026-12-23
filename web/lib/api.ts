@@ -8,6 +8,7 @@ import type {
   ExtractionOut,
   ExtractOut,
   Job,
+  JobResult,
   Conversation,
   ConversationDetail,
   ModelServer,
@@ -59,11 +60,12 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-export const fileUrl = (docId: string, name: "file" | "pdf") => `/api/v1/documents/${docId}/${name}`;
 export const pageImageUrl = (docId: string, page: number) => `/api/v1/documents/${docId}/pages/${page}/image`;
 /** Files of one published parse result: they never change, whatever later parses do. */
 export const resultPageImageUrl = (resultId: string, page: number) => `/api/v1/parse_results/${resultId}/pages/${page}/image`;
-export const resultPdfUrl = (resultId: string) => `/api/v1/parse_results/${resultId}/pdf`;
+
+/** A parse job and what it read, page by page: the JSON tab and its download. */
+export const getJobResult = (jobId: string) => api<JobResult>(`/jobs/${jobId}/result`);
 
 export const isActive = (status?: string) => status === "queued" || status === "running";
 

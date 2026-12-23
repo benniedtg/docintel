@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { AnalysisPanel } from "@/components/AnalysisPanel";
 import { BatchExtractionResult } from "@/components/BatchExtractionResult";
 import { ConfigSummary } from "@/components/ConfigPanel";
 import { DeleteDialog } from "@/components/DeleteDialog";
@@ -10,13 +12,16 @@ import { DocumentActions } from "@/components/DocumentActions";
 import { ExtractPanel } from "@/components/ExtractPanel";
 import type { EvidenceBox } from "@/components/ExtractResults";
 import { Formula, formulaLatex, MathText } from "@/components/Formula";
+import { JobJson } from "@/components/JobJson";
 import { type Box, PageView, sourceLabel } from "@/components/PageView";
 import { SearchPanel } from "@/components/SearchPanel";
 import { SplitPane, type SplitPaneHandle } from "@/components/SplitPane";
 import { StatusBadge } from "@/components/StatusBadge";
 import { TableGrid } from "@/components/TableGrid";
-import { ApiError, api, etaLabel, fileUrl, isActive, jobProgress, resultPdfUrl, startParse } from "@/lib/api";
+import { ApiError, api, etaLabel, getJobResult, isActive, jobProgress, startParse } from "@/lib/api";
 import { badgeStyle } from "@/lib/blockStyles";
+import { pageRanges } from "@/lib/passes";
+import { saveFile } from "@/lib/saveFile";
 import type { Block, BlockType, Cite, DocumentInfo, ParseResponse, SearchHit } from "@/lib/types";
 import { restoreAll } from "@/lib/scrollAnchor";
 import { useCanDelete } from "@/lib/useCanDelete";
@@ -115,6 +120,9 @@ export function Viewer({ id, process = false, extract = false, pinned, highlight
   const hit = highlight ?? chosenHit;
   const [evidence, setEvidence] = useState<EvidenceBox[] | null>(null); // the Extract panel's selected field
   const [deleting, setDeleting] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const router = useRouter();
   const canDelete = useCanDelete();
   const [zoom, setZoom] = useState<number | null>(null); // null: fit to width
   const split = useRef<SplitPaneHandle>(null);
@@ -256,6 +264,7 @@ export function Viewer({ id, process = false, extract = false, pinned, highlight
   const selectFromPage = useCallback((blockId: string) => select(blockId, "page"), [select]);
   const selectFromList = useCallback((blockId: string) => select(blockId, "list"), [select]);
 
+
   // A zoom change resizes every page: stay on the same place in the document.
   useLayoutEffect(() => restoreAll(), [zoom]);
 
@@ -282,6 +291,28 @@ export function Viewer({ id, process = false, extract = false, pinned, highlight
   const stats = pinned ? null : doc.job?.stats;
   const searchEnabled = current && (!process || doc.retrieval.enabled);
   const tabs = searchEnabled ? TABS : TABS.filter((t) => t !== "search");
+  const markdown = parse?.result.chunks.map((c) => c.content).join("\n\n") ?? "";
+  // The open tab decides the format: Markdown as Markdown, anything else as JSON.
+  const download = async (parsed: ParseResponse) => {
+    const name = doc.filename.replace(/\.[^.]+$/, "");
+    setDownloadError(null);
+    try {
+      if (tab === "markdown") saveFile(`${name}.md`, markdown, "text/markdown");
+      else saveFile(`${name}.json`, JSON.stringify(await getJobResult(parsed.job_id), null, 2), "application/json");
+    } catch (e) {
+      setDownloadError(e instanceof Error ? e.message : String(e));
+    }
+  };
+  const jobId = pinned ? parse?.job_id : doc.job?.id;
+  const actions = extract
+    ? []
+    : [
+        ...(parse ? [{ label: "Download", onSelect: () => void download(parse) }] : []),
+        // Extract reads the document's latest result, so an older one has no such action.
+        ...(current ? [{ label: "Run extract", onSelect: () => router.push(`/extract?document=${encodeURIComponent(doc.id)}`) }] : []),
+        ...(jobId ? [{ label: "Analysis", onSelect: () => setAnalyzing(true) }] : []),
+      ];
+  const onDelete = canDelete && (!pinned || process) ? () => setDeleting(true) : undefined;
   // Job status: above both panels in the document viewer, in the right panel in the process layout.
   const notice = (
     <>
@@ -353,30 +384,20 @@ export function Viewer({ id, process = false, extract = false, pinned, highlight
             {stats.low_confidence_blocks > 0 && ` · ${stats.low_confidence_blocks} low confidence`}
           </span>
         )}
-        <span className="ml-auto flex gap-3 text-xs">
-          <a className="text-accent hover:underline" href={fileUrl(doc.id, "file")} target="_blank">
-            Original
-          </a>
-          {!extract && !pinned && (
-            <Link className="text-accent hover:underline" href={`/extract?document=${encodeURIComponent(doc.id)}`}>
-              Extract
-            </Link>
-          )}
-          {parse && !extract && (
-            <>
-              <a className="text-accent hover:underline" href={resultPdfUrl(parse.parse_result_id)} target="_blank">
-                Processed PDF
-              </a>
-              <a className="text-accent hover:underline"
-                href={pinned ? `/api/v1/parse_results/${pinned.parseResultId}` : `/api/v1/documents/${doc.id}/parse`} target="_blank">
-                Raw JSON
-              </a>
-            </>
-          )}
-        </span>
-        {canDelete && !pinned && <DocumentActions label={doc.filename} onDelete={() => setDeleting(true)} />}
+        {(actions.length > 0 || onDelete) && (
+          <span className="ml-auto">
+            <DocumentActions label={doc.filename} actions={actions} onDelete={onDelete} />
+          </span>
+        )}
       </div>
       {deleting && <DeleteDialog doc={doc} onClose={() => setDeleting(false)} />}
+      <div className="relative flex min-h-0 flex-1">
+      <div className="flex min-w-0 flex-1 flex-col">
+      {downloadError && (
+        <p role="alert" className="shrink-0 border-b border-red-400/30 bg-red-400/15 px-4 py-2 text-sm text-red-300">
+          The download failed: {downloadError}
+        </p>
+      )}
 
       {!process && !extract && notice}
       {parse?.status === "partial" && <PartialNotice parse={parse} />}
@@ -456,11 +477,13 @@ export function Viewer({ id, process = false, extract = false, pinned, highlight
                 <button
                   key={t}
                   onClick={() => setTab(t)}
+                  title={t === "json" ? "JSON" : undefined}
+                  aria-label={t === "json" ? "JSON" : undefined}
                   className={`rounded-xl px-3 py-1.5 text-sm capitalize ${
                     tab === t ? "font-medium text-accent neu-pressed" : "text-ink-muted hover:text-ink"
                   }`}
                 >
-                  {t === "blocks" ? `Blocks (${visible.length})` : t === "search" ? "Explore" : t}
+                  {t === "blocks" ? `Blocks (${visible.length})` : t === "search" ? "Explore" : t === "json" ? "{ }" : t}
                 </button>
               ))}
             </div>
@@ -521,15 +544,11 @@ export function Viewer({ id, process = false, extract = false, pinned, highlight
               </div>
             )}
             {tab === "markdown" && (
-              <pre data-scroll-anchor className="relative [overflow-anchor:none] min-h-0 flex-1 overflow-auto whitespace-pre-wrap p-4 font-mono text-xs leading-relaxed">
-                {parse.result.chunks.map((c) => c.content).join("\n\n")}
+              <pre data-scroll-anchor className="relative [overflow-anchor:none] min-h-0 flex-1 overflow-auto whitespace-pre-wrap p-4 font-mono text-xs leading-relaxed wrap-anywhere">
+                {markdown}
               </pre>
             )}
-            {tab === "json" && (
-              <pre data-scroll-anchor className="relative [overflow-anchor:none] min-h-0 flex-1 overflow-auto p-4 font-mono text-[11px] leading-relaxed">
-                {JSON.stringify(parse, null, 2)}
-              </pre>
-            )}
+            {tab === "json" && <JobJson jobId={parse.job_id} parseResultId={parse.parse_result_id} />}
             </>
               )
             )}
@@ -537,6 +556,9 @@ export function Viewer({ id, process = false, extract = false, pinned, highlight
           }
         />
       )}
+      </div>
+      {analyzing && jobId && <AnalysisPanel doc={doc} jobId={jobId} parse={parse} onClose={() => setAnalyzing(false)} />}
+      </div>
     </div>
   );
 }
@@ -672,17 +694,6 @@ const BlockCard = memo(function BlockCard({
   );
 });
 
-/** [1, 2, 3, 7] -> "1–3, 7" */
-function pageRanges(pages: number[]) {
-  const out: [number, number][] = [];
-  for (const p of pages) {
-    const last = out[out.length - 1];
-    if (last && p === last[1] + 1) last[1] = p;
-    else out.push([p, p]);
-  }
-  return out.map(([a, b]) => (a === b ? `${a}` : `${a}–${b}`)).join(", ");
-}
-
 /** A conversion pass (errors[].stage), as the partial-result notice names it. */
 const PASS_NAMES: Record<ParseResponse["errors"][number]["stage"], string> = {
   primary: "primary",
@@ -694,7 +705,7 @@ const PASS_NAMES: Record<ParseResponse["errors"][number]["stage"], string> = {
 function PartialNotice({ parse }: { parse: ParseResponse }) {
   const unfinished = parse.pages.filter((p) => p.error).map((p) => p.page);
   return (
-    <div className="mx-6 mt-4 shrink-0 rounded-xl border border-amber-400/30 bg-amber-400/15 px-4 py-3 text-sm text-amber-200">
+    <div className="mx-6 mt-4 max-h-1/3 shrink-0 overflow-y-auto rounded-xl border border-amber-400/30 bg-amber-400/15 px-4 py-3 text-sm text-amber-200">
       <p className="font-medium">
         {unfinished.length} of {parse.pages.length} pages did not finish: {pageRanges(unfinished)}. Content from the
         other pages is shown.

@@ -36,6 +36,7 @@ from docintel.gpu import model_server
 from docintel.gpu.models import ModelServerUnavailable
 from docintel.jobs import enqueue_parse
 from docintel.parse.ingest import SUPPORTED_TYPES, page_count, sniff
+from docintel.result import JobResult, result_job, result_pages
 from docintel.retrieval import answer, indexing, search
 from docintel.retrieval.chunking import entries
 from docintel.schema import (
@@ -163,6 +164,7 @@ async def upload_document(
     retrieval: str | None = Form(None, description="JSON RetrievalConfig: chunking settings for indexing and search."),
     enhance: str | None = Form(None, description="JSON EnhanceConfig: figure summaries and low-confidence re-reads."),
     parsing: str | None = Form(None, description='JSON ParseConfig: {"mode": "fast" | "vision"}.'),
+    user_metadata: str | None = Form(None, description="A JSON object of your own, returned with the job's result."),
     idempotency_key: str | None = Header(None, min_length=1, max_length=200),
     org_id: str = Depends(require_org),
     session: Session = Depends(get_session),
@@ -182,14 +184,34 @@ async def upload_document(
     except ValidationError as e:
         raise ApiError(422, "invalid_request", f"parsing: {e.errors()[0]['msg']}") from None
     _require_vision_available(parse_config)
+    metadata = _user_metadata(user_metadata) if user_metadata is not None else None
     data, content_type = await _read_upload(file)
 
     if idempotency_key is not None and (parse or config.enabled):
         raise ApiError(422, "invalid_request", "An upload key requires parse=false and retrieval disabled.")
     return await run_in_threadpool(
         _store_document, session, org_id, data, file.filename or "upload", content_type,
-        parse, config, enhancement, parse_config, idempotency_key,
+        parse, config, enhancement, parse_config, idempotency_key, user_metadata=metadata,
     )
+
+
+MAX_USER_METADATA = 4096  # bytes
+
+
+def _user_metadata(raw: str) -> dict:
+    """The upload's user_metadata: any JSON object the database can store, within the size limit."""
+    if len(raw.encode(errors="replace")) > MAX_USER_METADATA:
+        raise ApiError(422, "invalid_request", f"user_metadata is limited to {MAX_USER_METADATA} bytes.")
+    try:
+        value = json.loads(raw)
+        json.dumps(value, allow_nan=False, ensure_ascii=False).encode()  # no NaN, infinity or lone surrogate
+    except (ValueError, RecursionError):
+        raise ApiError(422, "invalid_request", "user_metadata must be valid JSON.") from None
+    if not isinstance(value, dict):
+        raise ApiError(422, "invalid_request", "user_metadata must be a JSON object.")
+    if "\\u0000" in json.dumps(value).replace("\\\\", ""):
+        raise ApiError(422, "invalid_request", "user_metadata must not contain null characters.")
+    return value
 
 
 async def _read_upload(file: UploadFile) -> tuple[bytes, str]:
@@ -208,7 +230,7 @@ def _store_document(
     session: Session, org_id: str, data: bytes, filename: str, content_type: str, parse: bool,
     config: RetrievalConfig, enhancement: EnhanceConfig, parse_config: ParseConfig, upload_key: str | None,
     notebook: Notebook | None = None, notebook_path: str | None = None, tags: dict | None = None,
-    replaces_id: str | None = None,
+    replaces_id: str | None = None, user_metadata: dict | None = None,
 ) -> UploadOut:
     """Store an upload and queue its parse. A notebook's file (notebook given) never expires."""
     sha256 = hashlib.sha256(data).hexdigest()
@@ -218,6 +240,7 @@ def _store_document(
         upload_fingerprint = processes.fingerprint([
             sha256, filename, config.model_dump(), enhancement.model_dump(),
             *([parse_config.model_dump()] if parse_config.mode != "fast" else []),  # a fast key stays what it was
+            *([{"user_metadata": user_metadata}] if user_metadata is not None else []),
         ])
         existing = session.scalar(select(Document).where(Document.org_id == org_id, Document.upload_key == upload_key))
         if existing is not None:
@@ -237,7 +260,7 @@ def _store_document(
         title=indexing.filename_title(filename) if notebook is not None else None,
         notebook_id=notebook.id if notebook is not None else None, notebook_path=notebook_path,
         notebook_config_version=notebook.config_version if notebook is not None else None, tags=tags or {},
-        replaces_id=replaces_id,
+        replaces_id=replaces_id, user_metadata=user_metadata,
     )
     # The file is durable before the job exists, so a worker never sees a job without its input.
     storage.write_bytes(doc_key(org_id, doc.id, "original"), data)
@@ -587,8 +610,7 @@ def me(caller: Caller = Depends(require_caller)):
     return {"org_id": caller.org_id, "scopes": sorted(caller.scopes)}
 
 
-@app.get("/v1/jobs/{job_id}", response_model=JobOut)
-def get_job(job_id: str, org_id: str = Depends(require_org), session: Session = Depends(get_session)):
+def _get_job(session: Session, org_id: str, job_id: str) -> Job:
     job = session.scalar(
         select(Job)
         .join(Document, Document.id == Job.document_id)
@@ -596,7 +618,26 @@ def get_job(job_id: str, org_id: str = Depends(require_org), session: Session = 
     )
     if job is None:
         raise ApiError(404, "not_found", f"Job {job_id} not found.")
+    return job
+
+
+@app.get("/v1/jobs/{job_id}", response_model=JobOut)
+def get_job(job_id: str, org_id: str = Depends(require_org), session: Session = Depends(get_session)):
+    job = _get_job(session, org_id, job_id)
     return _job_out(job, eta.estimates(session, [job]), _preliminaries(session, [job.id]))
+
+
+@app.get("/v1/jobs/{job_id}/result", response_model=JobResult, response_model_exclude_unset=True)
+def get_job_result(job_id: str, org_id: str = Depends(require_org), session: Session = Depends(get_session)):
+    """A parse job and what it read, page by page. The job is always there; the content is null until it has a result.
+    While figures are still being read, the content is the preliminary result's."""
+    job = _get_job(session, org_id, job_id)
+    if job.kind != "parse":
+        raise ApiError(404, "not_found", f"Job {job_id} is not a parse job.")
+    found = {r.phase: r for r in session.scalars(select(ParseResult).where(ParseResult.job_id == job.id))}
+    result = found.get("final") or found.get("preliminary")
+    markdown, items = result_pages(_read_result(result)) if result is not None else (None, None)
+    return JobResult(job=result_job(job, session.get(Document, job.document_id)), markdown=markdown, items=items)
 
 
 # --- field extraction (M3) ------------------------------------------------------------------------------------------
