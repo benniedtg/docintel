@@ -84,13 +84,19 @@ def bag_vector(text: str) -> list[float]:
 
 
 class FakeModelServer:
-    """Stands in for the vLLM servers: bag-of-words embeddings, word-overlap rerank scores, and chat replies from
-    `reply` (the request body in, the reply text out). By default it reads models-check's word off any image."""
+    """Stands in for the vLLM servers: bag-of-words embeddings, word-overlap rerank scores, a tokenizer that makes a
+    token of every `token_chars` characters of a line, and chat replies from `reply` (the request body in, the reply
+    text out). By default it reads models-check's word off any image."""
 
     def __init__(self):
         self.requests: list[httpx.Request] = []
         self.down = False
         self.reply = None
+        self.token_chars = 3
+        self.max_model_len = 8192
+
+    def tokens(self, text: str) -> list[str]:
+        return [t.replace("\n", "Ċ") for t in re.findall(rf"\n|[^\n]{{1,{self.token_chars}}}", text)]
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
@@ -109,6 +115,10 @@ class FakeModelServer:
                 words = set(re.findall(r"\w+", d.lower()))
                 results.append({"index": i, "relevance_score": len(query & words) / (len(query) or 1)})
             return httpx.Response(200, json={"results": sorted(results, key=lambda r: -r["relevance_score"])})
+        if request.url.path == "/tokenize":
+            tokens = self.tokens(body["prompt"] if "prompt" in body else body["messages"][0]["content"])
+            count = {"count": len(tokens), "max_model_len": self.max_model_len, "tokens": []}
+            return httpx.Response(200, json=count | ({"token_strs": tokens} if body.get("return_token_strs") else {}))
         if request.url.path == "/v1/chat/completions":
             from docintel.gpu.models import CHECK_WORD
 

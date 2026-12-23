@@ -8,8 +8,9 @@ from docintel.config import settings
 
 # Bumped when the engine's behaviour changes what it returns: prompts, verification, confidence rules.
 # 4: lists; 5: lists inside list items; 6: total rows removed, printed sums filled, x-docintel-infer;
-# 7: a party's value read only from another party's lines refused (parties.py)
-EXTRACTOR_VERSION = 7
+# 7: a party's value read only from another party's lines refused (parties.py);
+# 8: prompts sized by the server's token counts, a reply cut off is asked again in parts
+EXTRACTOR_VERSION = 8
 
 
 def model_id() -> str:

@@ -1017,8 +1017,8 @@ def test_knobs_change_behaviour(tmp_path, monkeypatch, invoice, model_server, re
     assert calls_with(4) > calls_with(8)
 
     assert not run.needs_search(response, compiled)
-    apply_knobs({"budget": 50, "reply_tokens": 100, "max_model_len": 4096, "timeout": 9.0}, monkeypatch.setattr)
-    assert (run.CONTEXT_TOKENS, run.REPLY_TOKENS, run.MAX_MODEL_LEN, run.TIMEOUT_S) == (50, 100, 4096, 9.0)
+    apply_knobs({"budget": 50, "reply_tokens": 100, "timeout": 9.0}, monkeypatch.setattr)
+    assert (run.CONTEXT_TOKENS, run.REPLY_TOKENS, run.TIMEOUT_S) == (50, 100, 9.0)
     assert run.needs_search(response, compiled)
 
     recorder.calls.clear()
@@ -1056,7 +1056,7 @@ def test_the_instruction_path_is_saved_as_a_string_and_read_back(tmp_path):
     assert saved_args(make_parser().parse_args(["--tier", "A"]))["instruction"] is None
 
 
-def test_front_knob_sets_the_first_page_share(monkeypatch):
+def test_front_knob_sets_the_first_page_share(monkeypatch, model_server):
     from docintel.extract import context
 
     assert constants_in_effect({})["FRONT_TOKENS"] == context.FRONT_TOKENS

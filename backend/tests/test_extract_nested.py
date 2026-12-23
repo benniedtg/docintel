@@ -39,6 +39,8 @@ from tests.test_extract_lists import (
     tbl,
 )
 
+pytestmark = pytest.mark.usefixtures("model_server")  # it counts the tokens
+
 # --- schemas and documents ------------------------------------------------------------------------------------------
 
 

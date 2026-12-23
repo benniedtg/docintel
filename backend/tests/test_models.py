@@ -245,3 +245,36 @@ def test_chat_returns_the_tokens_and_their_logprobs(model_server):
 def test_a_reply_built_without_tokens_has_empty_lists():
     reply = models.Reply("x", None, "stop", 1, 1)
     assert reply.tokens == [] and reply.token_logprobs == []
+
+
+def test_token_counts_gives_each_text_its_own_lines_tokens(model_server):
+    # three characters a token; a line break is a token, counted with the line it ends
+    assert models.token_counts(["abcdef", "a", "", "two\n\nlines", "end"]) == [3, 2, 1, 6, 1]
+    assert models.token_counts(["one"]) == [1] and models.token_counts([]) == []
+    assert len(model_server.requests) == 2  # one request for all the texts, none for no text
+    sent = json.loads(model_server.requests[0].content)
+    assert sent["prompt"] == "abcdef\na\n\ntwo\n\nlines\nend" and sent["add_special_tokens"] is False
+
+
+def test_token_counts_reads_a_token_that_ends_two_lines(monkeypatch, model_server):
+    # a tokenizer may join a line's last mark and the break after it, or several breaks
+    monkeypatch.setattr(model_server, "tokens", lambda text: ["one", ".Ċ", "two", "ĊĊ", "end"])
+    assert models.token_counts(["one.", "two", "", "end"]) == [2, 2, 0, 1]
+
+
+def test_token_counts_refuses_tokens_whose_breaks_do_not_match(monkeypatch, model_server):
+    for tokens in (["one", "two"], ["one", "Ċ", "two", "Ċ", "end"]):
+        monkeypatch.setattr(model_server, "tokens", lambda text, tokens=tokens: tokens)
+        with pytest.raises(ModelServerUnavailable, match="line breaks"):
+            models.token_counts(["one", "two"])
+
+
+def test_prompt_size_counts_the_message_chat_sends(model_server):
+    model_server.max_model_len = 500
+    assert models.prompt_size("abcdefg") == (3, 500)
+    (request,) = model_server.requests
+    body = json.loads(request.content)
+    models.chat(None, "abcdefg")
+    chat = json.loads(model_server.requests[-1].content)
+    assert request.url.path == "/tokenize"
+    assert {k: chat[k] for k in ("model", "messages", "chat_template_kwargs")} == body

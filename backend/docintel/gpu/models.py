@@ -6,6 +6,7 @@ import base64
 import io
 import math
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 import httpx
@@ -15,6 +16,8 @@ from docintel.db import EMBEDDING_DIMENSIONS
 
 BATCH = 64
 INSTRUCTION = "Given a search query, retrieve passages of the document that answer it"
+NO_THINKING = {"enable_thinking": False}
+_BREAK = "Ċ"  # a line break in a token's text, as a byte-level tokenizer writes it
 CHECK_WORD = "HARBOUR"  # models-check draws it on an image and asks the VLM to read it
 
 transport: httpx.BaseTransport | None = None  # tests swap in an httpx.MockTransport
@@ -111,7 +114,7 @@ def chat(
         content = [{"type": "image_url", "image_url": {"url": url}}, {"type": "text", "text": prompt}]
     request = {
         "model": settings.vlm_model, "messages": [{"role": "user", "content": content}], "max_tokens": max_tokens,
-        "temperature": 0, "logprobs": True, "chat_template_kwargs": {"enable_thinking": False},
+        "temperature": 0, "logprobs": True, "chat_template_kwargs": NO_THINKING,
     }
     constraint = {k: v for k, v in (("choice", choice), ("regex", regex), ("json", json_schema)) if v is not None}
     if constraint:
@@ -128,6 +131,39 @@ def chat(
         completion_tokens=usage.get("completion_tokens", 0), tokens=[t["token"] for t in content_logprobs],
         token_logprobs=logprobs,
     )
+
+
+def prompt_size(prompt: str) -> tuple[int, int]:
+    """The tokens `chat` sends for a prompt without an image, and the most a prompt and its reply may take together.
+    The server counts both, so they are exact for whatever text, model and length it serves."""
+    body = _post(settings.vlm_url, "/tokenize", {
+        "model": settings.vlm_model, "messages": [{"role": "user", "content": prompt}],
+        "chat_template_kwargs": NO_THINKING,
+    }, settings.vlm_timeout_s)
+    return body["count"], body["max_model_len"]
+
+
+def token_counts(texts: Sequence[str]) -> list[int]:
+    """Each text's tokens in a prompt that gives every text its own line, counted by the VLM's server in one request.
+    A text may have several lines."""
+    if not texts:
+        return []
+    body = _post(settings.vlm_url, "/tokenize", {
+        "model": settings.vlm_model, "prompt": "\n".join(texts), "add_special_tokens": False, "return_token_strs": True,
+    }, settings.vlm_timeout_s)
+    counts = [0] * len(texts)
+    inside = [text.count("\n") for text in texts]  # the line breaks still to come within each text
+    k = 0
+    for token in body["token_strs"]:
+        counts[k] += 1
+        breaks = token.count(_BREAK)
+        while breaks > inside[k] and k + 1 < len(texts):  # past the text's own breaks: the one that ends it
+            breaks -= inside[k] + 1
+            k += 1
+        inside[k] -= breaks
+    if k + 1 < len(texts) or inside[k] != 0:
+        raise ModelServerUnavailable("/tokenize: the tokens' line breaks don't match the text's")
+    return counts
 
 
 def check() -> list[str]:
@@ -153,6 +189,8 @@ def check() -> list[str]:
     ]
     if settings.vlm_url:
         started = time.monotonic()
+        size, limit = prompt_size(query)
+        assert 0 < token_counts([query])[0] <= size < limit, "VLM: token counts don't add up"
         prompt = "What word is written in this image? Answer with the word only."
         reply = chat(word_png(CHECK_WORD), prompt, max_tokens=8)
         read = time.monotonic() - started

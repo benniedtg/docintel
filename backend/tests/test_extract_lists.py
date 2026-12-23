@@ -1,6 +1,6 @@
 """Reading a list from tables or text (M4 plan, Phases 3-4; D3, D4, D6, D8): the table menu, the mapping prompt, schema
 and reply, cells read into item records, and the text route, on documents built in code and recorded model replies.
-No model server."""
+The stub model server only counts tokens."""
 
 import json
 import math
@@ -10,7 +10,7 @@ import httpx
 import pytest
 
 from docintel.extract import lists
-from docintel.extract.context import TABLE_TOKENS_PER_CHAR, TOKENS_PER_CHAR, document_context, document_view
+from docintel.extract.context import document_context, document_view
 from docintel.extract.lists import (
     CELL_CHARS, FIELD_TOKENS, INSTRUCTION, MAPPING_REPLY_TOKENS, MAPPING_THRESHOLD, MAX_TABLES, MAX_TEXT_ITEMS,
     TEXT_EVIDENCE, TEXT_INSTRUCTION, TEXT_QUOTE, TEXT_REPLY_TOKENS, ListReading, mapping_prompt, mapping_schema, menu,
@@ -20,6 +20,8 @@ from docintel.extract.schema import compile_schema
 from docintel.extract.tables import logical_tables
 from docintel.gpu import models
 from docintel.schema import BBox, Block, Chunk, FullResult, GranularConfidence, ParseResponse, TableCell, Usage
+
+pytestmark = pytest.mark.usefixtures("model_server")  # it counts the tokens
 
 # --- documents ------------------------------------------------------------------------------------------------------
 
@@ -152,7 +154,7 @@ ARRAY = array_of({"amount": {"type": "number", "title": "Price"}}, description="
 
 
 def cost(entry) -> int:
-    return math.ceil(len(entry[1]) * TABLE_TOKENS_PER_CHAR)
+    return models.token_counts([entry[1], ""])[0]  # with the line break after it
 
 
 def test_a_menu_over_budget_keeps_the_tables_sharing_most_words_with_the_list():
@@ -642,10 +644,8 @@ def test_the_text_schema_has_evidence_and_the_value_schema_of_every_field():
 def test_room_sets_the_reply_cap_and_the_item_limit_from_the_prompt_size_and_field_count():
     out, call = read_text(PARTIES, {"items": []})
     context, _ = ctx()
-    estimate = (
-        lists.PROMPT_OVERHEAD + math.ceil(len(text_prompt(PARTIES, [])) * TOKENS_PER_CHAR) + context.tokens
-    )
-    max_tokens = min(TEXT_REPLY_TOKENS, lists.MAX_MODEL_LEN - estimate)
+    used, limit = models.prompt_size(text_prompt(PARTIES, [line.text for line in context.lines]))
+    max_tokens = min(TEXT_REPLY_TOKENS, limit - used)
     max_items = min(MAX_TEXT_ITEMS, (max_tokens - 20) // (FIELD_TOKENS * 2))
     prompt, schema, cap = call.seen[0]
     assert cap == max_tokens == TEXT_REPLY_TOKENS and schema["properties"]["items"]["maxItems"] == max_items == 25
@@ -655,20 +655,19 @@ def test_room_sets_the_reply_cap_and_the_item_limit_from_the_prompt_size_and_fie
     assert read_text(AUTHORS, {"items": []})[1].seen[0][1]["properties"]["items"]["maxItems"] == 50
 
 
-def test_a_nearly_full_context_lowers_the_cap(monkeypatch):
+def test_a_nearly_full_context_lowers_the_cap(model_server):
     context, blocks = ctx()
-    fixed = lists.PROMPT_OVERHEAD + math.ceil(len(text_prompt(PARTIES, [])) * TOKENS_PER_CHAR) + context.tokens
-    monkeypatch.setattr(lists, "MAX_MODEL_LEN", fixed + 700)
+    model_server.max_model_len = 700 + models.prompt_size(text_prompt(PARTIES, [x.text for x in context.lines]))[0]
     call = caller({"items": []})
     read_text_list(PARTIES, context, blocks, call)
     _, schema, cap = call.seen[0]
-    assert 0 < cap < TEXT_REPLY_TOKENS
+    assert cap == 700 < TEXT_REPLY_TOKENS
     assert schema["properties"]["items"]["maxItems"] == (cap - 20) // (FIELD_TOKENS * 2)
 
 
-def test_no_room_for_one_item_is_an_error_without_a_call(monkeypatch):
+def test_no_room_for_one_item_is_an_error_without_a_call(model_server):
     context, blocks = ctx()
-    monkeypatch.setattr(lists, "MAX_MODEL_LEN", lists.PROMPT_OVERHEAD + context.tokens + 100)
+    model_server.max_model_len = models.prompt_size(text_prompt(PARTIES, []))[0] + 100
 
     def call(prompt, schema, max_tokens):
         raise AssertionError("no call expected")
@@ -801,7 +800,7 @@ def test_a_reply_that_cannot_be_read_is_an_error_with_no_items(kind, code):
     good = party("p1-b2", "Acme Trading Ltd", "Acme Trading Ltd", "supplier")
     r = reply({"items": [good]})
     if kind == "length":
-        r.finish_reason = "length"
+        r.text, r.finish_reason = r.text[:-20], "length"  # inside its first item
     elif kind == "json":
         r = reply("{\"items\": [")
     elif kind == "shape":
@@ -816,6 +815,69 @@ def test_a_reply_that_cannot_be_read_is_an_error_with_no_items(kind, code):
     assert out.error is not None and out.error["code"] == code
     assert out.usage == {"calls": 1, "prompt_tokens": 123, "completion_tokens": 45}
     assert "Acme" not in out.error["message"]
+
+
+def cut_reply(items: list[dict], whole: int) -> models.Reply:
+    """A reply that stops inside the item after the first `whole` ones."""
+    r = reply({"items": items})
+    end = len(json.dumps({"items": items[:whole]})) - 2  # without the closing "]}"
+    r.text, r.finish_reason = r.text[: end + 25], "length"
+    r.tokens = r.token_logprobs = []
+    return r
+
+
+def test_a_list_whose_reply_is_cut_off_keeps_its_items_and_asks_for_the_rest():
+    names = [f"Party {n} Ltd" for n in range(6)]
+    names[5] = names[4]  # twice in one reply: two items
+    doc = parse([block(f"p1-b{n}", "Text", name, top=n / 10) for n, name in enumerate(names)])
+    items = [party(f"p1-b{n}", name, name, "supplier") for n, name in enumerate(names)]
+    replies = [cut_reply(items, 2), cut_reply(items[1:], 2), reply({"items": items[3:]})]  # the second repeats one
+    prompts, enums = [], []
+
+    def call(prompt, schema, max_tokens):
+        prompts.append(prompt)
+        enums.append(json.dumps(schema["properties"]["items"]["items"]))
+        return replies[len(prompts) - 1]
+
+    context, blocks = ctx(doc)
+    out = read_text_list(PARTIES, context, blocks, call)
+    assert [i[p("name")]["value"] for i in out.items] == names
+    assert out.error is None and out.route == "text"
+    assert out.truncated  # the model may have ended the list early
+    assert out.usage == {"calls": 3, "prompt_tokens": 3 * 123, "completion_tokens": 3 * 45}
+    # every call reads the whole document; the later ones also name what is read
+    assert len(set(enums)) == 1 and all(x.startswith(prompts[0]) for x in prompts)
+    assert "already read" not in prompts[0]
+    assert [prompts[2].count(json.dumps({"name": n, "role": "supplier"})) for n in names] == [1, 1, 1, 0, 0, 0]
+
+
+def test_a_list_read_in_several_replies_still_ends_at_the_most_items(monkeypatch):
+    monkeypatch.setattr(lists, "MAX_TEXT_ITEMS", 3)
+    names = [f"Party {n} Ltd" for n in range(6)]
+    doc = parse([block(f"p1-b{n}", "Text", name, top=n / 10) for n, name in enumerate(names)])
+    items = [party(f"p1-b{n}", name, name, "supplier") for n, name in enumerate(names)]
+    replies, most = [cut_reply(items, 2), reply({"items": items[2:]})], []
+
+    def call(prompt, schema, max_tokens):
+        most.append(schema["properties"]["items"]["maxItems"])
+        return replies.pop(0)
+
+    out = read_text_list(PARTIES, *ctx(doc), call)
+    assert most == [3, 1] and [i[p("name")]["value"] for i in out.items] == names[:3] and out.truncated
+
+
+def test_a_list_that_cannot_be_read_to_its_end_keeps_what_was_read():
+    names = [f"Party {n} Ltd" for n in range(6)]
+    doc = parse([block(f"p1-b{n}", "Text", name, top=n / 10) for n, name in enumerate(names)])
+    items = [party(f"p1-b{n}", name, name, "supplier") for n, name in enumerate(names)]
+    context, blocks = ctx(doc)
+    bad = reply({"items": []})
+    bad.text = "no JSON"
+    for second in (cut_reply(items, 2), cut_reply(items[2:], 0), bad):  # nothing new, no whole item, not a reply
+        replies = [cut_reply(items, 2), second]
+        out = read_text_list(PARTIES, context, blocks, lambda *_, replies=replies: replies.pop(0))
+        assert [i[p("name")]["value"] for i in out.items] == names[:2] and not replies
+        assert out.truncated and out.error is None and out.usage["calls"] == 2
 
 
 def test_a_reply_with_exactly_the_most_items_is_truncated(monkeypatch):
@@ -897,6 +959,21 @@ def test_a_nested_reply_is_read_in_one_call_and_every_value_is_verified():
     last = specialties.items[2][1]["providers[].specialties[]"]  # not on the cited line
     assert last["value"] == "Astrology" and last["status"] == "unverified" and last["confidence"] == "low"
     assert out.inner["providers[].visits"].items == ((), (), ())
+
+
+def test_a_cut_off_nested_reply_keeps_the_lists_inside_its_whole_items():
+    context, blocks = ctx(directory())
+    items = [
+        provider("p1-b2", "Dr Ada Lowe", ["Cardiology", "Internal Medicine"]),
+        provider("p1-b3", "Dr Ben Ortiz", []), provider("p1-b4", "Dr Cy Park", ["Neurology"]),
+    ]
+    replies = [cut_reply(items, 1), reply({"items": items[1:]})]
+    out = read_text_list(PROVIDERS, context, blocks, lambda *_: replies.pop(0))
+    assert [i[p_("name")]["value"] for i in out.items] == ["Dr Ada Lowe", "Dr Ben Ortiz", "Dr Cy Park"]
+    rows = out.inner["providers[].specialties"].items
+    assert [[r["providers[].specialties[]"]["value"] for r in found] for found in rows] == [
+        ["Cardiology", "Internal Medicine"], [], ["Neurology"]]
+    assert out.truncated and all(inner.truncated for inner in out.inner.values())
 
 
 def p_(path: str) -> str:

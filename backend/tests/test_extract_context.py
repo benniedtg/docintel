@@ -12,8 +12,6 @@ from docintel.db import ChunkSet, Job, ParseResult, new_id
 from docintel.extract import context
 from docintel.extract.context import (
     CONTEXT_TOKENS,
-    TABLE_TOKENS_PER_CHAR,
-    TOKENS_PER_CHAR,
     DocumentView,
     Line,
     choose_strategy,
@@ -37,6 +35,8 @@ from docintel.schema import (
 from docintel.storage import attempt_key, storage
 from tests.conftest import add_document
 from tests.test_chunking import block, response
+
+pytestmark = pytest.mark.usefixtures("model_server")  # it counts the tokens
 
 BOX = BBox(left=0.1, top=0.1, width=0.1, height=0.01, page=1, original_page=1)  # a cell without one can't be a cite
 
@@ -198,14 +198,16 @@ def test_row_ids_on_the_tier_a_invoice_match_the_cells(parsed):
 # --- tokens and strategy --------------------------------------------------------------------------------------------
 
 
-def test_tokens_use_the_ratio_of_each_line_kind():
+def test_every_line_has_the_tokens_the_server_counts(model_server):
     cells = [cell(0, 0, "Item", header=True), cell(0, 1, "Cost", header=True), cell(1, 0, "Pens"), cell(1, 1, "3")]
-    view = document_view(response([block("p1-b1", "Text", "x" * 100), block("p1-b2", "Table", "", cells=cells)]))
-    text, head, row = view.lines
-    assert text.tokens == math.ceil(len(text.text) * TOKENS_PER_CHAR) and len(text.text) == len("[p1-b1] Text: ") + 100
-    assert head.tokens == math.ceil(len(head.text) * TABLE_TOKENS_PER_CHAR)
-    assert row.tokens == math.ceil(len(row.text) * TABLE_TOKENS_PER_CHAR)
-    assert view.tokens == text.tokens + head.tokens + row.tokens
+    doc = response([block("p1-b1", "Text", "x" * 100), block("p1-b2", "Table", "", cells=cells)])
+    for size in (1, 4):  # as the characters of a number, and of plain words
+        model_server.token_chars = size
+        view = document_view(doc)
+        last = view.lines[-1]
+        # each line's own tokens, and the line break that ends it
+        assert [x.tokens for x in view.lines] == [math.ceil(len(x.text) / size) + (x is not last) for x in view.lines]
+        assert view.tokens == sum(x.tokens for x in view.lines)
 
 
 def test_choose_strategy_at_under_and_over_the_budget():
@@ -264,7 +266,7 @@ def text_view(sizes: dict[str, int]) -> DocumentView:
     lines = []
     for id, size in sizes.items():
         text = f"[{id}] Text: " + "x" * (size - len(f"[{id}] Text: "))
-        lines.append(Line(id, id, None, 1, text, math.ceil(len(text) * TOKENS_PER_CHAR)))
+        lines.append(Line(id, id, None, 1, text, math.ceil(len(text) / 3)))
     return DocumentView(tuple(lines), sum(line.tokens for line in lines))
 
 
@@ -357,6 +359,18 @@ def test_the_front_lines_stop_at_the_first_line_that_would_pass_the_limit(monkey
     stub(monkeypatch, {"a": []})
     monkeypatch.setattr(context, "FRONT_TOKENS", 500)
     assert search_context(None, None, view, [leaf("a")]).ids == ("p1-b1",)  # p1-b3 would fit but p1-b2 stopped it
+
+
+def test_a_models_description_of_a_figure_does_not_use_up_the_first_page(monkeypatch):
+    figure = block("p1-b2", "Figure", "").model_copy(update={"description": "A line chart of the price. " * 40})
+    view = document_view(response([block("p1-b1", "Text", "Acme"), figure, block("p1-b3", "Title", "A headline")]))
+    assert view.lines[1].tokens > 300
+    stub(monkeypatch, {"a": []})
+    monkeypatch.setattr(context, "FRONT_TOKENS", 100)
+    assert search_context(None, None, view, [leaf("a")]).ids == ("p1-b1", "p1-b3")
+    stub(monkeypatch, {"a": [hit(cite("p1-b2"))]})  # a search still returns it
+    monkeypatch.setattr(context, "FRONT_TOKENS", 100)
+    assert search_context(None, None, view, [leaf("a")]).ids == ("p1-b1", "p1-b2", "p1-b3")
 
 
 # --- needles in a long document, through the real search ------------------------------------------------------------
