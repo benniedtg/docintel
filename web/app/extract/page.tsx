@@ -17,6 +17,6 @@ export default function ExtractPage({ searchParams }: PageProps<"/extract">) {
 async function Extract({ searchParams }: Pick<PageProps<"/extract">, "searchParams">) {
   const { batch, document } = await searchParams;
   if (typeof batch === "string") return <BatchProcessView key={batch} id={batch} />;
-  if (typeof document === "string") return <Viewer id={document} extract />;
+  if (typeof document === "string") return <Viewer key={document} id={document} extract />;
   return <BatchProcessForm kind="extract" />;
 }

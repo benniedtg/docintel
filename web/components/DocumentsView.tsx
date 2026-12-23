@@ -10,7 +10,7 @@ import { DeleteDialog } from "@/components/DeleteDialog";
 import { DocumentActions } from "@/components/DocumentActions";
 import { StatusBadge } from "@/components/StatusBadge";
 import { api, isActive, jobProgress, pageImageUrl } from "@/lib/api";
-import type { DocumentInfo } from "@/lib/types";
+import type { DocumentInfo, ListedDocument } from "@/lib/types";
 import { useCanDelete } from "@/lib/useCanDelete";
 
 type ViewMode = "list" | "grid";
@@ -29,6 +29,8 @@ function formatAge(iso: string) {
 }
 
 const typeLabel = (d: DocumentInfo) => d.content_type.replace("application/", "").replace("image/", "");
+/** The result of the document's last process. */
+const resultHref = (d: ListedDocument) => (d.last_process === "extract" ? `/extract?document=${d.id}` : `/documents/${d.id}`);
 const hasPages = (d: DocumentInfo) => d.job?.status === "succeeded" || d.job?.status === "partial";
 
 function readView(): ViewMode {
@@ -41,7 +43,7 @@ function readView(): ViewMode {
 
 export function DocumentsView() {
   const router = useRouter();
-  const [docs, setDocs] = useState<DocumentInfo[] | null>(null);
+  const [docs, setDocs] = useState<ListedDocument[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [version, setVersion] = useState(0); // bump to refetch
   const [view, setView] = useState<ViewMode>("list");
@@ -51,7 +53,7 @@ export function DocumentsView() {
 
   useEffect(() => {
     let ignore = false;
-    api<{ documents: DocumentInfo[] }>("/documents?limit=200")
+    api<{ documents: ListedDocument[] }>("/documents?limit=200")
       .then((res) => {
         if (ignore) return;
         setDocs(res.documents);
@@ -169,7 +171,7 @@ function Status({ doc }: { doc: DocumentInfo }) {
 
 type OnDelete = ((doc: DocumentInfo) => void) | undefined;
 
-function ListView({ docs, onDelete }: { docs: DocumentInfo[]; onDelete: OnDelete }) {
+function ListView({ docs, onDelete }: { docs: ListedDocument[]; onDelete: OnDelete }) {
   return (
     <div className="overflow-x-auto rounded-2xl bg-panel neu-raised">
       <table className="w-full text-sm">
@@ -189,7 +191,7 @@ function ListView({ docs, onDelete }: { docs: DocumentInfo[]; onDelete: OnDelete
             return (
               <tr key={d.id} className="hover:bg-shade/50">
                 <td className="px-4 py-2.5">
-                  <Link href={`/documents/${d.id}`} className="font-medium text-ink hover:text-accent">
+                  <Link href={resultHref(d)} className="font-medium text-ink hover:text-accent">
                     {d.filename}
                   </Link>
                   <div className="text-xs text-ink-muted">
@@ -227,7 +229,7 @@ function ListView({ docs, onDelete }: { docs: DocumentInfo[]; onDelete: OnDelete
   );
 }
 
-function GridView({ docs, onDelete }: { docs: DocumentInfo[]; onDelete: OnDelete }) {
+function GridView({ docs, onDelete }: { docs: ListedDocument[]; onDelete: OnDelete }) {
   return (
     <ul className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-4">
       {docs.map((d) => (
@@ -238,7 +240,7 @@ function GridView({ docs, onDelete }: { docs: DocumentInfo[]; onDelete: OnDelete
             </div>
           )}
           <Link
-            href={`/documents/${d.id}`}
+            href={resultHref(d)}
             className="group block overflow-hidden rounded-2xl bg-panel p-2.5 neu-raised transition active:neu-pressed"
           >
             <div className="relative aspect-[3/4] overflow-hidden rounded-xl neu-inset">

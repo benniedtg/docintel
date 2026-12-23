@@ -464,3 +464,38 @@ def test_export_marks_an_unreadable_item_instead_of_truncating(client, session, 
     assert broken["document_id"] == a and broken["result"] is None
     assert broken["error"] == {"code": ErrorCode.INTERNAL, "message": "The result could not be read."}
     assert healthy["document_id"] == b and healthy["result"]["document_id"] == b
+
+
+def test_the_document_list_says_which_process_ran_last(client, session, orgs, model_server):
+    """Studio opens a document on the result of its last process, so a finished extract isn't shown as a parse."""
+    key, _ = orgs
+    model_server.reply = lambda body: reply_for(body, GOOD)
+    a, b = documents(client, key, "digital.pdf", "tables.pdf")
+
+    def last():
+        listed = client.get("/v1/documents", headers=auth(key)).json()["documents"]
+        return {d["id"]: d["last_process"] for d in listed}
+
+    def parse(doc_id):
+        assert client.post(f"/v1/documents/{doc_id}/parse", headers=auth(key)).status_code == 202
+
+    assert last() == {a: "parse", b: "parse"}  # uploaded only
+
+    process = start(client, key, [a], kind="extract").json()
+    assert last() == {a: "extract", b: "parse"}  # its parse has not finished, so it has no extraction yet
+    publish(claim(["parse"]))
+    processes.reconcile()
+    worker.process(claim(["extract"]), None)
+    processes.reconcile()
+    assert status(client, key, process)["items"][0]["status"] == "succeeded"
+    assert last() == {a: "extract", b: "parse"}
+
+    parse(b)
+    publish(claim(["parse"]))
+    assert last() == {a: "extract", b: "parse"}
+    body = {"document_id": b, "schema": SCHEMA}
+    assert client.post("/v1/extract", headers=auth(key), json=body).status_code == 202
+    assert last() == {a: "extract", b: "extract"}
+
+    parse(a)
+    assert last() == {a: "parse", b: "extract"}  # parsed again since

@@ -194,6 +194,11 @@ export interface DocumentInfo {
   parsing: ParseConfig;
 }
 
+/** A document as GET /v1/documents lists it. */
+export interface ListedDocument extends DocumentInfo {
+  last_process: "parse" | "extract"; // what the document was last run through
+}
+
 /** A block a search hit cites, and where to highlight it. Ids and boxes only. */
 export interface Cite {
   id: string;

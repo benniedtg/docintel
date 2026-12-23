@@ -5,6 +5,7 @@ import re
 import time
 from contextlib import asynccontextmanager
 from dataclasses import asdict
+from typing import Literal
 
 from fastapi import Body, Depends, FastAPI, Form, Header, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
@@ -18,8 +19,8 @@ from docintel import chat, deletion, eta, notebooks, processes
 from docintel.auth import SCOPE_DELETE, Caller, require_caller, require_org, require_scope
 from docintel.config import settings
 from docintel.db import (
-    ChunkSet, Deletion, Document, Extraction, Job, Notebook, ParseResult, ProcessItem, SessionLocal, get_session, init_db,
-    new_id,
+    ChunkSet, Deletion, Document, Extraction, Job, Notebook, ParseResult, Process, ProcessItem, SessionLocal, get_session,
+    init_db, new_id,
 )
 from docintel.errors import ErrorCode
 from docintel.extract.job import enqueue_extraction, extraction_identity, extraction_settings
@@ -323,13 +324,36 @@ def warm_model_server(org_id: str = Depends(require_org), session: Session = Dep
     return model_server.status(session)
 
 
-@app.get("/v1/documents", response_model=DocumentList)
+# Here and not in schema.py, which is part of the parse version (parse/version.py): a change here is no new parse.
+class ListedDocument(DocumentOut):
+    last_process: Literal["parse", "extract"]  # what the document was last run through
+
+
+class ListedDocuments(DocumentList):
+    documents: list[ListedDocument]
+
+
+def _last_extracted(session: Session, doc_ids: list[str], parses: dict[str, Job]) -> set[str]:
+    """The documents last run through an extract: one queued after their latest parse, or an extract batch that is
+    waiting for them or started that parse."""
+    extracts = _latest_jobs(session, doc_ids, "extract")
+    found = {d for d, job in extracts.items() if d not in parses or job.created_at > parses[d].created_at}
+    found.update(session.scalars(
+        select(ProcessItem.document_id).join(Process, Process.id == ProcessItem.process_id)
+        .where(Process.kind == "extract", ProcessItem.document_id.in_(doc_ids), or_(
+            ProcessItem.status.in_(processes.PENDING), ProcessItem.parse_job_id.in_([job.id for job in parses.values()]),
+        ))
+    ))
+    return found
+
+
+@app.get("/v1/documents", response_model=ListedDocuments)
 def list_documents(
     limit: int = Query(50, ge=1, le=200),
     cursor: str | None = None,
     org_id: str = Depends(require_org),
     session: Session = Depends(get_session),
-) -> DocumentList:
+) -> ListedDocuments:
     # Loose documents only: a notebook's files (and their pending replacements) are listed by the notebook.
     query = select(Document).where(Document.org_id == org_id, Document.lifecycle == "active", Document.notebook_id.is_(None))
     if cursor:
@@ -340,8 +364,13 @@ def list_documents(
     jobs = _latest_jobs(session, [d.id for d in page])
     estimates = eta.estimates(session, jobs.values())
     previews = _preliminaries(session, [job.id for job in jobs.values()])
-    documents = [_doc_out(d, jobs.get(d.id), estimates, previews) for d in page]
-    return DocumentList(documents=documents, next_cursor=page[-1].id if more else None)
+    extracted = _last_extracted(session, [d.id for d in page], jobs)
+    documents = [
+        ListedDocument(**dict(_doc_out(d, jobs.get(d.id), estimates, previews)),
+                       last_process="extract" if d.id in extracted else "parse")
+        for d in page
+    ]
+    return ListedDocuments(documents=documents, next_cursor=page[-1].id if more else None)
 
 
 @app.get("/v1/documents/{doc_id}", response_model=DocumentOut)

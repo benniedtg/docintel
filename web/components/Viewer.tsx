@@ -305,7 +305,7 @@ export function Viewer({ id, process = false, extract = false, pinned, highlight
   };
   const jobId = pinned ? parse?.job_id : doc.job?.id;
   const actions = extract
-    ? []
+    ? pinned ? [] : [{ label: "View parse", onSelect: () => router.push(`/documents/${doc.id}`) }]
     : [
         ...(parse ? [{ label: "Download", onSelect: () => void download(parse) }] : []),
         // Extract reads the document's latest result, so an older one has no such action.
