@@ -223,12 +223,12 @@ def ask(
         topics = named.result()
     hits = [hit for hit, _ in pairs]
     by_set = {in_scope.sets[doc.id].id: (doc, in_scope.sets[doc.id]) for doc in in_scope.files if doc.id in in_scope.sets}
-    labels = {set_id: notebooks.file_label(doc) for set_id, (doc, _) in by_set.items()}
+    labels = {set_id: notebooks.file_label(doc, chunk_set.guide) for set_id, (doc, chunk_set) in by_set.items()}
     detail = bool(topics and hits and hits[0].score >= answer.MIN_SCORE)
     if detail:
         summaries = search.pages(session, [chunk_set for _, chunk_set in by_set.values()], question)
         with ThreadPoolExecutor(1) as pool:  # beside the topics' searches
-            picked = pool.submit(answer.pick_pages, question, summaries, labels)
+            picked = pool.submit(answer.pick_pages, question, summaries, {k: ": ".join(v) for k, v in labels.items()})
             more = [notebooks.search_hits(session, in_scope, topic, search.RERANK, "fused") for topic in topics]
             pages = picked.result()
         passages = answer.widen(session, [hits, *([hit for hit, _ in found] for found in more)], pages)

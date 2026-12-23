@@ -71,6 +71,7 @@ _ADDED_COLUMNS = [
     ("documents", "tags", "JSONB NOT NULL DEFAULT '{}'::jsonb"),
     ("chunk_sets", "file_context", "TEXT"),
     ("chunk_sets", "page_model", "VARCHAR(200)"),
+    ("chunk_sets", "guide", "TEXT"),
 ]
 # Fills a column for the rows that existed before it was added, run once in the same change: (table, column) -> SQL.
 # Every parse before parse modes was fast; a vision parse made since names its mode in its stats.
@@ -405,10 +406,12 @@ class ChunkSet(Base):
     # table summaries (M2c Phase 7; None: none). A set made by another version or model counts as missing.
     chunker: Mapped[int] = mapped_column(Integer, server_default="1")
     summary_model: Mapped[str | None] = mapped_column(String(200))
-    # The model that wrote its page summaries (a notebook file's), or None.
+    # The model that wrote its page summaries and guide (a notebook file's; indexing.page_model), or None.
     page_model: Mapped[str | None] = mapped_column(String(200))
-    # The "{title} — {path}" every entry's embed text starts with (a notebook file's), or None. Part of the identity:
-    # a set made without it doesn't match a document that wants it, and the other way round.
+    # One line that says what the file is and whose, for the answer prompt ("" when the model wrote none), or None.
+    guide: Mapped[str | None] = mapped_column(Text)
+    # The "{guide or title} — {path}" every entry's embed text starts with (a notebook file's), or None. Part of the
+    # identity: a set made without it doesn't match a document that wants it, and the other way round.
     file_context: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     chunks: Mapped[list["ChunkRow"]] = relationship(lazy="raise")  # for inserting a new set; read with queries

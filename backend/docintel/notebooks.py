@@ -791,13 +791,14 @@ def file_title(doc: Document) -> str:
     return doc.title or indexing.filename_title(doc.filename)
 
 
-def file_label(doc: Document) -> str:
-    """How the answer prompt names a file: its path, which no other file of the notebook has, and its title. Each is
-    cut (the path from its start), so the labels of search.RERANK passages fit the model's context with their text."""
+def file_label(doc: Document, guide: str | None = None) -> tuple[str, str]:
+    """How the answer prompt names a file: its path, which no other file of the notebook has, and what it is: its guide,
+    else its title. Path and title are cut (the path from its start), as the guide is (indexing.GUIDE_CHARS), so those of
+    search.RERANK passages fit the model's context with their text."""
     path = doc.notebook_path
     if len(path) > LABEL_PATH:
         path = "…" + path[-LABEL_PATH:]
-    return f"{path}: {file_title(doc)[:LABEL_TITLE]}"
+    return path, guide or file_title(doc)[:LABEL_TITLE]
 
 
 def hit_out(hit: SearchHit, doc: Document) -> dict:

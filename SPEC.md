@@ -1233,19 +1233,27 @@ final result, else the filename without its extension. The filename form is writ
 file is added, and the index job replaces it.
 
 **File context.** With `retrieval.file_context` (false by default; set by notebooks only, so a client's `true` on a
-loose document is a `400`) each entry's `embed` text starts with the file's title and path before the heading path.
-The path is written so Postgres full text splits it into words: spaces around each `/`, the extension in
-parentheses ("Annual report 2024 — reports / 2024 / annual (pdf) › Appendix › Table 3"). Written plainly, a path
-is one `file` token and its words never reach keyword search. `content` doesn't change. `chunk_sets.file_context` holds the
+loose document is a `400`) each entry's `embed` text starts with the file's guide (below), else its title, and its path
+before the heading path. The path is written so Postgres full text splits it into words: spaces around each `/`, the
+extension in parentheses, then the name as it is, for a question that gives it ("Annual report 2024 of Northwind —
+reports / 2024 / annual (pdf), annual.pdf › Appendix › Table 3"). Written plainly, a path is one `file` token and its
+words never reach keyword search. `content` doesn't change. `chunk_sets.file_context` holds the
 prefix (or null) and joins the chunk set identity: a set matches when it has a prefix exactly when
 `file_context` is on (the prefix is fixed for one parse result and document).
 
-**Page summaries.** With a VLM configured, the index job has it summarize each page of a notebook's file in two or three
-sentences, from the page's text (running headers and footers left out) and the heading the page starts under; a page
-under 200 characters is its own summary, and one too long for the model gets none. Each is an entry of the file's chunk
-set with `kind` `page` and the file context before it. Only a detailed answer searches them, to find pages: they are
-never a hit of a search, shown or quoted. `chunk_sets.page_model` (`model@revision`, or null) joins the identity; a file
-indexed without them keeps answering from its set until `docintel reindex` builds the new one, without a new parse.
+**Guide.** With a VLM configured, the index job has it write one line on what a notebook's file is, from the file's first
+8,000 characters (running headers included): its title, the kind of document, who it is from or about, and the period,
+date or version, as far as the text says. The prompt names no kinds of document. `chunk_sets.guide` holds it, cut to 200
+characters ("" when the model wrote none). It names the file in the file context and in the answer prompt's list of files;
+responses and Studio keep showing `file.title`.
+
+**Page summaries.** With a VLM configured, the index job has it summarize each page of a notebook's file in two or
+three sentences, from the page's text (running headers and footers left out) and the heading the page starts under; a
+page under 200 characters is its own summary, and one too long for the model gets none. Each is an entry of the file's
+chunk set with `kind` `page` and the file context before it. Only a detailed answer searches them, to find pages: they
+are never a hit of a search, shown or quoted. `chunk_sets.page_model` (`model@revision+guide`, or null; without
+`+guide` in sets made before guides) joins the identity; a file indexed without them or without a guide keeps
+answering from its set until `docintel reindex` builds the new one, without a new parse.
 
 **Tags.** `documents.tags`, an object of at most 20 keys matching `[a-z0-9_]{1,40}`. A value is a string of at most
 200 characters, a number or a boolean; a date is written `YYYY-MM-DD`. Tags are set at upload or edited later.
@@ -1274,8 +1282,10 @@ under 1 s at 200 files).
    temperature 0);
 2. searches the notebook with it;
 3. answers through the M2c pipeline (context budget, abstain threshold, quotes before the answer, quote check,
-   block location), with passages labelled `[n] (path: title, page p)` (path cut to its last 120
-   characters, title to 80), a notebook's own instruction, and a reply whose `found` comes last, after the answer;
+   block location), with passages labelled `[n] (path, page p)` (path cut to its last 120 characters), a list before them
+   of what each of their files is (its guide, else its title, cut to 80; 2,400 characters together), a notebook's own
+   instruction, which says that a
+   passage's facts are about whom its file is about, and a reply whose `found` comes last, after the answer;
    a question that asks for more than a fact gets a detailed answer instead (below);
 4. stores the user's message (with its `document_ids` and `filters`) and the answer (content, citations, status).
 
@@ -1467,6 +1477,7 @@ which correction scopes turn on by default. `{"summarize_figures": false, "corre
 - Rev 4.2: `documents.notebook_id` → `notebooks`, `notebook_path`, `notebook_config_version`, `replaces_id` → `documents` (a pending replacement), `title`, `tags jsonb` (default `{}`). Partial unique indexes on `(notebook_id, notebook_path)`: one current file (`replaces_id` null) and one pending replacement per path, among active documents
 - Rev 4.2: `documents.retrieval` adds `file_context` (false by default); `chunk_sets.file_context` (the prefix, or null) joins the identity: `uq_chunk_sets_identity_fc` adds `md5(file_context)` and replaces `uq_chunk_sets_identity`
 - Rev 4.2: `chunk_sets.page_model` (the model of a notebook file's page summaries, or null) joins the identity: `uq_chunk_sets_identity_pages` adds it and replaces `uq_chunk_sets_identity_fc`. `chunks.kind` adds `page`
+- Rev 4.2: `chunk_sets.guide` (one line on what a notebook's file is, or null)
 - Rev 4.2: `conversations(id, org_id, notebook_id, title, created_at, updated_at)`, `messages(id, org_id, conversation_id, role, content, document_ids, filters jsonb, citations jsonb, status, created_at)`
 
 Every query is filtered by `org_id`. Tenancy is built in from M1 because adding

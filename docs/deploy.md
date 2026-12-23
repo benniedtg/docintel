@@ -351,6 +351,9 @@ docker compose exec -T db psql -U docintel -d docintel -1 -c "delete from chunks
 
 Then run `docintel reindex` on the old release, for the files added since, which have no other set.
 
+Rolling back past guides only (to `68e4baa` or later) needs none of this: such a release leaves the column alone and
+keeps answering from the sets it finds. `docintel reindex` there builds sets of its own again.
+
 #### After a rollback
 
 With a pending release, rollback reapplies the last healthy release. After a healthy release, rollback uses its

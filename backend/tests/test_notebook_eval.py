@@ -262,6 +262,8 @@ def test_evaluate_indexes_with_and_without_file_context_and_scores_each_type(ses
          "filters": [{"field": "tags.kind", "op": "eq", "value": "ledger"}], "scope": ["ops/handbook.pdf"]},  # wrong
     ]
 
+    model_server.reply = lambda body: f"About {body['messages'][0]['content'].split()[-2]}"
+
     report = notebook_eval.evaluate(session, files, queries, responses, ("on", "off"), 1000)
 
     out = capsys.readouterr().out
@@ -275,6 +277,6 @@ def test_evaluate_indexes_with_and_without_file_context_and_scores_each_type(ses
     contexts = sorted(
         (cs.file_context or "") for cs in session.scalars(select(ChunkSet)).all()
     )
-    assert contexts == ["", "", "Fleet Ledger — fin / ledger (pdf)", "Operations Handbook — ops / handbook (pdf)"]
+    assert contexts == ["", "", "About 450.58 — fin / ledger (pdf), ledger.pdf", "About per — ops / handbook (pdf), handbook.pdf"]
     embeds = session.scalars(select(ChunkRow.embed).join(ChunkSet).where(ChunkSet.file_context.is_not(None))).all()
     assert embeds and all(" — " in e.split("\n")[0] for e in embeds)

@@ -619,10 +619,49 @@ Each phase is self-contained, ends with tests and a short result note here, and 
     take 2.3 s.
   - **Formulas** in headings are typeset too, and forms such as `$O(1)$` no longer show their dollar signs.
   - **Next, if wanted:** a larger model, streaming.
+- **N10 — Source guide.** Asked for the annual profits of two companies, a notebook didn't know which company a file was
+  from. A passage's label was the path and title, and the titles were "Annual Report 2025-26" and "ANNUAL REPORT"; only 8
+  and 17% of two reports' chunks named the organization, and few of those with the figures. The index job now has the
+  model write one line on what each file is (SPEC.md §5, Guide): one call a file, no kinds of document named in the
+  prompt. Built 2026-12-22 on branch `notebook-source-guide`.
+  - **Where it goes:** before every entry's search text in place of the title, and once in a list of files at the top of
+    the answer prompt, whose instruction says that a passage's facts are about whom its file is about. The file's name as
+    written joined the search text too: Postgres reads `file-7.pdf` as one word, which the split path doesn't have.
+  - **Result.** Two notebooks of eight files with names such as `report-1.pdf`: three long reports and five short files
+    (contract, letter, order, invoice, paper). Answers read off the PDFs; for "each company" a value counts only after the
+    right name. Means of the runs (tuning: before 1, after 2; held back: 3 each):
+
+    | | Tuning, before | Tuning, after | Held back, before | Held back, after |
+    |---|---|---|---|---|
+    | Right, of 25 and 28 | 9 | **20** | 19.7 | **21.3** |
+    | A named organization's figure (10, 11) | 5 | 8 | 10 | 11 |
+    | Each organization's (5, 8) | 1 | 4 | 3 | 3.7 |
+    | Which is larger (2, 2) | 0 | 1.5 | 2 | 1 |
+    | What or which file (8, 7) | 3 | 6.5 | 4.7 | 5.7 |
+    | Every quote verified | 15 | 22 | 22.3 | 20 |
+    | Refused, of 5 without an answer | 5 | 5 | 5 | 5 |
+
+    The held-back reports (two US annual reports, one government's accounts) print their name on most pages, so there was
+    less to gain. The set was looked at twice: the first design had the guide in every passage's label and got 20.7
+    right with only 16.7 verified, because the model quoted the label as if it were the passage. That was found and fixed
+    on the tuning set, then measured again held back.
+  - **No clear change elsewhere** (one run each): the golden questions 37 of 44 right (38 before) and 0.952 verified
+    (0.929), all 10 unanswerable ones refused; follow-ups 14 of 15 (15 before); the check set 23 of 24 both times, 11 of
+    12 refused (12 before; asked again, that question goes wrong two times in three with either version). Detailed
+    answers to N7's 58 questions about the tuning reports and the paper: coverage 0.513 (0.511 before; 95% interval of
+    the change -0.053 to 0.058). 28 of them are of N7's held-back split; nothing was changed after seeing them.
+  - **Not built:** 60 passages for the reranker instead of 30 brought one more figure among the passages, but not more
+    right answers (15 against 16); asking the model not to quote labels changed nothing.
+  - **What is left** is mostly questions over several files: with both figures among its passages the 4B model still says
+    that they aren't there, or takes the wrong row or year. Next, if wanted: one search and one short answer for each file
+    in such a question, then a call that joins them; or a larger model.
+  - **Cost:** one short call a file at indexing, none at a question. The list of files is cut to 2,400 characters of
+    descriptions together: uncut, 30 passages from 30 files with long paths were 950 tokens too many. Files already in notebooks get a guide from `docintel reindex`, which also writes
+    their page summaries again; there is no new parse and no Modal deploy.
 - **Later, not scheduled:**
   - connected folders (Google Drive, S3) with a sync job and schedule;
-  - metadata written by a model: a summary, a document type and key fields per file (possibly an M3 schema run on
-    every file), and filters inferred from the question;
+  - metadata written by a model: key fields per file (possibly an M3 schema run on every file), and filters inferred from
+    the question;
   - streaming replies;
   - chat style;
   - notes.
