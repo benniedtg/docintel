@@ -85,9 +85,20 @@ export interface ParseResponse {
   phase: "preliminary" | "final";
   pages: PageInfo[];
   /** Which parse mode made this result; absent on older results (fast). */
-  processing?: { mode?: ParseMode } | null;
+  processing?: {
+    mode?: ParseMode;
+    preparation_s?: number;
+    passes?: { stage: string; pages: [number, number]; elapsed_s: number; completed_pages: number; timed_out: boolean; model?: string | null }[];
+  } | null;
   /** Errors for a whole conversion pass, not tied to one page. */
   errors: { code: string; message: string; stage: "primary" | "tables" | "ocr_fallback" | "vlm"; pages: [number, number] }[];
+}
+
+/** GET /v1/jobs/{id}/result. Shown and saved as it is, so only what Studio reads is typed. */
+export interface JobResult {
+  job: object;
+  markdown: { pages: { page_number: number }[] } | null;
+  items: { pages: { page_number: number }[] } | null;
 }
 
 export type JobStatus = "queued" | "running" | "succeeded" | "partial" | "failed" | "canceled";
@@ -96,6 +107,7 @@ export interface Job {
   id: string;
   document_id: string;
   kind: string;
+  mode?: ParseMode | null;
   status: JobStatus;
   attempts: number;
   error: { code: string; message: string } | null;

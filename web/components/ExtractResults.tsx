@@ -899,7 +899,7 @@ export function JsonView({ out, showConfidence }: { out: ExtractionOut; showConf
       {showConfidence && out.schema_valid === false && (
         <p className="text-xs text-ink-muted">Required fields that were not found are null in the result.</p>
       )}
-      <pre className="max-h-[32rem] overflow-auto rounded-xl p-3 font-mono text-[11px] leading-relaxed neu-inset">
+      <pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap rounded-xl p-3 font-mono text-[11px] leading-relaxed wrap-anywhere neu-inset">
         {text}
       </pre>
     </div>
