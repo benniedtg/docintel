@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { AddFiles } from "@/components/AddFiles";
+import { NotebookActions } from "@/components/NotebookActions";
 import { NotebookChat, type OpenedCitation } from "@/components/NotebookChat";
 import { NotebookFilterBar } from "@/components/NotebookFilterBar";
 import { NotebookSettings } from "@/components/NotebookSettings";
@@ -141,6 +142,9 @@ export function NotebookView({ id }: { id: string }) {
         </span>
         {error && <span role="alert" className="text-xs text-amber-200">Could not refresh: {error.message}</span>}
         <button type="button" onClick={() => setSettings(true)} className="ml-auto h-8 rounded-xl px-3 text-sm font-medium neu-btn">Settings</button>
+        {/* A full load after deleting, as in NotebookSettings: the page of a deleted notebook must not stay in memory. */}
+        <NotebookActions notebook={notebook} canDelete={canDelete} onAdd={() => setAdding("add")} onRenamed={refresh}
+          onDeleted={() => window.location.replace("/notebooks")} />
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">

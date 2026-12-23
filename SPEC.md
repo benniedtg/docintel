@@ -1314,7 +1314,8 @@ messages are content: purged with their rows, never logged (ids and counts only)
 
 **Studio.** A Notebooks page: name, then configuration, then files or a folder (with optional tags); a notebook
 view with Sources (files by folder, status, tags, ticks, Replace, Remove), a filter bar, chat with citations that
-open the document viewer, and Settings.
+open the document viewer, and Settings. A notebook's ⋯ menu, in the list and in its header, has Add files, Rename and
+Delete permanently (with a key that may delete).
 
 ### M4–M6 (outlines, each detailed before its milestone)
 
