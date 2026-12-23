@@ -314,7 +314,7 @@ def read_nested_table_list(
     parents are ignored when others give the items. An httpx.HTTPStatusError from `call` propagates."""
     usage = {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0}
     text = ListReading("text", (), (), False, usage)
-    entries = lists.menu(array, tables.logical_tables(response))
+    entries = lists.mapping_entries(array, response, instructions, lists.NESTED_REPLY_TOKENS)
     if not entries:
         return text
     reply = call(

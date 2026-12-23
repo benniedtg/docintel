@@ -14,13 +14,11 @@ import pytest
 from docintel.db import Job, ParseResult, new_id
 from docintel.extract import groups as groups_module
 from docintel.extract import run, verify
-from docintel.extract.context import TOKENS_PER_CHAR, document_view
+from docintel.extract.context import document_view
 from docintel.extract.run import (
     CONCURRENCY,
     IN_FLIGHT_TOKENS,
     INSTRUCTION,
-    MAX_MODEL_LEN,
-    PROMPT_OVERHEAD,
     REPLY_TOKENS,
     _workers,
     extract,
@@ -37,6 +35,8 @@ from tests import test_extract_lists as lists_test
 from tests import test_extract_nested as nested_test
 from tests.test_chunking import block, response
 from tests.test_extract_context import haystack, pages
+
+pytestmark = pytest.mark.usefixtures("model_server")  # it counts the tokens
 
 DOC = response([
     block("p1-b1", "Key Value", "Invoice No: INV-001", top=0.1),
@@ -171,9 +171,9 @@ def test_a_group_with_no_room_for_a_document_is_an_error_and_the_rest_read_it(mo
     parents = run._parents(compiled)
 
     def other(g):
-        return PROMPT_OVERHEAD + math.ceil(len(run.build_prompt(g, parents, [], None)) * TOKENS_PER_CHAR)
+        return models.prompt_size(run.build_prompt(g, parents, [], None))[0]
 
-    monkeypatch.setattr(run, "MAX_MODEL_LEN", REPLY_TOKENS + (other(big) + other(small)) // 2)
+    model_server.max_model_len = REPLY_TOKENS + (other(big) + other(small)) // 2
     model_server.reply = lambda body: reply_for(body, GOOD)
     assert needs_search(DOC, compiled) is False
     out = extract(DOC, compiled)
@@ -265,7 +265,7 @@ def test_a_large_document_needs_search_and_a_chunk_set(session, model_server, st
     assert needs_search(big, NEEDLES) is True
     with pytest.raises(ValueError, match="search"):
         extract(big, NEEDLES)
-    assert not model_server.requests
+    assert not chats(model_server)
 
 
 def test_search_runs_every_prompt_within_the_model_length(session, model_server, stored):
@@ -278,7 +278,6 @@ def test_search_runs_every_prompt_within_the_model_length(session, model_server,
     out = extract(big, NEEDLES, session=session, chunk_set=built.chunk_set)
 
     assert out.processing["strategy"] == "search"
-    tokens = {line.id: line.tokens for line in document_view(big).lines}
     bodies = chats(model_server)
     assert len(bodies) == out.processing["groups"] == 1
     for body in bodies:
@@ -287,9 +286,7 @@ def test_search_runs_every_prompt_within_the_model_length(session, model_server,
         ids = [re.match(r"\[([^\]]+)\]", x)[1] for x in lines]
         assert body["structured_outputs"]["json"]["properties"]["pangolin"]["properties"]["evidence"]["items"][
             "properties"]["block"]["enum"] == ids
-        other = len(prompt) - sum(len(x) + 1 for x in lines)
-        estimate = PROMPT_OVERHEAD + math.ceil(other * TOKENS_PER_CHAR) + sum(tokens[i] for i in ids)
-        assert estimate + REPLY_TOKENS <= MAX_MODEL_LEN
+        assert models.prompt_size(prompt)[0] + REPLY_TOKENS <= model_server.max_model_len
     assert "p5-n0" in ids and "p16-n1" in ids  # the needles are in the context
 
 
@@ -391,7 +388,7 @@ def test_a_group_with_an_empty_context_makes_no_call(model_server):
     empty = response([block("p1-b1", "Text", "")])
     out = extract(empty, SIMPLE)
 
-    assert not model_server.requests and out.usage["calls"] == 0
+    assert not chats(model_server) and out.usage["calls"] == 0
     assert {f["status"] for f in out.fields.values()} == {"not_found"}
     assert {tuple(f["context_blocks"]) for f in out.fields.values()} == {()}
 
@@ -450,15 +447,58 @@ def test_a_reply_of_the_wrong_shape_is_invalid(monkeypatch, text):
     assert extract(DOC, compiled).fields["f3"]["error"]["code"] == "invalid_reply"
 
 
-def test_a_truncated_reply_errors_its_group(model_server, monkeypatch):
-    monkeypatch.setattr(run, "REPLY_TOKENS", 3)
-    model_server.reply = lambda body: reply_for(body, GOOD)  # many more than 3 tokens: finish_reason "length"
+def fields_of(body: dict) -> tuple[str, ...]:
+    return tuple(body["structured_outputs"]["json"]["properties"])
+
+
+def test_a_reply_cut_off_is_asked_again_for_half_the_fields_at_a_time(monkeypatch):
+    asked = []
+
+    def handler(prompt, schema):  # a reply has room for two answers
+        names = tuple(schema["properties"])
+        asked.append(names)
+        text = json.dumps({n: {"evidence": [{"block": "p1-b1", "quote": "INV-001"}], "value": "INV-001"} for n in names})
+        return models.Reply(text[:20], -0.1, "length", 10, 5) if len(names) > 2 else text
+
+    stub_chat(monkeypatch, handler)
+    out = extract(DOC, schema_of(*"abcdefg"), concurrency=1)
+    assert asked == [tuple("abcdefg"), tuple("abc"), tuple("defg"), ("a",), ("b", "c"), ("d", "e"), ("f", "g")]
+    assert out.status == "succeeded" and {f["status"] for f in out.fields.values()} == {"verified"}
+    assert list(out.fields) == list("abcdefg") and out.processing["groups"] == 1
+    assert out.usage["calls"] == 7 and out.usage["prompt_tokens"] == 70  # the replies cut off count too
+
+
+def test_only_a_field_whose_own_answer_does_not_fit_is_an_error(model_server, monkeypatch):
+    monkeypatch.setattr(run, "REPLY_TOKENS", 12)
+    long = ("p1-b3", "Buyer: Acme Pty Ltd", " ".join(["Acme"] * 20))
+    model_server.reply = lambda body: reply_for(body, GOOD | {"buyer_name": long})
     out = extract(DOC, SIMPLE)
 
-    assert {f["status"] for f in out.fields.values()} == {"error"} and out.status == "partial"
-    message = "The model's reply was cut off at 3 tokens."
-    assert out.fields["total"]["error"] == {"code": "truncated", "message": message}
-    assert chats(model_server)[0]["max_tokens"] == 3
+    assert [out.fields[p]["status"] for p in GOOD] == ["verified", "verified", "error"] and out.status == "partial"
+    error = out.fields["buyer_name"]["error"]
+    assert error["code"] == "truncated" and re.fullmatch(
+        r"The field's answer didn't fit in a reply of \d+ tokens\.", error["message"])
+    assert fields_of(chats(model_server)[-1]) == ("buyer_name",)
+
+
+@pytest.mark.parametrize("chars", [1, 2, 4])  # a token per character, as in numbers; up to four, as in plain words
+def test_every_call_leaves_its_reply_its_full_room_whatever_the_text(session, model_server, stored, chars):
+    model_server.token_chars = chars
+    rows = [block(f"p1-b{n}", "Key Value", f"{n}: 1,234.50 5,678.90 9,012.34", top=n / 400) for n in range(1, 301)]
+    doc = response(rows)
+    d, result = stored(doc)
+    built = indexing.build_set(d.org_id, d.id, result, RetrievalConfig())
+    session.add(built.chunk_set)
+    session.commit()
+    model_server.reply = lambda body: reply_for(body, {})
+    out = extract(doc, schema_of(*"abcdefghij"), session=session, chunk_set=built.chunk_set)
+
+    assert out.processing["strategy"] == ("search" if chars < 4 else "document") and out.status == "succeeded"
+    bodies = chats(model_server)
+    assert len(bodies) == 2
+    for body in bodies:
+        assert body["max_tokens"] == REPLY_TOKENS
+        assert models.prompt_size(prompt_of(body))[0] + REPLY_TOKENS <= model_server.max_model_len
 
 
 def test_a_refused_prompt_errors_its_group_without_quoting_anything(monkeypatch):

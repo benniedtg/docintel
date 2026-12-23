@@ -20,7 +20,7 @@ STEM = "invoice_classic_s1"
 
 
 @pytest.mark.parametrize("model", MODELS)
-def test_extraction_reads_the_tables_and_cells_of_a_vlm_parse(model, tmp_path, monkeypatch):
+def test_extraction_reads_the_tables_and_cells_of_a_vlm_parse(model, tmp_path, monkeypatch, model_server):
     golden = json.loads(GOLDEN.read_text())
     response = parse_vlm(STEM, tmp_path, RecordedClient(model, STEM))
     assert {p.stage for p in response.processing.passes} == {"vlm_parse"}

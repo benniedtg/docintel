@@ -19,9 +19,6 @@ from docintel.db import ChunkSet
 from docintel.extract import lists, nested
 from docintel.extract.context import (
     CONTEXT_TOKENS,
-    MAX_MODEL_LEN,
-    PROMPT_OVERHEAD,
-    TOKENS_PER_CHAR,
     DocumentView,
     GroupContext,
     choose_strategy,
@@ -38,7 +35,8 @@ from docintel.extract.verify import _content, check_value, error_field, verify_f
 from docintel.gpu import models
 from docintel.schema import Block, ParseResponse
 
-REPLY_TOKENS = 2048  # max_tokens of a group's reply: at G 8 replies reach 1,747 (docs/m3-eval.md, "G")
+# max_tokens of a group's reply, kept free beside its prompt: at G 8 replies reach 1,747 (docs/m3-eval.md, "G")
+REPLY_TOKENS = 2048
 CONCURRENCY = 4  # C: the cap on calls in flight per extraction; IN_FLIGHT_TOKENS sizes it per batch of calls
 # prompt + reply tokens of one extraction's calls in flight: the A10's KV cache holds 13,777 and ask needs the rest
 # (docs/m3-eval.md, step 3)
@@ -128,21 +126,15 @@ def build_prompt(
 # --- strategy and budgets -------------------------------------------------------------------------------------------
 
 
-def _other_tokens(
-    group: Sequence[LeafNode], parents: dict[str, list[ObjectNode]], instructions: str | None, note: str | None = None
-) -> int:
-    """Estimated prompt tokens of everything but the document's lines."""
-    return PROMPT_OVERHEAD + math.ceil(len(build_prompt(group, parents, [], instructions, note)) * TOKENS_PER_CHAR)
-
-
 def _budgets(
     groups: list[tuple[LeafNode, ...]], parents: dict[str, list[ObjectNode]], instructions: str | None
 ) -> list[int]:
-    """Each group's context budget: B, or what the prompt's other parts leave of the model's length."""
+    """Each group's context budget: B, or what the prompt's other parts and a full reply leave of the model's
+    length."""
     out = []
     for group in groups:
-        other = _other_tokens(group, parents, instructions)
-        out.append(max(0, min(CONTEXT_TOKENS, MAX_MODEL_LEN - REPLY_TOKENS - other)))
+        other, limit = models.prompt_size(build_prompt(group, parents, [], instructions))
+        out.append(max(0, min(CONTEXT_TOKENS, limit - REPLY_TOKENS - other)))
     return out
 
 
@@ -170,9 +162,9 @@ def _call(prompt: str, schema: dict) -> models.Reply | httpx.HTTPStatusError:
         return e
 
 
-def _workers(estimates: list[int], cap: int) -> int:
+def _workers(sizes: list[int], cap: int) -> int:
     """Calls to run at once: as many as fit IN_FLIGHT_TOKENS with the longest prompt and a full reply, within cap."""
-    return max(1, min(cap, IN_FLIGHT_TOKENS // (max(estimates, default=0) + REPLY_TOKENS)))
+    return max(1, min(cap, IN_FLIGHT_TOKENS // (max(sizes, default=0) + REPLY_TOKENS)))
 
 
 def _call_all(calls: list[tuple[str, dict]], concurrency: int) -> list[models.Reply | httpx.HTTPStatusError]:
@@ -263,17 +255,6 @@ def extract(
 
     contexts = _contexts(strategy, view, groups, budgets, session, chunk_set)
     full = {k for k, b in enumerate(budgets) if b == 0}  # the fields' descriptions leave no room for a document
-    prompts = [
-        build_prompt(group, parents, [line.text for line in ctx.lines], instructions)
-        for group, ctx in zip(groups, contexts, strict=True)
-    ]
-    called = [k for k, ctx in enumerate(contexts) if ctx.lines and k not in full]
-    workers = _workers([_other_tokens(groups[k], parents, instructions) + contexts[k].tokens for k in called],
-                       concurrency)
-    replies = dict(zip(called, _call_all(
-        [(prompts[k], reply_schema(groups[k], contexts[k].ids)) for k in called], workers
-    ), strict=True))
-
     usage = {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0}
 
     def count(reply: models.Reply | httpx.HTTPStatusError) -> None:
@@ -284,23 +265,12 @@ def extract(
 
     records: dict[str, dict] = {}
     entries: dict[str, dict] = {}
-    for k, group in enumerate(groups):
-        ctx = contexts[k]
-        if k in full:
-            message = "The fields' descriptions fill the model's context, so no prompt was sent."
-            for leaf in group:
-                records[leaf.path] = error_field(leaf, ctx, "invalid_reply", message)
-            continue
-        if k not in replies:  # nothing to read: no call
-            for leaf in group:
-                records[leaf.path] = verify_field(leaf, {"value": None}, ctx, blocks, image=image)
-            continue
-        reply = replies[k]
-        count(reply)
+
+    def read(group: Sequence[LeafNode], ctx: GroupContext, reply: models.Reply | httpx.HTTPStatusError) -> None:
         if isinstance(reply, httpx.HTTPStatusError):
             failure = ("invalid_reply", f"The model server refused the prompt (HTTP {reply.response.status_code}).")
-        elif reply.finish_reason == "length":
-            failure = ("truncated", f"The model's reply was cut off at {REPLY_TOKENS} tokens.")
+        elif reply.finish_reason == "length":  # only a field asked on its own: `extract` splits a larger group
+            failure = ("truncated", f"The field's answer didn't fit in a reply of {reply.completion_tokens} tokens.")
         elif (parsed := _entries(reply.text, group)) is None:
             failure = ("invalid_reply", "The model's reply was not valid extraction JSON.")
         else:
@@ -308,7 +278,7 @@ def extract(
         if failure is not None:
             for leaf in group:
                 records[leaf.path] = error_field(leaf, ctx, *failure)
-            continue
+            return
         signals = _signals(reply, [leaf.path for leaf in group])
         for leaf in group:
             entries[leaf.path] = parsed[leaf.path]
@@ -316,19 +286,44 @@ def extract(
                 leaf, parsed[leaf.path], ctx, blocks, signals=signals[leaf.path], image=image
             )
 
+    asked = []
+    for k, (group, ctx) in enumerate(zip(groups, contexts, strict=True)):
+        if k in full:
+            message = "The fields' descriptions fill the model's context, so no prompt was sent."
+            for leaf in group:
+                records[leaf.path] = error_field(leaf, ctx, "invalid_reply", message)
+        elif not ctx.lines:  # nothing to read: no call
+            for leaf in group:
+                records[leaf.path] = verify_field(leaf, {"value": None}, ctx, blocks, image=image)
+        else:
+            asked.append((group, ctx))
+    while asked:
+        prompts = [build_prompt(group, parents, [line.text for line in ctx.lines], instructions) for group, ctx in asked]
+        calls = [(prompt, reply_schema(group, ctx.ids)) for prompt, (group, ctx) in zip(prompts, asked, strict=True)]
+        replies = _call_all(calls, _workers([models.prompt_size(prompt)[0] for prompt in prompts], concurrency))
+        halves = []
+        for (group, ctx), reply in zip(asked, replies, strict=True):
+            count(reply)
+            if isinstance(reply, models.Reply) and reply.finish_reason == "length" and len(group) > 1:
+                half = len(group) // 2  # the answers didn't fit one reply: ask for half the fields at a time
+                halves += [(group[:half], ctx), (group[half:], ctx)]
+            else:
+                read(group, ctx, reply)
+        asked = halves
+
     repairs = 0
     if repair:
         context_of = {leaf.path: ctx for group, ctx in zip(groups, contexts, strict=True) for leaf in group}
         todo = [leaf for leaf in compiled.leaves if records[leaf.path]["status"] == "unverified"]
-        calls, estimates = [], []
+        calls = []
         for leaf in todo:
             ctx = context_of[leaf.path]
             note = _repair_note(leaf, records[leaf.path], entries[leaf.path], ctx)
             prompt = build_prompt((leaf,), parents, [line.text for line in ctx.lines], instructions, note)
             calls.append((prompt, reply_schema([leaf], ctx.ids)))
-            estimates.append(_other_tokens((leaf,), parents, instructions, note) + ctx.tokens)
         repairs = len(calls)
-        for leaf, reply in zip(todo, _call_all(calls, _workers(estimates, concurrency)), strict=True):
+        workers = _workers([models.prompt_size(prompt)[0] for prompt, _ in calls], concurrency)
+        for leaf, reply in zip(todo, _call_all(calls, workers), strict=True):
             count(reply)
             if not isinstance(reply, models.Reply) or reply.finish_reason == "length":
                 continue

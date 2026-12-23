@@ -5,7 +5,7 @@ and the analyses and tables printed from a run's files.
 usage (from backend/, with the model server settings exported, see docs/model-server.md):
   uv run python tools/eval_extract.py --tier A|B [--split dev|holdout] [--docs STEM,...] [--kinds KIND,...]
       [--label NAME] [--out DIR | --resume RUN_DIR] [--repeat N]
-      [--group-size G] [--budget B] [--reply-tokens N] [--max-model-len N] [--timeout S] [--hits H]
+      [--group-size G] [--budget B] [--reply-tokens N] [--timeout S] [--hits H]
       [--concurrency C] [--repair] [--strategy auto|document|search] [--thinking] [--instruction FILE]
       [--front N] [--lists]
       [--database-url URL] [--json FILE]
@@ -1510,7 +1510,7 @@ def index_document(session, response, root: Path, stem: str):
 # ---- knobs and the call recorder ----
 
 KNOB_CONSTANTS = (("budget", "CONTEXT_TOKENS"), ("reply_tokens", "REPLY_TOKENS"),
-                  ("max_model_len", "MAX_MODEL_LEN"), ("timeout", "TIMEOUT_S"))
+                  ("timeout", "TIMEOUT_S"))
 CALL_KEYS = (
     "doc", "repeat", "kind", "step", "fields", "prompt_chars", "doc_chars", "table_chars", "prompt_tokens",
     "cached_tokens", "completion_tokens", "finish_reason", "http_status", "error", "seconds", "started", "thinking",
@@ -1543,10 +1543,11 @@ def apply_knobs(knobs: dict, setattr=setattr) -> None:
 
 def constants_in_effect(knobs: dict) -> dict:
     from docintel.extract import context, groups, run
+    from docintel.gpu import models
 
     return {
-        "REPLY_TOKENS": run.REPLY_TOKENS, "MAX_MODEL_LEN": run.MAX_MODEL_LEN, "TIMEOUT_S": run.TIMEOUT_S,
-        "CONTEXT_TOKENS": run.CONTEXT_TOKENS, "TOKENS_PER_CHAR": context.TOKENS_PER_CHAR,
+        "REPLY_TOKENS": run.REPLY_TOKENS, "MAX_MODEL_LEN": models.prompt_size("")[1], "TIMEOUT_S": run.TIMEOUT_S,
+        "CONTEXT_TOKENS": run.CONTEXT_TOKENS,
         "HITS": knobs.get("hits") or context.SEARCH_HITS, "GROUP_SIZE": knobs.get("group_size") or groups.GROUP_SIZE,
         "CONCURRENCY": knobs.get("concurrency") or run.CONCURRENCY, "IN_FLIGHT_TOKENS": run.IN_FLIGHT_TOKENS,
         "REPAIR": bool(knobs.get("repair")),
@@ -2219,7 +2220,7 @@ def try_main(args, parser) -> int:
 # ---- main ----
 
 ARG_KEYS = (
-    "tier", "split", "docs", "kinds", "label", "repeat", "group_size", "budget", "reply_tokens", "max_model_len",
+    "tier", "split", "docs", "kinds", "label", "repeat", "group_size", "budget", "reply_tokens",
     "timeout", "hits", "concurrency", "repair", "strategy", "thinking",
     "instruction", "front", "lists", "parse_mode",
 )
@@ -2252,7 +2253,6 @@ def make_parser() -> argparse.ArgumentParser:
     p.add_argument("--group-size", type=int, help="G: leaves per call")
     p.add_argument("--budget", type=int, help="B: context tokens per prompt")
     p.add_argument("--reply-tokens", type=int)
-    p.add_argument("--max-model-len", type=int)
     p.add_argument("--timeout", type=float, help="seconds per call")
     p.add_argument("--hits", type=int, help="search hits per field")
     p.add_argument("--concurrency", type=int, help="C: calls in flight per extraction")
@@ -2374,7 +2374,7 @@ def main(argv: list[str] | None = None) -> int:
     Base.metadata.create_all(engine)  # missing tables only: another _eval run may be using this database
 
     knobs = {"group_size": args.group_size, "budget": args.budget, "reply_tokens": args.reply_tokens,
-             "max_model_len": args.max_model_len, "timeout": args.timeout, "hits": args.hits,
+             "timeout": args.timeout, "hits": args.hits,
              "concurrency": args.concurrency, "repair": args.repair, "strategy": args.strategy,
              "thinking": args.thinking, "instruction": read_instruction(args.instruction),
              "front": args.front}

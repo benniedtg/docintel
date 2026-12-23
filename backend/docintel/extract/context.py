@@ -1,31 +1,24 @@
 """What an extraction prompt reads: the document as one line per block or table row, whole or the part a search finds
-(M3 plan, Phase 4; N2, N4, N5, D5). Builds no prompt and calls no model except search's embed and rerank."""
+(M3 plan, Phase 4; N2, N4, N5, D5). Builds no prompt; calls the models only to count tokens and to search."""
 
-import math
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from sqlalchemy.orm import Session
 
 from docintel.db import ChunkSet, Document, ParseResult
 from docintel.extract.schema import ITEM, LeafNode
+from docintel.gpu import models
 from docintel.retrieval import indexing, search
 
 # _Table is private: the grid chunks and row entries are made from
 from docintel.retrieval.chunking import FURNITURE, _Table
 from docintel.schema import Block, ParseResponse, RetrievalConfig, SearchHit
 
-# Prompt tokens per character of the document part of extraction prompts: measured 0.32 on Tier B dev (arXiv, legal,
-# accounting) and 0.26 on Tier A; at 0.254 a "5,000-token" context reached 7,355 prompt tokens (docs/m3-eval.md,
-# Phase 6).
-TOKENS_PER_CHAR = 0.33
-TABLE_TOKENS_PER_CHAR = 0.47  # the same for table text
 CONTEXT_TOKENS = 5_000  # B, the context budget per prompt: 2,500 lost fields to the context (docs/m3-eval.md, "B")
 SEARCH_HITS = 10  # search hits per field; not varied: at B 5,000 the context misses 2 of 237 Tier B dev fields
-MAX_MODEL_LEN = 8192  # the model server's --max-model-len
-PROMPT_OVERHEAD = 362  # M2c's fixed prompt tokens (chat template and the like)
 FRONT_TOKENS = 1_000  # the first page's share of every search context: Tier B dev 59 -> 73 of 87 (docs/m3-eval.md)
 
 _HEADER = "Table header"
@@ -41,7 +34,7 @@ class Line:
     row: int | None  # the row number as in the block's `cells`, for a table row
     page: int
     text: str  # the rendered line, "[id] Type: text"
-    tokens: int  # math.ceil(len(text) * ratio)
+    tokens: int  # in the prompt, as the model server counts them
 
 
 @dataclass(frozen=True)
@@ -63,8 +56,8 @@ def _collapse(text: str) -> str:
     return _WORDS.sub(" ", text).strip()
 
 
-def _line(id: str, block: Block, row: int | None, text: str, ratio: float) -> Line:
-    return Line(id, block.id, row, block.bbox.page, text, math.ceil(len(text) * ratio))
+def _line(id: str, block: Block, row: int | None, text: str) -> Line:
+    return Line(id, block.id, row, block.bbox.page, text, 0)  # document_view counts the tokens of all lines at once
 
 
 def _figure_parts(block: Block) -> str:
@@ -86,7 +79,7 @@ def _table_lines(block: Block, table: _Table) -> list[Line]:
             continue
         label = _HEADER if r < table.header_rows else _ROW
         id = f"{block.id}.r{r}"
-        lines.append(_line(id, block, r, f"[{id}] {label}: {' | '.join(cells)}".rstrip(), TABLE_TOKENS_PER_CHAR))
+        lines.append(_line(id, block, r, f"[{id}] {label}: {' | '.join(cells)}".rstrip()))
     return lines
 
 
@@ -107,11 +100,13 @@ def document_view(response: ParseResponse) -> DocumentView:
                 continue
             seen.add(text)
         if b.type == "Figure" and (b.description or b.figure_text or b.chart) and (parts := _figure_parts(b)):
-            lines.append(_line(b.id, b, None, f"[{b.id}] {_MODEL_FIGURE}: {parts}", TOKENS_PER_CHAR))
+            lines.append(_line(b.id, b, None, f"[{b.id}] {_MODEL_FIGURE}: {parts}"))
         elif b.type == "Table" and (table := _Table.of(b)) is not None:
             lines += _table_lines(b, table)
         elif text:
-            lines.append(_line(b.id, b, None, f"[{b.id}] {b.type}: {text}", TOKENS_PER_CHAR))
+            lines.append(_line(b.id, b, None, f"[{b.id}] {b.type}: {text}"))
+    counts = models.token_counts([line.text for line in lines])
+    lines = [replace(line, tokens=n) for line, n in zip(lines, counts, strict=True)]
     return DocumentView(tuple(lines), sum(line.tokens for line in lines))
 
 
@@ -146,7 +141,8 @@ def search_context(
     """The lines of the document's first page, furniture included, in reading order while they stay within
     `min(FRONT_TOKENS, budget)` (it stops at the first line that would pass it; 0 turns it off), then the lines of
     the group's fields' search hits: best first, round-robin across fields, within the rest of `budget`. All put back
-    in reading order. The chunk set leaves page furniture out, so search alone never returns a margin stamp."""
+    in reading order. The chunk set leaves page furniture out, so search alone never returns a margin stamp. A
+    model's description of a figure is left to the search: one can fill the first page's share on its own."""
     by_block: dict[str, list[int]] = {}
     for k, line in enumerate(view.lines):
         by_block.setdefault(line.block_id, []).append(k)
@@ -173,7 +169,7 @@ def search_context(
     if view.lines:
         first_page = min(line.page for line in view.lines)
         for k, line in enumerate(view.lines):
-            if line.page != first_page:
+            if line.page != first_page or line.text.startswith(f"[{line.id}] {_MODEL_FIGURE}: "):
                 continue
             if used + line.tokens > min(FRONT_TOKENS, budget):
                 break

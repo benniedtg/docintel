@@ -119,7 +119,7 @@ def test_a_list_extraction_counts_its_lists_and_items_and_budgets_two_calls_each
     assert done.status == "succeeded"
     assert done.counts["lists"] == {"total": 1, "items": 1}
     assert done.counts["fields"]["total"] == 3 and done.counts["processing"]["lists"] == {"table": 0, "text": 1}
-    assert job_of(session, job).budget_s == run.TIMEOUT_S * 3  # one group and a list's two calls
+    assert job_of(session, job).budget_s == extract_job.budget_s(3, False)  # one group and a list's two calls
     stored = json.loads(storage.read_bytes(f"{done.storage_prefix}/result.json"))
     assert stored["result"]["lines"] == [{"label": "Total", "amount": 1234.5}]
     assert stored["lists"]["lines"]["checks"][0]["status"] == "passed"
@@ -140,7 +140,7 @@ def test_a_document_extraction_runs_end_to_end(session, org, setup, caplog):
     assert (fields["total"], fields["status"]) == (3, {"verified": 3}) and sum(fields["confidence"].values()) == 3
     assert done.counts["schema_valid"] is True and done.counts["processing"]["strategy"] == "document"
     assert finished.stats == done.counts
-    assert (finished.budget_s, finished.stage) == (run.TIMEOUT_S, "extract")  # one group, no chunk set
+    assert (finished.budget_s, finished.stage) == (3 * run.TIMEOUT_S, "extract")  # one group, no chunk set
 
     stored = json.loads(storage.read_bytes(f"{prefix}/result.json"))
     assert stored["status"] == "succeeded"
@@ -313,7 +313,7 @@ def test_search_builds_and_saves_the_default_set_then_reuses_it(session, org, bi
     done, finished = row_of(session, row), job_of(session, job)
     assert (done.status, finished.status) == ("succeeded", "succeeded")
     assert done.counts["processing"]["strategy"] == "search"
-    assert finished.budget_s == extract_job.budget_s(1, True) == extract_job.SET_ALLOWANCE_S + run.TIMEOUT_S
+    assert finished.budget_s == extract_job.budget_s(1, True) == extract_job.SET_ALLOWANCE_S + 3 * run.TIMEOUT_S
 
     again, second = add_extraction(session, org[0], doc.id, NEEDLES, parse_result_id=result.id)
     extract_job.process(claim(session), threading.Event())

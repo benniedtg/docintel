@@ -33,7 +33,8 @@ log = logging.getLogger(__name__)
 # The job's budget bounds a legitimate run (docs/m3-eval.md, "Time per document by page count": p95 63 s for 51-150
 # pages, ~11 s a call): a group's call may take run.TIMEOUT_S, and a search document's chunk set is built first
 # (10.5 s at most measured). Calls keep run.TIMEOUT_S, not settings.vlm_timeout_s (30 s): Phase 6 measured that a
-# full reply needs up to 89 s.
+# full reply needs up to 89 s. A reply cut off is asked again in two halves, so a group may need three calls.
+CALLS_PER_GROUP = 3
 SET_ALLOWANCE_S = 120.0
 SET_ESTIMATE_S = 10.5  # building the chunk set, at most as measured
 CALL_ESTIMATE_S = 11.0  # a group's call at p50, for the progress estimate
@@ -75,7 +76,7 @@ def enqueue_extraction(
 
 
 def budget_s(groups: int, search: bool) -> float:
-    return (SET_ALLOWANCE_S if search else 0.0) + groups * run.TIMEOUT_S
+    return (SET_ALLOWANCE_S if search else 0.0) + groups * CALLS_PER_GROUP * run.TIMEOUT_S
 
 
 def counts_of(extraction: run.Extraction) -> dict:

@@ -20,8 +20,9 @@ commit and is recorded on every chunk set, and `DOCINTEL_VLM_REVISION` to the sa
 - One Modal container (app `docintel-models`, `backend/docintel/gpu/models_app.py`) runs the three vLLM processes
   on `127.0.0.1:18001` (embedding), `:18002` (reranker) and `:18003` (VLM), with the same flags and memory shares
   as on the pod: 0.2, 0.2 and 0.5 of an A10's 24 GB (an L40S when no A10 is free). nginx on port 8000 sends
-  `/v1/embeddings`, `/v1/rerank` and `/v1/chat/completions` to them and answers `/health` itself; any other path is a
-  404. So the three URL settings all name the server's one URL.
+  `/v1/embeddings`, `/v1/rerank`, `/v1/chat/completions` and the VLM's `/tokenize` (extraction counts its prompts'
+  tokens there) to them and answers `/health` itself; any other path is a 404. So the three URL settings all name the
+  server's one URL.
 - docintel reaches it over HTTPS through Modal's proxy in Sydney (`ap-southeast-2`); the GPU runs in Asia-Pacific
   (`ap`), the nearest compute to a host in Australia. TLS ends at Modal's proxy.
 - Every request needs a Modal proxy token, sent as `Authorization: Bearer <Modal-Key>.<Modal-Secret>`

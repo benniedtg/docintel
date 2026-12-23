@@ -2,11 +2,15 @@
 
 import json
 
+import pytest
+
 from docintel.extract import run
 from docintel.extract.parties import check_parties
 from docintel.extract.schema import compile_schema
 from tests.test_chunking import block, response
 from tests.test_extract_run import stub_chat
+
+pytestmark = pytest.mark.usefixtures("model_server")  # it counts the tokens
 
 PARTY = {
     "type": "object",
