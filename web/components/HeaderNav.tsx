@@ -9,7 +9,7 @@ const LINKS = [
 ];
 
 const linkClass = (current: boolean) =>
-  `rounded-lg px-3 py-1 text-sm font-medium ${current ? "text-accent neu-pressed" : "text-ink-muted hover:text-ink"}`;
+  `border-b-2 px-3 py-1 text-sm font-medium ${current ? "border-accent text-accent" : "border-transparent text-ink-muted hover:text-ink"}`;
 
 /** The header's page links with nothing marked: shown while a page with an unknown id is prerendered. */
 export function HeaderLinks() {

@@ -317,8 +317,8 @@ export function Viewer({ id, process = false, extract = false, pinned, highlight
   const notice = (
     <>
       {isActive(status) && parse?.phase === "preliminary" ? (
-        <div className="flex shrink-0 items-center gap-2 border-b border-sky-400/30 bg-sky-400/15 px-4 py-2 text-sm text-sky-300">
-          <span className="size-1.5 animate-pulse rounded-full bg-sky-500" />
+        <div className="flex shrink-0 items-center gap-2 border-b border-edge bg-shade px-4 py-2 text-sm text-ink">
+          <span className="size-1.5 animate-pulse rounded-full bg-ink" />
           {doc.job?.preliminary_parse_result_id
             ? "The base parse is ready. VLM enhancement is in progress."
             : "Text is ready. Table structure is still processing."}
@@ -326,7 +326,7 @@ export function Viewer({ id, process = false, extract = false, pinned, highlight
         </div>
       ) : (
         isActive(status) && (
-          <div className="m-6 rounded-2xl bg-panel p-6 text-sm text-ink-muted neu-raised">
+          <div className="m-6 rounded-2xl bg-panel p-6 text-sm text-ink-muted edged">
             {jobProgress(doc.job)}
             {status === "running" && (doc.job?.attempts ?? 1) > 1 ? ` (attempt ${doc.job?.attempts})` : ""}. This page
             updates automatically.
@@ -334,20 +334,20 @@ export function Viewer({ id, process = false, extract = false, pinned, highlight
         )
       )}
       {server?.state === "starting" && (
-        <div className="flex shrink-0 items-center gap-2 border-b border-sky-400/30 bg-sky-400/15 px-4 py-2 text-sm text-sky-300">
-          <span className="size-1.5 animate-pulse rounded-full bg-sky-500" />
+        <div className="flex shrink-0 items-center gap-2 border-b border-edge bg-shade px-4 py-2 text-sm text-ink">
+          <span className="size-1.5 animate-pulse rounded-full bg-ink" />
           Starting the search server ({etaLabel(server.eta_s)}). Indexing and search begin once it is ready.
         </div>
       )}
       {server?.state === "failed" && (
-        <div className="shrink-0 border-b border-amber-400/30 bg-amber-400/15 px-4 py-2 text-sm text-amber-200">
+        <div className="shrink-0 border-b border-warn/30 bg-warn/15 px-4 py-2 text-sm text-warn">
           The search server could not start: {server.error} It is tried again while indexing or search needs it.
         </div>
       )}
       {!doc.job && (
-        <div className="m-6 flex items-center justify-between gap-4 rounded-2xl bg-panel p-6 text-sm text-ink-muted neu-raised">
+        <div className="m-6 flex items-center justify-between gap-4 rounded-2xl bg-panel p-6 text-sm text-ink-muted edged">
           <span>Uploaded, not processed yet.</span>
-          <button type="button" onClick={start} className="rounded-xl px-3 py-1.5 font-medium neu-btn-primary">
+          <button type="button" onClick={start} className="rounded-xl px-3 py-1.5 font-medium btn-primary">
             Start parse
           </button>
         </div>
@@ -421,7 +421,7 @@ export function Viewer({ id, process = false, extract = false, pinned, highlight
                   <select
                     value={zoom ?? "fit"}
                     onChange={(e) => setZoom(e.target.value === "fit" ? null : Number(e.target.value))}
-                    className="rounded-lg px-1.5 py-0.5 text-xs neu-inset"
+                    className="rounded-lg px-1.5 py-0.5 text-xs field"
                   >
                     <option value="fit">Fit width</option>
                     {ZOOMS.map((z) => (
@@ -434,7 +434,7 @@ export function Viewer({ id, process = false, extract = false, pinned, highlight
                 <button
                   type="button"
                   onClick={() => split.current?.reset()}
-                  className="ml-auto rounded-lg px-2 py-0.5 text-ink-muted neu-btn"
+                  className="ml-auto rounded-lg px-2 py-0.5 text-ink-muted btn"
                 >
                   Reset split
                 </button>
@@ -472,15 +472,15 @@ export function Viewer({ id, process = false, extract = false, pinned, highlight
             ) : (
               parse && (
             <>
-            <div className="flex shrink-0 gap-1 border-b border-edge p-2">
+            <div className="flex shrink-0 gap-1 border-b border-edge px-2 pt-1">
               {tabs.map((t) => (
                 <button
                   key={t}
                   onClick={() => setTab(t)}
                   title={t === "json" ? "JSON" : undefined}
                   aria-label={t === "json" ? "JSON" : undefined}
-                  className={`rounded-xl px-3 py-1.5 text-sm capitalize ${
-                    tab === t ? "font-medium text-accent neu-pressed" : "text-ink-muted hover:text-ink"
+                  className={`border-b-2 px-3 py-1.5 text-sm capitalize ${
+                    tab === t ? "border-accent font-medium text-accent" : "border-transparent text-ink-muted hover:text-ink"
                   }`}
                 >
                   {t === "blocks" ? `Blocks (${visible.length})` : t === "search" ? "Explore" : t === "json" ? "{ }" : t}
@@ -514,7 +514,7 @@ export function Viewer({ id, process = false, extract = false, pinned, highlight
                     onClick={() => setLowOnly((v) => !v)}
                     disabled={lowCount === 0}
                     className={`rounded-full px-2 py-0.5 text-xs ring-1 disabled:opacity-40 ${
-                      lowOnly ? "bg-red-600 text-white ring-red-400" : "text-red-300 ring-red-400/30"
+                      lowOnly ? "bg-accent/15 text-accent ring-accent" : "text-warn ring-warn/30"
                     }`}
                   >
                     Low confidence only ({lowCount})
@@ -580,7 +580,7 @@ function ParseStatus({ doc, onStart }: { doc: DocumentInfo; onStart: () => void 
             : "The document has not been read yet."}
         </span>
         <button type="button" onClick={onStart} className={`shrink-0 rounded-xl px-2.5 py-1 font-medium ${
-            failed ? "border border-red-400/40 bg-well/50 hover:bg-red-400/25" : "neu-btn"
+            failed ? "border border-red-400/40 bg-well/50 hover:bg-red-400/25" : "btn"
           }`}
         >
           {failed ? "Retry" : "Start"}
@@ -590,8 +590,8 @@ function ParseStatus({ doc, onStart }: { doc: DocumentInfo; onStart: () => void 
   }
   if (!isActive(status)) return null;
   return (
-    <div className="flex shrink-0 items-center gap-2 border-b border-sky-400/30 bg-sky-400/15 px-4 py-2 text-sm text-sky-300">
-      <span className="size-1.5 animate-pulse rounded-full bg-sky-500" />
+    <div className="flex shrink-0 items-center gap-2 border-b border-edge bg-shade px-4 py-2 text-sm text-ink">
+      <span className="size-1.5 animate-pulse rounded-full bg-ink" />
       Reading the document…
     </div>
   );
@@ -630,7 +630,7 @@ const BlockCard = memo(function BlockCard({
       onClick={() => onSelect(block.id)}
       // Off-screen cards skip layout (a long document has thousands): resizing the pane stays cheap.
       className={`cursor-pointer rounded-xl p-2.5 text-sm transition [contain-intrinsic-size:auto_120px] [content-visibility:auto] ${
-        selected ? "ring-2 ring-accent neu-pressed" : hovered ? "neu-raised" : "neu-raised-sm"
+        selected ? "selected" : hovered ? "edged-strong" : "edged"
       }`}
     >
       <div className="mb-1.5 flex items-center gap-2 text-xs">
@@ -662,7 +662,7 @@ const BlockCard = memo(function BlockCard({
         {reread && <span className="rounded bg-accent/15 px-1.5 py-0.5 text-accent">Read by VLM</span>}
         <span
           className={`ml-auto rounded px-1.5 py-0.5 tabular-nums ${
-            block.confidence === "low" ? "bg-red-400/15 text-red-300" : "bg-emerald-400/15 text-emerald-300"
+            block.confidence === "low" ? "bg-warn/15 text-warn" : "bg-shade text-ink-muted"
           }`}
           title="parse_confidence"
         >
@@ -670,7 +670,7 @@ const BlockCard = memo(function BlockCard({
         </span>
       </div>
       {block.type === "Table" && !block.cells && (
-        <p className="mb-1 text-xs text-sky-300">Table structure still processing; its text so far:</p>
+        <p className="mb-1 text-xs text-ink-muted">Table structure still processing; its text so far:</p>
       )}
       {block.cells ? (
         <TableGrid cells={block.cells} />
@@ -705,7 +705,7 @@ const PASS_NAMES: Record<ParseResponse["errors"][number]["stage"], string> = {
 function PartialNotice({ parse }: { parse: ParseResponse }) {
   const unfinished = parse.pages.filter((p) => p.error).map((p) => p.page);
   return (
-    <div className="mx-6 mt-4 max-h-1/3 shrink-0 overflow-y-auto rounded-xl border border-amber-400/30 bg-amber-400/15 px-4 py-3 text-sm text-amber-200">
+    <div className="mx-6 mt-4 max-h-1/3 shrink-0 overflow-y-auto rounded-xl border border-warn/30 bg-warn/15 px-4 py-3 text-sm text-warn">
       <p className="font-medium">
         {unfinished.length} of {parse.pages.length} pages did not finish: {pageRanges(unfinished)}. Content from the
         other pages is shown.

@@ -35,7 +35,7 @@ export function DeleteDialog({ doc, onClose }: { doc: { id: string; filename: st
       className="fixed inset-0 z-50 grid place-items-center bg-surface/70 p-4 backdrop-blur-sm"
       onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}
     >
-      <div role="alertdialog" aria-modal="true" aria-labelledby="delete-title" className="w-full max-w-md rounded-2xl bg-panel p-6 neu-raised">
+      <div role="alertdialog" aria-modal="true" aria-labelledby="delete-title" className="w-full max-w-md rounded-2xl bg-panel p-6 floating">
         <h2 id="delete-title" className="text-base font-semibold">
           Delete permanently?
         </h2>
@@ -50,7 +50,7 @@ export function DeleteDialog({ doc, onClose }: { doc: { id: string; filename: st
             autoFocus
             onClick={onClose}
             disabled={busy}
-            className="h-9 rounded-xl px-4 text-sm font-medium neu-btn disabled:opacity-50"
+            className="h-9 rounded-xl px-4 text-sm font-medium btn disabled:opacity-50"
           >
             Cancel
           </button>
@@ -58,7 +58,7 @@ export function DeleteDialog({ doc, onClose }: { doc: { id: string; filename: st
             type="button"
             onClick={confirm}
             disabled={busy}
-            className="h-9 rounded-xl bg-red-600 px-4 text-sm font-medium text-white neu-raised-sm hover:bg-red-500 disabled:opacity-60"
+            className="h-9 rounded-xl bg-red-600 px-4 text-sm font-medium text-white hover:bg-red-500 disabled:opacity-60"
           >
             {busy ? "Deleting…" : "Delete permanently"}
           </button>

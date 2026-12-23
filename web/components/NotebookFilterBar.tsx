@@ -35,7 +35,7 @@ export function NotebookFilterBar({ options, chips, onToggle, onClear, inScope, 
                   type="button"
                   aria-pressed={on(chip)}
                   onClick={() => onToggle(chip)}
-                  className={`rounded-full px-2.5 py-0.5 text-xs ${on(chip) ? "text-accent neu-pressed" : "text-ink neu-raised-sm"}`}
+                  className={`rounded-full px-2.5 py-0.5 text-xs ${on(chip) ? "bg-accent/15 text-accent" : "text-ink edged"}`}
                 >
                   {chipLabel(chip)} <span className="text-ink-muted">({n})</span>
                 </button>
@@ -50,7 +50,7 @@ export function NotebookFilterBar({ options, chips, onToggle, onClear, inScope, 
           {scope.ready !== null && scope.ready < scope.files ? ` · ${scope.ready} ready` : ""}
         </span>
         {chips.length > 0 && (
-          <button type="button" onClick={onClear} className="rounded-lg px-2 py-0.5 neu-btn">Clear filters</button>
+          <button type="button" onClick={onClear} className="rounded-lg px-2 py-0.5 btn">Clear filters</button>
         )}
       </div>
     </section>

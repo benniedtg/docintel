@@ -2,7 +2,7 @@ import Image from "next/image";
 import { memo } from "react";
 
 import { resultPageImageUrl } from "@/lib/api";
-import { BLOCK_COLORS } from "@/lib/blockStyles";
+import { BLOCK_COLORS, CITED_COLOR } from "@/lib/blockStyles";
 import type { BBox, Block, PageInfo } from "@/lib/types";
 
 export type Box = Pick<BBox, "left" | "top" | "width" | "height">;
@@ -94,7 +94,7 @@ export const PageView = memo(function PageView({
       {/* Off-screen pages skip laying out their boxes (a long document has thousands): resizing stays cheap.
           The box keeps its exact size meanwhile, from its width and aspect ratio. */}
       <div
-        className="relative bg-white ring-1 ring-edge neu-raised [content-visibility:auto]"
+        className="relative bg-white ring-1 ring-edge [content-visibility:auto]"
         style={{ aspectRatio: `${page.width} / ${page.height}` }}
         onMouseLeave={() => onHover(null)}
       >
@@ -126,8 +126,8 @@ export const PageView = memo(function PageView({
           <div
             key={`hl-${i}`}
             data-highlight
-            className="pointer-events-none absolute rounded-[2px] bg-amber-300/25 outline-2 outline-offset-2 outline-amber-500"
-            style={pct(box)}
+            className="pointer-events-none absolute rounded-[2px] outline-[3px] outline-offset-2"
+            style={{ ...pct(box), backgroundColor: `${CITED_COLOR}40`, outlineColor: CITED_COLOR }}
           />
         ))}
         {selected?.cells?.map(

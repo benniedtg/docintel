@@ -164,7 +164,7 @@ export const SplitPane = forwardRef<SplitPaneHandle, { source: ReactNode; output
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {!split && width !== null && (
-        <div role="tablist" aria-label="Viewer panes" className="flex shrink-0 gap-1 border-b border-edge p-2">
+        <div role="tablist" aria-label="Viewer panes" className="flex shrink-0 gap-1 border-b border-edge px-2 pt-1">
           {(["source", "output"] as const).map((t) => (
             <button
               key={t}
@@ -174,8 +174,8 @@ export const SplitPane = forwardRef<SplitPaneHandle, { source: ReactNode; output
               aria-selected={tab === t}
               aria-controls={`pane-${t}`}
               onClick={() => setTab(t)}
-              className={`rounded-xl px-3 py-1.5 text-sm ${
-                tab === t ? "font-medium text-accent neu-pressed" : "text-ink-muted hover:text-ink"
+              className={`border-b-2 px-3 py-1.5 text-sm ${
+                tab === t ? "border-accent font-medium text-accent" : "border-transparent text-ink-muted hover:text-ink"
               }`}
             >
               {t === "source" ? "Source" : "Parsed output"}
@@ -226,7 +226,7 @@ export const SplitPane = forwardRef<SplitPaneHandle, { source: ReactNode; output
             onKeyDown={onKeyDown}
             className="group/handle relative flex cursor-col-resize touch-none items-center justify-center border-x border-edge outline-none before:absolute before:inset-y-0 before:-inset-x-1.5 hover:bg-accent/15 focus-visible:bg-accent/15 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent group-data-[dragging=true]/split:bg-accent/25"
           >
-            <span className="h-10 w-1.5 rounded-full neu-inset group-hover/handle:bg-accent group-focus-visible/handle:bg-accent group-data-[dragging=true]/split:bg-accent" />
+            <span className="h-10 w-1.5 rounded-full bg-edge-strong group-hover/handle:bg-accent group-focus-visible/handle:bg-accent group-data-[dragging=true]/split:bg-accent" />
           </div>
         )}
         <div

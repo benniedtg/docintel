@@ -1,10 +1,10 @@
 <div align="center">
 
-# docintel
+# Lexer Studio
 
 **Turn documents into data you can check against the original page.**
 
-docintel is a document processing API and a workspace for reviewing results. Parse complex page layouts,
+Lexer Studio is a document processing API and a workspace for reviewing results. Parse complex page layouts,
 extract fields and line items as JSON or markdown, with checked quotes with selecting a citation to
 highlight the passage or table cell that supports the result. RAG pipeline searches within an indexed document by combining
 vector similarity with full-text search. The search endpoint reranks the top matches and returns passages and
@@ -61,7 +61,7 @@ Choose the fields you need and get JSON shaped by your schema.
 
 - **Find a section or an individual row.** Search an indexed document by keyword or meaning. Table rows stay
   searchable with their column names, including when the table continues across pages.
-- **Check the answer on the page.** docintel checks quoted citations against the retrieved passages and marks
+- **Check the answer on the page.** Lexer Studio checks quoted citations against the retrieved passages and marks
   each answer as `verified`, `unverified`, or `not_found`.
 
 ### Review and automate
@@ -89,7 +89,7 @@ Choose the fields you need and get JSON shaped by your schema.
 <a href="docs/assets/architecture-light.svg">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-dark.svg">
-    <img alt="docintel architecture: Studio and API on a Docker Compose host with PostgreSQL, object storage, workers and a janitor; GPU parsing, a vision parser and the model server on Modal" src="docs/assets/architecture-light.svg" width="100%">
+    <img alt="Lexer Studio architecture: Studio and API on a Docker Compose host with PostgreSQL, object storage, workers and a janitor; GPU parsing, a vision parser and the model server on Modal" src="docs/assets/architecture-light.svg" width="100%">
   </picture>
 </a>
 
@@ -440,6 +440,9 @@ uv run docintel init-db                   # creates the tables (and the pgvector
 uv run docintel create-org "Local"        # prints an org id and an API key, once: copy the key
 ```
 
+The product is Lexer Studio; its Python package, command, settings (`DOCINTEL_*`) and images still use the earlier name,
+`docintel`.
+
 The key starts with `dik_`. To allow deleting documents from Studio, give it that permission:
 
 ```bash
@@ -510,9 +513,9 @@ uv run python tools/eval_search.py # search quality; needs the model server (ste
 <details>
 <summary><b>Windows (WSL2)</b></summary>
 
-For browser access to a hosted instance or a local setup overview, see [Using DocIntel on Windows](docs/windows.md).
+For browser access to a hosted instance or a local setup overview, see [Using Lexer Studio on Windows](docs/windows.md).
 
-On Windows, docintel runs in WSL2.
+On Windows, Lexer Studio runs in WSL2.
 
 1. In PowerShell as administrator, install Ubuntu, restart when asked, then open the Ubuntu terminal:
 
@@ -536,7 +539,7 @@ On Windows, docintel runs in WSL2.
    nvm install 22 && corepack enable   # Node 22 and pnpm
    ```
 
-   The Postgres package also starts its own server on port 5432; docintel's runs separately on 5433.
+   The Postgres package also starts its own server on port 5432; Lexer Studio's runs separately on 5433.
 
 4. Follow steps 2–6 above unchanged, in the Ubuntu terminal. Open Studio at http://localhost:3000 in a Windows
    browser (WSL2 forwards localhost).

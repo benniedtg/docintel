@@ -167,7 +167,7 @@ export function SearchPanel({ doc, selected, onSelect }: Props) {
 
   if (!enabled) {
     return (
-      <div className="m-3 rounded-2xl p-4 text-sm text-ink-muted neu-inset">
+      <div className="m-3 rounded-2xl p-4 text-sm text-ink-muted well">
         <p className="font-medium text-ink">Retrieval is off for this document</p>
         <p className="mt-1">
           It was parsed without indexing, so it cannot be searched or asked about. Turn on{" "}
@@ -194,7 +194,7 @@ export function SearchPanel({ doc, selected, onSelect }: Props) {
           submit();
         }}
       >
-        <div role="radiogroup" aria-label="Search or ask" className="inline-flex gap-0.5 rounded-xl p-1 text-xs neu-raised-sm">
+        <div role="radiogroup" aria-label="Search or ask" className="inline-flex gap-0.5 rounded-xl p-1 text-xs edged">
           {MODES.map((m) => (
             <button
               key={m.mode}
@@ -203,7 +203,7 @@ export function SearchPanel({ doc, selected, onSelect }: Props) {
               aria-checked={mode === m.mode}
               onClick={() => setMode(m.mode)}
               className={`rounded-lg px-2.5 py-1 font-medium ${
-                mode === m.mode ? "text-accent neu-pressed" : "text-ink-muted hover:text-ink"
+                mode === m.mode ? "bg-accent/15 text-accent" : "text-ink-muted hover:text-ink"
               }`}
             >
               {m.label}
@@ -217,12 +217,12 @@ export function SearchPanel({ doc, selected, onSelect }: Props) {
             onChange={(e) => setQuery(e.target.value)}
             maxLength={1000}
             placeholder={mode === "search" ? "Search this document…" : "Ask a question about this document…"}
-            className="h-9 min-w-0 flex-1 rounded-xl px-3 text-sm neu-inset"
+            className="h-9 min-w-0 flex-1 rounded-xl px-3 text-sm field"
           />
           <button
             type="submit"
             disabled={!query.trim() || busy}
-            className="h-9 rounded-xl px-4 text-sm font-medium neu-btn-primary"
+            className="h-9 rounded-xl px-4 text-sm font-medium btn-primary"
           >
             {mode === "search" ? (busy ? "Searching…" : "Search") : busy ? "Asking…" : "Ask"}
           </button>
@@ -246,9 +246,9 @@ export function SearchPanel({ doc, selected, onSelect }: Props) {
 }
 
 const STATUS: Record<AskOut["status"], { label: string; style: string }> = {
-  verified: { label: "Verified", style: "border-emerald-400/30 bg-emerald-400/15 text-emerald-300" },
-  unverified: { label: "Not verified: check the quotes", style: "border-amber-400/30 bg-amber-400/15 text-amber-200" },
-  not_found: { label: "Not found in this document", style: "border-transparent text-ink neu-inset" },
+  verified: { label: "Verified", style: "border-edge-strong bg-shade text-ink" },
+  unverified: { label: "Not verified: check the quotes", style: "border-warn/30 bg-warn/15 text-warn" },
+  not_found: { label: "Not found in this document", style: "border-transparent text-ink well" },
 };
 
 const MATCH = { exact: "Exact quote", fuzzy: "Close match" } as const;
@@ -276,7 +276,7 @@ function Answer({
         {status.label}
         {out.status !== "not_found" && out.confidence === "low" && (
           <span
-            className="ml-auto rounded bg-well/60 px-1.5 py-0.5 text-xs font-medium text-red-300 ring-1 ring-red-400/30"
+            className="ml-auto rounded bg-well/60 px-1.5 py-0.5 text-xs font-medium text-warn ring-1 ring-warn/30"
             title="Some quote is not verified, or a cited block has low parse confidence"
           >
             Low confidence
@@ -305,7 +305,7 @@ function Answer({
                 <div className="mb-1 flex items-center gap-2 text-xs text-ink-muted">
                   <span className="font-medium tabular-nums text-ink">[{i + 1}]</span>
                   {where.length > 0 && <span>{pagesLabel(where)}</span>}
-                  <span className={`ml-auto ${c.match ? "text-emerald-300" : "text-amber-300"}`}>
+                  <span className={`ml-auto ${c.match ? "text-ink-muted" : "text-warn"}`}>
                     {c.match ? MATCH[c.match] : "Not found in the passage"}
                   </span>
                 </div>
@@ -322,8 +322,8 @@ function Answer({
                     onClick={() => onSelect(hit)}
                     className={`w-full rounded-xl p-2.5 text-left transition ${
                       hit === selected
-                        ? "ring-2 ring-amber-500 neu-pressed"
-                        : "neu-raised-sm hover:neu-raised"
+                        ? "selected"
+                        : "edged hover:edged-strong"
                     }`}
                   >
                     {body}
@@ -379,7 +379,7 @@ function Marker({
       <button
         type="button"
         onClick={() => onSelect(hit)}
-        className={`rounded px-0.5 font-medium ${active ? "bg-amber-400/30 text-amber-200" : "text-accent hover:bg-shade"}`}
+        className={`rounded px-0.5 font-medium ${active ? "bg-warn/30 text-warn" : "text-accent hover:bg-shade"}`}
       >
         [{n}]
       </button>
@@ -413,7 +413,7 @@ function SearchResults({
                   type="button"
                   onClick={() => onSelect(hit)}
                   className={`w-full rounded-xl p-2.5 text-left text-sm transition ${
-                    active ? "ring-2 ring-amber-500 neu-pressed" : "neu-raised-sm hover:neu-raised"
+                    active ? "selected" : "edged hover:edged-strong"
                   }`}
                 >
                   <div className="mb-1 flex items-center gap-2 text-xs text-ink-muted">
@@ -463,13 +463,13 @@ function SearchError({
             ? ["No answer", state.message]
             : [`${what === "search" ? "Search" : "The question"} failed`, state.message];
   return (
-    <div className="rounded-xl border border-amber-400/30 bg-amber-400/15 p-3 text-sm text-amber-200">
+    <div className="rounded-xl border border-warn/30 bg-warn/15 p-3 text-sm text-warn">
       <p className="font-medium">{title}</p>
       <p className="mt-0.5">{detail}</p>
       <button
         type="button"
         onClick={onRetry}
-        className="mt-2 rounded-md border border-amber-400/40 bg-well/50 px-2.5 py-1 text-xs font-medium hover:bg-amber-400/25"
+        className="mt-2 rounded-md border border-warn/40 bg-well/50 px-2.5 py-1 text-xs font-medium hover:bg-warn/25"
       >
         Retry
       </button>

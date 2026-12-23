@@ -110,7 +110,7 @@ export function BatchProcessView({ id }: { id: string }) {
                 .map(([status, label]) => String(batch.counts[status]) + " " + label.toLowerCase())
                 .join(" · ")}
             </p>
-            <a href={batchExportUrl(id)} download className="ml-auto rounded-xl px-3 py-1.5 text-sm font-medium neu-btn">
+            <a href={batchExportUrl(id)} download className="ml-auto rounded-xl px-3 py-1.5 text-sm font-medium btn">
               Download batch JSON
             </a>
           </>
@@ -131,7 +131,7 @@ export function BatchProcessView({ id }: { id: string }) {
                 <li key={item.id}>
                   <button type="button" aria-current={selected?.id === item.id || undefined}
                     onClick={() => { setPicked(item.id); setRetryError(null); }}
-                    className={"block w-full rounded-xl px-3 py-2 text-left " + (selected?.id === item.id ? "neu-pressed" : "hover:neu-raised-sm")}>
+                    className={"block w-full rounded-xl px-3 py-2 text-left " + (selected?.id === item.id ? "selected" : "hover:bg-shade")}>
                     <span className="block truncate text-sm font-medium">{item.filename ?? "Unavailable file"}</span>
                     <span className={"block text-xs " + (item.status === "failed" ? "text-red-300" : "text-ink-muted")}>{itemStatus(item)}</span>
                   </button>
@@ -162,7 +162,7 @@ export function BatchProcessView({ id }: { id: string }) {
                     {selected.error && <p className="text-red-300">{selected.error.message}</p>}
                     {selected.status === "failed" && selected.failed_job_id && (
                       <button type="button" disabled={retrying !== null} onClick={() => retry(selected)}
-                        className="rounded-xl px-3 py-1.5 text-sm font-medium text-ink neu-btn disabled:opacity-50">
+                        className="rounded-xl px-3 py-1.5 text-sm font-medium text-ink btn disabled:opacity-50">
                         {retrying === selected.id ? "Queuing…" : selected.failed_stage === "extract" ? "Retry extract" : "Retry parse"}
                       </button>
                     )}

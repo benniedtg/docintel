@@ -33,19 +33,19 @@ export function NotebookSources({ notebookId, files, ticked, onTick, canDelete, 
   const ids = files.map((f) => f.document_id);
 
   return (
-    <section aria-label="Sources" className="flex min-h-0 flex-col bg-panel">
+    <section aria-label="Sources" className="flex min-h-0 flex-col">
       <div className="shrink-0 space-y-2 border-b border-edge p-3">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-semibold">Sources <span className="font-normal text-ink-muted">({files.length})</span></h2>
           <div className="flex gap-1 text-xs">
-            <button type="button" onClick={() => onTick(ids, true)} disabled={!files.length} className="rounded-lg px-2 py-1 neu-btn">Select all</button>
-            <button type="button" onClick={() => onTick(ids, false)} disabled={!ticked.size} className="rounded-lg px-2 py-1 neu-btn">Select none</button>
+            <button type="button" onClick={() => onTick(ids, true)} disabled={!files.length} className="rounded-lg px-2 py-1 btn">Select all</button>
+            <button type="button" onClick={() => onTick(ids, false)} disabled={!ticked.size} className="rounded-lg px-2 py-1 btn">Select none</button>
           </div>
         </div>
         <div className="flex flex-wrap gap-1.5 text-xs">
-          <button type="button" onClick={() => onAdd("add")} className="rounded-lg px-2.5 py-1.5 font-medium neu-btn-primary">Add files</button>
-          <button type="button" onClick={() => onAdd("sync")} className="rounded-lg px-2.5 py-1.5 font-medium neu-btn">Re-sync folder</button>
-          <button type="button" onClick={() => setBulk(true)} disabled={!ticked.size} className="rounded-lg px-2.5 py-1.5 font-medium neu-btn">
+          <button type="button" onClick={() => onAdd("add")} className="rounded-lg px-2.5 py-1.5 font-medium btn-primary">Add files</button>
+          <button type="button" onClick={() => onAdd("sync")} className="rounded-lg px-2.5 py-1.5 font-medium btn">Re-sync folder</button>
+          <button type="button" onClick={() => setBulk(true)} disabled={!ticked.size} className="rounded-lg px-2.5 py-1.5 font-medium btn">
             Tag {ticked.size ? `${ticked.size} selected` : "selected"}
           </button>
         </div>
@@ -55,7 +55,7 @@ export function NotebookSources({ notebookId, files, ticked, onTick, canDelete, 
       </div>
 
       <div className="min-h-0 flex-1 overflow-auto p-3">
-        {files.length === 0 && <p className="rounded-xl p-4 text-sm text-ink-muted neu-inset">No files yet. Use Add files to put some in.</p>}
+        {files.length === 0 && <p className="rounded-xl p-4 text-sm text-ink-muted well">No files yet. Use Add files to put some in.</p>}
         {[...groups].map(([dir, list]) => (
           <div key={dir} className="mb-4">
             <h3 className="mb-1.5 break-all text-xs font-medium text-ink-muted">{dir ? `${dir}/` : "Top level"}</h3>
@@ -157,7 +157,7 @@ function FileRow({ notebookId, file, ticked, onTick, canDelete, onChanged }: {
 
   const tags = Object.entries(file.tags);
   return (
-    <li className="rounded-xl p-2.5 text-sm neu-raised-sm">
+    <li className="rounded-xl p-2.5 text-sm edged">
       <div className="flex items-start gap-2">
         <input
           type="checkbox"
@@ -178,12 +178,12 @@ function FileRow({ notebookId, file, ticked, onTick, canDelete, onChanged }: {
             <span className="text-ink-muted">{file.file.pages != null ? `${file.file.pages} page${file.file.pages === 1 ? "" : "s"}` : "pages unknown"}</span>
           </div>
           {file.update_error && (
-            <p className="text-xs text-amber-200">
+            <p className="text-xs text-warn">
               Update failed{file.update_error.error_code ? <> (<span className="font-mono">{file.update_error.error_code}</span>)</> : ""}. The file still answers from its earlier version.
             </p>
           )}
           {file.replacement && (
-            <p className={`text-xs ${file.replacement.status === "failed" ? "text-amber-200" : "text-sky-300"}`}>
+            <p className={`text-xs ${file.replacement.status === "failed" ? "text-warn" : "text-ink-muted"}`}>
               {file.replacement.status === "failed"
                 ? <>Replacement failed{file.replacement.error_code ? <> (<span className="font-mono">{file.replacement.error_code}</span>)</> : ""}. The current file stays.</>
                 : `Replacement ${STATUS_LABEL[file.replacement.status as keyof typeof STATUS_LABEL]?.toLowerCase() ?? file.replacement.status}…`}
@@ -198,12 +198,12 @@ function FileRow({ notebookId, file, ticked, onTick, canDelete, onChanged }: {
           )}
 
           {rows && (
-            <div className="space-y-2 rounded-xl p-2 neu-inset">
+            <div className="space-y-2 rounded-xl p-2 well">
               <TagRows rows={rows} onChange={setRows} label={file.title} />
               {tagError && <p role="alert" className="text-xs text-red-300">{tagError}</p>}
               <div className="flex gap-2 text-xs">
-                <button type="button" onClick={saveTags} disabled={saving} className="rounded-lg px-2.5 py-1 font-medium neu-btn-primary">{saving ? "Saving…" : "Save tags"}</button>
-                <button type="button" onClick={() => { setRows(null); setTagError(null); }} disabled={saving} className="rounded-lg px-2.5 py-1 neu-btn">Cancel</button>
+                <button type="button" onClick={saveTags} disabled={saving} className="rounded-lg px-2.5 py-1 font-medium btn-primary">{saving ? "Saving…" : "Save tags"}</button>
+                <button type="button" onClick={() => { setRows(null); setTagError(null); }} disabled={saving} className="rounded-lg px-2.5 py-1 btn">Cancel</button>
               </div>
             </div>
           )}
@@ -215,14 +215,14 @@ function FileRow({ notebookId, file, ticked, onTick, canDelete, onChanged }: {
 
           <div className="flex flex-wrap gap-1.5 text-xs">
             <button type="button" onClick={() => { setRows(toRows(file.tags)); setTagError(null); }} disabled={rows !== null}
-              aria-label={`Edit tags of ${file.title}`} className="rounded-lg px-2 py-1 neu-btn">Tags</button>
+              aria-label={`Edit tags of ${file.title}`} className="rounded-lg px-2 py-1 btn">Tags</button>
             {file.status === "failed" && (
-              <button type="button" onClick={retry} disabled={retrying} aria-label={`Retry ${file.title}`} className="rounded-lg px-2 py-1 neu-btn">
+              <button type="button" onClick={retry} disabled={retrying} aria-label={`Retry ${file.title}`} className="rounded-lg px-2 py-1 btn">
                 {retrying ? "Retrying…" : "Retry"}
               </button>
             )}
             <button type="button" onClick={() => picker.current?.click()} disabled={replacing}
-              aria-label={`Replace ${file.title}`} className="rounded-lg px-2 py-1 neu-btn">Replace</button>
+              aria-label={`Replace ${file.title}`} className="rounded-lg px-2 py-1 btn">Replace</button>
             <input ref={picker} type="file" accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff" hidden aria-label={`Choose the replacement for ${file.title}`}
               onChange={(e) => {
                 const next = e.target.files?.[0];
@@ -231,7 +231,7 @@ function FileRow({ notebookId, file, ticked, onTick, canDelete, onChanged }: {
               }} />
             {canDelete && (
               <button type="button" onClick={() => { setRemoveError(null); setConfirmRemove(true); }}
-                aria-label={`Remove ${file.title}`} className="rounded-lg px-2 py-1 text-red-300 neu-btn">Remove</button>
+                aria-label={`Remove ${file.title}`} className="rounded-lg px-2 py-1 text-red-300 btn">Remove</button>
             )}
           </div>
         </div>
@@ -281,12 +281,12 @@ function BulkTags({ notebookId, ids, onClose, onChanged }: { notebookId: string;
         </fieldset>
         <label className="block space-y-1">
           <span className="font-medium">Remove these tags <span className="font-normal text-ink-muted">(keys, separated by commas)</span></span>
-          <input value={unset} onChange={(e) => setUnset(e.target.value)} disabled={busy} className="h-8 w-full rounded-lg px-2 text-sm neu-inset" />
+          <input value={unset} onChange={(e) => setUnset(e.target.value)} disabled={busy} className="h-8 w-full rounded-lg px-2 text-sm field" />
         </label>
         {error && <p role="alert" className="rounded-lg bg-red-400/15 px-3 py-2 text-red-300">{error}</p>}
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} disabled={busy} className="h-9 rounded-xl px-4 font-medium neu-btn">Cancel</button>
-          <button type="button" onClick={apply} disabled={busy || empty} className="h-9 rounded-xl px-4 font-medium neu-btn-primary">{busy ? "Applying…" : "Apply"}</button>
+          <button type="button" onClick={onClose} disabled={busy} className="h-9 rounded-xl px-4 font-medium btn">Cancel</button>
+          <button type="button" onClick={apply} disabled={busy || empty} className="h-9 rounded-xl px-4 font-medium btn-primary">{busy ? "Applying…" : "Apply"}</button>
         </div>
       </div>
     </Modal>

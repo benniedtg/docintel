@@ -1,37 +1,35 @@
 @import "tailwindcss";
 
-/* Soft UI (neumorphism), dark: a deep blue-gray workspace with a soft periwinkle accent. Raised controls catch a
-   faint highlight at the top left and cast a darker shadow to the bottom right; text fields, wells and pressed or
-   selected controls reverse them, inset into a darker graphite. Page images keep their own colours. */
-:root {
-  color-scheme: dark; /* native controls (scrollbars, select menus) follow */
-  --neu-bg: #191e28; /* app background and raised controls */
-  --neu-panel: #202735; /* panels and sidebars */
-  --neu-well: #141923; /* recessed: inputs, wells, pressed controls, the PDF frame */
-  --neu-shade: #2a3242; /* a step lighter than a panel: chips, table headers, hovered rows */
-  --neu-edge: #2e3747; /* low-contrast hairlines where a shadow can't go: dividers, table grids */
-  --neu-ink: #edf1f8; /* main text */
-  --neu-ink-muted: #a8b3c7; /* secondary text */
-  --neu-accent: #a2aeff; /* primary actions, selection, focus rings */
-  --neu-accent-hover: #b9c2ff;
-  --neu-on-accent: #141923; /* text on the accent */
-  --neu-light: rgb(255 255 255 / 0.06); /* highlight, top left */
-  --neu-dark: rgb(0 0 0 / 0.5); /* shadow, bottom right */
+/* Lexer Studio, dark and flat: panels a step above an obsidian canvas, edged with a hairline (the two differ by only
+   1.09:1, so the edge is what shows a card). The accent is for interactive chrome only: buttons, active tabs, selected
+   items, focus. `warn` is for warnings. Parsed regions on a page image have their own three colours (lib/blockStyles.ts),
+   used for nothing else. Page images keep their own colours. */
+@theme static {
+  --color-surface: #0e1116; /* the canvas */
+  --color-panel: #161b22; /* cards, panels, the header */
+  --color-well: #0b0e13; /* recessed: inputs, code, quotes */
+  --color-shade: #1d242e; /* a step lighter than a panel: buttons, chips, table headers, hovered rows */
+  --color-edge: #2a323d; /* hairlines: cards, dividers, table grids */
+  --color-edge-strong: #3d4754; /* inputs, floating panels, hovered cards */
+  --color-ink: #e6edf3; /* main text */
+  --color-ink-muted: #9ba7b4; /* secondary text */
+  --color-accent: #2dd4bf;
+  --color-accent-hover: #5ee0cf;
+  --color-on-accent: #0e1116; /* text on the accent: white is only 1.86:1 there */
+  --color-warn: #f59e0b;
+
+  --radius-lg: 6px;
+  --radius-xl: 8px;
+  --radius-2xl: 10px;
 }
 
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-  /* bg-surface, bg-panel, bg-well, bg-shade, border-edge, text-ink, text-ink-muted, text-accent, ... */
-  --color-surface: var(--neu-bg);
-  --color-panel: var(--neu-panel);
-  --color-well: var(--neu-well);
-  --color-shade: var(--neu-shade);
-  --color-edge: var(--neu-edge);
-  --color-ink: var(--neu-ink);
-  --color-ink-muted: var(--neu-ink-muted);
-  --color-accent: var(--neu-accent);
-  --color-on-accent: var(--neu-on-accent);
+}
+
+:root {
+  color-scheme: dark; /* native controls (scrollbars, select menus) follow */
 }
 
 body {
@@ -41,97 +39,68 @@ body {
 @layer base {
   /* A visible focus ring wherever a component sets none of its own. */
   :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-    outline: 2px solid var(--neu-accent);
+    outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
 
   ::placeholder {
-    color: var(--neu-ink-muted);
+    color: var(--color-ink-muted);
   }
 }
 
-/* The neu-* shadows set Tailwind's --tw-shadow and its box-shadow stack, so ring-* utilities still add to them
-   (a selected card: neu-pressed ring-2 ring-accent). Each one replaces the other, so a variant switches between
-   them: neu-raised-sm aria-pressed:neu-pressed. The inset ones also fill with the recessed colour. */
-@utility neu-raised {
-  --tw-shadow: -5px -5px 12px var(--neu-light), 5px 5px 12px var(--neu-dark);
-  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000),
-    var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+/* Hairlines are drawn as shadows, so they take no room and ring-* utilities still add to them (a field with an
+   error: field ring-2 ring-red-400). */
+@utility edged {
+  @apply shadow-[0_0_0_1px_var(--color-edge)];
 }
 
-/* Buttons, chips, list items: a smaller raise. */
-@utility neu-raised-sm {
-  --tw-shadow: -3px -3px 7px var(--neu-light), 3px 3px 7px var(--neu-dark);
-  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000),
-    var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+@utility edged-strong {
+  @apply shadow-[0_0_0_1px_var(--color-edge-strong)];
 }
 
-/* Text fields, the upload area and wells: recessed. */
-@utility neu-inset {
-  background-color: var(--neu-well);
-  --tw-shadow: inset 2px 2px 5px var(--neu-dark), inset -2px -2px 5px var(--neu-light);
-  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000),
-    var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+/* Menus and dialogs: the only surfaces with a real shadow, as they cover other content. */
+@utility floating {
+  @apply shadow-[0_0_0_1px_var(--color-edge-strong),0_12px_32px_rgb(0_0_0/0.5)];
 }
 
-/* Pressed, active and selected: deeper than a well. */
-@utility neu-pressed {
-  background-color: var(--neu-well);
-  --tw-shadow: inset 3px 3px 7px var(--neu-dark), inset -3px -3px 7px var(--neu-light);
-  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000),
-    var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+/* Something to read that is set apart: quotes, code, notes, empty states. */
+@utility well {
+  @apply bg-well shadow-[0_0_0_1px_var(--color-edge)];
 }
 
-/* Level with whatever is behind it: no fill, no shadow. */
-@utility neu-flat {
-  background-color: transparent;
-  --tw-shadow: 0 0 #0000;
-  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000),
-    var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+/* Something to type in. */
+@utility field {
+  @apply bg-well shadow-[0_0_0_1px_var(--color-edge-strong)];
 }
 
-/* A secondary button: a raised control, pressed while clicked, recessed when disabled. */
-@utility neu-btn {
-  background-color: var(--neu-bg);
-  --tw-shadow: -3px -3px 7px var(--neu-light), 3px 3px 7px var(--neu-dark);
-  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000),
-    var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
-  transition-property: box-shadow, background-color, color;
-  transition-duration: 150ms;
+/* The chosen card or row. */
+@utility selected {
+  @apply bg-accent/10 shadow-[0_0_0_1px_var(--color-accent)];
+}
+
+@utility btn {
+  @apply bg-shade shadow-[0_0_0_1px_var(--color-edge-strong)] transition-colors;
   &:hover:not(:disabled) {
-    --tw-shadow: -4px -4px 9px var(--neu-light), 4px 4px 9px var(--neu-dark);
-    color: var(--neu-ink);
+    background-color: var(--color-edge);
   }
   &:active:not(:disabled) {
-    background-color: var(--neu-well);
-    --tw-shadow: inset 3px 3px 7px var(--neu-dark), inset -3px -3px 7px var(--neu-light);
+    background-color: var(--color-well);
   }
   &:disabled {
-    background-color: var(--neu-well);
-    --tw-shadow: inset 2px 2px 5px var(--neu-dark), inset -2px -2px 5px var(--neu-light);
+    background-color: transparent;
+    color: var(--color-ink-muted);
     cursor: not-allowed;
   }
 }
 
-/* The primary action: the accent, raised; recessed and muted when disabled. */
-@utility neu-btn-primary {
-  background-color: var(--neu-accent);
-  color: var(--neu-on-accent);
-  --tw-shadow: -3px -3px 7px var(--neu-light), 3px 3px 7px var(--neu-dark);
-  box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000),
-    var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
-  transition-property: box-shadow, background-color, color;
-  transition-duration: 150ms;
+@utility btn-primary {
+  @apply bg-accent text-on-accent transition-colors;
   &:hover:not(:disabled) {
-    background-color: var(--neu-accent-hover);
-  }
-  &:active:not(:disabled) {
-    --tw-shadow: inset 2px 2px 5px rgb(20 25 35 / 0.45), inset -2px -2px 5px rgb(255 255 255 / 0.25);
+    background-color: var(--color-accent-hover);
   }
   &:disabled {
-    background-color: var(--neu-well);
-    color: var(--neu-ink-muted);
-    --tw-shadow: inset 2px 2px 5px var(--neu-dark), inset -2px -2px 5px var(--neu-light);
+    background-color: var(--color-shade);
+    color: var(--color-ink-muted);
     cursor: not-allowed;
   }
 }

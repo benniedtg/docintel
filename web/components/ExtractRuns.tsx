@@ -39,11 +39,11 @@ export function IssueList({ code, issues }: { code: string; issues: SchemaIssue[
 }
 
 const STATUS_STYLE: Record<string, string> = {
-  succeeded: "bg-emerald-400/15 text-emerald-300 ring-emerald-400/30",
-  partial: "bg-amber-400/15 text-amber-200 ring-amber-400/30",
+  succeeded: "bg-shade text-ink ring-edge-strong",
+  partial: "bg-warn/15 text-warn ring-warn/30",
   failed: "bg-red-400/15 text-red-300 ring-red-400/30",
   queued: "bg-shade text-ink-muted ring-edge",
-  running: "bg-sky-400/15 text-sky-300 ring-sky-400/30",
+  running: "bg-shade text-ink ring-edge-strong",
 };
 
 export function StatusPill({ status }: { status: string }) {
@@ -76,9 +76,9 @@ export function WaitNotice({
         ? ["Waiting for the document's parse", "The run starts once the document has a final parse result."]
         : ["Queued", stage ? `Waiting to start (${stage}).` : "Waiting for a worker and the model server."];
   return (
-    <div className="rounded-lg border border-sky-400/30 bg-sky-400/15 p-3 text-sky-300">
+    <div className="rounded-lg border border-edge-strong bg-shade p-3 text-ink">
       <p className="flex items-center gap-2 font-medium">
-        <span className="size-1.5 animate-pulse rounded-full bg-sky-500" />
+        <span className="size-1.5 animate-pulse rounded-full bg-ink" />
         {title}
       </p>
       <p className="mt-0.5">{detail}</p>
@@ -86,7 +86,7 @@ export function WaitNotice({
         <p className="mt-1">Starting the model server ({etaLabel(server.eta_s)}). The run begins once it is ready.</p>
       )}
       {server?.state === "failed" && (
-        <p className="mt-1 text-amber-200">
+        <p className="mt-1 text-warn">
           The model server could not start: {server.error} It is tried again while a run needs it.
         </p>
       )}
@@ -111,7 +111,7 @@ export function RunList({
   return (
     <section className="space-y-1.5">
       <h3 className="text-xs font-medium text-ink-muted">Earlier runs ({runs.length})</h3>
-      <ul className="divide-y divide-edge overflow-hidden rounded-xl neu-inset">
+      <ul className="divide-y divide-edge overflow-hidden rounded-xl well">
         {runs.map((r) => {
           const c = r.counts as { fields?: { total?: number; status?: Record<string, number> }; lists?: { total: number; items: number } } | null;
           const fields = c?.fields;
@@ -122,7 +122,7 @@ export function RunList({
                 type="button"
                 onClick={() => onSelect(r.extraction_id)}
                 className={`flex w-full flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-1.5 text-left text-xs hover:bg-shade/60 ${
-                  r.extraction_id === selectedId ? "bg-amber-400/15" : ""
+                  r.extraction_id === selectedId ? "bg-accent/10" : ""
                 }`}
               >
                 <span className="tabular-nums text-ink">{new Date(r.created_at).toLocaleString()}</span>
@@ -138,7 +138,7 @@ export function RunList({
                     <span className="rounded bg-shade px-1.5 py-0.5 text-ink-muted">{origin[r.extraction_id]}</span>
                   )}
                   {r.stale && (
-                    <span className="rounded bg-amber-400/15 px-1.5 py-0.5 font-medium text-amber-200 ring-1 ring-amber-400/30">
+                    <span className="rounded bg-warn/15 px-1.5 py-0.5 font-medium text-warn ring-1 ring-warn/30">
                       stale
                     </span>
                   )}
@@ -182,7 +182,7 @@ export function ResultSummary({
       )}
       {issues.length > 0 && <IssueList code={issues.every((i) => i.code === "unsupported_schema") ? "unsupported_schema" : "invalid_schema"} issues={issues} />}
       <div>
-        <div role="radiogroup" aria-label="Result view" className="inline-flex gap-0.5 rounded-xl p-1 text-xs neu-raised-sm">
+        <div role="radiogroup" aria-label="Result view" className="inline-flex gap-0.5 rounded-xl p-1 text-xs edged">
           {(["results", "json"] as const).map((v) => (
             <button
               key={v}
@@ -191,7 +191,7 @@ export function ResultSummary({
               aria-checked={view === v}
               onClick={() => onView(v)}
               className={`rounded-lg px-2.5 py-1 font-medium ${
-                view === v ? "text-accent neu-pressed" : "text-ink-muted hover:text-ink"
+                view === v ? "bg-accent/15 text-accent" : "text-ink-muted hover:text-ink"
               }`}
             >
               {v === "results" ? "Fields" : "JSON"}

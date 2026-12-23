@@ -19,7 +19,7 @@ Where M3's misses came from (`docs/m3-eval.md`, and the Studio trial of 2026-12-
 |---|---|
 | A 9-page born-digital invoice, 37 line items | Not the parse: every item was in a table row on pages 1-7. The template had no `line_items` because arrays wait for M4. The other misses were extraction's: two dates the verifier could not read (fixed, extractor version 3) and a buyer's tax id, email and phone copied from the seller. |
 | Tier B holdout, 25 documents | 19 of 42 misses were the parse (one issuer's totals box had no text), 18 extraction, 4 verification. |
-| 13 phone photos of invoices | 26 of 37 misses were the parse: a photographed sheet read as one picture, the totals box split apart, small digits misread. docintel 0.60 right against a hosted service's 0.92. |
+| 13 phone photos of invoices | 26 of 37 misses were the parse: a photographed sheet read as one picture, the totals box split apart, small digits misread. Lexer Studio 0.60 right against a hosted service's 0.92. |
 
 Lists are the largest gap on clean documents; reading the image is the largest gap on photos and scans.
 

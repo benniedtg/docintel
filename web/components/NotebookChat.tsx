@@ -33,9 +33,9 @@ type Failed = { code: string; message: string; etaS: number | null; content: str
 export type OpenedCitation = { key: string; documentId: string; parseResultId: string; blocks: ChatCitation["blocks"] };
 
 const STATUS = {
-  verified: { label: "Verified", style: "border-emerald-400/30 bg-emerald-400/15 text-emerald-300" },
-  unverified: { label: "Not verified: check the quotes", style: "border-amber-400/30 bg-amber-400/15 text-amber-200" },
-  not_found: { label: "Not found in these files", style: "border-transparent text-ink neu-inset" },
+  verified: { label: "Verified", style: "border-edge-strong bg-shade text-ink" },
+  unverified: { label: "Not verified: check the quotes", style: "border-warn/30 bg-warn/15 text-warn" },
+  not_found: { label: "Not found in these files", style: "border-transparent text-ink well" },
 } as const;
 
 const MATCH = { exact: "Exact quote", fuzzy: "Close match" } as const;
@@ -224,7 +224,7 @@ export function NotebookChat({ notebookId, files, documentIds, filters, scopeKey
             value={selected ?? ""}
             onChange={(e) => choose(e.target.value)}
             disabled={sending !== null}
-            className="h-8 min-w-0 flex-1 rounded-lg px-2 text-sm text-ink neu-inset"
+            className="h-8 min-w-0 flex-1 rounded-lg px-2 text-sm text-ink field"
           >
             <option value="">New conversation</option>
             {conversations?.map((c) => (
@@ -234,11 +234,11 @@ export function NotebookChat({ notebookId, files, documentIds, filters, scopeKey
             ))}
           </select>
         </label>
-        <button type="button" onClick={() => choose("")} disabled={sending !== null || !selected} aria-label="New conversation" className="h-8 rounded-lg px-3 text-xs font-medium neu-btn">
+        <button type="button" onClick={() => choose("")} disabled={sending !== null || !selected} aria-label="New conversation" className="h-8 rounded-lg px-3 text-xs font-medium btn">
           New
         </button>
         <button type="button" onClick={() => { setDeleteError(null); setDeleting(true); }} disabled={sending !== null || !selected}
-          aria-label="Delete this conversation" className="h-8 rounded-lg px-3 text-xs font-medium text-red-300 neu-btn">
+          aria-label="Delete this conversation" className="h-8 rounded-lg px-3 text-xs font-medium text-red-300 btn">
           Delete
         </button>
       </div>
@@ -246,7 +246,7 @@ export function NotebookChat({ notebookId, files, documentIds, filters, scopeKey
       <div data-scroll-anchor className="relative min-h-0 flex-1 space-y-4 overflow-auto p-4">
         {loadError && <p role="alert" className="rounded-xl bg-red-400/15 px-3 py-2 text-sm text-red-300">{loadError}</p>}
         {!answerable && files.length > 0 && (
-          <p className="rounded-xl p-3 text-sm text-ink-muted neu-inset">No file is ready yet. Questions are answered once at least one file has been parsed and indexed.</p>
+          <p className="rounded-xl p-3 text-sm text-ink-muted well">No file is ready yet. Questions are answered once at least one file has been parsed and indexed.</p>
         )}
         {shown.length === 0 && !sending && answerable && (
           <p className="text-sm text-ink-muted">Ask a question about {documentIds.length ? "the ticked files" : "the notebook's files"}. Each quote in an answer is checked against its page.</p>
@@ -256,7 +256,7 @@ export function NotebookChat({ notebookId, files, documentIds, filters, scopeKey
         ))}
         {sending && (
           <>
-            <div className="ml-auto max-w-[85%] rounded-xl p-3 text-sm neu-inset"><p className="whitespace-pre-line break-words">{sending}</p></div>
+            <div className="ml-auto max-w-[85%] rounded-xl p-3 text-sm well"><p className="whitespace-pre-line break-words">{sending}</p></div>
             <p className="text-sm text-ink-muted" role="status">Reading the files…</p>
           </>
         )}
@@ -285,9 +285,9 @@ export function NotebookChat({ notebookId, files, documentIds, filters, scopeKey
             rows={2}
             aria-label="Question"
             placeholder="Ask a question…"
-            className="min-w-0 flex-1 resize-none rounded-xl px-3 py-2 text-sm neu-inset"
+            className="min-w-0 flex-1 resize-none rounded-xl px-3 py-2 text-sm field"
           />
-          <button type="submit" disabled={!content || sending !== null} className="h-9 rounded-xl px-4 text-sm font-medium neu-btn-primary">
+          <button type="submit" disabled={!content || sending !== null} className="h-9 rounded-xl px-4 text-sm font-medium btn-primary">
             {sending ? "Asking…" : "Ask"}
           </button>
         </div>
@@ -306,10 +306,10 @@ export function NotebookChat({ notebookId, files, documentIds, filters, scopeKey
 function FailedNotice({ failed, onRetry }: { failed: Failed; onRetry: () => void }) {
   const [title, detail] = describe(failed);
   return (
-    <div role="alert" className="rounded-xl border border-amber-400/30 bg-amber-400/15 p-3 text-sm text-amber-200">
+    <div role="alert" className="rounded-xl border border-warn/30 bg-warn/15 p-3 text-sm text-warn">
       <p className="font-medium">{title}</p>
       <p className="mt-0.5">{detail}</p>
-      <button type="button" onClick={onRetry} className="mt-2 rounded-md border border-amber-400/40 bg-well/50 px-2.5 py-1 text-xs font-medium hover:bg-amber-400/25">
+      <button type="button" onClick={onRetry} className="mt-2 rounded-md border border-warn/40 bg-well/50 px-2.5 py-1 text-xs font-medium hover:bg-warn/25">
         Retry
       </button>
     </div>
@@ -327,7 +327,7 @@ function Message({ message, titleOf, activeCitation, onOpen }: {
   if (message.role === "user") {
     return (
       <div className="ml-auto max-w-[85%] space-y-1">
-        <div className="rounded-xl p-3 text-sm neu-inset">
+        <div className="rounded-xl p-3 text-sm well">
           <p className="whitespace-pre-line break-words">{message.content}</p>
         </div>
         {(message.document_ids?.length || message.filters?.length) ? (
@@ -358,7 +358,7 @@ function Message({ message, titleOf, activeCitation, onOpen }: {
               <span className="font-medium tabular-nums text-ink">[{i + 1}]</span>
               <span className="min-w-0 break-words font-medium text-ink">{c.document_id ? titleOf(c.document_id) : "Unknown source"}</span>
               {pages.length > 0 && <span>{pagesLabel(pages)}</span>}
-              <span className={`ml-auto ${c.removed ? "text-amber-300" : c.match ? "text-emerald-300" : "text-amber-300"}`}>
+              <span className={`ml-auto ${c.match && !c.removed ? "text-ink-muted" : "text-warn"}`}>
                 {c.removed ? "Source removed" : c.match ? MATCH[c.match] : "Not found in the passage"}
               </span>
             </div>
@@ -369,7 +369,7 @@ function Message({ message, titleOf, activeCitation, onOpen }: {
           <li key={i}>
             {opened ? (
               <button type="button" onClick={() => onOpen(opened)} aria-label={`Open citation ${i + 1} in the document`}
-                className={`w-full rounded-xl p-2.5 text-left transition ${activeCitation === opened.key ? "ring-2 ring-amber-500 neu-pressed" : "neu-raised-sm hover:neu-raised"}`}>
+                className={`w-full rounded-xl p-2.5 text-left transition ${activeCitation === opened.key ? "selected" : "edged hover:edged-strong"}`}>
                 {body}
               </button>
             ) : (
@@ -392,7 +392,7 @@ function Message({ message, titleOf, activeCitation, onOpen }: {
             ? `${citations.filter((c) => c.match).length} of ${citations.length} quotes found in the files`
             : status.label}
           {message.status !== "not_found" && message.confidence === "low" && (
-            <span className="ml-auto rounded bg-well/60 px-1.5 py-0.5 text-xs font-medium text-red-300 ring-1 ring-red-400/30" title="Some quote is not verified, or a cited block has low parse confidence">
+            <span className="ml-auto rounded bg-well/60 px-1.5 py-0.5 text-xs font-medium text-warn ring-1 ring-warn/30" title="Some quote is not verified, or a cited block has low parse confidence">
               Low confidence
             </span>
           )}
@@ -403,7 +403,7 @@ function Message({ message, titleOf, activeCitation, onOpen }: {
         return opened ? (
           <sup className="ml-0.5">
             <button type="button" onClick={() => onOpen(opened)} aria-label={`Open citation ${i + 1}`}
-              className={`rounded px-0.5 font-medium ${activeCitation === opened.key ? "bg-amber-400/30 text-amber-200" : "text-accent hover:bg-shade"}`}>
+              className={`rounded px-0.5 font-medium ${activeCitation === opened.key ? "bg-accent/20 text-accent" : "text-accent hover:bg-shade"}`}>
               [{i + 1}]
             </button>
           </sup>

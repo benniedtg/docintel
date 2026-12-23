@@ -89,7 +89,7 @@ export function NotebooksView() {
             <h1 className="text-xl font-semibold tracking-tight">Notebooks</h1>
             <p className="text-sm text-ink-muted">A folder of files, parsed and indexed once, that you can search and chat with.</p>
           </div>
-          <Link href="/notebooks/new" className="inline-flex h-9 items-center rounded-xl px-4 text-sm font-medium neu-btn-primary">
+          <Link href="/notebooks/new" className="inline-flex h-9 items-center rounded-xl px-4 text-sm font-medium btn-primary">
             New notebook
           </Link>
         </div>
@@ -97,12 +97,12 @@ export function NotebooksView() {
         {loadError && <p role="alert" className="mb-4 rounded-lg border border-red-400/30 bg-red-400/15 p-4 text-sm text-red-300">Could not load notebooks: {loadError}</p>}
         {!loadError && notebooks === null && <p className="text-sm text-ink-muted">Loading…</p>}
         {notebooks?.length === 0 && (
-          <div className="rounded-2xl p-10 text-center text-sm text-ink-muted neu-inset">
+          <div className="rounded-2xl p-10 text-center text-sm text-ink-muted well">
             No notebooks yet. Use <span className="font-medium text-ink">New notebook</span> to make one from a folder of files.
           </div>
         )}
         {notebooks && notebooks.length > 0 && (
-          <div className="overflow-x-auto rounded-2xl bg-panel neu-raised">
+          <div className="overflow-x-auto rounded-2xl bg-panel edged">
             <table className="w-full text-sm">
               <thead className="border-b border-edge text-left text-xs text-ink-muted">
                 <tr>
@@ -148,7 +148,7 @@ export function NotebooksView() {
         )}
         {cursor && (
           <div className="mt-4 text-center">
-            <button type="button" onClick={loadMore} disabled={loadingMore} className="h-9 rounded-xl px-4 text-sm font-medium neu-btn">
+            <button type="button" onClick={loadMore} disabled={loadingMore} className="h-9 rounded-xl px-4 text-sm font-medium btn">
               {loadingMore ? "Loading…" : "Load more"}
             </button>
           </div>

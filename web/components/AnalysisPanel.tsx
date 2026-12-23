@@ -104,7 +104,7 @@ export function AnalysisPanel({ doc, jobId, parse, onClose }: {
           <h2 id="analysis-title" className="font-semibold">Analysis</h2>
           <p className="break-all text-xs text-ink-muted">{doc.filename}</p>
         </div>
-        <button type="button" autoFocus onClick={onClose} className="rounded-xl px-3 py-1.5 text-sm font-medium neu-btn">
+        <button type="button" autoFocus onClick={onClose} className="rounded-xl px-3 py-1.5 text-sm font-medium btn">
           Close
         </button>
       </div>
@@ -172,7 +172,7 @@ function Details({ doc, job, parse, isLatest }: { doc: DocumentInfo; job: Job; p
         <h3 className="mb-2 text-xs font-semibold text-ink-muted">Log</h3>
         <ul className="space-y-1.5">
           {entries.map((e, i) => (
-            <li key={i} className={e.level === "error" ? "text-red-300" : e.level === "warning" ? "text-amber-200" : "text-ink"}>
+            <li key={i} className={e.level === "error" ? "text-red-300" : e.level === "warning" ? "text-warn" : "text-ink"}>
               {e.level !== "ok" && <span className="font-medium">{e.level === "error" ? "Error" : "Warning"}: </span>}
               <span className="wrap-anywhere">{e.text}</span>
             </li>

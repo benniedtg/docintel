@@ -435,13 +435,13 @@ extraction service (its agentic tier, its own parse, the same schema) ran on the
 
 | | Right | Wrong | Missed | Absent given a value | Right rate |
 |---|---|---|---|---|---|
-| docintel, `result` (verified values only) | 124 | 44 | 37 | 1 | 0.60 |
-| docintel, every value returned | 131 | 46 | 28 | 1 | 0.64 |
+| Lexer Studio, `result` (verified values only) | 124 | 44 | 37 | 1 | 0.60 |
+| Lexer Studio, every value returned | 131 | 46 | 28 | 1 | 0.64 |
 | hosted service | 190 | 11 | 3 | 2 | 0.92 |
 
 Right by field (of 13 documents; of 12 for invoice date and number, which a crease hides on one):
 
-| Field | docintel `result` | hosted |  | Field | docintel `result` | hosted |
+| Field | Lexer Studio `result` | hosted |  | Field | Lexer Studio `result` | hosted |
 |---|---|---|---|---|---|---|
 | invoice number | 9 | 12 |  | seller phone | 7 | 9 |
 | invoice date | 10 | 12 |  | buyer name | 5 | 13 |
@@ -452,7 +452,7 @@ Right by field (of 13 documents; of 12 for invoice date and number, which a crea
 | seller ABN | 5 | 10 |  | total | 10 | 13 |
 | seller address | 2 | 8 |  | amount due | 8 | 13 |
 
-Time per document: docintel 20.9 s mean (parse and extraction), the service 16.1 s (upload and extraction).
+Time per document: Lexer Studio 20.9 s mean (parse and extraction), the service 16.1 s (upload and extraction).
 
 - **`high` did not hold on photos.** 15 fields came back `high`: 11 right, 4 wrong (three amounts due given the
   subtotal, one ABN with a misread digit). On the Tier B holdout it was 61 / 0. A wrong value is `verified` when

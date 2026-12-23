@@ -274,14 +274,14 @@ export function AddFiles({ notebookId, files, mode, canDelete, onChanged, onClos
             setDragging(false);
             if (!running) void fromDrop(e.dataTransfer);
           }}
-          className={`flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed px-4 py-6 text-center ${dragging ? "border-accent bg-accent/15" : "border-edge neu-inset"}`}
+          className={`flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed px-4 py-6 text-center ${dragging ? "border-accent bg-accent/15" : "border-edge-strong bg-well"}`}
         >
           <p className="font-medium">Drop files or a folder here</p>
           <div className="flex flex-wrap justify-center gap-2">
-            <button type="button" disabled={running} onClick={() => fileInput.current?.click()} className="rounded-xl px-3 py-1.5 neu-btn">
+            <button type="button" disabled={running} onClick={() => fileInput.current?.click()} className="rounded-xl px-3 py-1.5 btn">
               Choose files
             </button>
-            <button type="button" disabled={running} onClick={() => folderInput.current?.click()} className="rounded-xl px-3 py-1.5 neu-btn">
+            <button type="button" disabled={running} onClick={() => folderInput.current?.click()} className="rounded-xl px-3 py-1.5 btn">
               Choose a folder
             </button>
           </div>
@@ -305,7 +305,7 @@ export function AddFiles({ notebookId, files, mode, canDelete, onChanged, onClos
 
         {leftOut > 0 && <p className="text-xs text-ink-muted">{leftOut} file{leftOut === 1 ? "" : "s"} of other types left out.</p>}
         {files.length + pending.filter((i) => !existing.has(i.path)).length > MAX_NOTEBOOK_FILES && (
-          <p className="text-xs text-amber-200">
+          <p className="text-xs text-warn">
             A notebook holds {MAX_NOTEBOOK_FILES} files by default and this one has {files.length}: new files past its limit are refused.
             Replacing a file it already has is still allowed.
           </p>
@@ -320,7 +320,7 @@ export function AddFiles({ notebookId, files, mode, canDelete, onChanged, onClos
         {items.length > 0 && (
           <ol aria-label="Files" className="max-h-64 space-y-1.5 overflow-auto">
             {items.map((i) => (
-              <li key={i.id} className="rounded-xl p-2 neu-raised-sm">
+              <li key={i.id} className="rounded-xl p-2 edged">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="min-w-0 break-all text-xs font-medium">{i.path}</span>
                   <span className={`text-xs ${i.status === "failed" ? "text-red-300" : "text-ink-muted"}`}>{LABEL[i.status]}</span>
@@ -341,7 +341,7 @@ export function AddFiles({ notebookId, files, mode, canDelete, onChanged, onClos
         {problem && <p role="alert" className="rounded-lg bg-red-400/15 px-3 py-2 text-red-300">{problem}</p>}
         {notice && <p className="text-xs text-ink-muted">{notice}</p>}
         {full && (
-          <p role="alert" className="rounded-lg bg-amber-400/15 px-3 py-2 text-amber-200">
+          <p role="alert" className="rounded-lg bg-warn/15 px-3 py-2 text-warn">
             The notebook has reached its file limit ({MAX_NOTEBOOK_FILES} by default). Remove some files, or put these in another notebook.
           </p>
         )}
@@ -353,7 +353,7 @@ export function AddFiles({ notebookId, files, mode, canDelete, onChanged, onClos
         )}
 
         {missing.length > 0 && (
-          <div className="space-y-2 rounded-xl border border-amber-400/30 bg-amber-400/15 p-3 text-amber-200">
+          <div className="space-y-2 rounded-xl border border-warn/30 bg-warn/15 p-3 text-warn">
             <p className="font-medium">
               {missing.length} file{missing.length === 1 ? "" : "s"} in the notebook {missing.length === 1 ? "is" : "are"} not in this folder
             </p>
@@ -363,7 +363,7 @@ export function AddFiles({ notebookId, files, mode, canDelete, onChanged, onClos
               ))}
             </ul>
             {canDelete ? (
-              <button type="button" onClick={() => setConfirmRemove(true)} className="rounded-lg border border-amber-400/40 bg-well/50 px-2.5 py-1 text-xs font-medium hover:bg-amber-400/25">
+              <button type="button" onClick={() => setConfirmRemove(true)} className="rounded-lg border border-warn/40 bg-well/50 px-2.5 py-1 text-xs font-medium hover:bg-warn/25">
                 Remove these files…
               </button>
             ) : (
@@ -373,10 +373,10 @@ export function AddFiles({ notebookId, files, mode, canDelete, onChanged, onClos
         )}
 
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} disabled={running} className="h-9 rounded-xl px-4 font-medium neu-btn">
+          <button type="button" onClick={onClose} disabled={running} className="h-9 rounded-xl px-4 font-medium btn">
             {finished ? "Done" : "Cancel"}
           </button>
-          <button type="button" onClick={run} disabled={running || pending.length === 0} className="h-9 rounded-xl px-4 font-medium neu-btn-primary">
+          <button type="button" onClick={run} disabled={running || pending.length === 0} className="h-9 rounded-xl px-4 font-medium btn-primary">
             {running ? "Uploading…" : `Upload ${pending.length} file${pending.length === 1 ? "" : "s"}`}
           </button>
         </div>
