@@ -553,6 +553,7 @@ def test_an_uploaded_file_is_indexed_with_file_context_and_its_path_is_in_the_ke
     from tests.test_notebooks import _file as add_file
     from tests.test_notebooks import _notebook
 
+    model_server.reply = lambda body: "Annual report of Northwind"
     key, _ = orgs
     notebook_id = _notebook(client, key)
     assert "file_context" not in client.get(f"/v1/notebooks/{notebook_id}", headers=auth(key)).json()["config"]["retrieval"]
@@ -563,15 +564,15 @@ def test_an_uploaded_file_is_indexed_with_file_context_and_its_path_is_in_the_ke
     doc = session.get(Document, file["document_id"])
     assert doc.retrieval["file_context"] is True
     (chunk_set,) = session.scalars(select(ChunkSet).where(ChunkSet.document_id == doc.id))
-    assert chunk_set.file_context == f"{doc.title} — animals / zebra-notes / digital (pdf)"
+    assert chunk_set.file_context == "Annual report of Northwind — animals / zebra-notes / digital (pdf), digital.pdf"
     rows = session.scalars(select(ChunkRow).where(ChunkRow.chunk_set_id == chunk_set.id)).all()
     assert rows and all(r.embed.startswith(chunk_set.file_context) and chunk_set.file_context not in r.content for r in rows)
     # No entry's text has the path, but the keyword index does, word by word.
     assert not any("zebra" in r.content.lower() for r in rows)
     zebra = search.run(session, chunk_set, "zebra", mode="keyword", limit=50)
     assert len(zebra) == sum(r.kind != "page" for r in rows)  # a page's summary is never a hit
-    folder = search.run(session, chunk_set, "animals", mode="keyword", limit=50)
-    assert len(folder) == len(zebra)
+    for query in ("animals", "digital.pdf"):  # the name as written, which Postgres reads as one word, finds it too
+        assert len(search.run(session, chunk_set, query, mode="keyword", limit=50)) == len(zebra)
 
     r = _search(client, key, notebook_id, "digital report")
     assert r.status_code == 200
@@ -590,13 +591,13 @@ def test_the_path_in_the_file_context_gives_folder_words_and_the_file_stem_as_se
     parsed = response(stack([("t", "Title", "Annual report"), ("a", "Text", "Words.")]))
     prefix = indexing.file_prefix(parsed, "annual.pdf", "reports/2024/annual-summary.pdf")
 
-    assert prefix == "Annual report — reports / 2024 / annual-summary (pdf)"
+    assert prefix == "Annual report — reports / 2024 / annual-summary (pdf), annual-summary.pdf"
     lexemes = set(session.scalar(select(func.tsvector_to_array(func.to_tsvector(text_("english"), prefix)))))
-    assert {"report", "2024", "annual", "summari", "pdf", "annual-summari"} <= lexemes
+    assert {"report", "2024", "annual", "summari", "pdf", "annual-summari", "annual-summary.pdf"} <= lexemes
     # A path with no folder or no extension
-    assert indexing.file_prefix(parsed, "a.pdf", "a.pdf") == "Annual report — a (pdf)"
+    assert indexing.file_prefix(parsed, "a.pdf", "a.pdf") == "Annual report — a (pdf), a.pdf"
     assert indexing.file_prefix(parsed, "README", "docs/README") == "Annual report — docs / README"
-    assert indexing.file_prefix(parsed, "x.tar.gz", None) == "Annual report — x.tar (gz)"
+    assert indexing.file_prefix(parsed, "x.tar.gz", None) == "Annual report — x.tar (gz), x.tar.gz"
 
 
 def text_(value: str):

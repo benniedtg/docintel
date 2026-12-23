@@ -64,10 +64,12 @@ ANSWER_SCHEMA = {  # the field order makes the model quote before it answers; th
 NOTEBOOK_INSTRUCTION = (  # over a notebook, whose files are often near an answer without holding it
     "Answer the question using only the numbered passages below. First cite the passages that answer it: for each, "
     "give its number and quote, exactly as they are written, only the words that answer it: one sentence, or one "
-    "table row, never a whole table. Then answer. Do not use outside knowledge. Each passage is labelled with its file. "
-    "Never mention passage numbers in the answer. Last, set found: true when the passages state what the question asks "
-    "for, false when they don't or when the answer says that something is missing."
+    "table row, never a whole table. Then answer. Do not use outside knowledge. Each passage is labelled with its file, and "
+    "the list of files says what each one is: a passage's facts are about who and which period its file is about, so say "
+    "whose they are. Never mention passage numbers in the answer. Last, set found: true when the passages state what the "
+    "question asks for, false when they don't or when the answer says that something is missing."
 )
+ABOUT_CHARS = 2_400  # of what the files are, together: 30 files with long paths and 80 characters each leave room to reply
 NOTEBOOK_SCHEMA = {  # found comes last: decided first, the model said yes and then answered that nothing was stated
     "type": "object",
     "properties": {k: ANSWER_SCHEMA["properties"][k] for k in ("citations", "answer", "found")},
@@ -451,16 +453,24 @@ def _plain(text: str) -> str:
     return " ".join(_DOLLARS.sub(r"\\(\1\\)", _REFERENCE.sub("", text)).split())
 
 
-def prompt(passages: list[SearchHit], question: str, files: list[str] | None = None, instruction: str | None = None) -> str:
+def prompt(
+    passages: list[SearchHit], question: str, files: list[tuple[str, str]] | None = None, instruction: str | None = None
+) -> str:
     """The instruction, the passages as `[n] (page p)` and their content (never embed text), then the question. With
-    `files` (each passage's file label, for a notebook) a passage reads `[n] (label, page p)` and the instruction is
-    NOTEBOOK_INSTRUCTION, unless `instruction` gives another."""
+    `files` (the path of each passage's file and what the file is, for a notebook) a passage reads `[n] (path, page p)`,
+    a list before the passages says what each file is (cut when there are many: ABOUT_CHARS), and the instruction is NOTEBOOK_INSTRUCTION, unless `instruction`
+    gives another. What a file is stands there once, not in each label: the model quoted it from the labels as if it
+    were the passage's text (docs/notebook-plan.md, N10)."""
     label = [_pages(p.pages) for p in passages]
     if files is not None:
-        label = [f"{f}, {x}" for f, x in zip(files, label, strict=True)]
+        label = [f"{path}, {x}" for (path, _), x in zip(files, label, strict=True)]
     body = "\n\n".join(f"[{n}] ({label[n - 1]})\n{p.content}" for n, p in enumerate(passages, 1))
     instruction = instruction or (INSTRUCTION if files is None else NOTEBOOK_INSTRUCTION)
-    return f"{instruction}\n\nPassages:\n\n{body}\n\nQuestion: {question}"
+    listed = ""
+    if files:
+        each = dict.fromkeys(files)
+        listed = "Files:\n" + "\n".join(f"{path}: {about[:ABOUT_CHARS // len(each)]}" for path, about in each) + "\n\n"
+    return f"{instruction}\n\n{listed}Passages:\n\n{body}\n\nQuestion: {question}"
 
 
 def _pages(pages: list[int]) -> str:

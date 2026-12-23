@@ -252,6 +252,8 @@ def _scripted(server):
         if "Latest message:" in prompt:
             van = re.search(r"NW-\d+", prompt.split("Latest message:")[1]).group()
             return json.dumps({"question": f"What did the brake service on {van} cost?"})
+        if "Question: " not in prompt:
+            return "A guide"  # to the file being indexed
         question = prompt.split("Question: ")[1]
         words = set(re.findall(r"[\w.-]+", question.lower()))
         sentences = [x for x in re.split(r"\n+", prompt.split("Passages:")[1].split("Question:")[0]) if not x.startswith("[")]

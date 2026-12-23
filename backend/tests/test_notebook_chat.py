@@ -171,7 +171,8 @@ def test_a_first_message_is_answered_without_a_rewrite_and_both_messages_are_sto
     body = r.json()
     prompts = _chats(model_server)
     assert len(prompts) == 1 and not _is_rewrite(prompts[0])  # no earlier turns: no rewrite
-    assert _passages(prompts[0])[1][0] == "x/brake.pdf: Fleet ledger, page 1"  # [n] (path: title, page p)
+    assert _passages(prompts[0])[1][0] == "x/brake.pdf, page 1"  # [n] (path, page p)
+    assert "\n\nFiles:\nx/brake.pdf: Fleet ledger\n\nPassages:\n\n[1]" in prompts[0]
     assert (body["role"], body["status"], body["confidence"], body["content"]) == ("assistant", "verified", "high", "450.58 dollars.")
     assert body["question"] == f"  {QUESTION}\n  "
     assert body["scope"] == {"files": 1, "ready": 1}
@@ -659,11 +660,14 @@ def test_the_per_document_prompt_is_unchanged_and_a_notebook_prompt_names_each_f
     )
 
     assert answer.prompt(hits, "Why?") == expected
-    notebook = answer.prompt(hits, "Why?", ["a/x.pdf: Alpha", "b.pdf: Beta, gamma"])
-    assert notebook == expected.replace(answer.INSTRUCTION, answer.NOTEBOOK_INSTRUCTION).replace(
-        "(page 2)", "(a/x.pdf: Alpha, page 2)"
-    ).replace("(pages 3–5)", "(b.pdf: Beta, gamma, pages 3–5)")
-
+    notebook = answer.prompt(hits, "Why?", [("a/x.pdf", "Alpha"), ("b.pdf", "Beta, gamma")])
+    assert notebook == expected.replace(
+        f"{answer.INSTRUCTION}\n\n", f"{answer.NOTEBOOK_INSTRUCTION}\n\nFiles:\na/x.pdf: Alpha\nb.pdf: Beta, gamma\n\n"
+    ).replace("(page 2)", "(a/x.pdf, page 2)").replace("(pages 3–5)", "(b.pdf, pages 3–5)")
+    twice = answer.prompt(hits, "Why?", [("a/x.pdf", "Alpha")] * 2)
+    assert twice.count("Alpha") == 1 and twice.count("(a/x.pdf, page") == 2  # what a file is stands there once
+    many = answer.prompt(hits * 15, "Why?", [(f"{n}.pdf", "é" * 200) for n in range(30)])
+    assert many.count("é") == answer.ABOUT_CHARS  # with many files, less of each
 
 def test_a_notebook_reply_decides_found_after_the_answer(client, filed, model_server):
     key, _, notebook_id, *_ = filed
@@ -677,15 +681,27 @@ def test_a_notebook_reply_decides_found_after_the_answer(client, filed, model_se
     assert list(answer.ANSWER_SCHEMA["properties"]) == ["found", "citations", "answer"]  # one document's, as M2c measured
 
 
-def test_a_file_label_is_its_path_and_title_each_cut():
+def test_the_prompt_says_what_a_file_is_with_the_guide_of_the_set_it_answers_from(client, filed, session, model_server):
+    key, _, notebook_id, _, _ = filed
+    session.execute(update(ChunkSet).values(guide="Ledger of the Northwind fleet, 2026"))
+    session.commit()
+    scripted(model_server)
+
+    body = _post(client, key, notebook_id, _new(client, key, notebook_id), QUESTION).json()
+
+    assert "\nx/brake.pdf: Ledger of the Northwind fleet, 2026\n" in _chats(model_server)[0]
+    assert body["passages"][0]["title"] == "Fleet ledger"  # the response keeps the title
+
+
+def test_a_file_label_is_its_path_and_guide_else_title_each_cut():
     doc = Document(filename="x.pdf", notebook_path="a/b/x.pdf", title="Alpha")
-    assert notebooks.file_label(doc) == "a/b/x.pdf: Alpha"
+    assert notebooks.file_label(doc) == notebooks.file_label(doc, "") == ("a/b/x.pdf", "Alpha")
+    assert notebooks.file_label(doc, "Annual report of Beta") == ("a/b/x.pdf", "Annual report of Beta")
     doc.title = None
-    assert notebooks.file_label(doc) == "a/b/x.pdf: x"
+    assert notebooks.file_label(doc) == ("a/b/x.pdf", "x")
 
     doc.notebook_path, doc.title = "d" * 300 + "/x.pdf", "T" * 300
-    label = notebooks.file_label(doc)
-    path, title = label.split(": ")
+    path, title = notebooks.file_label(doc)
     assert path == "…" + doc.notebook_path[-notebooks.LABEL_PATH:] and path.endswith("/x.pdf")
     assert title == "T" * notebooks.LABEL_TITLE
 
@@ -868,7 +884,7 @@ def test_a_broad_question_gets_an_overview_and_cited_points_under_headings(clien
     (notes,) = [p for p in last if p.startswith(answer.NOTES_INSTRUCTION)]  # sent side by side, in either order
     assert notes.endswith("\n\nPoints:\n1. The brake service cost $450.58 [12].\n2. It was for NW-305.\n3. The card stops at $300 a week.")
     assert BRAKE in holds and FUEL in holds
-    assert points.startswith(answer.DETAIL_INSTRUCTION) and "(x/brake.pdf: Fleet ledger, page" in points
+    assert points.startswith(answer.DETAIL_INSTRUCTION) and "(x/brake.pdf, page" in points
     assert overview.endswith("- The brake service cost $450.58 [12].\n- It was for NW-305.\n- The card stops at $300 a week.")
 
 

@@ -42,6 +42,17 @@ PAGE_PROMPT = (
 PAGE_TOKENS = 220
 PAGE_CHARS = 16_000  # of a page's text: with dense tables, inside the model's 8,192 tokens
 PAGE_MIN_CHARS = 200  # a page shorter than this is its own summary
+# A page of a report rarely says whose report it is: 8 to 17% of the chunks of two annual reports named the organization,
+# and their titles were "Annual report" (docs/notebook-plan.md, N10).
+GUIDE_PROMPT = (
+    "Below is the beginning of a file. Its pages will be shown one at a time to someone who must know what each belongs to. "
+    "Write one line of at most 30 words that says what the file is: its title if it has one, what kind of document it is, "
+    "the full name of the person, company or organization it is from or about, and the period, date or version it covers. "
+    "Use only what the text says, and leave out what it does not say. Write the line only.\n\n{text}"
+)
+GUIDE_TOKENS = 120
+GUIDE_READ = 8_000  # characters of the file's beginning
+GUIDE_CHARS = 200  # the longest guide kept: it starts every entry's embed text
 
 
 def embedding_model() -> str:
@@ -60,9 +71,10 @@ def summary_model(retrieval: RetrievalConfig) -> str | None:
 
 
 def page_model(retrieval: RetrievalConfig) -> str | None:
-    """The model a chunk set's page summaries come from, as summary_model: a notebook's files (those with file context)
-    have them when a VLM is configured."""
-    return summary_model(RetrievalConfig(table_summaries=retrieval.file_context))
+    """The model a chunk set's page summaries and guide come from, as summary_model: a notebook's files (those with file
+    context) have them when a VLM is configured. "+guide" tells these sets from those made before guides."""
+    model = summary_model(RetrievalConfig(table_summaries=retrieval.file_context))
+    return model and f"{model}+guide"
 
 
 def target(session: Session, doc: Document) -> tuple[ParseResult | None, RetrievalConfig]:
@@ -94,14 +106,35 @@ def filename_title(filename: str) -> str:
     return os.path.splitext(name)[0][:TITLE_CHARS]
 
 
-def file_prefix(response: ParseResponse, filename: str, path: str | None) -> str:
-    """The file context of a document's index: its title (document_title) and its notebook path, else its name. The
-    path is written so Postgres full text splits it into words (it reads `a/b.pdf` as one token): spaces around each
-    `/` and the extension in parentheses, `animals / zebra-notes / digital (pdf)`."""
+def file_prefix(response: ParseResponse, filename: str, path: str | None, guide: str = "") -> str:
+    """The file context of a document's index: its guide, else its title (document_title), and its notebook path, else its
+    name. Postgres full text reads `a/b.pdf` as one token, so the path is written to be split into words, with spaces
+    around each `/` and the extension in parentheses, and the name as it is follows, for a question that gives it:
+    `animals / zebra-notes / digital (pdf), digital.pdf`."""
     folders, _, name = (path or filename).rpartition("/")
     stem, dot, extension = name.rpartition(".")
-    leaf = f"{stem} ({extension})" if dot and stem else name
-    return f"{document_title(response, filename)} — {' / '.join([*folders.split('/'), leaf]) if folders else leaf}"
+    leaf = f"{stem} ({extension}), {name}" if dot and stem else name
+    return f"{guide or document_title(response, filename)} — {' / '.join([*folders.split('/'), leaf]) if folders else leaf}"
+
+
+def write_guide(response: ParseResponse) -> str:
+    """One line that says what the file is and whose, written by the VLM from the file's beginning, running headers and
+    footers included (a report's name can stand nowhere else). "" when the file has no text or the model refuses the
+    prompt (HTTP 400). Raises models.ModelServerUnavailable. It is document text: never log it."""
+    seen: dict[str, None] = {}  # a running header once
+    for chunk in response.result.chunks:
+        for block in chunk.blocks:
+            seen.setdefault(" ".join(block.content.split()))
+    text = "\n".join(t for t in seen if t)[:GUIDE_READ]
+    if not text:
+        return ""
+    made = _summaries({"guide": GUIDE_PROMPT.format(text=text)}, GUIDE_TOKENS, None)
+    return shorten(made.get("guide", ""), GUIDE_CHARS)
+
+
+def shorten(text: str, chars: int) -> str:
+    """At most `chars` characters of it, cut between words."""
+    return text if len(text) <= chars else text[: chars + 1].rpartition(" ")[0] or text[:chars]
 
 
 # What makes a chunk set the one a document's settings call for, besides its parse result: the columns, and their
@@ -221,13 +254,13 @@ def build_set(
     with file context: its name and path make the prefix."""
     chunking, summarizer = retrieval.chunking, summary_model(retrieval)
     response = ParseResponse.model_validate_json(storage.read_bytes(result.result_key))
-    prefix = None
+    prefix, pager = None, page_model(retrieval)
+    guide = write_guide(response) if pager else None
     if retrieval.file_context:
         if doc is None:
             raise ValueError("file context needs the document")
-        prefix = file_prefix(response, doc.filename, doc.notebook_path)
+        prefix = file_prefix(response, doc.filename, doc.notebook_path, guide or "")
     summaries = summarize(response, lost) if summarizer else {}
-    pager = page_model(retrieval)
     pages = summarize_pages(response, document_title(response, doc.filename), lost) if pager else {}
     if summaries is None or pages is None:
         return None
@@ -238,7 +271,7 @@ def build_set(
     chunk_set = ChunkSet(
         id=new_id("cs"), org_id=org_id, document_id=document_id, parse_result_id=result.id,
         mode=chunking.mode, chunk_size=chunking.size, embedding_model=embedding_model(), chunker=VERSION,
-        summary_model=summarizer, page_model=pager, file_context=prefix, chunks=rows,
+        summary_model=summarizer, page_model=pager, guide=guide, file_context=prefix, chunks=rows,
     )
     return Built(chunk_set, response, tokens, len(summaries), len(pages))
 

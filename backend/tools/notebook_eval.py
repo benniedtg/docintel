@@ -208,7 +208,7 @@ def evaluate(session, files: list[dict], queries: list[dict], responses: dict, r
     return report
 
 
-def _add_file(session, org_id, notebook_id, f, response, rows, prefix, size):
+def _add_file(session, org_id, notebook_id, f, response, rows, prefix, size, guide):
     """One notebook file with its chunk set, as the parse and index jobs leave them."""
     from datetime import datetime
 
@@ -230,7 +230,7 @@ def _add_file(session, org_id, notebook_id, f, response, rows, prefix, size):
                          status="succeeded", phase="final", storage_prefix=f"eval/{doc.id}")
     chunk_set = ChunkSet(
         id=new_id("cs"), org_id=org_id, document_id=doc.id, parse_result_id=result.id, mode="variable",
-        chunk_size=size, embedding_model=indexing.embedding_model(), chunker=VERSION, file_context=prefix,
+        chunk_size=size, embedding_model=indexing.embedding_model(), chunker=VERSION, file_context=prefix, guide=guide,
         page_model=indexing.page_model(RetrievalConfig(file_context=prefix is not None)), chunks=rows,
     )
     for row in (doc, job, result):  # no relationships between these: insert in FK order
@@ -244,7 +244,7 @@ def _add_file(session, org_id, notebook_id, f, response, rows, prefix, size):
 
 def _index(session, files, responses, on: bool, size: int) -> dict:
     """The files as a notebook with or without file context, as the index job makes it (with it on and a VLM configured,
-    page summaries too): {org, notebook, ids (path -> document id), sets,
+    its guide and page summaries too): {org, notebook, ids (path -> document id), sets,
     entries, seconds}."""
     import time
 
@@ -260,11 +260,12 @@ def _index(session, files, responses, on: bool, size: int) -> dict:
     started, entry_count, ids = time.perf_counter(), 0, {}
     for f in files:
         response, filename = responses[f["path"]], f["path"].rsplit("/", 1)[-1]
-        prefix = indexing.file_prefix(response, filename, f["path"]) if on else None
         summarized = indexing.page_model(RetrievalConfig(file_context=on)) is not None
+        guide = indexing.write_guide(response) if summarized else None
+        prefix = indexing.file_prefix(response, filename, f["path"], guide or "") if on else None
         pages = indexing.summarize_pages(response, indexing.document_title(response, filename)) if summarized else {}
         rows, _ = indexing.embed_entries(org.id, response, size, None, prefix, pages)
-        ids[f["path"]] = _add_file(session, org.id, notebook.id, f, response, rows, prefix, size).id
+        ids[f["path"]] = _add_file(session, org.id, notebook.id, f, response, rows, prefix, size, guide).id
         entry_count += len(rows)
     session.commit()
     print(f"\nfile context {'on' if on else 'off'}: {len(files)} files, {entry_count} entries indexed in "
