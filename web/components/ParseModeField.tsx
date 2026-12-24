@@ -23,7 +23,7 @@ export function ParseModeField({ id, name, mode, onChange, unavailable = {} }: {
           const reason = unavailable[option.mode];
           return (
             <label key={option.mode} className={"rounded-xl p-3 transition has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent " +
-              (reason ? "cursor-not-allowed opacity-70 neu-inset" : "cursor-pointer " + (mode === option.mode ? "text-accent neu-pressed" : "neu-raised-sm hover:text-ink"))}>
+              (reason ? "cursor-not-allowed opacity-70 well" : "cursor-pointer " + (mode === option.mode ? "text-accent selected" : "edged hover:edged-strong"))}>
               <input type="radio" name={name} value={option.mode} checked={mode === option.mode} disabled={!!reason}
                 onChange={() => onChange(option.mode)} className="sr-only" />
               <span className="block font-medium">{option.label}</span>

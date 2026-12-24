@@ -30,7 +30,7 @@ export function TagRows({ rows, onChange, label }: { rows: TagRow[]; onChange: (
               aria-label={`${label}: tag ${i + 1} key`}
               aria-invalid={bad}
               placeholder="key"
-              className={`h-8 min-w-0 flex-1 rounded-lg px-2 text-sm neu-inset ${bad ? "ring-2 ring-red-400" : ""}`}
+              className={`h-8 min-w-0 flex-1 rounded-lg px-2 text-sm field ${bad ? "ring-2 ring-red-400" : ""}`}
             />
             <span aria-hidden className="text-ink-muted">=</span>
             <input
@@ -39,13 +39,13 @@ export function TagRows({ rows, onChange, label }: { rows: TagRow[]; onChange: (
               aria-label={`${label}: tag ${i + 1} value`}
               maxLength={200}
               placeholder="value"
-              className="h-8 min-w-0 flex-1 rounded-lg px-2 text-sm neu-inset"
+              className="h-8 min-w-0 flex-1 rounded-lg px-2 text-sm field"
             />
             <button
               type="button"
               onClick={() => onChange(rows.filter((_, j) => j !== i))}
               aria-label={`${label}: remove tag ${i + 1}`}
-              className="grid size-7 shrink-0 place-items-center rounded-lg text-ink-muted neu-btn"
+              className="grid size-7 shrink-0 place-items-center rounded-lg text-ink-muted btn"
             >
               <svg viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
                 <path d="M4 4l8 8M12 4l-8 8" />
@@ -54,7 +54,7 @@ export function TagRows({ rows, onChange, label }: { rows: TagRow[]; onChange: (
           </div>
         );
       })}
-      <button type="button" onClick={() => onChange([...rows, { key: "", value: "" }])} className="rounded-lg px-2.5 py-1 text-xs font-medium neu-btn">
+      <button type="button" onClick={() => onChange([...rows, { key: "", value: "" }])} className="rounded-lg px-2.5 py-1 text-xs font-medium btn">
         Add a tag
       </button>
       {rows.some((r) => r.key.trim() !== "" && !TAG_KEY.test(r.key.trim())) && (

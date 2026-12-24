@@ -547,7 +547,7 @@ while a large one has them all).
 
 - Generated or public documents only, in the repo and in benchmarks. Real documents, and questions and answers
   about them, never go in the repo. Tools print numbers only; logs carry ids only.
-- No hosted model API sees document text. Models docintel runs itself on rented GPUs do, as the model server
+- No hosted model API sees document text. Models Lexer Studio runs itself on rented GPUs do, as the model server
   already does, with no content in logs.
 - Document content must not outlive deletion. That covers the GPU service's work directory, and any copy the
   provider keeps of call inputs and outputs.

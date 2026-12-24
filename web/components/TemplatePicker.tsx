@@ -32,7 +32,7 @@ export function TemplatePicker({ onPick, onClose }: { onPick: (t: ExtractTemplat
         role="dialog"
         aria-modal="true"
         aria-labelledby="template-title"
-        className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-2xl bg-panel neu-raised"
+        className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-2xl bg-panel floating"
       >
         <div className="space-y-3 border-b border-edge p-4">
           <div className="flex items-center gap-2">
@@ -43,7 +43,7 @@ export function TemplatePicker({ onPick, onClose }: { onPick: (t: ExtractTemplat
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="ml-auto h-8 rounded-xl px-3 text-sm font-medium neu-btn"
+              className="ml-auto h-8 rounded-xl px-3 text-sm font-medium btn"
             >
               Close
             </button>
@@ -55,7 +55,7 @@ export function TemplatePicker({ onPick, onClose }: { onPick: (t: ExtractTemplat
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search templates"
             aria-label="Search templates"
-            className="h-9 w-full rounded-xl px-3 text-sm neu-inset"
+            className="h-9 w-full rounded-xl px-3 text-sm field"
           />
           <p className="text-xs text-ink-muted">
             Templates with lists (line items, transactions) read them as tables, one row per item.
@@ -66,7 +66,7 @@ export function TemplatePicker({ onPick, onClose }: { onPick: (t: ExtractTemplat
           {groups.map(({ category, items }) => (
             <section key={category} className="space-y-1.5">
               <h3 className="text-xs font-medium text-ink-muted">{category}</h3>
-              <ul className="divide-y divide-edge rounded-xl neu-inset">
+              <ul className="divide-y divide-edge rounded-xl well">
                 {items.map(({ t, leaves }) => (
                   <li key={t.id} className="flex items-center gap-3 px-3 py-2">
                     <div className="min-w-0 flex-1">
@@ -79,7 +79,7 @@ export function TemplatePicker({ onPick, onClose }: { onPick: (t: ExtractTemplat
                     <button
                       type="button"
                       onClick={() => onPick(t)}
-                      className="shrink-0 rounded-lg px-2.5 py-1 text-xs font-medium text-ink neu-btn"
+                      className="shrink-0 rounded-lg px-2.5 py-1 text-xs font-medium text-ink btn"
                     >
                       Use template
                     </button>

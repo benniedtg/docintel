@@ -1,4 +1,4 @@
-# Prompt: build docintel's RAG golden dataset
+# Prompt: build Lexer Studio's RAG golden dataset
 
 Give everything below the line to the agent, from the docintel repository root.
 
@@ -6,7 +6,7 @@ Give everything below the line to the agent, from the docintel repository root.
 
 You are working in the docintel repository. Your task is to turn docintel's RAG test questions into a **golden
 dataset**: a fixed, versioned set of test cases that search and grounded answers are run against before every
-meaningful change (prompt, model, chunking, retrieval or parse change), and that keeps representing what docintel
+meaningful change (prompt, model, chunking, retrieval or parse change), and that keeps representing what Lexer Studio
 must handle as the product changes.
 
 Work in phases. Phase 1 ends at an approval gate: build nothing before I approve the plan.
@@ -19,7 +19,7 @@ Work in phases. Phase 1 ends at an approval gate: build nothing before I approve
   (`tools/eval_ask.py`: accuracy, grounding, abstention, misses by stage). An item says which it tests.
 - It is sized for its job: a **gate** tier of tens of items that runs in minutes before a merge, and a **full** tier
   of hundreds that runs before a release or a model change.
-- It covers docintel's known failure modes on purpose, not by accident.
+- It covers Lexer Studio's known failure modes on purpose, not by accident.
 - It grows: every real failure becomes an item. Items are retired with a reason, never deleted or rewritten in place.
 - It is versioned, and two configurations are compared only on the same pinned dataset version, as score deltas
   against a designated baseline run.
@@ -43,11 +43,11 @@ Work in phases. Phase 1 ends at an approval gate: build nothing before I approve
 - `backend/tests/test_chunking.py`: `test_golden_search_texts_are_on_their_pages` checks labels against the parse.
 
 Facts that shape the design:
-- **There are no production traces.** docintel stores no questions or answers (SPEC §8), so items can't come from
+- **There are no production traces.** Lexer Studio stores no questions or answers (SPEC §8), so items can't come from
   real user traffic today. Sources, in order: existing items; misses recorded in `docs/m2c-eval.md`; new generated
   fixtures aimed at failure modes; real openly licensed documents (if approved); templated and local-VLM questions.
 - Only three generated documents are labelled today, all in one fictional domain (a delivery company). Answers already
-  meet their targets there, so the set shows little of where docintel would fail on other documents.
+  meet their targets there, so the set shows little of where Lexer Studio would fail on other documents.
 - There is no eval platform (Langfuse or similar). Don't add one: document content must not leave the machine, and
   the JSON files plus the eval tools already cover datasets and experiments. If you think one pays off, say so in the
   plan as a decision.
@@ -98,7 +98,7 @@ recommendation and one alternative:
   1 in gate; each real-document field at least 40 answerable and 5 unanswerable.
 - **G3, labels:** generated documents are labelled from the generator's own text (the ground truth is known when the
   text is written). Real documents are labelled from their structured version and placed on a page through the PDF
-  text layer (pypdfium2). Never from docintel's parse output.
+  text layer (pypdfium2). Never from Lexer Studio's parse output.
 - **G4, questions:** templates over known facts; paraphrase and vocabulary questions written by our own VLM (Qwen on
   the model server) from one passage, kept only when the evidence sits on one page and the lexical overlap is under a
   threshold (zero shared content words for `vocabulary-gap`); unanswerable questions as near misses or borrowed from
@@ -159,7 +159,7 @@ latest rows of `docs/m2c-eval.md` within the noise rule (G7).
 ## Rules
 
 - Change no product behaviour: `backend/docintel/` stays as it is. Tools, tests, fixtures and docs only.
-- Never label from docintel's parse output.
+- Never label from Lexer Studio's parse output.
 - No real-document text in the repo, in tool output or in run JSON: numbers and ids only. Fixture text is fictional
   and may appear.
 - No hosted model sees document content. Questions come from templates, the generator, or our own VLM.

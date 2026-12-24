@@ -57,16 +57,16 @@ export function CreateProcessMenu({ onPick }: { onPick: (kind: ProcessKind) => v
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="flex h-9 items-center gap-2 rounded-xl px-3.5 text-sm font-medium neu-btn-primary"
+        className="flex h-9 items-center gap-2 rounded-xl px-3.5 text-sm font-medium btn-primary"
       >
         <span className="text-base leading-none">+</span>
         Create process
-        <kbd className="rounded bg-white/20 px-1 font-sans text-[11px]">{OPEN_SHORTCUT}</kbd>
+        <kbd className="rounded bg-on-accent/15 px-1 font-sans text-[11px]">{OPEN_SHORTCUT}</kbd>
       </button>
       {open && (
         <div
           role="menu"
-          className="absolute left-0 z-20 mt-2 w-72 rounded-2xl bg-panel p-1.5 neu-raised md:left-auto md:right-0"
+          className="absolute left-0 z-20 mt-2 w-72 rounded-2xl bg-panel p-1.5 floating md:left-auto md:right-0"
         >
           {PROCESSES.map((p) => (
             <button
@@ -78,7 +78,7 @@ export function CreateProcessMenu({ onPick }: { onPick: (kind: ProcessKind) => v
                 setOpen(false);
                 onPick(p.kind);
               }}
-              className="flex w-full items-start gap-3 rounded-xl px-3 py-2 text-left hover:neu-inset disabled:cursor-not-allowed disabled:hover:neu-flat"
+              className="flex w-full items-start gap-3 rounded-xl px-3 py-2 text-left hover:bg-shade disabled:cursor-not-allowed disabled:hover:bg-transparent"
             >
               <span className="min-w-0 flex-1">
                 <span className={`block text-sm font-medium ${p.available ? "text-ink" : "text-ink-muted"}`}>
@@ -87,7 +87,7 @@ export function CreateProcessMenu({ onPick }: { onPick: (kind: ProcessKind) => v
                 </span>
                 <span className="block text-xs text-ink-muted">{p.description}</span>
               </span>
-              <kbd className="mt-0.5 rounded-md px-1.5 font-sans text-[11px] text-ink-muted neu-raised-sm">
+              <kbd className="mt-0.5 rounded-md px-1.5 font-sans text-[11px] text-ink-muted edged">
                 {p.shortcut}
               </kbd>
             </button>

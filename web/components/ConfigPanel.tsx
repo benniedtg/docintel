@@ -96,7 +96,7 @@ export function ConfigPanel({ value, onChange }: { value: RetrievalConfig; onCha
                   onChange={(e) =>
                     change({ ...value, chunking: { ...value.chunking, mode: e.target.value as RetrievalConfig["chunking"]["mode"] } })
                   }
-                  className="h-8 w-full rounded-lg px-2 text-sm neu-inset disabled:text-ink-muted"
+                  className="h-8 w-full rounded-lg px-2 text-sm field disabled:text-ink-muted"
                 >
                   {MODES.map((m) => (
                     <option key={m.value} value={m.value} disabled={!m.available}>
@@ -127,9 +127,9 @@ export function Switch({ on, labelledBy, label, onToggle }: { on: boolean; label
       aria-labelledby={labelledBy}
       aria-label={label}
       onClick={onToggle}
-      className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition disabled:opacity-60 ${on ? "bg-accent" : "neu-inset"}`}
+      className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition disabled:opacity-60 ${on ? "bg-accent" : "field"}`}
     >
-      <span className={`absolute top-0.5 size-4 rounded-full neu-raised-sm transition-all ${on ? "left-[18px] bg-on-accent" : "left-0.5 bg-ink-muted"}`} />
+      <span className={`absolute top-0.5 size-4 rounded-full transition-all ${on ? "left-[18px] bg-on-accent" : "left-0.5 bg-ink-muted"}`} />
     </button>
   );
 }
@@ -189,7 +189,7 @@ export function ChunkSizeField({ size, error, onChange }: { size: number; error:
         value={Number.isNaN(size) ? "" : size}
         onChange={(e) => onChange(e.target.value === "" ? NaN : Number(e.target.value))}
         aria-invalid={error}
-        className={`h-8 w-full rounded-lg px-2 text-sm tabular-nums neu-inset disabled:text-ink-muted ${
+        className={`h-8 w-full rounded-lg px-2 text-sm tabular-nums field disabled:text-ink-muted ${
           error ? "ring-2 ring-red-400" : ""
         }`}
       />

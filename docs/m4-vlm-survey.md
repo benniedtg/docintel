@@ -1,6 +1,6 @@
 # M4 Part B, phase B1: open document VLMs
 
-Date: 2026-12-10. Scope: which open-weight document models could replace Docling as docintel's parser (Part B of
+Date: 2026-12-10. Scope: which open-weight document models could replace Docling as Lexer Studio's parser (Part B of
 `docs/m4-plan.md`, requirements R1-R7; licence rule in SPEC §6).
 
 What was checked: for each model, the Hugging Face model card (`README.md` and the YAML `license:`), the Hub API

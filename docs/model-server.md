@@ -1,6 +1,6 @@
 # Model server (M2a search, M2c answers)
 
-docintel embeds chunks, reranks search candidates and answers questions on its own model server: three
+Lexer Studio embeds chunks, reranks search candidates and answers questions on its own model server: three
 open-weight models served by vLLM on one rented GPU, on Modal since SPEC rev 3.8 (2026-11-25). It ran on a RunPod pod
 before; that setup and its measurements are kept at the end ("RunPod, until 2026-11-25"). No hosted model API sees
 document text.
@@ -23,7 +23,7 @@ commit and is recorded on every chunk set, and `DOCINTEL_VLM_REVISION` to the sa
   `/v1/embeddings`, `/v1/rerank`, `/v1/chat/completions` and the VLM's `/tokenize` (extraction counts its prompts'
   tokens there) to them and answers `/health` itself; any other path is a 404. So the three URL settings all name the
   server's one URL.
-- docintel reaches it over HTTPS through Modal's proxy in Sydney (`ap-southeast-2`); the GPU runs in Asia-Pacific
+- Lexer Studio reaches it over HTTPS through Modal's proxy in Sydney (`ap-southeast-2`); the GPU runs in Asia-Pacific
   (`ap`), the nearest compute to a host in Australia. TLS ends at Modal's proxy.
 - Every request needs a Modal proxy token, sent as `Authorization: Bearer <Modal-Key>.<Modal-Secret>`
   (`DOCINTEL_MODEL_API_KEY`); without one the proxy answers 401. Each machine has a token of its own, so either can
@@ -45,7 +45,7 @@ The image holds vLLM and the three models at their pins. After a deploy, the fir
 .venv/bin/python -c 'import modal; print(modal.Server.from_name("docintel-models", "Models").get_url())'
 ```
 
-## 2. Connect docintel
+## 2. Connect Lexer Studio
 
 Make a proxy token for the machine once, into a file only you can read (it is never printed):
 
@@ -225,8 +225,8 @@ measurements are kept below as history.
   and 18003 (VLM). RunPod templates run an nginx
   that forwards some local ports to public ones (`:8001` to `:8000`, and 3000, 7860, 8080, 9090), so the servers
   stay off those. The pod exposes only SSH (TCP 22).
-- docintel reaches them through an SSH tunnel: `localhost:8001`, `:8002` and `:8003` on your machine forward to the
-  pod's `127.0.0.1:18001`, `:18002` and `:18003`. Text is encrypted from docintel to the pod.
+- Lexer Studio reaches them through an SSH tunnel: `localhost:8001`, `:8002` and `:8003` on your machine forward to the
+  pod's `127.0.0.1:18001`, `:18002` and `:18003`. Text is encrypted from Lexer Studio to the pod.
 - Requests also need the API key (`--api-key`), in case another process on the pod tries the ports.
 - vLLM 0.32 does not log requests unless asked (`enable_log_requests` is off), the access log is off, usage stats
   and Hugging Face telemetry are off, and the models load offline. The volume holds the Python environment, the

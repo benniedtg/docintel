@@ -118,7 +118,7 @@ no models.
 
   The API, worker and janitor also apply the ledger at startup, so a restored document is never
   served.
-- **Logs.** docintel's own log lines carry ids only; exceptions are logged by type, never by
+- **Logs.** Lexer Studio's own log lines carry ids only; exceptions are logged by type, never by
   message. Keep worker, janitor and API logs on a finite retention (journald
   `MaxRetentionSec=14d`, or logrotate) in case a dependency logs more.
 

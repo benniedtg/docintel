@@ -104,8 +104,8 @@ export function NotebookSettings({ notebook, files, canDelete, onChanged, onClos
           <label htmlFor="nb-name" className="block font-medium">Name</label>
           <div className="flex gap-2">
             <input id="nb-name" value={name} onChange={(e) => { setName(e.target.value); setNameSaved(false); }} maxLength={200}
-              className="h-9 min-w-0 flex-1 rounded-xl px-3 neu-inset" />
-            <button type="submit" disabled={busy !== null || !name.trim() || name.trim() === notebook.name} className="h-9 rounded-xl px-4 font-medium neu-btn">
+              className="h-9 min-w-0 flex-1 rounded-xl px-3 field" />
+            <button type="submit" disabled={busy !== null || !name.trim() || name.trim() === notebook.name} className="h-9 rounded-xl px-4 font-medium btn">
               {busy === "name" ? "Saving…" : "Rename"}
             </button>
           </div>
@@ -117,7 +117,7 @@ export function NotebookSettings({ notebook, files, canDelete, onChanged, onClos
           <h3 id="nb-config-title" className="font-medium">Configuration</h3>
           <NotebookConfigFields config={config} onChange={setConfig} visionUnavailable={visionUnavailable} idPrefix="nb-settings" />
           <button type="button" disabled={busy !== null || !configValid || change.kind === null} onClick={() => { setConfirmError(null); setConfirm("config"); }}
-            className="h-9 rounded-xl px-4 font-medium neu-btn-primary">
+            className="h-9 rounded-xl px-4 font-medium btn-primary">
             Save configuration…
           </button>
         </section>
@@ -127,7 +127,7 @@ export function NotebookSettings({ notebook, files, canDelete, onChanged, onClos
             <h3 id="nb-delete-title" className="font-medium text-red-300">Delete this notebook</h3>
             <p className="text-xs text-ink-muted">Deletes the notebook, all its files and their indexes, and its conversations.</p>
             <button type="button" disabled={busy !== null} onClick={() => { setConfirmError(null); setConfirm("delete"); }}
-              className="h-9 rounded-xl bg-red-600 px-4 font-medium text-white neu-raised-sm hover:bg-red-500 disabled:opacity-60">
+              className="h-9 rounded-xl bg-red-600 px-4 font-medium text-white hover:bg-red-500 disabled:opacity-60">
               Delete notebook…
             </button>
           </section>

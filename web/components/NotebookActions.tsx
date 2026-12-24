@@ -62,11 +62,11 @@ export function NotebookActions({ notebook, canDelete, onAdd, onRenamed, onDelet
             }}
           >
             <input value={name} onChange={(e) => setName(e.target.value)} onFocus={(e) => e.target.select()} autoFocus maxLength={200}
-              aria-label="Name" className="h-9 w-full rounded-xl px-3 neu-inset" />
+              aria-label="Name" className="h-9 w-full rounded-xl px-3 field" />
             {error && <p role="alert" className="text-xs text-red-300">{error}</p>}
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setDialog(null)} disabled={busy} className="h-9 rounded-xl px-4 font-medium neu-btn">Cancel</button>
-              <button type="submit" disabled={busy || !renamable} className="h-9 rounded-xl px-4 font-medium neu-btn-primary">
+              <button type="button" onClick={() => setDialog(null)} disabled={busy} className="h-9 rounded-xl px-4 font-medium btn">Cancel</button>
+              <button type="submit" disabled={busy || !renamable} className="h-9 rounded-xl px-4 font-medium btn-primary">
                 {busy ? "Saving…" : "Rename"}
               </button>
             </div>

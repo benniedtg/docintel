@@ -106,7 +106,7 @@ export function DocumentsView() {
           {loadError && <p className="rounded-lg border border-red-400/30 bg-red-400/15 p-4 text-sm text-red-300">Could not load documents: {loadError}</p>}
           {!loadError && docs === null && <p className="text-sm text-ink-muted">Loading…</p>}
           {docs?.length === 0 && (
-            <div className="rounded-2xl p-10 text-center text-sm text-ink-muted neu-inset">
+            <div className="rounded-2xl p-10 text-center text-sm text-ink-muted well">
               No documents yet. Use <span className="font-medium text-ink">Create process</span> to upload your first files.
             </div>
           )}
@@ -127,13 +127,13 @@ function ViewToggle({ view, onChange }: { view: ViewMode; onChange: (v: ViewMode
       aria-label={label}
       aria-pressed={view === mode}
       title={label}
-      className={`grid size-7 place-items-center rounded-lg ${view === mode ? "text-accent neu-pressed" : "text-ink-muted hover:text-ink"}`}
+      className={`grid size-7 place-items-center rounded-lg ${view === mode ? "bg-accent/15 text-accent" : "text-ink-muted hover:text-ink"}`}
     >
       {icon}
     </button>
   );
   return (
-    <div className="flex h-9 items-center gap-0.5 rounded-xl p-1 neu-raised-sm">
+    <div className="flex h-9 items-center gap-0.5 rounded-xl p-1 edged">
       {option(
         "list",
         "List view",
@@ -173,7 +173,7 @@ type OnDelete = ((doc: DocumentInfo) => void) | undefined;
 
 function ListView({ docs, onDelete }: { docs: ListedDocument[]; onDelete: OnDelete }) {
   return (
-    <div className="overflow-x-auto rounded-2xl bg-panel neu-raised">
+    <div className="overflow-x-auto rounded-2xl bg-panel edged">
       <table className="w-full text-sm">
         <thead className="border-b border-edge text-left text-xs text-ink-muted">
           <tr>
@@ -207,7 +207,7 @@ function ListView({ docs, onDelete }: { docs: ListedDocument[]; onDelete: OnDele
                     <>
                       {stats.blocks}
                       {stats.low_confidence_blocks > 0 && (
-                        <span className="ml-1 text-xs text-amber-300">({stats.low_confidence_blocks} low)</span>
+                        <span className="ml-1 text-xs text-warn">({stats.low_confidence_blocks} low)</span>
                       )}
                     </>
                   ) : (
@@ -235,20 +235,20 @@ function GridView({ docs, onDelete }: { docs: ListedDocument[]; onDelete: OnDele
       {docs.map((d) => (
         <li key={d.id} className="relative">
           {onDelete && (
-            <div className="absolute right-4 top-4 z-10 rounded-lg bg-surface/90 neu-raised-sm">
+            <div className="absolute right-4 top-4 z-10 rounded-lg bg-surface/90 edged">
               <DocumentActions label={d.filename} onDelete={() => onDelete(d)} />
             </div>
           )}
           <Link
             href={resultHref(d)}
-            className="group block overflow-hidden rounded-2xl bg-panel p-2.5 neu-raised transition active:neu-pressed"
+            className="group block overflow-hidden rounded-2xl bg-panel p-2.5 edged transition hover:edged-strong active:bg-shade"
           >
-            <div className="relative aspect-[3/4] overflow-hidden rounded-xl neu-inset">
+            <div className="relative aspect-[3/4] overflow-hidden rounded-xl well">
               {hasPages(d) ? (
                 <Image src={pageImageUrl(d.id, 1)} alt="" fill unoptimized sizes="240px" className="object-cover object-top" />
               ) : (
                 <div className="grid h-full place-items-center">
-                  <span className="rounded-md px-2 py-1 text-xs font-medium uppercase text-ink-muted neu-raised-sm">
+                  <span className="rounded-md px-2 py-1 text-xs font-medium uppercase text-ink-muted edged">
                     {typeLabel(d)}
                   </span>
                 </div>

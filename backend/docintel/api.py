@@ -62,7 +62,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="docintel", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="Lexer Studio API", version="0.1.0", lifespan=lifespan)
 
 _HTTP_CODES = {401: "unauthorized", 403: "forbidden", 404: "not_found", 405: "method_not_allowed", 422: "invalid_request"}
 

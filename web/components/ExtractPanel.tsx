@@ -379,13 +379,13 @@ export function ExtractPanel({
 
   const resultsEnabled = runs.length > 0 || busy || selectedId !== null;
   const tabClass = (on: boolean) =>
-    `h-8 rounded-xl px-3 text-sm font-medium disabled:cursor-not-allowed disabled:text-ink-muted/50 ${
-      on ? "text-accent neu-pressed" : "text-ink-muted hover:text-ink"
+    `h-8 border-b-2 px-3 text-sm font-medium disabled:cursor-not-allowed disabled:text-ink-muted/50 ${
+      on ? "border-accent text-accent" : "border-transparent text-ink-muted hover:text-ink"
     }`;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div role="tablist" className="flex shrink-0 gap-1 border-b border-edge p-2">
+      <div role="tablist" className="flex shrink-0 gap-1 border-b border-edge px-2 pt-1">
         <button type="button" role="tab" aria-selected={tab === "config"} onClick={() => setTab("config")} className={tabClass(tab === "config")}>
           Configuration
         </button>
@@ -421,7 +421,7 @@ export function ExtractPanel({
                   <button
                     type="button"
                     onClick={startManual}
-                    className="rounded-xl p-3 text-left neu-btn"
+                    className="rounded-xl p-3 text-left btn"
                   >
                     <span className="block text-sm font-medium text-ink">Create manually</span>
                     <span className="mt-0.5 block text-xs text-ink-muted">Start from one empty field and write the JSON Schema</span>
@@ -429,7 +429,7 @@ export function ExtractPanel({
                   <button
                     type="button"
                     onClick={() => setPicking(true)}
-                    className="rounded-xl p-3 text-left neu-btn"
+                    className="rounded-xl p-3 text-left btn"
                   >
                     <span className="block text-sm font-medium text-ink">Browse templates</span>
                     <span className="mt-0.5 block text-xs text-ink-muted">Start from a ready-made schema, then edit it</span>
@@ -448,7 +448,7 @@ export function ExtractPanel({
                   <button
                     type="button"
                     onClick={change}
-                    className="ml-auto rounded-lg px-2.5 py-1 text-xs font-medium text-ink neu-btn"
+                    className="ml-auto rounded-lg px-2.5 py-1 text-xs font-medium text-ink btn"
                   >
                     Change
                   </button>
@@ -470,7 +470,7 @@ export function ExtractPanel({
                     autoCapitalize="off"
                     autoCorrect="off"
                     rows={16}
-                    className={`block w-full resize-y rounded-xl p-3 font-mono text-xs leading-relaxed neu-inset ${
+                    className={`block w-full resize-y rounded-xl p-3 font-mono text-xs leading-relaxed field ${
                       parsed.ok ? "" : "ring-2 ring-red-400"
                     }`}
                   />
@@ -480,7 +480,7 @@ export function ExtractPanel({
                     ) : pending ? (
                       "Checking with the server…"
                     ) : outcome?.kind === "valid" ? (
-                      <span className="text-emerald-300">Valid schema</span>
+                      <span className="text-ink">Valid schema</span>
                     ) : null}
                   </p>
                 </section>
@@ -497,7 +497,7 @@ export function ExtractPanel({
                 {outcome?.kind === "invalid" && parsed.ok && <RawBytesOnly value={parsed.value} />}
 
                 {outcome?.kind === "failed" && (
-                  <div className="rounded-lg border border-amber-400/30 bg-amber-400/15 p-3 text-amber-200">
+                  <div className="rounded-lg border border-warn/30 bg-warn/15 p-3 text-warn">
                     <p className="font-medium">The schema could not be checked</p>
                     <p className="mt-0.5">{outcome.message}</p>
                     <button
@@ -506,7 +506,7 @@ export function ExtractPanel({
                         setSettled(null);
                         setAttempt((n) => n + 1);
                       }}
-                      className="mt-2 rounded-md border border-amber-400/40 bg-well/50 px-2.5 py-1 text-xs font-medium hover:bg-amber-400/25"
+                      className="mt-2 rounded-md border border-warn/40 bg-well/50 px-2.5 py-1 text-xs font-medium hover:bg-warn/25"
                     >
                       Retry
                     </button>
@@ -528,10 +528,10 @@ export function ExtractPanel({
           {runError && <div className="shrink-0 space-y-2 px-3 pb-2 text-sm">
           {runError?.kind === "invalid" && <IssueList code={runError.code} issues={runError.issues} />}
           {runError?.kind === "failed" && (
-            <div className="rounded-lg border border-amber-400/30 bg-amber-400/15 p-3 text-amber-200">
+            <div className="rounded-lg border border-warn/30 bg-warn/15 p-3 text-warn">
               <p className="font-medium">The run could not start</p>
               <p className="mt-0.5">{runError.message}</p>
-              <p className="mt-0.5 font-mono text-xs text-amber-300">{runError.code}</p>
+              <p className="mt-0.5 font-mono text-xs text-warn">{runError.code}</p>
             </div>
           )}
           </div>}
@@ -541,7 +541,7 @@ export function ExtractPanel({
               type="button"
               disabled={why !== null}
               onClick={run}
-              className="h-8 rounded-xl px-4 text-sm font-medium neu-btn-primary"
+              className="h-8 rounded-xl px-4 text-sm font-medium btn-primary"
             >
               Run extraction
             </button>
@@ -553,14 +553,14 @@ export function ExtractPanel({
         <div className="relative min-h-0 flex-1 space-y-4 overflow-auto p-3 text-sm">
           {/* The run: its answer, its wait, earlier runs and the selected one. */}
           {runNote?.reused && (
-            <p className="rounded-xl px-2.5 py-1.5 text-xs text-ink neu-inset">
+            <p className="rounded-xl px-2.5 py-1.5 text-xs text-ink well">
               Same request as an earlier run: showing it.
             </p>
           )}
           {runNote && runNote.warnings.length > 0 && <Notes warnings={runNote.warnings} defaulted={new Set()} />}
           {watched && <WaitNotice job={watchedJob} parseResultId={watched.parseResultId} server={server} />}
           {loadError && (
-            <div className="rounded-lg border border-amber-400/30 bg-amber-400/15 p-3 text-amber-200">
+            <div className="rounded-lg border border-warn/30 bg-warn/15 p-3 text-warn">
               <p className="font-medium">The run could not be loaded</p>
               <p className="mt-0.5">{loadError}</p>
             </div>
@@ -571,7 +571,7 @@ export function ExtractPanel({
           {selected && selected.extraction_id === selectedId && (
             <div className="space-y-3">
               {selected.stale && (
-                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-400/30 bg-amber-400/15 p-3 text-amber-200">
+                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-warn/30 bg-warn/15 p-3 text-warn">
                   <p className="min-w-0 flex-1">
                     <span className="font-medium">Out of date.</span> The document was parsed again since this run, so its
                     evidence points at the older parse.
@@ -580,7 +580,7 @@ export function ExtractPanel({
                     type="button"
                     disabled={busy || !selected.schema}
                     onClick={rerun}
-                    className="rounded-md border border-amber-400/40 bg-well/50 px-2.5 py-1 text-xs font-medium hover:bg-amber-400/25 disabled:opacity-50"
+                    className="rounded-md border border-warn/40 bg-well/50 px-2.5 py-1 text-xs font-medium hover:bg-warn/25 disabled:opacity-50"
                   >
                     Re-run
                   </button>
@@ -591,13 +591,13 @@ export function ExtractPanel({
                   type="button"
                   disabled={!selected.schema}
                   onClick={useSchema}
-                  className="rounded-lg px-2.5 py-1 text-xs font-medium text-ink neu-btn disabled:opacity-50"
+                  className="rounded-lg px-2.5 py-1 text-xs font-medium text-ink btn disabled:opacity-50"
                 >
                   Use this schema
                 </button>
               </div>
               {selected.instructions && (
-                <div className="rounded-xl p-2.5 neu-inset">
+                <div className="rounded-xl p-2.5 well">
                   <p className="text-xs font-medium text-ink-muted">Instructions of this run</p>
                   <p className="mt-0.5 whitespace-pre-wrap text-xs text-ink">{selected.instructions}</p>
                 </div>
@@ -625,7 +625,7 @@ function RawBytesOnly({ value }: { value: unknown }) {
   const bytes = rawBytes(value);
   if (bytes <= limit * NEAR) return null;
   return (
-    <p className={`text-xs ${bytes > limit ? "font-medium text-red-300" : "text-amber-300"}`}>
+    <p className={`text-xs ${bytes > limit ? "font-medium text-red-300" : "text-warn"}`}>
       About {bytes.toLocaleString()} of {limit.toLocaleString()} raw bytes as compact JSON.
     </p>
   );
@@ -635,12 +635,12 @@ function RawBytesOnly({ value }: { value: unknown }) {
 function Notes({ warnings, defaulted }: { warnings: SchemaIssue[]; defaulted: Set<string> }) {
   if (warnings.length === 0 && defaulted.size === 0) return null;
   return (
-    <div className="rounded-lg border border-amber-400/30 bg-amber-400/15 p-3 text-amber-200">
+    <div className="rounded-lg border border-warn/30 bg-warn/15 p-3 text-warn">
       <p className="font-medium">Notes</p>
       <ul className="mt-1.5 space-y-1.5">
         {defaulted.size > 0 && (
           <li className="leading-snug">
-            <span className="rounded bg-well/60 px-1.5 py-0.5 text-xs font-medium ring-1 ring-amber-400/30">
+            <span className="rounded bg-well/60 px-1.5 py-0.5 text-xs font-medium ring-1 ring-warn/30">
               required omitted
             </span>{" "}
             {[...defaulted].map((p, n) => (
@@ -651,13 +651,13 @@ function Notes({ warnings, defaulted }: { warnings: SchemaIssue[]; defaulted: Se
             ))}{" "}
             {defaulted.size === 1 ? "has" : "have"} no <code className="font-mono text-xs">required</code> list, so every
             property in {defaulted.size === 1 ? "it is" : "them is"} required. Standard JSON Schema would make them all
-            optional; this is a DocIntel convenience. Write <code className="font-mono text-xs">&quot;required&quot;: []</code>{" "}
+            optional; this is a Lexer Studio convenience. Write <code className="font-mono text-xs">&quot;required&quot;: []</code>{" "}
             to make them optional, and prefer an explicit list.
           </li>
         )}
         {warnings.map((w, n) => (
           <li key={n} className="leading-snug">
-            <span className="rounded bg-well/60 px-1.5 py-0.5 text-xs font-medium ring-1 ring-amber-400/30">{w.code}</span>{" "}
+            <span className="rounded bg-well/60 px-1.5 py-0.5 text-xs font-medium ring-1 ring-warn/30">{w.code}</span>{" "}
             <code className="rounded bg-well/60 px-1 py-0.5 font-mono text-xs">{w.path || "(root)"}</code> {w.message}
           </li>
         ))}
@@ -678,8 +678,8 @@ function Sizes({ size }: { size: SchemaSize }) {
             ratio > 1
               ? "border-red-400/40 bg-red-400/15 text-red-300"
               : ratio >= NEAR
-                ? "border-amber-400/40 bg-amber-400/15 text-amber-200"
-                : "border-transparent text-ink neu-inset";
+                ? "border-warn/40 bg-warn/15 text-warn"
+                : "border-transparent text-ink well";
           return (
             <div key={key} className={`rounded-xl border px-2.5 py-1.5 ${tone}`}>
               <p className="text-xs opacity-80">{label}</p>
@@ -704,7 +704,7 @@ function Fields({ fields, defaulted }: { fields: SchemaField[]; defaulted: Set<s
   return (
     <section className="space-y-1.5">
       <h3 className="text-xs font-medium text-ink-muted">Fields ({fields.length})</h3>
-      <ul className="divide-y divide-edge rounded-xl neu-inset">
+      <ul className="divide-y divide-edge rounded-xl well">
         {fields.map((f) => (
           <li key={f.path} className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-1.5">
             <code className="font-mono text-xs text-ink">{f.path}</code>
@@ -712,7 +712,7 @@ function Fields({ fields, defaulted }: { fields: SchemaField[]; defaulted: Set<s
             <span className="ml-auto flex gap-1">
               {f.path.endsWith("[]") ? null : f.required ? (
                 <span
-                  className="rounded bg-emerald-400/15 px-1.5 py-0.5 text-xs font-medium text-emerald-300 ring-1 ring-emerald-400/30"
+                  className="rounded bg-shade px-1.5 py-0.5 text-xs font-medium text-ink ring-1 ring-edge-strong"
                   title={
                     defaulted.has(parentOf(f.path))
                       ? "Required because its object has no required list: every property is required"
@@ -731,7 +731,7 @@ function Fields({ fields, defaulted }: { fields: SchemaField[]; defaulted: Set<s
               )}
               {f.nullable && (
                 <span
-                  className="rounded bg-sky-400/15 px-1.5 py-0.5 text-xs font-medium text-sky-300 ring-1 ring-sky-400/30"
+                  className="rounded bg-shade px-1.5 py-0.5 text-xs text-ink-muted"
                   title="The value may be null"
                 >
                   Nullable
@@ -768,12 +768,12 @@ function PydanticBlock({ schema }: { schema: Json }) {
         <button
           type="button"
           onClick={copy}
-          className="ml-auto rounded-lg px-2.5 py-1 text-xs font-medium text-ink neu-btn"
+          className="ml-auto rounded-lg px-2.5 py-1 text-xs font-medium text-ink btn"
         >
           {copied === "yes" ? "Copied" : copied === "failed" ? "Copy failed" : "Copy"}
         </button>
       </div>
-      <pre className="overflow-auto rounded-xl p-3 font-mono text-xs leading-relaxed neu-inset">
+      <pre className="overflow-auto rounded-xl p-3 font-mono text-xs leading-relaxed well">
         {code}
       </pre>
       <p className="text-xs text-ink-muted">
