@@ -6,11 +6,11 @@ import httpx
 import pytest
 from sqlalchemy import func, update
 
-from docintel import jobs
-from docintel.config import settings
-from docintel.db import Job, ModelServer
-from docintel.gpu import model_server, model_supervisor, models
-from docintel.gpu.model_supervisor import KEEP_ALIVE_S, RETRY_S, START_S, StartFailed, Supervisor
+from lexer_studio import jobs
+from lexer_studio.config import settings
+from lexer_studio.db import Job, ModelServer
+from lexer_studio.gpu import model_server, model_supervisor, models
+from lexer_studio.gpu.model_supervisor import KEEP_ALIVE_S, RETRY_S, START_S, StartFailed, Supervisor
 from tests.conftest import add_document
 
 
@@ -232,7 +232,7 @@ def test_the_supervisor_refuses_to_run_without_its_settings(session, monkeypatch
         monkeypatch.setattr(settings, name, "")
     with pytest.raises(SystemExit) as e:
         model_supervisor.run()
-    assert "DOCINTEL_MODEL_API_KEY" in str(e.value) and "DOCINTEL_EMBEDDING_URL" in str(e.value)
+    assert "LEXER_STUDIO_MODEL_API_KEY" in str(e.value) and "LEXER_STUDIO_EMBEDDING_URL" in str(e.value)
 
 
 @pytest.mark.parametrize(("reply", "expected"), [

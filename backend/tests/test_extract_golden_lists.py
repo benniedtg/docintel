@@ -1,6 +1,6 @@
 """Tier A of M4's list golden set: the files are well formed, and every list cell is where the generator says.
 
-Reads the PDFs' own text layer with pypdfium2; docintel's parser is never used (only its schema compiler).
+Reads the PDFs' own text layer with pypdfium2; Lexer Studio's parser is never used (only its schema compiler).
 A long invoice's layout is recorded in lists["line_items"]["variant"]: ruled, header_repeated, info_box
 ("none", "top", "bottom"), pages and totals_alone. The documents whose list items hold lists (lab reports, bank
 statements, provider directories) nest the inner lists' items in each item; their variant says how each seed is laid out.
@@ -14,8 +14,8 @@ from pathlib import Path
 import pypdfium2 as pdfium
 import pytest
 
-from docintel.extract.result import validate_result
-from docintel.extract.schema import compile_schema
+from lexer_studio.extract.result import validate_result
+from lexer_studio.extract.schema import compile_schema
 from tests.fixtures.make_extract_fixtures import (
     CELL_TAGS,
     GOLDEN,
@@ -136,7 +136,7 @@ def test_schemas_compile():
     assert inner == {"lab_report": ["panels[].results"], "bank_statement": ["accounts[].transactions"],
                      "provider_directory": ["providers[].specialties"]}
     assert list(LIST_SCHEMAS["invoice"]["properties"])[-6:-4] == ["line_items", "subtotal"]
-    assert LIST_SCHEMAS["invoice"]["properties"]["subtotal"]["x-docintel-sum"] == "line_items[].amount"
+    assert LIST_SCHEMAS["invoice"]["properties"]["subtotal"]["x-lexer-studio-sum"] == "line_items[].amount"
     assert "line_items" not in load(GOLDEN / "invoice_classic_s1.json")["schema"]["properties"]
 
 

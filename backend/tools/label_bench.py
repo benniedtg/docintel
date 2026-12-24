@@ -12,9 +12,9 @@ DATA_DIR holds pdfs/<name>.pdf, labelled in one of two ways:
   images and its table floats hold tables. Captions are read from the PDF, not from the parse, with pypdfium2.
 
 Each document goes through the whole parse pipeline, figure classification included, as the worker runs it. Every
-label is taken after each step: the layout model's, after the grid rule (docintel/parse/figures.py: figure regions
+label is taken after each step: the layout model's, after the grid rule (lexer_studio/parse/figures.py: figure regions
 whose text or ruling forms a grid become tables), and the final block's (after the caption rule,
-docintel/parse/figure_classifier.py). The final label is also given per confidence, to see how many of the mistakes
+lexer_studio/parse/figure_classifier.py). The final label is also given per confidence, to see how many of the mistakes
 are among the low-confidence blocks.
 
 Numbers and labels only: no document text is printed or written. Keep data sets that are not ours outside the repo.
@@ -36,7 +36,7 @@ STEPS = ("layout", "grid_rule", "final")
 def record_regions(pages: dict[int, list[dict]]) -> None:
     """Records each page's table and figure regions in its first pass: the layout model's label, the grid rule's and
     its checks."""
-    from docintel.parse import figures
+    from lexer_studio.parse import figures
 
     relabel = figures.relabel_tables
 
@@ -162,13 +162,13 @@ def main() -> None:
     parser.add_argument("--limit", type=int)
     parser.add_argument("--json", type=Path)
     parser.add_argument("--parse-mode", choices=("fast", "vision"), default="fast",
-                        help="fast (Docling) or vision (the document VLM; needs DOCINTEL_VLM_PARSER_URL)")
+                        help="fast (Docling) or vision (the document VLM; needs LEXER_STUDIO_VLM_PARSER_URL)")
     args = parser.parse_args()
 
     import pypdfium2 as pdfium
 
-    from docintel.parse.ingest import sniff
-    from docintel.parse.pipeline import parse_document
+    from lexer_studio.parse.ingest import sniff
+    from lexer_studio.parse.pipeline import parse_document
 
     pages: dict[int, list[dict]] = {}
     record_regions(pages)

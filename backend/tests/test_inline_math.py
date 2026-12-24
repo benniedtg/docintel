@@ -15,7 +15,7 @@ from docling_core.types.doc import (
 )
 from reportlab.pdfgen.canvas import Canvas
 
-from docintel.parse.inline_math import (
+from lexer_studio.parse.inline_math import (
     _Char,
     _page_chars,
     _Rules,
@@ -177,7 +177,7 @@ def test_rewrite_keeps_math_in_its_provenance_region(tmp_path):
 
 
 def test_inline_math_survives_the_table_reading_order_check(tmp_path):
-    from docintel.parse.pipeline import parse_document
+    from lexer_studio.parse.pipeline import parse_document
 
     buf = io.BytesIO()
     canvas = Canvas(buf, pagesize=(612, 792))

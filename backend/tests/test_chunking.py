@@ -3,9 +3,9 @@ as properties over the parsed generated fixtures."""
 
 import pytest
 
-from docintel.retrieval import chunking
-from docintel.retrieval.chunking import FURNITURE, HEADERS, entries
-from docintel.schema import (
+from lexer_studio.retrieval import chunking
+from lexer_studio.retrieval.chunking import FURNITURE, HEADERS, entries
+from lexer_studio.schema import (
     BBox, Block, ChartData, Chunk, ChunkOut, Cite, FullResult, GranularConfidence, ParseResponse, TableCell, Usage, VLMReading,
 )
 

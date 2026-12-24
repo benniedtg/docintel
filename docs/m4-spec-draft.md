@@ -51,7 +51,7 @@ upload; null: none) and `documents.expires_at`.
 
 ## §9, Security (retention; settles §11 open decision 6)
 
-Documents expire: one uploaded while `DOCINTEL_DOCUMENT_RETENTION_HOURS` is set (default 48) is permanently deleted
+Documents expire: one uploaded while `LEXER_STUDIO_DOCUMENT_RETENTION_HOURS` is set (default 48) is permanently deleted
 that many hours after its first parse finished, whatever its outcome; re-parses and extractions never extend it.
 The janitor runs the deletion as for a user's `DELETE` (§3, actor `retention`), so jobs, results, page images, the
 search index and extractions go with it. Documents uploaded before this, or with it set to 0, are kept until deleted

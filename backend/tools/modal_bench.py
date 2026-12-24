@@ -1,5 +1,5 @@
-"""Times the deployed GPU parse service (docintel/gpu/parse_app.py) on documents given by path, called as the worker calls it
-(docintel/gpu/remote.py): the call to its result, the wait for a container, start-up, parsing, packing and
+"""Times the deployed GPU parse service (lexer_studio/gpu/parse_app.py) on documents given by path, called as the worker calls it
+(lexer_studio/gpu/remote.py): the call to its result, the wait for a container, start-up, parsing, packing and
 transfer, and what came back. Prints and writes numbers only.
 
 The first call after a deploy, or after 10 idle minutes, starts a container (cold); calls after it find it running
@@ -21,9 +21,9 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from docintel.config import settings
-from docintel.gpu import remote
-from docintel.gpu.contract import PARSE_APP
+from lexer_studio.config import settings
+from lexer_studio.gpu import remote
+from lexer_studio.gpu.contract import PARSE_APP
 
 APP = PARSE_APP
 ONE_CHUNK = 100_000

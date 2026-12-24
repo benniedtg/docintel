@@ -9,12 +9,12 @@ from types import SimpleNamespace
 import pytest
 from docling.datamodel.base_models import FailureCategory
 
-from docintel.config import settings
-from docintel.errors import ErrorCode
-from docintel.parse import adapter, engine
-from docintel.parse.budget import Deadline
-from docintel.parse.pipeline import parse_document
-from docintel.parse.pool import ChunkPool
+from lexer_studio.config import settings
+from lexer_studio.errors import ErrorCode
+from lexer_studio.parse import adapter, engine
+from lexer_studio.parse.budget import Deadline
+from lexer_studio.parse.pipeline import parse_document
+from lexer_studio.parse.pool import ChunkPool
 from tests.fixtures.make_fixtures import OUT, Recorder, _Flow
 
 

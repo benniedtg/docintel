@@ -5,8 +5,8 @@ import time
 import pytest
 from docling.models.stages.ocr.rapid_ocr_model import RapidOcrModel
 
-from docintel.config import settings
-from docintel.parse import ingest
+from lexer_studio.config import settings
+from lexer_studio.parse import ingest
 from tests.conftest import auth, upload, work_one
 
 

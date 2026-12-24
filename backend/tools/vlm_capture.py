@@ -1,10 +1,10 @@
 """Record what the two dev document VLMs return on generated pages (M4 Part B, phase B2). From backend/:
 
-    source <env file with DOCINTEL_MODEL_API_KEY>
+    source <env file with LEXER_STUDIO_MODEL_API_KEY>
     python -m tools.vlm_capture ovisocr3|paddleocr-vl --url URL [--pages-only NAME ...]
 
-Needs the dev app (docintel/gpu/vlmparse_app.py) deployed; --url is the model's server URL, or set
-DOCINTEL_VLMPARSE_OVISOCR3_URL / DOCINTEL_VLMPARSE_PADDLEOCR_VL_URL. One JSON per page goes to
+Needs the dev app (lexer_studio/gpu/vlmparse_app.py) deployed; --url is the model's server URL, or set
+LEXER_STUDIO_VLMPARSE_OVISOCR3_URL / LEXER_STUDIO_VLMPARSE_PADDLEOCR_VL_URL. One JSON per page goes to
 tests/fixtures/vlm_recorded/<model>/<pdf stem>_p<page>.json: the raw replies, exactly as returned, no images.
 """
 
@@ -17,8 +17,8 @@ from pathlib import Path
 
 import pypdfium2 as pdfium
 
-from docintel.vlmparse import image
-from docintel.vlmparse.client import OVIS, PADDLE, VlmClient
+from lexer_studio.vlmparse import image
+from lexer_studio.vlmparse.client import OVIS, PADDLE, VlmClient
 
 FIXTURES = Path(__file__).resolve().parent.parent / "tests" / "fixtures"
 OUT = FIXTURES / "vlm_recorded"
@@ -83,10 +83,10 @@ def main() -> None:
     parser.add_argument("--url", default="")
     parser.add_argument("--only", nargs="*", default=[], help="PDF stems to capture, default all")
     args = parser.parse_args()
-    url = args.url or os.environ.get(f"DOCINTEL_VLMPARSE_{args.model.upper().replace('-', '_')}_URL", "")
+    url = args.url or os.environ.get(f"LEXER_STUDIO_VLMPARSE_{args.model.upper().replace('-', '_')}_URL", "")
     if not url:
         raise SystemExit("no server URL: pass --url")
-    client = VlmClient(url, args.model, api_key=os.environ.get("DOCINTEL_MODEL_API_KEY", ""), timeout_s=CALL_TIMEOUT_S, wait_s=WAIT_S)
+    client = VlmClient(url, args.model, api_key=os.environ.get("LEXER_STUDIO_MODEL_API_KEY", ""), timeout_s=CALL_TIMEOUT_S, wait_s=WAIT_S)
     out_dir = OUT / args.model
     out_dir.mkdir(parents=True, exist_ok=True)
     seconds: list[float] = []

@@ -15,7 +15,7 @@ M2b's handwriting steps stay on hold. Each phase below is self-contained, as in 
 
 | # | Question | Decision |
 |---|---|---|
-| D1 | Which model writes figure descriptions and re-reads blocks | Qwen3.5-4B on the `docintel-models` Modal app, the VLM that already answers questions (M2c). It is separate from the parse models. No new model, GPU memory or licence |
+| D1 | Which model writes figure descriptions and re-reads blocks | Qwen3.5-4B on the `lexer-studio-models` Modal app, the VLM that already answers questions (M2c). It is separate from the parse models. No new model, GPU memory or licence |
 | D2 | Figure summaries' default | On: `enhance.summarize_figures = true` |
 | D3 | Low-confidence re-reads' default | On, for all three scopes: `enhance.correct = ["text", "table", "figure"]`. SPEC §5 M6 still applies: a scope ships only when its benchmark (Phase 2) shows a gain. A scope that loses stays off until it gains, and the report says so |
 | D4 | Model server down, starting or slow | The parse waits for it. The preliminary result (text and layout) is readable meanwhile; the final result waits for the `vlm` pass. A result is never published partial because of the VLM. Amended 2026-12-02: when the server answers but a block's reply is too slow, or a chunk's guard runs out, the unread blocks keep their base reading and the result is published |
@@ -57,7 +57,7 @@ M2b's handwriting steps stay on hold. Each phase below is self-contained, as in 
 
 ## Phase 0: what is already there (found 2026-12-02)
 
-- **VLM:** Qwen3.5-4B at a pinned revision behind `DOCINTEL_VLM_URL` (`gpu/models_app.py`). `gpu/models.py`
+- **VLM:** Qwen3.5-4B at a pinned revision behind `LEXER_STUDIO_VLM_URL` (`gpu/models_app.py`). `gpu/models.py`
   `chat(image_png, prompt, choice=, regex=, json_schema=, max_tokens=)` returns text, mean log-probability, finish
   reason and token counts.
 - **Model server timings** (`docs/model-server.md` §4):
@@ -104,7 +104,7 @@ document turns both switches off.
   per figure. Descriptions of public CC BY papers may be read during development; none go into the repo.
 - **Cost:** model-server seconds per document, cold and warm, at the A10's price.
 
-Runs against `docintel-models` (production app, read-only use, as `models-check` does) or a dev app.
+Runs against `lexer-studio-models` (production app, read-only use, as `models-check` does) or a dev app.
 
 **Verification:** a table of before and after per scope, recorded in `docs/vlm-benchmark.md`. A scope that loses
 stays off (D3).
@@ -137,7 +137,7 @@ stays off (D3).
   - Never a partial result.
 - **Requests:** concurrent, at most 16 (the server's `--max-num-seqs`).
 - **Time:** `vlm_per_page_budget_s` joins the chunk guards (budget.py), fixed from Phase 2's seconds.
-- **Off:** with both switches off, or without `DOCINTEL_VLM_URL`, the pass doesn't run and the result is what it
+- **Off:** with both switches off, or without `LEXER_STUDIO_VLM_URL`, the pass doesn't run and the result is what it
   is today.
 - `processing.passes[].stage` gains `vlm`.
 
@@ -201,7 +201,7 @@ paper, figures, badges and a figure search hit work.
 ## Phase 9: rollout
 
 1. Run the full suite in the background.
-2. Deploy `docintel-parse` (classifier) and the VPS from one commit, and check that the `parse_version` values
+2. Deploy `lexer-studio-parse` (classifier) and the VPS from one commit, and check that the `parse_version` values
    match.
 3. Re-parse the attention paper. Print numbers only: figures described, blocks re-read, tables replaced, seconds
    of the `vlm` pass, and model-server seconds.

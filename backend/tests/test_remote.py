@@ -18,10 +18,10 @@ import numpy as np
 import pypdfium2 as pdfium
 import pytest
 
-from docintel import conversion
-from docintel.config import settings
-from docintel.gpu import parse_service as service
-from docintel.gpu import remote
+from lexer_studio import conversion
+from lexer_studio.config import settings
+from lexer_studio.gpu import parse_service as service
+from lexer_studio.gpu import remote
 from tests.conftest import auth, upload, work_one
 from tests.fixtures.make_fixtures import OUT
 
@@ -206,7 +206,7 @@ def _service_call(data, content_type, *, document_id, job_id, budget_s, elapsed_
 
 
 def _parse(client, key, monkeypatch, call):
-    monkeypatch.setattr(settings, "parse_service", "docintel-parse")
+    monkeypatch.setattr(settings, "parse_service", "lexer-studio-parse")
     monkeypatch.setattr(remote, "call", call)
     doc_id = upload(client, key, "tables.pdf").json()["document"]["id"]
     work_one()
@@ -215,7 +215,7 @@ def _parse(client, key, monkeypatch, call):
 
 def test_the_converter_writes_what_the_service_parsed(client, orgs, monkeypatch, caplog):
     key, _ = orgs
-    with caplog.at_level(logging.INFO, logger="docintel.worker"):
+    with caplog.at_level(logging.INFO, logger="lexer_studio.worker"):
         doc_id, job = _parse(client, key, monkeypatch, _service_call)
 
     assert job["status"] == "succeeded"
@@ -242,7 +242,7 @@ def test_when_the_service_cant_take_it_the_document_is_parsed_here(client, orgs,
         raise remote.Unavailable("no GPU in time")
 
     key, _ = orgs
-    with caplog.at_level(logging.INFO, logger="docintel.worker"):
+    with caplog.at_level(logging.INFO, logger="lexer_studio.worker"):
         doc_id, job = _parse(client, key, monkeypatch, unavailable)
 
     assert job["status"] == "succeeded"

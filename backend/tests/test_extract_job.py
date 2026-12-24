@@ -9,15 +9,15 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from sqlalchemy import func, select, update
 
-from docintel import jobs, worker
-from docintel.config import settings
-from docintel.db import ChunkSet, Extraction, Job, ParseResult, new_id
-from docintel.errors import ErrorCode
-from docintel.extract import identity, job as extract_job, run, verify
-from docintel.extract.schema import compile_schema
-from docintel.gpu import models
-from docintel.retrieval import indexing
-from docintel.storage import attempt_key, doc_key, storage
+from lexer_studio import jobs, worker
+from lexer_studio.config import settings
+from lexer_studio.db import ChunkSet, Extraction, Job, ParseResult, new_id
+from lexer_studio.errors import ErrorCode
+from lexer_studio.extract import identity, job as extract_job, run, verify
+from lexer_studio.extract.schema import compile_schema
+from lexer_studio.gpu import models
+from lexer_studio.retrieval import indexing
+from lexer_studio.storage import attempt_key, doc_key, storage
 from tests.conftest import add_document, add_parse
 from tests.test_extract_context import haystack, pages
 from tests.test_extract_run import DOC, GOOD, reply_for
@@ -95,7 +95,7 @@ def setup(session, org, model_server):
 
 def test_a_list_extraction_counts_its_lists_and_items_and_budgets_two_calls_each(session, org, model_server):
     compiled = compile_schema({"type": "object", "properties": {
-        "total": {"type": "number", "description": "The amount due.", "x-docintel-sum": "lines[].amount"},
+        "total": {"type": "number", "description": "The amount due.", "x-lexer-studio-sum": "lines[].amount"},
         "lines": {"type": "array", "items": {"type": "object", "properties": {"label": {"type": "string"},
                                                                               "amount": {"type": "number"}}}},
     }})

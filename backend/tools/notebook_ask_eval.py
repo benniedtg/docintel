@@ -14,7 +14,7 @@ model answered before. Only the last answer is scored: as above, and whether a v
 checks a prompt change on files and questions it was not written against.
 
 The notebook is built in the _eval database as N3's eval builds it (notebook_eval._index, file context on). Nothing
-is written to the repo. Everything above `run` is pure: no docintel, no model server.
+is written to the repo. Everything above `run` is pure: no lexer_studio, no model server.
 """
 
 import json
@@ -138,12 +138,12 @@ def summarize(records: list[dict]) -> dict:
 
 
 def run(args, parse) -> None:
-    """Called by eval_ask.main once the _eval database is set and docintel imported. `parse` is eval_search.parse."""
-    from docintel.config import settings
-    from docintel.db import Base, SessionLocal, engine, init_db
+    """Called by eval_ask.main once the _eval database is set and lexer_studio imported. `parse` is eval_search.parse."""
+    from lexer_studio.config import settings
+    from lexer_studio.db import Base, SessionLocal, engine, init_db
 
     if not (settings.embedding_url and settings.reranker_url and settings.vlm_url):
-        sys.exit("Set DOCINTEL_EMBEDDING_URL, DOCINTEL_RERANKER_URL and DOCINTEL_VLM_URL first (docs/model-server.md).")
+        sys.exit("Set LEXER_STUDIO_EMBEDDING_URL, LEXER_STUDIO_RERANKER_URL and LEXER_STUDIO_VLM_URL first (docs/model-server.md).")
     golden = load_golden(args.queries or notebook_eval.GOLDEN)
     chat = load_chat_golden(golden, args.queries or CHAT_GOLDEN) if args.chat else None
     responses = notebook_eval.read_responses(golden["files"], args, parse)
@@ -162,7 +162,7 @@ def run(args, parse) -> None:
 def evaluate(session, golden: dict, responses: dict, chat: dict | None = None, size: int = SIZE) -> dict:
     """Index the files as a notebook (file context on), run the questions, or with `chat` its conversations, print and
     return the scores. `responses`: file path -> its ParseResponse. Needs the model server."""
-    from docintel.retrieval import answer
+    from lexer_studio.retrieval import answer
 
     built = notebook_eval._index(session, golden["files"], responses, True, size)
     path_of = {doc_id: path for path, doc_id in built["ids"].items()}
@@ -189,8 +189,8 @@ def evaluate(session, golden: dict, responses: dict, chat: dict | None = None, s
 def _send(session, built, messages: list[str], read, document_paths=None, filters=None):
     """The messages posted in turn to a new conversation of the notebook; the last one's `chat.Sent`, or None when the
     model's reply to any of them was unusable (then nothing of that message is stored)."""
-    from docintel import chat, notebooks
-    from docintel.retrieval.answer import AnswerFailed
+    from lexer_studio import chat, notebooks
+    from lexer_studio.retrieval.answer import AnswerFailed
 
     org_id, notebook_id = built["org"].id, built["notebook"].id
     conversation_id = chat.create(session, org_id, notebook_id).id

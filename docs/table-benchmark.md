@@ -18,7 +18,7 @@ uv run python tools/table_bench.py ~/datasets/rd-tablebench/rd-tablebench --spli
 - `--split dev|holdout` keeps one half of a set, chosen by a hash of the file name. Tune on dev, report on holdout.
 - `--ocr tesseract --no-rescue` is the parser before SPEC rev 3.3 (Tesseract, figures never become tables).
 - `--tables fast|v2` swaps TableFormer ACCURATE for FAST or V2.
-- `DOCINTEL_DEVICE=cpu` measures CPU-only speed. The worker's 4 threads (`DOCINTEL_WORKER_THREADS`) apply.
+- `LEXER_STUDIO_DEVICE=cpu` measures CPU-only speed. The worker's 4 threads (`LEXER_STUDIO_WORKER_THREADS`) apply.
 - `--json` writes scores, causes and seconds per file, never table text.
 
 ## The sets

@@ -14,7 +14,7 @@ import type { DocumentInfo, ListedDocument } from "@/lib/types";
 import { useCanDelete } from "@/lib/useCanDelete";
 
 type ViewMode = "list" | "grid";
-const VIEW_KEY = "docintel.documents.view";
+const VIEW_KEY = "lexer-studio.documents.view";
 
 function formatSize(bytes: number) {
   return bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;

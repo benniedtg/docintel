@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from docling_core.types.doc import BoundingBox, CoordOrigin, TableCell
 from docling_core.types.doc.page import BoundingRectangle, TextCell
 
-from docintel.parse.rows import split_collapsed
+from lexer_studio.parse.rows import split_collapsed
 
 LINE = 20  # text lines 12 points high, 20 apart
 

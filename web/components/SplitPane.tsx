@@ -20,7 +20,7 @@ const MIN_PANE_PX = 320;
 const DEFAULT_RATIO = 50;
 const KEY_STEP = 2;
 // The preferred split (percent of pane space for the source), for every document: a layout preference only.
-const STORAGE_KEY = "docintel:viewer:source-ratio";
+const STORAGE_KEY = "lexer-studio:viewer:source-ratio";
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 

@@ -216,7 +216,7 @@
             "null"
           ],
           "description": "ISO 4217 currency code of the amounts, e.g. USD or EUR",
-          "x-docintel-infer": "the code of the currency the amounts' symbol stands for where the document was issued, judged by its addresses, phone numbers, tax IDs and tax names (e.g. $ with an Australian address, ABN or GST is AUD; $ in the US is USD)"
+          "x-lexer-studio-infer": "the code of the currency the amounts' symbol stands for where the document was issued, judged by its addresses, phone numbers, tax IDs and tax names (e.g. $ with an Australian address, ABN or GST is AUD; $ in the US is USD)"
         },
         "line_items": {
           "type": "array",
@@ -267,7 +267,7 @@
             "null"
           ],
           "description": "Sum of line items before tax, discounts and shipping",
-          "x-docintel-sum": "line_items[].amount"
+          "x-lexer-studio-sum": "line_items[].amount"
         },
         "discount": {
           "type": [
@@ -459,7 +459,7 @@
             "null"
           ],
           "description": "ISO 4217 currency code of the amounts, e.g. USD or EUR",
-          "x-docintel-infer": "the code of the currency the amounts' symbol stands for where the document was issued, judged by its addresses, phone numbers, tax IDs and tax names (e.g. $ with an Australian address, ABN or GST is AUD; $ in the US is USD)"
+          "x-lexer-studio-infer": "the code of the currency the amounts' symbol stands for where the document was issued, judged by its addresses, phone numbers, tax IDs and tax names (e.g. $ with an Australian address, ABN or GST is AUD; $ in the US is USD)"
         },
         "items": {
           "type": "array",
@@ -821,7 +821,7 @@
             "null"
           ],
           "description": "ISO 4217 currency code of the amounts, e.g. USD or EUR",
-          "x-docintel-infer": "the code of the currency the amounts' symbol stands for where the document was issued, judged by its addresses, phone numbers, tax IDs and tax names (e.g. $ with an Australian address, ABN or GST is AUD; $ in the US is USD)"
+          "x-lexer-studio-infer": "the code of the currency the amounts' symbol stands for where the document was issued, judged by its addresses, phone numbers, tax IDs and tax names (e.g. $ with an Australian address, ABN or GST is AUD; $ in the US is USD)"
         },
         "line_items": {
           "type": "array",
@@ -988,7 +988,7 @@
             "null"
           ],
           "description": "ISO 4217 currency code of the amounts, e.g. USD or EUR",
-          "x-docintel-infer": "the code of the currency the amounts' symbol stands for where the document was issued, judged by its addresses, phone numbers, tax IDs and tax names (e.g. $ with an Australian address, ABN or GST is AUD; $ in the US is USD)"
+          "x-lexer-studio-infer": "the code of the currency the amounts' symbol stands for where the document was issued, judged by its addresses, phone numbers, tax IDs and tax names (e.g. $ with an Australian address, ABN or GST is AUD; $ in the US is USD)"
         },
         "opening_balance": {
           "type": [
@@ -1233,7 +1233,7 @@
                 "null"
               ],
               "description": "ISO 4217 currency code of the amounts, e.g. USD or EUR",
-              "x-docintel-infer": "the code of the currency the amounts' symbol stands for where the document was issued, judged by its addresses, phone numbers, tax IDs and tax names (e.g. $ with an Australian address, ABN or GST is AUD; $ in the US is USD)"
+              "x-lexer-studio-infer": "the code of the currency the amounts' symbol stands for where the document was issued, judged by its addresses, phone numbers, tax IDs and tax names (e.g. $ with an Australian address, ABN or GST is AUD; $ in the US is USD)"
             },
             "unit": {
               "type": [
@@ -1436,7 +1436,7 @@
             "null"
           ],
           "description": "ISO 4217 currency code of the amounts, e.g. USD or EUR",
-          "x-docintel-infer": "the code of the currency the amounts' symbol stands for where the document was issued, judged by its addresses, phone numbers, tax IDs and tax names (e.g. $ with an Australian address, ABN or GST is AUD; $ in the US is USD)"
+          "x-lexer-studio-infer": "the code of the currency the amounts' symbol stands for where the document was issued, judged by its addresses, phone numbers, tax IDs and tax names (e.g. $ with an Australian address, ABN or GST is AUD; $ in the US is USD)"
         },
         "price_target": {
           "type": [
@@ -1586,7 +1586,7 @@
             "null"
           ],
           "description": "ISO 4217 currency code of the amounts, e.g. USD or EUR",
-          "x-docintel-infer": "the code of the currency the amounts' symbol stands for where the document was issued, judged by its addresses, phone numbers, tax IDs and tax names (e.g. $ with an Australian address, ABN or GST is AUD; $ in the US is USD)"
+          "x-lexer-studio-infer": "the code of the currency the amounts' symbol stands for where the document was issued, judged by its addresses, phone numbers, tax IDs and tax names (e.g. $ with an Australian address, ABN or GST is AUD; $ in the US is USD)"
         },
         "total_value": {
           "type": [
@@ -2034,7 +2034,7 @@
             "null"
           ],
           "description": "ISO 4217 currency code of the amounts, e.g. USD or EUR",
-          "x-docintel-infer": "the code of the currency the amounts' symbol stands for where the document was issued, judged by its addresses, phone numbers, tax IDs and tax names (e.g. $ with an Australian address, ABN or GST is AUD; $ in the US is USD)"
+          "x-lexer-studio-infer": "the code of the currency the amounts' symbol stands for where the document was issued, judged by its addresses, phone numbers, tax IDs and tax names (e.g. $ with an Australian address, ABN or GST is AUD; $ in the US is USD)"
         },
         "monthly_rent": {
           "type": [
@@ -2334,7 +2334,7 @@
             "null"
           ],
           "description": "ISO 4217 currency code of the amounts, e.g. USD or EUR",
-          "x-docintel-infer": "the code of the currency the amounts' symbol stands for where the document was issued, judged by its addresses, phone numbers, tax IDs and tax names (e.g. $ with an Australian address, ABN or GST is AUD; $ in the US is USD)"
+          "x-lexer-studio-infer": "the code of the currency the amounts' symbol stands for where the document was issued, judged by its addresses, phone numbers, tax IDs and tax names (e.g. $ with an Australian address, ABN or GST is AUD; $ in the US is USD)"
         },
         "total_claimed": {
           "type": [
@@ -2537,7 +2537,7 @@
             "null"
           ],
           "description": "ISO 4217 currency code of the amounts, e.g. USD or EUR",
-          "x-docintel-infer": "the code of the currency the amounts' symbol stands for where the document was issued, judged by its addresses, phone numbers, tax IDs and tax names (e.g. $ with an Australian address, ABN or GST is AUD; $ in the US is USD)"
+          "x-lexer-studio-infer": "the code of the currency the amounts' symbol stands for where the document was issued, judged by its addresses, phone numbers, tax IDs and tax names (e.g. $ with an Australian address, ABN or GST is AUD; $ in the US is USD)"
         },
         "total_premium": {
           "type": [

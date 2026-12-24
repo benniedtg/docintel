@@ -15,9 +15,9 @@ import pytest
 from docling_core.types.doc import TableData
 from docling_core.types.doc import TableCell as DoclingCell
 
-from docintel.retrieval.chunking import _Table
-from docintel.vlmparse import page, tables
-from docintel.vlmparse.agree import agreement, spaced
+from lexer_studio.retrieval.chunking import _Table
+from lexer_studio.vlmparse import page, tables
+from lexer_studio.vlmparse.agree import agreement, spaced
 from tests.vlmparse_data import MODELS, ids, native, parsed, pdf, record, recorded, spotting
 
 PADDLE, OVIS = "paddleocr-vl", "ovisocr3"

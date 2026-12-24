@@ -7,11 +7,11 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import func, select, update
 
-from docintel import deletion, jobs, worker
-from docintel.config import settings
-from docintel.db import Extraction, Job, ModelServer
-from docintel.gpu import model_server
-from docintel.storage import doc_key, storage
+from lexer_studio import deletion, jobs, worker
+from lexer_studio.config import settings
+from lexer_studio.db import Extraction, Job, ModelServer
+from lexer_studio.gpu import model_server
+from lexer_studio.storage import doc_key, storage
 from tests.conftest import add_document, add_parse, auth
 from tests.test_extract_job import store_result
 from tests.test_extract_run import DOC, GOOD, reply_for

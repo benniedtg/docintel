@@ -5,7 +5,7 @@ Rev 4.1 · 2026-12-04 · M3 approved; data schema refined at the user's request.
 are built (plan Phase 2); schema compilation is next.
 VLM enhance approved 2026-12-02 and in implementation. M2a approved 2026-11-03 and built. M2c
 approved 2026-11-17 and built 2026-11-19, with table summaries added 2026-12-01 (off by default). M2b approved
-2026-11-10 and on hold. Rev 3.8 (the model server on Modal) approved 2026-11-25. `docintel` is the working name.
+2026-11-10 and on hold. Rev 3.8 (the model server on Modal) approved 2026-11-25. The code uses `lexer_studio`; databases, the Compose project and the server's folders keep the earlier name, `docintel`.
 
 Rev 3: M2 becomes chunking and search (M2a) plus handwriting and VLM reading (M2b), with open-weight
 models on a GPU model server. The former M2–M5 become M3–M6. Research behind it:
@@ -62,9 +62,9 @@ Sections updated: §1, §2, §3, §4 (ParseResult), §5 (M2a, new M2c, M2b), §6
 
 Rev 3.8 (approved 2026-11-25): the model server moves from RunPod to Modal, which already runs the GPU parse
 service (`docs/parse-plan.md`), so one GPU vendor serves both.
-- **Service:** a Modal app of its own, `docintel-models`: one container on one GPU (an A10, else an L40S) runs the
+- **Service:** a Modal app of its own, `lexer-studio-models`: one container on one GPU (an A10, else an L40S) runs the
   same three vLLM processes, behind one HTTPS URL that sends each path to its model.
-- **Access:** Modal proxy auth. `DOCINTEL_MODEL_API_KEY` holds a proxy token, so there's no SSH tunnel, pinned host
+- **Access:** Modal proxy auth. `LEXER_STUDIO_MODEL_API_KEY` holds a proxy token, so there's no SSH tunnel, pinned host
   key or vLLM `--api-key`.
 - **On demand:** the supervisor, its states and its `503 model_server_starting` stay. It keeps a container up through
   Modal instead of creating pods: requests start the container and keep it, and a container nothing keeps stops on
@@ -76,7 +76,7 @@ service (`docs/parse-plan.md`), so one GPU vendor serves both.
 Sections updated: §3, §6, §9, §10 and §11. Plan: `docs/modal-models-plan.md`.
 
 Rev 3.9 (approved 2026-12-02) brings figure summaries from M2b and low-confidence re-reads from M6 into parsing.
-- The existing Qwen3.5-4B in `docintel-models` handles both. Figure summaries are on by default. The intended
+- The existing Qwen3.5-4B in `lexer-studio-models` handles both. Figure summaries are on by default. The intended
   default re-reads text, tables and figures, with each scope enabled only after its benchmark shows a gain.
 - A parse with enhancement enabled can expose its preliminary result while waiting for the VLM. Its final result
   waits for the pass to complete. An outage is handled by job retries.
@@ -193,8 +193,8 @@ flowchart TB
   and scale independently; the API never runs inference.
 - **Embedding, reranking and VLM models run on a separate model server**
   (vLLM, OpenAI-compatible HTTP). vLLM serves one model per process, and each
-  model has its own URL setting: `DOCINTEL_EMBEDDING_URL` and `DOCINTEL_RERANKER_URL`
-  (M2c adds `DOCINTEL_VLM_URL`), with one key, `DOCINTEL_MODEL_API_KEY`. On Modal
+  model has its own URL setting: `LEXER_STUDIO_EMBEDDING_URL` and `LEXER_STUDIO_RERANKER_URL`
+  (M2c adds `LEXER_STUDIO_VLM_URL`), with one key, `LEXER_STUDIO_MODEL_API_KEY`. On Modal
   (rev 3.8) the three processes share one container and one HTTPS URL, which sends
   each path to its model; the key is a Modal proxy auth token, checked before a
   request reaches the container. The worker stays CPU-only; the API calls the server for search
@@ -203,7 +203,7 @@ flowchart TB
   rev 3.8 it ran on a RunPod pod, reached through an SSH tunnel with vLLM's
   `--api-key` as the key (`docs/model-server.md`, history).
 - **The model server runs on demand** (managed mode, `docs/model-server.md`).
-  One supervisor per database (`docintel models-supervisor`) starts it when
+  One supervisor per database (`lexer-studio models-supervisor`) starts it when
   something needs the models:
   - an index job queued or running;
   - an extract job (M3) queued or running whose document has a final parse result;
@@ -229,7 +229,7 @@ flowchart TB
   service than Redis, and enqueue is transactional with the document insert.
   Move to a dedicated broker only if throughput measurements require it.
 - **Model-bound jobs get their own worker** (M3). A worker claims the oldest runnable job of any kind and runs one at a
-  time, so an index or extract job would wait behind a long parse. `docintel worker --kinds index,extract` claims
+  time, so an index or extract job would wait behind a long parse. `lexer-studio worker --kinds index,extract` claims
   only those kinds and loads no parse models; compose runs one beside the main worker, which still takes every kind.
 - **Results live in object storage** (`result.json`); Postgres holds status,
   counts, timings, errors, and anything we query on.
@@ -242,12 +242,12 @@ flowchart TB
   prefix for cleanup and never overwrites anything. Citations name
   `(parse_result_id, block id)`, so they keep resolving after re-parses.
 - **Chunks and guards.** Every page is converted with its table structure, in
-  chunks of at most 16 pages (`DOCINTEL_CHUNK_PAGES`). A chunk has a guard, not a
+  chunks of at most 16 pages (`LEXER_STUDIO_CHUNK_PAGES`). A chunk has a guard, not a
   share of a time budget: 30 s per page, at least 180 s
-  (`DOCINTEL_GUARD_S_PER_PAGE`, `DOCINTEL_GUARD_MIN_S`). A chunk that runs past its
+  (`LEXER_STUDIO_GUARD_S_PER_PAGE`, `LEXER_STUDIO_GUARD_MIN_S`). A chunk that runs past its
   guard is stopped, and its unfinished pages are converted again in halves, down
   to single pages: a slow chunk costs time, not pages, and only a page that can't
-  finish on its own fails (`timeout`). A job's cap (`DOCINTEL_MAX_TIMEOUT_S`, 4 h,
+  finish on its own fails (`timeout`). A job's cap (`LEXER_STUDIO_MAX_TIMEOUT_S`, 4 h,
   all attempts included) only stops a runaway. Until 2026-11-21, documents of 10
   pages or more were read text first and published a *preliminary* result
   (`phase = preliminary`: tables as plain text, no cells). Rev 3.9 uses that phase
@@ -259,7 +259,7 @@ flowchart TB
   chunked parse gives the levels one conversion would.
 - **Faster table structure is measured before it ships.** `backend/tools/compare_tables.py`
   compares TableFormer FAST and grid rebuilding from the PDF's word positions
-  (`docintel/parse/grid.py`, a prototype the pipeline does not use) against ACCURATE on a
+  (`lexer_studio/parse/grid.py`, a prototype the pipeline does not use) against ACCURATE on a
   stored result, with a side-by-side HTML report.
 - **One processing deadline per job.** It is set when processing first starts
   (`jobs.started_at`; queue time never counts) and persisted with the budget
@@ -291,13 +291,13 @@ flowchart TB
 Permanent and irreversible. `DELETE /v1/documents/{id}` revokes access in one transaction:
 the document becomes `deleting` (every normal route returns 404 and the lists skip it), its
 queued and running jobs are canceled, and a `deletions` record plus a ledger line are written.
-A janitor (`docintel janitor`) then advances the record:
+A janitor (`lexer-studio janitor`) then advances the record:
 
 1. **stopping_writers**: the conversion runs in the worker's converter process, the only writer
    of attempt artifacts. The worker's heartbeat sees the cancellation, kills that process, reaps
    it and records `writer_stopped_at`. The janitor waits for that, or for proof that the process
    is gone: its writer lock is free, or on the janitor's own host no process has its pid and start
-   time. Each converter locks its own file in `DOCINTEL_WRITER_LOCKS` (`flock`) before it is
+   time. Each converter locks its own file in `LEXER_STUDIO_WRITER_LOCKS` (`flock`) before it is
    recorded as a writer and holds it until it exits. The kernel releases the lock only once the
    process has ended, however it ended (killed, out of memory, its container removed, a reboot),
    never while it is stopped or paused; so a janitor in another container can prove a killed
@@ -311,13 +311,13 @@ A janitor (`docintel janitor`) then advances the record:
 3. **purging_database**: results, jobs and the document row (and future per-document content
    rows) are deleted in one transaction.
 4. **waiting_for_retention**: completes only once retained copies are gone. Backups follow
-   `DOCINTEL_BACKUP_RETENTION` (`unknown` by default, so nothing is reported complete until a finite window is declared; `none`; or days). Hosted model providers follow their documented
+   `LEXER_STUDIO_BACKUP_RETENTION` (`unknown` by default, so nothing is reported complete until a finite window is declared; `none`; or days). Hosted model providers follow their documented
    retention. Status stays `awaiting_retention` with `retained_until` (or null when unknown) and
    is revisited at `next_check_at`.
 
 Failures leave the document inaccessible and the record `failed`; a repeat DELETE retries from
-the stored stage. The ledger (`DOCINTEL_DELETION_LEDGER`) lives outside the database and storage.
-At startup of the API, worker and janitor (or `docintel apply-deletion-ledger` after a restore),
+the stored stage. The ledger (`LEXER_STUDIO_DELETION_LEDGER`) lives outside the database and storage.
+At startup of the API, worker and janitor (or `lexer-studio apply-deletion-ledger` after a restore),
 anything a restore brought back is deleted again before it is served. Responses send
 `Cache-Control: no-store`. Logs carry ids only.
 
@@ -337,10 +337,10 @@ returns to the document list. Receipts and the activity list are operator-facing
 | 4. Text | Native PDF text preserved; OCR only on bitmap regions and scanned pages, in English (the PP-OCRv6 recognizer also reads other Latin-script languages, Chinese and Japanese; not Cyrillic or Korean). The models ship in the `rapidocr` wheel, pinned by hash, so nothing is downloaded at run time. Pages reach OCR upright (1b), so RapidOCR's per-line direction check is off. With VLM reading on (M2b), OCR keeps lines down to a score of 0.1 instead of 0.5, for the handwriting classifier | docling-parse + RapidOCR (PP-OCRv6 small via ONNX Runtime on the CPU; on the GPU parse service, the same models on PyTorch, weights checked by SHA256 at image build) |
 | 4b. Text quality gate | Docling scores each page's native text (`parse_score`: garbage glyphs, `�`, fragmented words). Pages graded POOR (< 0.5) are re-parsed with full-page OCR; every other page keeps native text. Dot leaders on table-of-contents lines (entry, leaders, page number) are removed before grading: some fonts draw them as glyphs with no Unicode mapping, read as `�`, which would send a contents page to OCR | Docling `ConfidenceReport` + forced-OCR pass on those page ranges |
 | 5. Tables | Localized vision model trained on table structure: rows, columns, row/column spans, multi-level and row headers, borderless grids → cells. Each table's `content` is Markdown when simple (30 cells or fewer and 4 merged cells or fewer; merged cells flattened) and HTML otherwise (spans kept); `table_format` says which, and `cells` always carries the full structure. Before recognition, a table's box is grown to the whole text lines it cuts through (the layout model's box sometimes ends inside the last row). The layout model labels some tables (ruled and merged-cell ones mostly) as figures: a figure region whose words form a grid (3 or more rows of 2 or more boxes, with 2 columns aligned across them) is recognized as a table when its text covers at least a fifth of the region (a chart's legend and axis labels don't), unless its text is prose: phrases of 5 words or more hold 80% of it (a boxed note, a bulleted list, a picture of a page), or its nearest caption is numbered as a figure's ("Figure 3:"; `docs/label-benchmark.md`) | TableFormer (ACCURATE mode); Docling's Markdown and HTML table export |
-| 5b. Sideways and scrambled tables | A table printed sideways on an upright page (its text runs another way than the page's, as wide tables often do) is recognized again on a copy of the page turned to face it, so the table image, text boxes and reading direction agree, and its cells are mapped back onto the page. Some PDFs store each line as short glyph runs, last run first ("ngiongO" for "Ongoing"); Docling joins them in stored order. A table where most cells read differently from their characters in position order, and every turned table, gets each cell's text rebuilt from the PDF's characters by position (only characters running the way the table was recognized, overprints once; never by reversing strings; not for right-to-left scripts or OCR'd text). Counted in `processing.tables_turned` / `table_text_rebuilt`. Each table checked scores the share of its text read in reading order and direction (cells agreeing with a positional reading; text cells running the way it was recognized), which caps its block's `parse_confidence`: layout and page-text scores alone rated scrambled tables 0.98 | `docintel.parse.sideways`, pdfium characters |
+| 5b. Sideways and scrambled tables | A table printed sideways on an upright page (its text runs another way than the page's, as wide tables often do) is recognized again on a copy of the page turned to face it, so the table image, text boxes and reading direction agree, and its cells are mapped back onto the page. Some PDFs store each line as short glyph runs, last run first ("ngiongO" for "Ongoing"); Docling joins them in stored order. A table where most cells read differently from their characters in position order, and every turned table, gets each cell's text rebuilt from the PDF's characters by position (only characters running the way the table was recognized, overprints once; never by reversing strings; not for right-to-left scripts or OCR'd text). Counted in `processing.tables_turned` / `table_text_rebuilt`. Each table checked scores the share of its text read in reading order and direction (cells agreeing with a positional reading; text cells running the way it was recognized), which caps its block's `parse_confidence`: layout and page-text scores alone rated scrambled tables 0.98 | `lexer_studio.parse.sideways`, pdfium characters |
 | 6. Structure | Reading order, heading hierarchy (PDF bookmarks, numbering, font style), caption linking | Docling reading order + heading hierarchy |
-| 7. Output | Normalize into our own `ParseResult` model (below) — the contract Extract/Split build on; Docling types never leak past the adapter | `docintel.parse` |
-| 8. VLM enhance (rev 3.9) | After the base parse and before final publication, describe eligible figures and re-read weak text and tables as configured (§5). The base result is readable while the pass waits | Qwen3.5-4B on `docintel-models` |
+| 7. Output | Normalize into our own `ParseResult` model (below) — the contract Extract/Split build on; Docling types never leak past the adapter | `lexer_studio.parse` |
+| 8. VLM enhance (rev 3.9) | After the base parse and before final publication, describe eligible figures and re-read weak text and tables as configured (§5). The base result is readable while the pass waits | Qwen3.5-4B on `lexer-studio-models` |
 
 Per-page scores (native text, layout, OCR) and each block's `parse_confidence` are
 kept in the result; M6 uses them to decide what to re-check.
@@ -348,7 +348,7 @@ kept in the result; M6 uses them to decide what to re-check.
 ### ParseResult (stable public contract)
 
 `GET /v1/documents/{id}/parse` and `GET /v1/parse_results/{id}` return this
-(`docintel.schema.ParseResponse`). All blocks sit in one chunk, which keeps this contract stable; M2a's
+(`lexer_studio.schema.ParseResponse`). All blocks sit in one chunk, which keeps this contract stable; M2a's
 chunks come from `GET /v1/parse_results/{id}/chunks`.
 Extract cites `(parse_result_id, block id)`.
 
@@ -496,7 +496,7 @@ carries `{code, message}`, shown as-is in Studio and the API.
 by default `{enabled: false, chunking: {mode: "variable", size: 1000}}`. They are set with the upload
 (`retrieval` form field, JSON) or the parse request (`{retrieval}` body); a re-parse without a body keeps
 them. `size` is 200–8,000 characters. `variable` is the only mode so far (Studio lists `page`, `section`
-and `block` as coming soon). With retrieval off a document is parsed only: no index job, `docintel
+and `block` as coming soon). With retrieval off a document is parsed only: no index job, `lexer-studio
 reindex` skips it, and search returns `409 retrieval_disabled`.
 
 **Chunking** (`variable` mode) is a deterministic function of a final ParseResult and `chunk_size`, the
@@ -539,13 +539,13 @@ Each chunk keeps the ordered ids of all its blocks, its pages and, for a table p
 lookups. VLM enhance adds `kind = figure`.
 
 **Indexing** is a job of kind `index`, enqueued in the transaction that publishes a final parse
-result when retrieval is on and `DOCINTEL_EMBEDDING_URL` is set (and by `docintel reindex` for
+result when retrieval is on and `LEXER_STUDIO_EMBEDDING_URL` is set (and by `lexer-studio reindex` for
 documents parsed before either). A worker builds the chunk set for the document's settings, embeds
 each entry's `embed` text through the model server (Qwen3-Embedding-0.6B, 1,024 dimensions), and
 writes the rows in one transaction. A chunk set is immutable, like the parse result it comes from,
 and records its mode, size and embedding model with its revision, and from M2c its chunker version
 (`chunking.VERSION`) and table summary model: a set made with another model or an older chunker
-counts as missing, so `docintel reindex` rebuilds it and search answers `409 not_indexed` meanwhile. Each entry also stores the ids and boxes it cites (`cites`: block id, type, page,
+counts as missing, so `lexer-studio reindex` rebuilds it and search answers `409 not_indexed` meanwhile. Each entry also stores the ids and boxes it cites (`cites`: block id, type, page,
 bbox; a table part's rows; a table row's cells), never text, so search reads no `result.json` and the
 API caches no content that could outlive a deletion. Preliminary results are not indexed. When the
 model server is unreachable the job retries after 30 s and 120 s, then fails with
@@ -579,7 +579,7 @@ search of a document that is indexed, or has indexing pending, asks for the serv
 ready, search returns `503 model_server_starting` with `eta_s`, the estimated seconds until it is. A
 server that failed to start gives `503 model_server_unavailable` with the reason. From rev 3.9, parsing uses the
 model server by default. A document can turn off both enhancement controls to run the base parse, which also
-runs on its own in deployments without `DOCINTEL_VLM_URL`.
+runs on its own in deployments without `LEXER_STUDIO_VLM_URL`.
 
 **Studio:** after files are uploaded, a Configuration panel on the right of the documents page holds
 the retrieval switch (off by default) and Chunking (mode; size in characters, with its ±25% range);
@@ -616,7 +616,7 @@ The numbers below were fixed by measurement on the model server in Phase 9 (`doc
 the same checks and errors:
 - `409 retrieval_disabled`;
 - `409 not_indexed`, with the job to wait for;
-- `503 model_server_unavailable`, also when `DOCINTEL_VLM_URL` isn't set;
+- `503 model_server_unavailable`, also when `LEXER_STUDIO_VLM_URL` isn't set;
 - in managed mode, `503 model_server_starting` with `eta_s`. An ask wants the server as a search does.
 
 It's synchronous, doesn't stream, and stores nothing.
@@ -677,7 +677,7 @@ question, the answer or a quote.
 
 **Table summaries** are a retrieval setting, `retrieval.table_summaries` (default false), set like the rest of
 `retrieval`. They moved here from M2b step 6, where VLM reading turned them on.
-- **Requests:** with the setting on and `DOCINTEL_VLM_URL` set, the index job makes one text-only request per table
+- **Requests:** with the setting on and `LEXER_STUDIO_VLM_URL` set, the index job makes one text-only request per table
   with cells.
   - **Input:** the caption, the column names (a continuation's come from its first part) and the first 20 row
     records.
@@ -742,13 +742,13 @@ judge.
 
 ### VLM enhance (rev 3.9)
 
-The worker uses the existing pinned Qwen3.5-4B VLM in `docintel-models` for figure summaries and low-confidence
-re-reads. The parse models remain on `docintel-parse` or the local worker. Handwriting is deferred to M2b.
+The worker uses the existing pinned Qwen3.5-4B VLM in `lexer-studio-models` for figure summaries and low-confidence
+re-reads. The parse models remain on `lexer-studio-parse` or the local worker. Handwriting is deferred to M2b.
 
 **Settings.** A document's `enhance` configuration has two controls. `summarize_figures` defaults to `true`.
 `correct` selects scopes from `text`, `table` and `figure`. The intended default includes all three, and a scope
 ships only when its benchmark shows a gain. The settings are accepted in the upload and re-parse requests (§7).
-When `summarize_figures` is `false` and `correct` is empty, or `DOCINTEL_VLM_URL` is unset, the base parse runs
+When `summarize_figures` is `false` and `correct` is empty, or `LEXER_STUDIO_VLM_URL` is unset, the base parse runs
 without enhancement requests or an enhancement preliminary result.
 
 **Execution and publication.** On a fresh parse, start warming the server with a cheap request containing no
@@ -846,7 +846,7 @@ the model server is ready, without spending attempts, exactly as index jobs do.
 
 **Model server:** the VLM is a third vLLM process on the same 24 GB GPU. M2c builds it, for answers and table
 summaries.
-- **Settings:** `DOCINTEL_VLM_URL`, `DOCINTEL_VLM_MODEL`, and `DOCINTEL_VLM_REVISION`, a pinned commit recorded in
+- **Settings:** `LEXER_STUDIO_VLM_URL`, `LEXER_STUDIO_VLM_MODEL`, and `LEXER_STUDIO_VLM_REVISION`, a pinned commit recorded in
   every reading.
 - **Server flags:** thinking is off server-wide as well as per request; one image per prompt;
   `--max-model-len 8192`; `--max-num-seqs 16`, as the default 256 runs out of memory in half the GPU; vLLM's own
@@ -1201,7 +1201,7 @@ a copy in its document's `parsing`, `enhance` and `retrieval` columns, with `ret
 `retrieval.file_context` true, so the parse and index jobs run unchanged.
 
 **Files.** A file is a document with `notebook_id` and `notebook_path` (its relative path, at most 500 characters,
-`/`-separated, no `..`). A document belongs to at most one notebook. At most `DOCINTEL_NOTEBOOK_MAX_FILES` (200)
+`/`-separated, no `..`). A document belongs to at most one notebook. At most `LEXER_STUDIO_NOTEBOOK_MAX_FILES` (200)
 current files per notebook; the existing per-file limits apply. Notebook files are uploaded with `retention_hours`
 null: they never expire.
 - **Add:** a path the notebook doesn't have makes a document and enqueues its parse.
@@ -1245,7 +1245,7 @@ sentences, from the page's text (running headers and footers left out) and the h
 under 200 characters is its own summary, and one too long for the model gets none. Each is an entry of the file's chunk
 set with `kind` `page` and the file context before it. Only a detailed answer searches them, to find pages: they are
 never a hit of a search, shown or quoted. `chunk_sets.page_model` (`model@revision`, or null) joins the identity; a file
-indexed without them keeps answering from its set until `docintel reindex` builds the new one, without a new parse.
+indexed without them keeps answering from its set until `lexer-studio reindex` builds the new one, without a new parse.
 
 **Tags.** `documents.tags`, an object of at most 20 keys matching `[a-z0-9_]{1,40}`. A value is a string of at most
 200 characters, a number or a boolean; a date is written `YYYY-MM-DD`. Tags are set at upload or edited later.
@@ -1508,14 +1508,14 @@ it later means migrating every table and query.
 ## 10. Repository layout
 
 ```
-docintel/
+lexer-studio/
   SPEC.md
-  backend/            Python package `docintel` (api, worker, parse, retrieval, extract, gpu, db, storage), tests/,
+  backend/            Python package `lexer_studio` (api, worker, parse, retrieval, extract, gpu, db, storage), tests/,
                       fixtures, tools/ (bench, eval_search, table_bench, label_bench; M2c: eval_ask; M2b: hw_bench,
                       handwriting/; M3: eval_extract, extract_labels)
-  backend/docintel/extract/   M3: the schema compiler, the document view and context, the model calls, and the
+  backend/lexer_studio/extract/   M3: the schema compiler, the document view and context, the model calls, and the
                       value checks
-  backend/docintel/gpu/   the GPU provider and the connections to it: the Modal apps for parsing and for the
+  backend/lexer_studio/gpu/   the GPU provider and the connections to it: the Modal apps for parsing and for the
                       models, the worker's parse client, the model client, the supervisor and its state
   web/                Next.js Studio
   scripts/dev_db.sh   local Postgres cluster for development (no Docker needed)
@@ -1612,7 +1612,7 @@ Resolved in rev 4.0 (2026-12-03): M3 approved in detail (§5), as D1–D12 of `d
 - **Golden set:** two tiers. Tier A (generated) is the gate and carries the targets; Tier B (real accounting, legal
   and arXiv documents) reuses F2, F3 and F7 of `docs/field-eval-plan.md`, whose other decisions stay on hold.
 
-1. **Product name**: `docintel` is the working name for the folder and package.
+1. **Product name**: settled 2026-12-23: Lexer Studio (`lexer_studio` in code).
 2. **Tenancy and auth in M1**: org + API keys now (recommended). Studio user
    login (Clerk / WorkOS / Auth0) before the first external user.
 3. **Table model**: your spec sentence ends at "…trained on table structure

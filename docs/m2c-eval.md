@@ -201,7 +201,7 @@ follow it), U is the first body block on the next page and has no caption of its
 number of grid columns, and column left edges within 0.02 of the page width; chains resolve to the first part. Header
 rows that repeat the first part's names stay header rows; any other row the parser flagged as a header is read as
 data. Chunk `content`, `cites` and the Markdown are unchanged. A chunk set's identity now includes its chunker and
-summary model, so sets made by chunker 1 count as missing and `docintel reindex` rebuilds them.
+summary model, so sets made by chunker 1 count as missing and `lexer-studio reindex` rebuilds them.
 
 What the parser makes of the fixtures: the ledger's page-2 part has its first data row flagged as a column header, the
 page-3 part has no flags; every first part is followed in reading order by its own caption. Links found: handbook 1
@@ -505,7 +505,7 @@ Memory while both fixtures were parsed and indexed: worker peak 2.0 GB, whole st
 
 ## On the host, Modal (2026-11-25)
 
-The VPS running `main` at `ea515ba` in Docker, against `docintel-models` on Modal (one A10, Sydney ingress, `ap`
+The VPS running `main` at `ea515ba` in Docker, against `lexer-studio-models` on Modal (one A10, Sydney ingress, `ap`
 compute; `docs/model-server.md`) instead of the RunPod pod. Same tools, stored `manual.pdf` result and
 `docintel_eval` database as "On the host" above. The model server was started in managed mode, by a demand (what
 Studio's warm button sends), and kept by the eval's own requests (`docs/modal-models-plan.md`, Phase 6).
@@ -547,7 +547,7 @@ Starts and idle, managed mode on the host:
 
 ## Phase 7: table summaries (2026-12-01)
 
-`retrieval.table_summaries` on: the index job asks the VLM (Qwen3.5-4B on `docintel-models`, Modal) for one to three
+`retrieval.table_summaries` on: the index job asks the VLM (Qwen3.5-4B on `lexer-studio-models`, Modal) for one to three
 sentences per table with cells, from its caption, column names and first 20 row records, and puts each summary into
 the embed text of the chunks holding the table, after its caption (`indexing.summarize`, `chunking.table_texts`).
 Measured with `eval_search.py --pages 0` and `--table-summaries`, on the same stored parse results, summaries off

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pypdfium2 as pdfium
 
-from docintel.vlmparse import page, words
+from lexer_studio.vlmparse import page, words
 
 FIXTURES = Path(__file__).parent / "fixtures"
 RECORDED = FIXTURES / "vlm_recorded"

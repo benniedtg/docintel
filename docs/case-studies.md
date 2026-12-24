@@ -30,7 +30,7 @@ The API keeps the original on the shared volume. Each attempt writes to its own 
 publishes the result while it still holds the job lease. It can parse locally when the configured remote service
 is unavailable. For a fresh upload, it can also copy a compatible successful parse of identical bytes within
 the same organization. The reuse check includes the parse version and enhancement settings. The measured copy
-took 0.04 seconds. [Worker behavior](worker.md#how-it-behaves), [Reuse check](../backend/docintel/worker.py), [Copy timing](parse-speed.md#before-and-after)
+took 0.04 seconds. [Worker behavior](worker.md#how-it-behaves), [Reuse check](../backend/lexer_studio/worker.py), [Copy timing](parse-speed.md#before-and-after)
 
 ### Search and ask in a 200-page PDF
 
@@ -43,7 +43,7 @@ The keyword query began accepting any query term and ranking entries with every 
 parts passed a continuation check, later rows inherited the original headers in their search text. PostgreSQL
 combined keyword and vector rankings using reciprocal rank fusion. A reranker then scored the best candidates
 before the answer model received its passages.
-[Continued tables](m2c-eval.md#phase-4-continued-tables-2026-11-17), [Search implementation](../backend/docintel/retrieval/search.py)
+[Continued tables](m2c-eval.md#phase-4-continued-tables-2026-11-17), [Search implementation](../backend/lexer_studio/retrieval/search.py)
 
 | Full retrieval on the same 55 answerable questions | Baseline | Final |
 | --- | ---: | ---: |
@@ -58,7 +58,7 @@ Lexer Studio checks the model's quoted citations against the retrieved passages 
 In the single-document VPS run against a warm A10 model server, search p95 was 1.02 seconds across 62 queries.
 Answer p95 was 2.82 seconds for the 54 questions that reached generation. The system answered 48 of 55 answerable
 questions correctly and abstained on all seven unanswerable questions.
-[Answer verification](../backend/docintel/retrieval/answer.py), [VPS benchmark](m2c-eval.md#on-the-host-modal-2026-11-25)
+[Answer verification](../backend/lexer_studio/retrieval/answer.py), [VPS benchmark](m2c-eval.md#on-the-host-modal-2026-11-25)
 
 ## Extract
 

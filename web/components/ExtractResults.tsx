@@ -829,7 +829,7 @@ export function tidyResponse(out: ExtractionOut) {
       candidate: f.status === "unverified" ? f.value : undefined, // not in `data`, which holds verified values only
       error: f.status === "error" ? f.error : undefined,
       derived: f.derived, // filled by code from the list's printed sum
-      inferred: f.inferred, // not printed: inferred from the cited lines (x-docintel-infer)
+      inferred: f.inferred, // not printed: inferred from the cited lines (x-lexer-studio-infer)
     });
   }
   return {

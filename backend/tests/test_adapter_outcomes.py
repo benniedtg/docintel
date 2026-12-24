@@ -19,9 +19,9 @@ from docling.datamodel.base_models import (
 )
 from docling_core.types.doc import BoundingBox, CoordOrigin, DocItemLabel, DoclingDocument, ProvenanceItem, Size
 
-from docintel.errors import ProcessingError
-from docintel.parse.adapter import _parse_confidence, build_response, compact_latex, well_formed_latex
-from docintel.parse.engine import Run
+from lexer_studio.errors import ProcessingError
+from lexer_studio.parse.adapter import _parse_confidence, build_response, compact_latex, well_formed_latex
+from lexer_studio.parse.engine import Run
 
 WIDTH, HEIGHT = 612.0, 792.0
 SUMMARY = "Pipeline stage timeout: processed 118/206 pages successfully, 88 pages failed or incomplete."

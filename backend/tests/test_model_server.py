@@ -1,9 +1,9 @@
 from sqlalchemy import update
 
-from docintel import jobs
-from docintel.gpu import model_server
-from docintel.config import settings
-from docintel.db import Job, ModelServer, ParseResult, new_id
+from lexer_studio import jobs
+from lexer_studio.gpu import model_server
+from lexer_studio.config import settings
+from lexer_studio.db import Job, ModelServer, ParseResult, new_id
 from tests.conftest import add_document, add_parse, auth, upload
 from tests.fixtures.make_fixtures import OUT
 

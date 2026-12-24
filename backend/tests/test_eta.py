@@ -3,10 +3,10 @@
 import pytest
 from sqlalchemy import select
 
-from docintel import eta, jobs
-from docintel.config import settings
-from docintel.db import Job, new_id
-from docintel.parse.pipeline import parse_document
+from lexer_studio import eta, jobs
+from lexer_studio.config import settings
+from lexer_studio.db import Job, new_id
+from lexer_studio.parse.pipeline import parse_document
 from tests.conftest import add_document, auth, upload, work_one
 from tests.fixtures.make_fixtures import OUT
 

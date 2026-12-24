@@ -7,12 +7,12 @@ import json
 import httpx
 import pytest
 
-from docintel.config import settings
-from docintel.gpu import vlmparse_app
-from docintel.gpu.models import ModelServerTimeout, ModelServerUnavailable
-from docintel.vlmparse import client as vlm_client
-from docintel.vlmparse import image
-from docintel.vlmparse.client import OVIS, PADDLE, ServerDown, VlmClient
+from lexer_studio.config import settings
+from lexer_studio.gpu import vlmparse_app
+from lexer_studio.gpu.models import ModelServerTimeout, ModelServerUnavailable
+from lexer_studio.vlmparse import client as vlm_client
+from lexer_studio.vlmparse import image
+from lexer_studio.vlmparse.client import OVIS, PADDLE, ServerDown, VlmClient
 from tests.vlmparse_data import record
 
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==")

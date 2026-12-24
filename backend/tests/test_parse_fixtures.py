@@ -15,11 +15,11 @@ from docling_core.types.doc import TableCell as DoclingTableCell
 from docling_core.types.doc.items.table.table import TableItem
 from PIL import Image
 
-from docintel.parse import engine
-from docintel.parse.adapter import HIGH_CONFIDENCE, _content, _table_format
-from docintel.config import settings
-from docintel.parse.budget import Deadline
-from docintel.parse.ingest import has_native_text
+from lexer_studio.parse import engine
+from lexer_studio.parse.adapter import HIGH_CONFIDENCE, _content, _table_format
+from lexer_studio.config import settings
+from lexer_studio.parse.budget import Deadline
+from lexer_studio.parse.ingest import has_native_text
 from tests.fixtures.make_fixtures import (
     CONTENTS,
     COVER_CHECKBOXES,

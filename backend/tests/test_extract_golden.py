@@ -1,6 +1,6 @@
 """Tier A of M3's golden set: the files are well formed, and every label is where the generator says it is.
 
-Reads the PDFs' own text layer with pypdfium2; docintel's parser is never used.
+Reads the PDFs' own text layer with pypdfium2; Lexer Studio's parser is never used.
 """
 
 import hashlib

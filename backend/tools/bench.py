@@ -8,11 +8,11 @@ scanned (PDF, PNG, JPEG, TIFF), mixed, rotated, table-heavy, broken text and lon
 own process, as a worker's converter would: models are loaded and warmed on digital.pdf first, so seconds per
 page leave model loading out, while peak memory includes the models (what a worker holds).
 
---device and --threads set DOCINTEL_DEVICE and DOCINTEL_WORKER_THREADS for those processes. The SPEC's latency
+--device and --threads set LEXER_STUDIO_DEVICE and LEXER_STUDIO_WORKER_THREADS for those processes. The SPEC's latency
 targets are for CPU-only workers: measure them with --device cpu on the intended worker host.
 
 --index also times what the index job does with each result: chunking at the default size, and embedding the
-entries on the model server (set DOCINTEL_EMBEDDING_URL, docs/model-server.md; the round trip is included).
+entries on the model server (set LEXER_STUDIO_EMBEDDING_URL, docs/model-server.md; the round trip is included).
 """
 
 import argparse
@@ -47,8 +47,8 @@ def _peak_rss_mb() -> float:
 def measure(path: Path, index: bool = False) -> dict:
     """Parse once to load the models, then time the parse of `path` (and with `index`, its chunking and
     embedding). Runs in its own process."""
-    from docintel.parse import engine, ingest
-    from docintel.parse.pipeline import parse_document
+    from lexer_studio.parse import engine, ingest
+    from lexer_studio.parse.pipeline import parse_document
 
     def parse(p: Path):
         data = p.read_bytes()
@@ -70,8 +70,8 @@ def measure(path: Path, index: bool = False) -> dict:
         "devices": engine.devices()["default"],
     }
     if index:
-        from docintel.gpu import models
-        from docintel.retrieval.chunking import entries
+        from lexer_studio.gpu import models
+        from lexer_studio.retrieval.chunking import entries
 
         start = time.perf_counter()
         chunked = entries(response)
@@ -103,17 +103,17 @@ def main() -> None:
 
     env = dict(os.environ)
     if args.device:
-        env["DOCINTEL_DEVICE"] = args.device
+        env["LEXER_STUDIO_DEVICE"] = args.device
     if args.threads:
-        env["DOCINTEL_WORKER_THREADS"] = str(args.threads)
+        env["LEXER_STUDIO_WORKER_THREADS"] = str(args.threads)
     runs = [("file", p.resolve()) for p in args.files] or [(t, FIXTURES / f) for t, fs in TYPES.items() for f in fs]
 
     host = {
         "platform": platform.platform(),
         "machine": platform.machine(),
         "cpus": os.cpu_count(),
-        "device": env.get("DOCINTEL_DEVICE", "auto"),
-        "threads": env.get("DOCINTEL_WORKER_THREADS", "4"),
+        "device": env.get("LEXER_STUDIO_DEVICE", "auto"),
+        "threads": env.get("LEXER_STUDIO_WORKER_THREADS", "4"),
     }
     print(" ".join(f"{k}={v}" for k, v in host.items()))
     index_head = f" {'entries':>7} {'chunk s/p':>9} {'embed s/p':>9}" if args.index else ""

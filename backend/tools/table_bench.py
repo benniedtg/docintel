@@ -22,7 +22,7 @@ of the reference text (latin, cyrillic, cjk, other) and per confidence of the ta
 
 --split dev or holdout keeps one half of the set (a hash of the file name decides): try changes on dev, report
 on holdout. By default the parser is measured as it is (RapidOCR, and figure regions whose text forms a table
-recognized as tables: docintel/parse/figures.py). Variants, for measuring only (the parser itself is unchanged):
+recognized as tables: lexer_studio/parse/figures.py). Variants, for measuring only (the parser itself is unchanged):
   --ocr tesseract   Tesseract's English model in place of RapidOCR (the parser before rev 3.3)
   --ocr auto        Tesseract, detecting each page's script and reading it with that script's model (Docling's
                     automatic mode; needs the osd and script/ traineddata)
@@ -42,18 +42,18 @@ Speed levers, also for measuring only (SPEC §9: scanned p50 <= 5 s/page on a CP
 
 --profile adds, per file, the seconds of each step: Docling's stage timers (page_init, ocr, layout, table_structure,
 ...), RapidOCR's own split of the ocr step (ocr_engine, and within it ocr_det, ocr_cls, ocr_rec; the rest of ocr is
-rendering the page for it), docintel's own (prepare, and within it orientation, the model's check, and osd, Tesseract's;
+rendering the page for it), Lexer Studio's own (prepare, and within it orientation, the model's check, and osd, Tesseract's;
 sideways, adapter; images is the page-image
 thread, which runs alongside the conversion), the process's CPU seconds and its peak memory. The summary gives each step's mean and median, and
 the median seconds per page, which is what SPEC §9 sets. Time a CPU-only worker with the whole process pinned to its
 core count (taskset -c 0-3 on Linux), so OCR subprocesses and the page-image thread compete for the same cores.
 
 --why adds, per file, what the layout model found on each page (per label: regions and their share of the page)
-and each figure region's checks against figure rescue's table rule (docintel/parse/figures.py: text boxes, grid,
+and each figure region's checks against figure rescue's table rule (lexer_studio/parse/figures.py: text boxes, grid,
 share of the region its text covers, prose share, ruling, and whether it passed), numbers only: to sort the tables
 that were missed by cause.
 
-DOCINTEL_DEVICE picks the device (auto by default: CUDA, else CPU for tables; Docling never runs TableFormer
+LEXER_STUDIO_DEVICE picks the device (auto by default: CUDA, else CPU for tables; Docling never runs TableFormer
 on MPS). --json OUT writes each table's scores, cause and seconds (and, for a table found, its rows and cells against
 the reference's), keyed by file name, without any table text.
 Keep data sets that are not ours outside the repo.
@@ -188,7 +188,7 @@ def use_variant(ocr: str, tessdata: Path | None, tables: str, rescue: bool, resc
         TableFormerMode, TableStructureOptions, TableStructureV2Options, TesseractCliOcrOptions,
     )
 
-    from docintel.parse import engine, figures
+    from lexer_studio.parse import engine, figures
 
     build = engine.converter.__wrapped__
     if tessdata:  # Docling lists the installed languages from Tesseract's own folder unless this is set
@@ -226,7 +226,7 @@ def use_variant(ocr: str, tessdata: Path | None, tables: str, rescue: bool, resc
 def use_why(why: list[dict]) -> None:
     """--why: appends, per page, the layout regions by label and each figure region's checks to `why`, before
     figure rescue relabels any. Install it after use_variant."""
-    from docintel.parse import figures
+    from lexer_studio.parse import figures
 
     relabel = figures.relabel_tables
 
@@ -276,7 +276,7 @@ def use_levers(
         TableStructureModel,
     )
 
-    from docintel.parse import engine
+    from lexer_studio.parse import engine
 
     build = engine.converter
 
@@ -328,7 +328,7 @@ def use_levers(
 
 def use_images_after() -> None:
     """Page images rendered when the result first needs them (after the conversion), not in a thread alongside it."""
-    from docintel.parse import render
+    from lexer_studio.parse import render
 
     def result(self) -> list[tuple[float, float]]:
         if not getattr(self, "_rendered", False):
@@ -343,7 +343,7 @@ def use_images_after() -> None:
 
 
 class Profile:
-    """Seconds per step of the file being parsed: timers around docintel's steps, and Docling's own stage timers."""
+    """Seconds per step of the file being parsed: timers around Lexer Studio's steps, and Docling's own stage timers."""
 
     def __init__(self) -> None:
         self.s: defaultdict[str, float] = defaultdict(float)
@@ -360,12 +360,12 @@ class Profile:
 
 
 def use_profile(profile: Profile) -> None:
-    """Puts timers around docintel's steps and turns on Docling's stage timers, for this process only. Install it
+    """Puts timers around Lexer Studio's steps and turns on Docling's stage timers, for this process only. Install it
     after the variants and levers, so it times the steps they put in place."""
     from docling.datamodel.settings import settings as docling_settings
     from rapidocr import RapidOCR
 
-    from docintel.parse import adapter, engine, ingest, orientation, render, sideways
+    from lexer_studio.parse import adapter, engine, ingest, orientation, render, sideways
 
     docling_settings.debug.profile_pipeline_timings = True
     ingest.prepare = profile.timed("prepare", ingest.prepare)
@@ -412,7 +412,7 @@ def _peak_rss_mb() -> float:
 
 
 def _table_device() -> str:
-    from docintel.parse import engine
+    from lexer_studio.parse import engine
 
     for full_page_ocr in (False, True):
         for pipeline in engine.converter(full_page_ocr).initialized_pipelines.values():
@@ -495,7 +495,7 @@ def main() -> None:
     parser.add_argument("--images-after", action="store_true")
     parser.add_argument("--why", action="store_true")
     parser.add_argument("--parse-mode", choices=("fast", "vision"), default="fast",
-                        help="fast (Docling) or vision (the document VLM; needs DOCINTEL_VLM_PARSER_URL)")
+                        help="fast (Docling) or vision (the document VLM; needs LEXER_STUDIO_VLM_PARSER_URL)")
     args = parser.parse_args()
     if args.threads and (len(args.threads) != 3 or min(args.threads) < 1):
         parser.error("--threads takes three positive counts: LAYOUT,TABLES,OCR")
@@ -503,8 +503,8 @@ def main() -> None:
     from docling.models.stages.table_structure.table_structure_model import TableStructureModel
     from docling.models.stages.table_structure.table_structure_model_v2 import TableStructureModelV2
 
-    from docintel.parse.ingest import sniff
-    from docintel.parse.pipeline import parse_document
+    from lexer_studio.parse.ingest import sniff
+    from lexer_studio.parse.pipeline import parse_document
 
     rescued = [0]
     use_variant(args.ocr, args.tessdata, args.tables, not args.no_rescue, rescued)

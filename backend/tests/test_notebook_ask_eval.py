@@ -11,13 +11,13 @@ from pathlib import Path
 import pypdfium2 as pdfium
 import pytest
 
-from tests.conftest import auth  # noqa: F401  (conftest sets the test database before docintel is imported)
+from tests.conftest import auth  # noqa: F401  (conftest sets the test database before lexer_studio is imported)
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))  # as when the tools are run as scripts
 import eval_ask  # noqa: E402
 import notebook_ask_eval as ask_eval  # noqa: E402
 import notebook_eval  # noqa: E402
-from docintel.retrieval import answer  # noqa: E402
+from lexer_studio.retrieval import answer  # noqa: E402
 
 GENERATED = Path(__file__).parent / "fixtures" / "generated"
 norm = notebook_eval.norm
@@ -165,7 +165,7 @@ def test_a_chat_golden_set_that_is_not_scripted_conversations_is_refused(golden,
 
 
 def _normalize(text: str) -> str:
-    from docintel.retrieval import answer
+    from lexer_studio.retrieval import answer
 
     return answer.normalize(text)
 
@@ -312,6 +312,6 @@ def test_evaluate_asks_the_questions_and_the_conversations_through_the_chat_path
     assert len(rewrites) == 1 and "NW-305" in rewrites[0] and rewrites[0].endswith("Latest message: And on NW-117?")
     from sqlalchemy import func, select
 
-    from docintel.db import Message
+    from lexer_studio.db import Message
 
     assert session.scalar(select(func.count()).select_from(Message)) == 4 * 2 + 2 * 2  # a question and its answer each

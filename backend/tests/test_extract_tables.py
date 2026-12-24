@@ -1,9 +1,9 @@
 """Logical tables and list items (M4 plan, Phase 2; D4, D5): joining across pages, rows, and item grouping, on tables
 built in code."""
 
-from docintel.extract.tables import Cell, LogicalTable, Row, _filled, items, logical_tables, sectioned
-from docintel.retrieval.chunking import COLUMN_TOLERANCE
-from docintel.schema import BBox, Block, Chunk, FullResult, GranularConfidence, ParseResponse, TableCell, Usage
+from lexer_studio.extract.tables import Cell, LogicalTable, Row, _filled, items, logical_tables, sectioned
+from lexer_studio.retrieval.chunking import COLUMN_TOLERANCE
+from lexer_studio.schema import BBox, Block, Chunk, FullResult, GranularConfidence, ParseResponse, TableCell, Usage
 
 LEFTS = [0.05, 0.15, 0.40, 0.50, 0.62, 0.74, 0.86]
 

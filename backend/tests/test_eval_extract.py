@@ -872,7 +872,7 @@ def lines_of(prompt: str) -> list[str]:
 def reading(golden_file: dict, sabotage=(), silent=False):
     """A fake model server's reply: answers from the golden labels, citing the line that holds each printed text;
     `sabotage` paths get a quote that is not on the line until the repair pass; `silent` answers null for all."""
-    from docintel.retrieval.answer import normalize
+    from lexer_studio.retrieval.answer import normalize
 
     def reply(body):
         prompt = body["messages"][0]["content"]
@@ -905,7 +905,7 @@ def invoice(parsed):
 
 @pytest.fixture
 def recorder(tmp_path, monkeypatch):
-    from docintel.gpu import models
+    from lexer_studio.gpu import models
 
     rec_ = CallRecorder(tmp_path / "calls.jsonl")
     monkeypatch.setattr(models, "_post", rec_.wrap(models._post))
@@ -954,7 +954,7 @@ def test_run_document_with_a_label_reading_model(tmp_path, invoice, model_server
     summary = summarize_run(run_dir)
     write_json(run_dir / "summary.json", summary)
     leaks = [v["printed"] for v in item["golden"]["fields"].values() if len(v["printed"]) >= 6]
-    from docintel.extract.context import document_view
+    from lexer_studio.extract.context import document_view
 
     leaks += [line.text.split("] ", 1)[1] for line in document_view(response).lines if len(line.text) > 25]
     paths = " ".join(item["golden"]["fields"]) + " " + " ".join(item["golden"]["absent"])
@@ -1000,8 +1000,8 @@ def test_scored_records_carry_type_confidence_signals_and_repaired(tmp_path, inv
 
 
 def test_knobs_change_behaviour(tmp_path, monkeypatch, invoice, model_server, recorder):
-    from docintel.extract import run
-    from docintel.extract.schema import compile_schema
+    from lexer_studio.extract import run
+    from lexer_studio.extract.schema import compile_schema
 
     item, response = invoice
     model_server.reply = reading(item["golden"])
@@ -1030,7 +1030,7 @@ def test_knobs_change_behaviour(tmp_path, monkeypatch, invoice, model_server, re
 
 
 def test_instruction_knob_replaces_the_prompt_instruction(monkeypatch, invoice, model_server, recorder, tmp_path):
-    from docintel.extract import run
+    from lexer_studio.extract import run
 
     item, response = invoice
     model_server.reply = reading(item["golden"])
@@ -1057,7 +1057,7 @@ def test_the_instruction_path_is_saved_as_a_string_and_read_back(tmp_path):
 
 
 def test_front_knob_sets_the_first_page_share(monkeypatch, model_server):
-    from docintel.extract import context
+    from lexer_studio.extract import context
 
     assert constants_in_effect({})["FRONT_TOKENS"] == context.FRONT_TOKENS
     apply_knobs({"front": None}, monkeypatch.setattr)
@@ -1069,7 +1069,7 @@ def test_front_knob_sets_the_first_page_share(monkeypatch, model_server):
 
 
 def test_hits_knob_and_forced_strategies(monkeypatch):
-    from docintel.extract import context, run
+    from lexer_studio.extract import context, run
 
     apply_knobs({"hits": 3}, monkeypatch.setattr)
     assert run.search_context.keywords == {"hits": 3} and run.search_context.func is context.search_context
@@ -1199,7 +1199,7 @@ def test_recorder_sets_thinking_on_the_request():
 
 
 def test_cached_parse_reuses_a_matching_cache_only(tmp_path, invoice):
-    from docintel.parse.version import parse_version
+    from lexer_studio.parse.version import parse_version
 
     item, response = invoice
     item = {**item, "pdf": tmp_path / "x.pdf"}
@@ -1246,7 +1246,7 @@ def test_rescore_reproduces_the_summary_and_compares_runs(tmp_path, invoice, mod
 
 
 def test_resume_skips_finished_documents(tmp_path, invoice, model_server, session, recorder):
-    from docintel.parse.version import parse_version
+    from lexer_studio.parse.version import parse_version
 
     item, response = invoice
     item = {**item, "pdf": GOLDEN_DIR.parent / "generated" / "extract" / f"{INVOICE}.pdf"}
@@ -1408,8 +1408,8 @@ def test_flips_and_headline():
 
 
 def test_prefix_probe_order_and_nonce_placement(tmp_path, monkeypatch, invoice, model_server, recorder):
-    from docintel.extract import run
-    from docintel.extract.schema import compile_schema
+    from lexer_studio.extract import run
+    from lexer_studio.extract.schema import compile_schema
 
     item, response = invoice
     apply_knobs({"group_size": 4}, monkeypatch.setattr)
@@ -1521,7 +1521,7 @@ def try_setup(tmp_path, parsed, model_server):
     parse (response and work directory with its page images)."""
     import shutil
 
-    from docintel.extract.schema import compile_schema
+    from lexer_studio.extract.schema import compile_schema
     from tools.eval_extract import try_items
 
     response, workdir = parsed(f"extract/{INVOICE}.pdf")
@@ -1618,7 +1618,7 @@ def test_try_overlay_draws_the_cited_boxes_on_the_page_image(try_setup):
 
 
 def test_try_stops_when_the_model_server_is_unavailable(try_setup, monkeypatch):
-    from docintel.gpu import models
+    from lexer_studio.gpu import models
     from tools.eval_extract import try_documents
 
     items, compiled, parse, out, _, _ = try_setup
@@ -1635,7 +1635,7 @@ def test_try_stops_when_the_model_server_is_unavailable(try_setup, monkeypatch):
     ("data", "image"), [(b"%PDF-1.4\n", False), (b"\x89PNG\r\n\x1a\n", True), (b"\xff\xd8\xff\xe0", True)]
 )
 def test_try_tells_run_extract_whether_the_file_is_an_image(try_setup, monkeypatch, tmp_path, data, image):
-    from docintel.extract import run
+    from lexer_studio.extract import run
     from tools.eval_extract import try_documents
 
     items, compiled, parse, out, _, _ = try_setup
@@ -2037,7 +2037,7 @@ def test_lists_flag_selects_the_version_2_folder(tmp_path):
 
 
 def test_recorder_kinds_for_list_and_group_prompts():
-    from docintel.extract import lists
+    from lexer_studio.extract import lists
 
     reply = {"choices": [{"finish_reason": "stop"}], "usage": {}}
     post, _ = fake_post(reply)

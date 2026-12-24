@@ -41,8 +41,8 @@ jobs:
         working-directory: backend
     env:
       # The test fixtures drop and recreate the schema in this disposable database.
-      DOCINTEL_DATABASE_URL: postgresql+psycopg://postgres:postgres@127.0.0.1:5433/docintel_test
-      DOCINTEL_DEVICE: cpu
+      LEXER_STUDIO_DATABASE_URL: postgresql+psycopg://postgres:postgres@127.0.0.1:5433/docintel_test
+      LEXER_STUDIO_DEVICE: cpu
       HF_HOME: ${{ github.workspace }}/.cache/huggingface
     services:
       postgres:
@@ -79,5 +79,5 @@ jobs:
           sudo apt-get install -y --no-install-recommends tesseract-ocr procps
       - run: uv sync --locked
       - name: Install figure classifier
-        run: uv run --locked python -m docintel.parse.figure_classifier
+        run: uv run --locked python -m lexer_studio.parse.figure_classifier
       - run: uv run --locked pytest

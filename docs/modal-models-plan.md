@@ -6,12 +6,12 @@ service, with GPU snapshots, so Phase 5 too; the supervisor on Modal; the VPS on
 the user: deleting the RunPod volume and pods, revoking its API keys and SSH key, and removing `secrets/` and
 `.env.before-modal` on the VPS.
 
-All GPU-provider code is in `backend/docintel/gpu/` since Phase 3: the two Modal apps (`parse_app.py`,
+All GPU-provider code is in `backend/lexer_studio/gpu/` since Phase 3: the two Modal apps (`parse_app.py`,
 `models_app.py`), their clients (`remote.py`, `models.py`), the parse server (`parse_service.py`), the managed-mode
 code (`model_server.py`, `model_supervisor.py`; `runpod.py` until Phase 7) and `contract.py`, which holds the app,
 class and file names both sides of a call use. `tests/test_gpu_contract.py` checks that they agree.
 
-**Why:** since 2026-11-23 the VPS parses on Modal (`backend/docintel/gpu/parse_app.py`, app `docintel-parse`), and the model
+**Why:** since 2026-11-23 the VPS parses on Modal (`backend/lexer_studio/gpu/parse_app.py`, app `lexer-studio-parse`), and the model
 server (embedding, reranker, VLM) still runs on RunPod. The user wants one GPU vendor for both. This plan moves the
 model server to Modal and then removes RunPod.
 
@@ -22,9 +22,9 @@ Each phase is self-contained: a fresh session can run it from this file alone.
 - **Model server:** three vLLM 0.32.0 processes on one RunPod pod (RTX A5000, 24 GB). Embedding gets 0.2 of GPU
   memory, the reranker 0.2 and the VLM 0.5; they listen on `127.0.0.1:18001–18003`
   (`scripts/model_server.sh`). The environment and weights live on a network volume in EU-RO-1.
-- **Reaching it:** over an SSH tunnel that the supervisor holds (`docintel/gpu/model_supervisor.py`). The pod's host key
-  is pinned, and requests carry vLLM's `--api-key`. `docintel/gpu/models.py` sends `Authorization: Bearer
-  <DOCINTEL_MODEL_API_KEY>` to three URLs, one per model; each call has its own path (`/v1/embeddings`,
+- **Reaching it:** over an SSH tunnel that the supervisor holds (`lexer_studio/gpu/model_supervisor.py`). The pod's host key
+  is pinned, and requests carry vLLM's `--api-key`. `lexer_studio/gpu/models.py` sends `Authorization: Bearer
+  <LEXER_STUDIO_MODEL_API_KEY>` to three URLs, one per model; each call has its own path (`/v1/embeddings`,
   `/v1/rerank`, `/v1/chat/completions`).
 - **Managed mode** (`docs/model-server.md`, "RunPod, until 2026-11-25"):
   - `model_server.py` keeps the state (`down`, `starting`, `ready`, `stopping`, `failed`) and the demand.
@@ -86,10 +86,10 @@ From the installed SDK (`modal` 1.6.4, `backend/.venv`) and Modal's docs, fetche
 
 | # | Question | Recommendation |
 |---|---|---|
-| G1 | Which Modal app | A new app, `docintel-models` (`backend/docintel/gpu/models_app.py`), in the same workspace as `docintel-parse`. Deploying one doesn't restart or re-snapshot the other, and their pins (Docling, PyTorch; vLLM) stay apart |
+| G1 | Which Modal app | A new app, `lexer-studio-models` (`backend/lexer_studio/gpu/models_app.py`), in the same workspace as `lexer-studio-parse`. Deploying one doesn't restart or re-snapshot the other, and their pins (Docling, PyTorch; vLLM) stay apart |
 | G2 | Container shape | One `@app.server` container with one GPU, running the three vLLM processes as `model_server.sh start` does: the same version, model revisions, flags and memory shares. nginx on the server's port sends each path to its process, with its access log off. The three URL settings name the same Modal URL, and `models.py` doesn't change |
 | G3 | GPU | `["A10", "L40S"]`, as parsing uses. The three models took 21,078 of 24,564 MiB on a 24 GB card (2026-11-17), so an A10's 24 GB should hold them; Phase 2 checks |
-| G4 | Authentication | Modal proxy auth, which servers require by default. `DOCINTEL_MODEL_API_KEY` holds a proxy token as `<id>.<secret>`; `models.py` already sends it as `Authorization: Bearer`. vLLM's `--api-key` goes: only Modal's proxy reaches the port. The VPS and the Mac each get a token of their own, so either can be revoked alone |
+| G4 | Authentication | Modal proxy auth, which servers require by default. `LEXER_STUDIO_MODEL_API_KEY` holds a proxy token as `<id>.<secret>`; `models.py` already sends it as `Authorization: Bearer`. vLLM's `--api-key` goes: only Modal's proxy reaches the port. The VPS and the Mac each get a token of their own, so either can be revoked alone |
 | G5 | Starting and stopping | The supervisor and managed mode stay as they are: states, demand, `wanted()`, `503 model_server_starting` with `eta_s`, index jobs waiting. What goes: RunPod, SSH, the tunnel, the pinned host key, `model_server.sh` and the pod watchdog. **If a request starts a container** (Phase 2 checks), the supervisor sends a keep-alive request every 30 s while the server is wanted, and Modal's `scaledown_window` (60 s) stops the container after the requests stop. A supervisor that dies stops sending, so nothing keeps billing and no watchdog is needed. **If it doesn't,** the supervisor sets `min_containers` to 1 and back to 0. A scheduled Modal function then acts as the watchdog: every 2 minutes it sets 0 when the supervisor's heartbeat, in a Modal Dict, is older than 7 minutes. **Decided (Phase 2):** keep-alive requests. A request starts a container (answered `503` until it's ready), and the container stopped by itself 67–73 s after the last request |
 | G6 | Region | Decided by Phase 2's measurements from the VPS. Unpinned is the default (no multiplier). Pin `compute_region="au"` with `routing_region="ap-south"` only if it brings search p95 on the VPS clearly nearer 1 s, since the multiplier applies to the whole container. Modal has no ingress in Australia, so the gain isn't certain. **Decided (Phase 2):** `routing_region="ap-southeast-2"` (Sydney, listed on Modal's servers page) with `compute_region="ap"` (×1.15). From the VPS, embed + rerank p95 was 0.56–0.64 s, against 1.00–1.83 s through `us-east`. `au` had no A10 or L40S capacity |
 | G7 | Start time | Weights and the Python environment are baked into the image, and Hugging Face is offline at run time, as in the parse image. vLLM's compile cache goes on a Modal Volume. GPU memory snapshots are tried after (Phase 5), and kept only if they start faster and give the same results. **Done in Phase 3:** kept. Restored starts are ready 19–29 s after the first request, and the eval numbers match a baseline without snapshots |
@@ -121,7 +121,7 @@ Write G1–G10 into SPEC.md (G10 lists the sections). The region and the keep-al
 
 ## Phase 2: a spike on Modal
 
-A throwaway app, `docintel-models-spike`, built from the same image recipe as Phase 3. No docintel code changes.
+A throwaway app, `docintel-models-spike`, built from the same image recipe as Phase 3. No Lexer Studio code changes.
 
 **What to measure:**
 1. **Start:**
@@ -129,7 +129,7 @@ A throwaway app, `docintel-models-spike`, built from the same image recipe as Ph
    - The time from the first request until `models-check` passes, cold, on an A10. Record each model's start.
 2. **Fit:** GPU memory with the three models on the A10, and the image's size.
 3. **Auth:** proxy auth with `Authorization: Bearer <id>.<secret>`; `401` without it.
-4. **Correctness:** `docintel models-check`, then `tools/eval_search.py` and `tools/eval_ask.py` on the handbook
+4. **Correctness:** `lexer-studio models-check`, then `tools/eval_search.py` and `tools/eval_ask.py` on the handbook
    with all three URLs set to the spike's URL. Compare with the RunPod numbers in `docs/m2c-eval.md`.
 5. **Latency from the VPS** (`docker compose exec api …`, numbers only), search p50 and p95 on the haystack index.
    Measure from the Mac too, with three apps, because `routing_region` is fixed at the first deploy:
@@ -156,7 +156,7 @@ starts the processes, warms them up and puts them to sleep; `@modal.enter(snap=F
 `models-check` passed on every start, and nothing was running after the measurements.
 
 **What to do:**
-- `backend/docintel/gpu/models_app.py`, app `docintel-models`, as G2–G4, G6 and G7 say.
+- `backend/lexer_studio/gpu/models_app.py`, app `lexer-studio-models`, as G2–G4, G6 and G7 say.
   - The image installs `vllm==0.32.0` and nginx.
   - It bakes the three models at their pinned revisions and the reranker's score template. Take these from
     `scripts/model_server.sh` until Phase 7 moves the pins into this file.
@@ -167,14 +167,14 @@ starts the processes, warms them up and puts them to sleep; `@modal.enter(snap=F
 
 **Verification:**
 - `modal deploy` succeeds.
-- `docintel models-check` against the URL prints three lines.
+- `lexer-studio models-check` against the URL prints three lines.
 - The app is stopped afterwards, or left to scale down, and nothing is running 2 minutes later.
 
 ## Phase 4: the supervisor on Modal
 
 **Done 2026-11-25** (`docs/model-server.md` §3, "Measured"). Keep-alive requests made two parts of the plan below
 unneeded: the supervisor holds no Modal token and calls no Modal API, so there is no `models_service` setting;
-managed mode is `DOCINTEL_MODELS_MANAGED` alone. The phases are `starting_container` and `checking`.
+managed mode is `LEXER_STUDIO_MODELS_MANAGED` alone. The phases are `starting_container` and `checking`.
 
 **What to do:**
 - `model_supervisor.py`: a Modal backend in place of RunPod, SSH and the tunnel, as G5 decided in Phase 2.
@@ -255,7 +255,7 @@ the scores hold.
 `docs/model-server.md` keeps the RunPod measurements as history. The user's steps below remain.
 
 **What to do:**
-- Delete `docintel/gpu/runpod.py`, the SSH and tunnel code, `scripts/model_server.sh` (its pins move to
+- Delete `lexer_studio/gpu/runpod.py`, the SSH and tunnel code, `scripts/model_server.sh` (its pins move to
   `models_app.py`), and the RunPod settings and tests.
 - Update `compose.yaml`, `docs/model-server.md` (keep the measurements as history), `docs/deploy.md` and README.
 - **The user's steps:**

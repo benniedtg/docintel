@@ -53,7 +53,7 @@ Their facts are consolidated here, with sources. Later phases cite this section 
     (`SP/docling/datamodel/base_models.py:366-372`).
 - **What doesn't survive:** `parsed_page`, `page.cells`, `word_cells` and page images are cleared at assembly
   (`SP/docling/pipeline/standard_pdf_pipeline.py:749-759, 1138-1146`).
-- **Our readers:** the adapter reads clusters through `_elements_by_page` and `_region` (`docintel/parse/adapter.py:198-210`).
+- **Our readers:** the adapter reads clusters through `_elements_by_page` and `_region` (`lexer_studio/parse/adapter.py:198-210`).
   `sideways.py:216-224` reuses them.
 - **Picture classification:**
   - Turned on with `PdfPipelineOptions.do_picture_classification=True`, preset `document_figure_classifier_v2`
@@ -128,7 +128,7 @@ Sources:
 
 ### 0.4 Allowed APIs: our own code (the patterns to copy)
 
-**Model client** (`docintel/models.py`):
+**Model client** (`lexer_studio/models.py`):
 - `_post(base_url, path, body, timeout)` at `:109-134`. Outages raise `ModelServerUnavailable`; 400 raises
   `HTTPStatusError`.
 - Tests swap `models.transport`.
@@ -157,7 +157,7 @@ Sources:
 **Status:** `status="partial" if errors else "succeeded"`, where `errors` are page errors only
 (`adapter.py:497`). A `RunError` alone does not make a result partial today.
 
-**Schema** (`docintel/schema.py`):
+**Schema** (`lexer_studio/schema.py`):
 - `Block` at `:42-56`; `RunError.stage` and `PassInfo.stage` are `Literal["primary","tables","ocr_fallback"]` (`:192, 197`).
 - Stored results are re-validated on read (`api.py:204`), so every new field needs a default. The precedent is
   `PageInfo.original_page=None`.
@@ -422,11 +422,11 @@ Each decision has a recommendation. The user approves, amends or rejects each. N
    - **Order:** start it last, after the two pooling servers have claimed their memory, as the comment at `:73`
      already requires.
    - **`status` and `stop`:** cover all three ports.
-2. **`docintel/config.py`:** add `vlm_url=""`, `vlm_model="Qwen/Qwen3.5-4B"`, `vlm_revision` (the pinned commit)
+2. **`lexer_studio/config.py`:** add `vlm_url=""`, `vlm_model="Qwen/Qwen3.5-4B"`, `vlm_revision` (the pinned commit)
    and `vlm_timeout_s=30.0`. Drop "NVIDIA RTX A4500" from `runpod_gpu_types` (D10).
-3. **`docintel/model_supervisor.py`:** `POD_PORTS` becomes three ports, and `tunnel()` zips three URLs. When
+3. **`lexer_studio/model_supervisor.py`:** `POD_PORTS` becomes three ports, and `tunnel()` zips three URLs. When
    `vlm_url` is empty, it keeps today's two.
-4. **`docintel/models.py`:** add `chat(image_png: bytes | None, prompt: str, *, choice=None, regex=None,
+4. **`lexer_studio/models.py`:** add `chat(image_png: bytes | None, prompt: str, *, choice=None, regex=None,
    json_schema=None, max_tokens=64) -> Reply`.
    - **The request:** POST `/v1/chat/completions` with
      - `model`;
@@ -454,7 +454,7 @@ Each decision has a recommendation. The user approves, amends or rejects each. N
 
 **Verification:**
 - `uv run pytest tests/test_models.py tests/test_model_supervisor.py tests/test_model_server.py` passes.
-- `docintel models-check` prints three lines against the pod.
+- `lexer-studio models-check` prints three lines against the pod.
 - The smoke test's JSON (numbers only) is saved locally, the pod is deleted, and `runpod.find_pods()` comes back
   empty.
 
@@ -477,7 +477,7 @@ Each decision has a recommendation. The user approves, amends or rejects each. N
 3. **OCR lines (D4).** `engine.converter(full_page_ocr, keep_low_lines)` (still `@cache`) sets
    `RapidOcrOptions(text_score=0.1)` when `keep_low_lines` is set. `convert()` takes `keep_low_lines` from the
    document's `reading.vlm`.
-4. **Line inventory.** In the new `docintel/parse/reading.py`, `ocr_lines(runs) -> list[Line]` collects every
+4. **Line inventory.** In the new `lexer_studio/parse/reading.py`, `ocr_lines(runs) -> list[Line]` collects every
    `from_ocr` cell from each completed page's layout clusters. A `Line` holds:
    - page;
    - the display-frame box, converted the way `adapter._bbox` does it;

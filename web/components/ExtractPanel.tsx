@@ -23,10 +23,10 @@ import { useModelServer } from "@/lib/useModelServer";
 
 const DEBOUNCE_MS = 500;
 const POLL_MS = 1500; // a waiting run's job
-const CONFIDENCE_KEY = "docintel.extract.confidence";
+const CONFIDENCE_KEY = "lexer-studio.extract.confidence";
 const NEAR = 0.8; // a count this far into its limit is flagged
 
-// The compiler's limits (backend/docintel/extract/schema.py); the server stays authoritative.
+// The compiler's limits (backend/lexer_studio/extract/schema.py); the server stays authoritative.
 const LIMITS: { key: keyof SchemaSize; label: string; limit: number }[] = [
   { key: "leaf_fields", label: "Leaf fields", limit: 100 },
   { key: "properties", label: "Properties", limit: 300 },

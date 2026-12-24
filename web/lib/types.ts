@@ -1,4 +1,4 @@
-// Mirrors backend/docintel/schema.py.
+// Mirrors backend/lexer_studio/schema.py.
 
 export type BlockType =
   | "Title"
@@ -245,8 +245,8 @@ export interface AskOut {
   model: string;
 }
 
-// --- Field extraction (M3). Mirrors the extract models in backend/docintel/schema.py and the field records written
-// by backend/docintel/extract/verify.py.
+// --- Field extraction (M3). Mirrors the extract models in backend/lexer_studio/schema.py and the field records written
+// by backend/lexer_studio/extract/verify.py.
 
 /** A problem (error) or note (warning) about one place in a submitted schema. */
 export interface SchemaIssue {
@@ -344,11 +344,11 @@ export interface ExtractField {
   repaired: boolean;
   error: { code: string; message: string } | null; // status "error": truncated | invalid_reply
   signals: Record<string, number | null> | null;
-  derived?: { sum_of: string }; // filled by code: the list's sum, as printed in the document (x-docintel-sum)
-  inferred?: boolean; // not printed: inferred from the cited lines, as the schema allows (x-docintel-infer)
+  derived?: { sum_of: string }; // filled by code: the list's sum, as printed in the document (x-lexer-studio-sum)
+  inferred?: boolean; // not printed: inferred from the cited lines, as the schema allows (x-lexer-studio-infer)
 }
 
-/** A sum a number field declared over a list's item values (`x-docintel-sum`). */
+/** A sum a number field declared over a list's item values (`x-lexer-studio-sum`). */
 export interface ListCheck {
   field: string;
   sum_of: string; // the list leaf summed, e.g. "line_items[].amount"
@@ -394,7 +394,7 @@ export interface ExtractionOut {
   instructions?: string | null;
 }
 
-// --- Notebooks (rev 4.2). Mirrors the notebook routes at the end of backend/docintel/api.py, notebooks.py and chat.py.
+// --- Notebooks (rev 4.2). Mirrors the notebook routes at the end of backend/lexer_studio/api.py, notebooks.py and chat.py.
 
 export interface NotebookConfig {
   parsing: ParseConfig;

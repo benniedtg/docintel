@@ -15,7 +15,7 @@ memory, `docker compose kill`, a redeploy past the 1 h grace), the janitor can s
 before a deletion purges anything (SPEC §3). Keep it a local volume on this host, never a network filesystem.
 `docker compose up --scale worker=N` is safe: each converter has its own lock.
 
-Documents expire: one uploaded while `DOCINTEL_DOCUMENT_RETENTION_HOURS` is set (48 by default; 0 turns it off) is
+Documents expire: one uploaded while `LEXER_STUDIO_DOCUMENT_RETENTION_HOURS` is set (48 by default; 0 turns it off) is
 permanently deleted that many hours after its first parse finished, whatever its outcome; re-parses and extractions
 don't extend it, and each document keeps the value it was uploaded with, so documents uploaded before the setting
 existed, or while it was 0, never expire. The janitor sets `expires_at` (shown on the document) and deletes the due
@@ -61,12 +61,12 @@ scripts/push_host.sh docintel-vps
 ## 5. Configure and start (on the host, in ~/docintel)
 
 ```bash
-cp .env.example .env    # set POSTGRES_PASSWORD (openssl rand -hex 24), DOCINTEL_WORKER_THREADS=6,
+cp .env.example .env    # set POSTGRES_PASSWORD (openssl rand -hex 24), LEXER_STUDIO_WORKER_THREADS=6,
                         # and the model settings (section 8 first)
 docker compose build    # first build ~10-15 min: torch, Docling, model download, a test parse
 docker compose up -d db api
-docker compose run --rm api docintel create-org Studio   # prints the key once
-# paste the key into .env as DOCINTEL_API_KEY, then:
+docker compose run --rm api lexer-studio create-org Studio   # prints the key once
+# paste the key into .env as LEXER_STUDIO_API_KEY, then:
 docker compose up -d
 docker compose ps
 ```
@@ -95,26 +95,26 @@ Then open http://localhost:3000.
 
 ## 8. Retrieval and answers
 
-Indexing, search and ask need the model server, `docintel-models` on Modal (`docs/model-server.md`). The `models`
+Indexing, search and ask need the model server, `lexer-studio-models` on Modal (`docs/model-server.md`). The `models`
 service keeps it running while there is demand: a request every 30 s, none after 5 idle minutes, and Modal stops
 the container about a minute later (§3 there). In `.env`:
 
-- `DOCINTEL_EMBEDDING_URL`, `DOCINTEL_RERANKER_URL` and `DOCINTEL_VLM_URL`: all three the server's URL
+- `LEXER_STUDIO_EMBEDDING_URL`, `LEXER_STUDIO_RERANKER_URL` and `LEXER_STUDIO_VLM_URL`: all three the server's URL
   (`docs/model-server.md` §1).
-- `DOCINTEL_MODEL_API_KEY`: a Modal proxy token made for this host alone (`docintel-models-vps`), as
+- `LEXER_STUDIO_MODEL_API_KEY`: a Modal proxy token made for this host alone (`docintel-models-vps`), as
   `<Modal-Key>.<Modal-Secret>`, so it can be revoked on its own (`docs/model-server.md` §2).
 
 Then `docker compose up -d`, and `docker compose logs models` shows the supervisor waiting in `down`. Documents
-parsed before retrieval came get their index with `docker compose run --rm api docintel reindex` (those with
+parsed before retrieval came get their index with `docker compose run --rm api lexer-studio reindex` (those with
 retrieval on); the first job starts the server. The `models` service holds no Modal token and no storage: the proxy
 token is the only key, as for the API and worker.
 
 ## 9. Parsing on a GPU
 
-The worker sends each document to the GPU parse service on Modal (`backend/docintel/gpu/parse_app.py`, docs/parse-plan.md) and
-parses it on this host only when no GPU comes within `DOCINTEL_REMOTE_WAIT_S` or the call fails. In `.env`:
+The worker sends each document to the GPU parse service on Modal (`backend/lexer_studio/gpu/parse_app.py`, docs/parse-plan.md) and
+parses it on this host only when no GPU comes within `LEXER_STUDIO_REMOTE_WAIT_S` or the call fails. In `.env`:
 
-- `DOCINTEL_PARSE_SERVICE=docintel-parse`, the deployed app's name.
+- `LEXER_STUDIO_PARSE_SERVICE=lexer-studio-parse`, the deployed app's name.
 - `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET`: a token made for this host alone (modal.com → Settings → API Tokens),
   so it can be revoked on its own. Only the worker gets it.
 
@@ -125,28 +125,28 @@ succeeded` shows `GPU (NVIDIA A10)`, `CPU (<why>)` or `copied from <result>` (an
 
 A document is parsed `fast` (the default: the parse service above) or `vision` (its `parsing` setting, chosen in
 Studio or on the API). Vision runs in this host's worker, which sends each page to the document VLM's own GPU app on
-Modal (OvisOCR3, `backend/docintel/gpu/vlmparse_app.py`); a page the model can't read falls back to the parser on this
+Modal (OvisOCR3, `backend/lexer_studio/gpu/vlmparse_app.py`); a page the model can't read falls back to the parser on this
 host's CPU. Vision never goes to the parse service, so a vision page bills only the VLM's GPU.
 
 Deploy the app from this Mac under its production name (the default name is the dev app):
 
 ```bash
-cd backend && DOCINTEL_VLMPARSE_APP=docintel-vlmparse .venv/bin/modal deploy -m docintel.gpu.vlmparse_app
+cd backend && LEXER_STUDIO_VLMPARSE_APP=lexer-studio-vlmparse .venv/bin/modal deploy -m lexer_studio.gpu.vlmparse_app
 ```
 
-Its GPU runs in Modal's `ap` region unless `DOCINTEL_MODELS_COMPUTE_REGION` is set (empty: any region) at deploy time.
+Its GPU runs in Modal's `ap` region unless `LEXER_STUDIO_MODELS_COMPUTE_REGION` is set (empty: any region) at deploy time.
 `ap` had no free A10 for hours on 2026-12-13, so the app falls back to an L40S (about 1.5x the price per hour) when no
 A10 is free. Page round trips matter little next to about 4.5 s of model time a page, so any region works for speed,
 but page images then leave the region. In `.env`:
 
-- `DOCINTEL_VLM_PARSER_URL`: the `ovisocr3` server URL the deploy prints.
-- `DOCINTEL_MODEL_API_KEY`: already set for the model server; the VLM app checks the same key.
+- `LEXER_STUDIO_VLM_PARSER_URL`: the `ovisocr3` server URL the deploy prints.
+- `LEXER_STUDIO_MODEL_API_KEY`: already set for the model server; the VLM app checks the same key.
 
-Without `DOCINTEL_VLM_PARSER_URL`, a vision request is refused (`422 vision_unavailable`). Queuing a vision job wakes
-the app (a cold start took about 4.5 minutes); the worker waits for it up to `DOCINTEL_VLM_PARSER_WAIT_S` (900 s), then
+Without `LEXER_STUDIO_VLM_PARSER_URL`, a vision request is refused (`422 vision_unavailable`). Queuing a vision job wakes
+the app (a cold start took about 4.5 minutes); the worker waits for it up to `LEXER_STUDIO_VLM_PARSER_WAIT_S` (900 s), then
 parses the remaining pages fast. The vision parse version is
-`docker compose exec worker python -c "from docintel.parse import version; print(version.parse_version('vision'))"`;
-it changes with `docintel/vlmparse`, the app file or the model's revision, so deploy the VLM app from the same commit.
+`docker compose exec worker python -c "from lexer_studio.parse import version; print(version.parse_version('vision'))"`;
+it changes with `lexer_studio/vlmparse`, the app file or the model's revision, so deploy the VLM app from the same commit.
 
 ## 10. Connect the existing VPS to GitHub Actions
 
@@ -249,7 +249,7 @@ from `main`, set `VPS_HOST` (IPv4 address or DNS name on SSH port 22) and `VPS_U
 trusted VPS admin session or verify its fingerprint out of band. Test the dedicated key with strict host-key
 checking. `status` prints the current commit, parse version, GPU tree fingerprint and pending commit (or `-`).
 
-Use private GHCR packages `ghcr.io/benniedtg/docintel-backend` and `ghcr.io/benniedtg/docintel-web`. Link
+Use private GHCR packages `ghcr.io/benniedtg/lexer-studio-backend` and `ghcr.io/benniedtg/lexer-studio-web`. Link
 both to the repository and give this repository Actions access if the package settings require it. The publish job
 gets package write access. The deploy job's short-lived read token is used only to pull the two digests, via its
 own temporary Docker config. The backend build cache stays in the private backend package under the
@@ -265,9 +265,9 @@ own temporary Docker config. The backend build cache stays in the private backen
 2. Open **Actions → Deploy Lexer Studio → Run workflow**, select **main**, and run it with the default settings.
    GitHub runs both PR checks, publishes the two images, and passes their immutable digests to the VPS.
 3. If the guard detects a different parse version or GPU tree, deploy the matching Modal apps from the exact
-   **release SHA**. From `backend/` in that checkout, use `uv run --locked modal deploy -m docintel.gpu.parse_app`.
-   Also deploy `docintel.gpu.models_app` when it changed, and the vision app when it changed, under its production
-   name: `DOCINTEL_VLMPARSE_APP=docintel-vlmparse uv run --locked modal deploy -m docintel.gpu.vlmparse_app`
+   **release SHA**. From `backend/` in that checkout, use `uv run --locked modal deploy -m lexer_studio.gpu.parse_app`.
+   Also deploy `lexer_studio.gpu.models_app` when it changed, and the vision app when it changed, under its production
+   name: `LEXER_STUDIO_VLMPARSE_APP=lexer-studio-vlmparse uv run --locked modal deploy -m lexer_studio.gpu.vlmparse_app`
    (without the name it deploys the dev app; §9, "Vision parsing").
    Rerun the manual workflow with **modal_deployed** checked. This checkbox records the operator's confirmation.
 4. Allow the worker up to an hour to finish its current job. The workflow has up to 90 minutes for the VPS
@@ -291,6 +291,40 @@ unapproved files before Docker reads them. Rollback uses the previously saved Co
 The approved file must keep the same database service, named volumes, service volume mounts and port
 bindings. Changes to these settings need a separate maintenance procedure. Set the image pins only through the
 deploy script. Treat manual edits to Compose and deploy state as maintenance and coordinate them with the deploy lock.
+
+### Move a running host to the Lexer Studio names (once)
+
+The release that renames the code changes the settings (`DOCINTEL_*` to `LEXER_STUDIO_*`), the images and the Modal apps.
+The database, the Compose project with its volumes, and the server's folders keep the earlier name, so no data moves.
+Old and new Modal apps run side by side: the live release keeps the old ones until the switch, and a rollback needs them.
+
+1. From a clean checkout of the release SHA, in `backend/`, deploy the three apps under their new names:
+
+   ```bash
+   uv run --locked modal deploy -m lexer_studio.gpu.parse_app
+   uv run --locked modal deploy -m lexer_studio.gpu.models_app
+   LEXER_STUDIO_VLMPARSE_APP=lexer-studio-vlmparse uv run --locked modal deploy -m lexer_studio.gpu.vlmparse_app
+   ```
+
+   Then start the model server once, before the switch: its first start takes 5–12 minutes. With the settings of
+   [model-server.md](model-server.md) §2 pointing at the new URL, run `uv run lexer-studio models-check`.
+
+2. On the VPS, in `/root/docintel`, add a copy of every setting under its new name. The old lines stay, for a rollback:
+
+   ```bash
+   cp -p .env .env.before-rename
+   sed -nE '/^DOCINTEL_(BACKEND|WEB)_IMAGE=/d; /^DOCINTEL_/{s//LEXER_STUDIO_/; /^LEXER_STUDIO_([A-Z_]*URL|PARSE_SERVICE)=/s/docintel-/lexer-studio-/g; p;}' .env.before-rename >> .env
+   ```
+
+   It also points the new lines at the new Modal apps: `LEXER_STUDIO_PARSE_SERVICE`, the three model URLs and
+   `LEXER_STUDIO_VLM_PARSER_URL`. Check them against the URLs step 1 printed. The model key works for both.
+3. Install `scripts/deploy_vps.sh` and `compose.yaml` of the release SHA with the two `install -o root` commands of §10.
+   The new script runs releases from before and after the rename. `docintel-deploy status` must still print the live release.
+4. Run the workflow with **modal_deployed** checked. Its first build has no cache under the new image names, so it takes longer.
+5. Parse one document in each mode and ask it a question. `docker compose logs worker` must show the GPU, not the CPU.
+
+To go back, run `/usr/local/sbin/docintel-deploy rollback --modal-ready`: the old apps still run. Once no such rollback is
+wanted, delete the `DOCINTEL_*` lines from `.env`, stop the three old Modal apps and delete the two old GHCR packages.
 
 ### Roll back a release
 
@@ -330,7 +364,7 @@ docker compose exec -T db psql -U docintel -d docintel -Atc "select count(*) fro
 
 At 0 nothing more is needed. Otherwise take a backup, stop `api`, `worker`, `worker-models` and `janitor`, and remove
 the sets that have file context. These are the search indexes of notebook files: the files and their parse results
-stay, and after the next upgrade `docintel reindex` builds the sets again.
+stay, and after the next upgrade `lexer-studio reindex` builds the sets again.
 
 ```bash
 docker compose exec -T db psql -U docintel -d docintel -1 -c "delete from chunks where chunk_set_id in (select id from chunk_sets where file_context is not null)" -c "delete from chunk_sets where file_context is not null"
@@ -349,7 +383,7 @@ stop `api`, `worker`, `worker-models` and `janitor`, and remove the sets with pa
 docker compose exec -T db psql -U docintel -d docintel -1 -c "delete from chunks where chunk_set_id in (select id from chunk_sets where page_model is not null)" -c "delete from chunk_sets where page_model is not null"
 ```
 
-Then run `docintel reindex` on the old release, for the files added since, which have no other set.
+Then run `lexer-studio reindex` on the old release, for the files added since, which have no other set.
 
 #### After a rollback
 

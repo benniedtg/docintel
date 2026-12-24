@@ -5,11 +5,11 @@ import copy
 
 import pytest
 
-from docintel.extract import verify
-from docintel.extract.context import GroupContext, Line
-from docintel.extract.schema import LeafNode
-from docintel.extract.verify import check_value, error_field, verify_field
-from docintel.schema import BBox, Block, GranularConfidence, TableCell, VLMReading
+from lexer_studio.extract import verify
+from lexer_studio.extract.context import GroupContext, Line
+from lexer_studio.extract.schema import LeafNode
+from lexer_studio.extract.verify import check_value, error_field, verify_field
+from lexer_studio.schema import BBox, Block, GranularConfidence, TableCell, VLMReading
 
 
 @pytest.fixture(autouse=True)

@@ -1,8 +1,8 @@
 """The parse version names the mode and the engine that read the pages, so a result of one is never reused for the
 other."""
 
-from docintel.config import settings
-from docintel.parse import version
+from lexer_studio.config import settings
+from lexer_studio.parse import version
 
 
 def _version(monkeypatch, mode="fast", **values) -> str:

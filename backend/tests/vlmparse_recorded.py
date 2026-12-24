@@ -47,10 +47,10 @@ def pdf_path(stem: str) -> Path:
 def parse_vlm(stem: str, workdir: Path, client, *, deadline_for=None, mode: str = "vision"):
     """parse_document on a generated PDF in parse `mode` and with `client` as the VLM client (a client, or the
     function that makes one)."""
-    from docintel.config import settings
-    from docintel.parse.ingest import sniff
-    from docintel.parse.pipeline import parse_document
-    from docintel.vlmparse import client as vlm_client
+    from lexer_studio.config import settings
+    from lexer_studio.parse.ingest import sniff
+    from lexer_studio.parse.pipeline import parse_document
+    from lexer_studio.vlmparse import client as vlm_client
 
     data = pdf_path(stem).read_bytes()
     with pytest.MonkeyPatch.context() as patch:

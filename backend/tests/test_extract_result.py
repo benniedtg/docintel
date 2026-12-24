@@ -4,14 +4,14 @@ import copy
 
 import pytest
 
-from docintel.extract.result import (
+from lexer_studio.extract.result import (
     INVALID_VALUE,
     MISSING_REQUIRED_VALUE,
     UNEXPECTED_KEY,
     assemble_result,
     validate_result,
 )
-from docintel.extract.schema import compile_schema
+from lexer_studio.extract.schema import compile_schema
 
 
 def obj(properties, required=None, **extra):

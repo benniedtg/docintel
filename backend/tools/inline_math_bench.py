@@ -28,7 +28,7 @@ import pypdfium2 as pdfium
 from rapidfuzz.distance import Levenshtein
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from docintel.parse import inline_math as im
+from lexer_studio.parse import inline_math as im
 from tools.symbol_bench import _expand, _inline, _macros
 
 ENVS = r"equation\*?|align\*?|alignat\*?|gather\*?|multline\*?|eqnarray\*?|displaymath|flalign\*?|math"

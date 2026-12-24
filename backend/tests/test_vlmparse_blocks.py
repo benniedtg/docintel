@@ -6,12 +6,12 @@ import statistics
 import pypdfium2 as pdfium
 import pytest
 
-from docintel.parse.adapter import MARKDOWN_MAX_CELLS, MARKDOWN_MAX_MERGED
-from docintel.schema import Block
-from docintel.vlmparse import page, words
-from docintel.vlmparse.agree import agreement, fold
-from docintel.vlmparse.blocks import BLOCK_TYPES, TEXT_AGREE, Reader
-from docintel.vlmparse.regions import Region
+from lexer_studio.parse.adapter import MARKDOWN_MAX_CELLS, MARKDOWN_MAX_MERGED
+from lexer_studio.schema import Block
+from lexer_studio.vlmparse import page, words
+from lexer_studio.vlmparse.agree import agreement, fold
+from lexer_studio.vlmparse.blocks import BLOCK_TYPES, TEXT_AGREE, Reader
+from lexer_studio.vlmparse.regions import Region
 from tests.test_vlmparse_readers import CATEGORIES
 from tests.vlmparse_data import (
     MODELS,

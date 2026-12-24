@@ -5,12 +5,12 @@ lives and is deleted with its own document."""
 import pytest
 from sqlalchemy import select
 
-from docintel import conversion, deletion, worker
-from docintel.config import settings
-from docintel.db import Job, ParseResult
-from docintel.parse import version
-from docintel.schema import Chunk, FullResult, ParseResponse, Processing, Usage
-from docintel.storage import doc_key, storage
+from lexer_studio import conversion, deletion, worker
+from lexer_studio.config import settings
+from lexer_studio.db import Job, ParseResult
+from lexer_studio.parse import version
+from lexer_studio.schema import Chunk, FullResult, ParseResponse, Processing, Usage
+from lexer_studio.storage import doc_key, storage
 from tests.conftest import auth, upload, work_one
 
 IMAGE = b"page one, as an image"

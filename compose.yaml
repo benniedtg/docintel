@@ -1,28 +1,29 @@
-# docintel on one host (SPEC §6): Postgres, API, worker, janitor, the model supervisor and Studio. Steps:
+# Lexer Studio on one host (SPEC §6): Postgres, API, worker, janitor, the model supervisor and Studio. Steps:
 # docs/deploy.md. Ports bind to 127.0.0.1 only. Studio has no login yet (SPEC §11.2), so reach it over an SSH tunnel;
 # a public reverse proxy (Caddy) comes with a domain and Studio login.
+# The earlier product name, kept: it names the volumes that hold the data, as `docintel` names the database below.
 name: docintel
 
 x-backend-env: &backend-env
-  DOCINTEL_DATABASE_URL: postgresql+psycopg://docintel:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/docintel
-  DOCINTEL_WORKER_THREADS: ${DOCINTEL_WORKER_THREADS:-4}
-  DOCINTEL_BACKUP_RETENTION: ${DOCINTEL_BACKUP_RETENTION:-unknown}
-  DOCINTEL_DOCUMENT_RETENTION_HOURS: ${DOCINTEL_DOCUMENT_RETENTION_HOURS:-48}
-  DOCINTEL_PUBLIC_API_URL: ${DOCINTEL_PUBLIC_API_URL:-http://localhost:8000}
-  DOCINTEL_STUDIO_URL: ${DOCINTEL_STUDIO_URL:-http://localhost:3000}
-  # Retrieval and answers (docs/model-server.md §3): the model server on Modal (docintel-models). The three URLs are
+  LEXER_STUDIO_DATABASE_URL: postgresql+psycopg://docintel:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/docintel
+  LEXER_STUDIO_WORKER_THREADS: ${LEXER_STUDIO_WORKER_THREADS:-4}
+  LEXER_STUDIO_BACKUP_RETENTION: ${LEXER_STUDIO_BACKUP_RETENTION:-unknown}
+  LEXER_STUDIO_DOCUMENT_RETENTION_HOURS: ${LEXER_STUDIO_DOCUMENT_RETENTION_HOURS:-48}
+  LEXER_STUDIO_PUBLIC_API_URL: ${LEXER_STUDIO_PUBLIC_API_URL:-http://localhost:8000}
+  LEXER_STUDIO_STUDIO_URL: ${LEXER_STUDIO_STUDIO_URL:-http://localhost:3000}
+  # Retrieval and answers (docs/model-server.md §3): the model server on Modal (lexer-studio-models). The three URLs are
   # its one URL, and the key is a Modal proxy token made for this host. Managed: the models service keeps it running.
-  DOCINTEL_EMBEDDING_URL: ${DOCINTEL_EMBEDDING_URL:?set DOCINTEL_EMBEDDING_URL in .env}
-  DOCINTEL_RERANKER_URL: ${DOCINTEL_RERANKER_URL:?set DOCINTEL_RERANKER_URL in .env}
-  DOCINTEL_VLM_URL: ${DOCINTEL_VLM_URL:?set DOCINTEL_VLM_URL in .env}
-  DOCINTEL_MODEL_API_KEY: ${DOCINTEL_MODEL_API_KEY:?set DOCINTEL_MODEL_API_KEY in .env}
-  DOCINTEL_MODELS_MANAGED: "true"
+  LEXER_STUDIO_EMBEDDING_URL: ${LEXER_STUDIO_EMBEDDING_URL:?set LEXER_STUDIO_EMBEDDING_URL in .env}
+  LEXER_STUDIO_RERANKER_URL: ${LEXER_STUDIO_RERANKER_URL:?set LEXER_STUDIO_RERANKER_URL in .env}
+  LEXER_STUDIO_VLM_URL: ${LEXER_STUDIO_VLM_URL:?set LEXER_STUDIO_VLM_URL in .env}
+  LEXER_STUDIO_MODEL_API_KEY: ${LEXER_STUDIO_MODEL_API_KEY:?set LEXER_STUDIO_MODEL_API_KEY in .env}
+  LEXER_STUDIO_MODELS_MANAGED: "true"
   # Vision parsing (docs/deploy.md): the OvisOCR3 app's URL. Empty: a vision request is refused (vision_unavailable).
-  DOCINTEL_VLM_PARSER_URL: ${DOCINTEL_VLM_PARSER_URL:-}
+  LEXER_STUDIO_VLM_PARSER_URL: ${LEXER_STUDIO_VLM_PARSER_URL:-}
 
 x-backend: &backend
   build: ./backend
-  image: ${DOCINTEL_BACKEND_IMAGE:-docintel-backend}
+  image: ${LEXER_STUDIO_BACKEND_IMAGE:-lexer-studio-backend}
   init: true # reaps the worker's converter subprocesses
   restart: unless-stopped
   environment: *backend-env
@@ -51,18 +52,18 @@ services:
 
   api:
     <<: *backend
-    command: ["docintel", "api", "--host", "0.0.0.0", "--port", "8000"]
+    command: ["lexer-studio", "api", "--host", "0.0.0.0", "--port", "8000"]
     ports: ["127.0.0.1:8000:8000"]
 
   worker:
     <<: *backend
-    command: ["docintel", "worker"]
+    command: ["lexer-studio", "worker"]
     stop_grace_period: 1h # docs/worker.md: a stopping worker finishes its current job
     environment:
       <<: *backend-env
       # The GPU parse service on Modal (docs/worker.md); empty parses on this host only. Only the worker gets the token.
-      DOCINTEL_PARSE_SERVICE: ${DOCINTEL_PARSE_SERVICE:-}
-      DOCINTEL_REMOTE_WAIT_S: ${DOCINTEL_REMOTE_WAIT_S:-600}
+      LEXER_STUDIO_PARSE_SERVICE: ${LEXER_STUDIO_PARSE_SERVICE:-}
+      LEXER_STUDIO_REMOTE_WAIT_S: ${LEXER_STUDIO_REMOTE_WAIT_S:-600}
       MODAL_TOKEN_ID: ${MODAL_TOKEN_ID:-}
       MODAL_TOKEN_SECRET: ${MODAL_TOKEN_SECRET:-}
 
@@ -70,27 +71,27 @@ services:
   # parse never holds them up. It parses nothing, so it has no parse service or Modal token.
   worker-models:
     <<: *backend
-    command: ["docintel", "worker", "--kinds", "index,extract"]
+    command: ["lexer-studio", "worker", "--kinds", "index,extract"]
     stop_grace_period: 10m # an extraction is minutes at most
 
   janitor:
     <<: *backend
-    command: ["docintel", "janitor"]
+    command: ["lexer-studio", "janitor"]
 
   # Keeps the model server on Modal while indexing, search or ask needs it: a request every 30 s, none after 5 idle
   # minutes, and Modal stops the container about a minute later (docs/model-server.md §3). No storage.
   models:
     <<: *backend
-    command: ["docintel", "models-supervisor"]
+    command: ["lexer-studio", "models-supervisor"]
     volumes: []
 
   web:
     build: ./web
-    image: ${DOCINTEL_WEB_IMAGE:-docintel-web}
+    image: ${LEXER_STUDIO_WEB_IMAGE:-lexer-studio-web}
     restart: unless-stopped
     environment:
-      DOCINTEL_API_URL: http://api:8000
-      DOCINTEL_API_KEY: ${DOCINTEL_API_KEY:-}
+      LEXER_STUDIO_API_URL: http://api:8000
+      LEXER_STUDIO_API_KEY: ${LEXER_STUDIO_API_KEY:-}
     ports: ["127.0.0.1:3000:3000"]
     depends_on: [api]
 

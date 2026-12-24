@@ -6,12 +6,12 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import event, func, select, update
 
-from docintel import deletion, jobs, notebooks
-from docintel.auth import hash_key
-from docintel.config import settings
-from docintel.db import ApiKey, ChunkSet, Deletion, Document, Job, Notebook, engine, new_id
-from docintel.gpu import models  # noqa: F401  (the model_server fixture patches it)
-from docintel.retrieval import indexing
+from lexer_studio import deletion, jobs, notebooks
+from lexer_studio.auth import hash_key
+from lexer_studio.config import settings
+from lexer_studio.db import ApiKey, ChunkSet, Deletion, Document, Job, Notebook, engine, new_id
+from lexer_studio.gpu import models  # noqa: F401  (the model_server fixture patches it)
+from lexer_studio.retrieval import indexing
 from tests.conftest import add_document, auth, work_one
 from tests.fixtures.make_fixtures import OUT, ground_truth
 

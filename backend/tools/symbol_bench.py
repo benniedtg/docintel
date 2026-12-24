@@ -267,7 +267,7 @@ def watch_formulas() -> Counter:
     adapter gives them the characters Docling read, `orig`)."""
     from docling_core.types.doc import DocItemLabel
 
-    from docintel.parse import adapter
+    from lexer_studio.parse import adapter
 
     seen, content = Counter(), adapter._content
 
@@ -283,7 +283,7 @@ def watch_formulas() -> Counter:
 
 def force_ocr() -> None:
     """Every page through full-page OCR, as if it had no native text (a scan of the paper)."""
-    from docintel.parse import engine
+    from lexer_studio.parse import engine
 
     convert = engine.convert
     engine.convert = lambda pdf, native, *a, **kw: convert(pdf, [False] * len(native), *a, **kw)
@@ -308,8 +308,8 @@ def main() -> None:
     names = names[: args.limit]
 
     if not args.reference_only:
-        from docintel.parse.ingest import sniff
-        from docintel.parse.pipeline import parse_document
+        from lexer_studio.parse.ingest import sniff
+        from lexer_studio.parse.pipeline import parse_document
 
         if args.ocr_all:
             force_ocr()

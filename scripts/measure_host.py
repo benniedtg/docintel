@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """M1's "memory and speed measured on the intended worker" (SPEC §4), run on the worker host itself.
 
-From the repo root, with the stack up (`docker compose up -d`) and DOCINTEL_API_KEY in .env:
+From the repo root, with the stack up (`docker compose up -d`) and LEXER_STUDIO_API_KEY in .env:
 
   python3 scripts/measure_host.py [--threads N]
 
@@ -46,13 +46,13 @@ def bench_types() -> dict[str, list[str]]:
 
 
 def api_key() -> str:
-    if key := os.environ.get("DOCINTEL_API_KEY"):
+    if key := os.environ.get("LEXER_STUDIO_API_KEY"):
         return key
     env = ROOT / ".env"
     for line in env.read_text().splitlines() if env.exists() else []:
-        if line.startswith("DOCINTEL_API_KEY=") and line.split("=", 1)[1].strip():
+        if line.startswith("LEXER_STUDIO_API_KEY=") and line.split("=", 1)[1].strip():
             return line.split("=", 1)[1].strip()
-    raise SystemExit("DOCINTEL_API_KEY is not set (environment or .env): see docs/deploy.md.")
+    raise SystemExit("LEXER_STUDIO_API_KEY is not set (environment or .env): see docs/deploy.md.")
 
 
 def cpu_times() -> tuple[int, int]:

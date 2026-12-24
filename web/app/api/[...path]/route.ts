@@ -1,8 +1,8 @@
 import type { NextRequest } from "next/server";
 
-// Server-side proxy to the docintel API. The API key stays on the server; the browser never sees it.
-const API_URL = process.env.DOCINTEL_API_URL ?? "http://127.0.0.1:8000";
-const API_KEY = process.env.DOCINTEL_API_KEY;
+// Server-side proxy to the Lexer Studio API. The API key stays on the server; the browser never sees it.
+const API_URL = process.env.LEXER_STUDIO_API_URL ?? "http://127.0.0.1:8000";
+const API_KEY = process.env.LEXER_STUDIO_API_KEY;
 
 async function proxy(request: NextRequest, ctx: RouteContext<"/api/[...path]">) {
   const { path } = await ctx.params;
@@ -11,7 +11,7 @@ async function proxy(request: NextRequest, ctx: RouteContext<"/api/[...path]">) 
   }
   if (!API_KEY) {
     return Response.json(
-      { error: { code: "unauthorized", message: "DOCINTEL_API_KEY is not set for Studio." } },
+      { error: { code: "unauthorized", message: "LEXER_STUDIO_API_KEY is not set for Studio." } },
       { status: 500 },
     );
   }

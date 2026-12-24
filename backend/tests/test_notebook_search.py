@@ -6,12 +6,12 @@ from datetime import datetime
 import pytest
 from sqlalchemy import text, update
 
-from docintel import notebooks
-from docintel.auth import create_org
-from docintel.config import settings
-from docintel.db import ChunkRow, ChunkSet, Document, Job, ModelServer, Notebook, ParseResult, new_id
-from docintel.gpu import model_server as managed
-from docintel.retrieval import indexing, search
+from lexer_studio import notebooks
+from lexer_studio.auth import create_org
+from lexer_studio.config import settings
+from lexer_studio.db import ChunkRow, ChunkSet, Document, Job, ModelServer, Notebook, ParseResult, new_id
+from lexer_studio.gpu import model_server as managed
+from lexer_studio.retrieval import indexing, search
 from tests.conftest import auth, bag_vector
 
 
@@ -527,7 +527,7 @@ def test_managed_search_with_nothing_to_search_starts_nothing(client, world, ses
 
 def test_the_log_line_has_ids_and_counts_and_never_the_query_filters_paths_or_titles(client, filed, caplog):
     key, notebook_id = filed
-    caplog.set_level(logging.INFO, logger="docintel")
+    caplog.set_level(logging.INFO, logger="lexer_studio")
     secret_query = "zorblax quindle"
 
     r = _search(

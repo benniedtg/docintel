@@ -16,7 +16,7 @@ conversations, one message at a time. One question before the timed ones is not 
 the model server to start. The model server's time is read from GET /v1/model-server every 5 s until it is down again.
 
 Every notebook it made is deleted at the end, also after a failure or Ctrl+C; --keep leaves them. The key comes from
-DOCINTEL_API_KEY, else from the running web container (--compose DIR, default /root/docintel), and is never printed.
+LEXER_STUDIO_API_KEY, else from the running web container (--compose DIR, default /root/docintel), and is never printed.
 It needs the documents:delete scope unless --keep is given. Prints numbers only. Standard library only.
 """
 
@@ -194,13 +194,13 @@ def talk(api: Api, notebook_id: str, golden: dict, conversations: list[dict], id
 
 
 def find_key(compose: str) -> str:
-    key = os.environ.get("DOCINTEL_API_KEY")
+    key = os.environ.get("LEXER_STUDIO_API_KEY")
     if not key:
-        out = subprocess.run(["docker", "compose", "exec", "-T", "web", "printenv", "DOCINTEL_API_KEY"], cwd=compose,
+        out = subprocess.run(["docker", "compose", "exec", "-T", "web", "printenv", "LEXER_STUDIO_API_KEY"], cwd=compose,
                              stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False)
         key = out.stdout.strip()
     if not key:
-        sys.exit("No API key: set DOCINTEL_API_KEY, or name the stack's folder with --compose.")
+        sys.exit("No API key: set LEXER_STUDIO_API_KEY, or name the stack's folder with --compose.")
     return key
 
 

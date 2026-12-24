@@ -2,11 +2,11 @@
 
 import pytest
 
-from docintel.vlmparse import words
-from docintel.vlmparse.agree import agreement, fold
-from docintel.vlmparse.blocks import TEXT_AGREE, Reader
-from docintel.vlmparse.regions import Region
-from docintel.vlmparse.tables import html_grid, otsl_grid, plain_marks
+from lexer_studio.vlmparse import words
+from lexer_studio.vlmparse.agree import agreement, fold
+from lexer_studio.vlmparse.blocks import TEXT_AGREE, Reader
+from lexer_studio.vlmparse.regions import Region
+from lexer_studio.vlmparse.tables import html_grid, otsl_grid, plain_marks
 
 
 def region(kind: str, text: str) -> Region:

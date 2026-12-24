@@ -7,17 +7,17 @@ import sys
 import time
 from pathlib import Path
 
-from docintel.db import Job, SessionLocal
-from docintel.procs import process_started_at
+from lexer_studio.db import Job, SessionLocal
+from lexer_studio.procs import process_started_at
 from tests.conftest import auth, upload
 
 LEASE_S = 5
 
 
 def _start_worker(log: Path, **extra_env: str) -> subprocess.Popen:
-    env = {**os.environ, "DOCINTEL_LEASE_S": str(LEASE_S), "DOCINTEL_POLL_INTERVAL_S": "0.2", **extra_env}
+    env = {**os.environ, "LEXER_STUDIO_LEASE_S": str(LEASE_S), "LEXER_STUDIO_POLL_INTERVAL_S": "0.2", **extra_env}
     return subprocess.Popen(
-        [sys.executable, "-m", "docintel.cli", "worker"],
+        [sys.executable, "-m", "lexer_studio.cli", "worker"],
         env=env, stdout=log.open("w"), stderr=subprocess.STDOUT, start_new_session=True,
     )
 

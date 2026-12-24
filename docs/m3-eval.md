@@ -5,8 +5,8 @@ generated (89 documents in `backend/tests/fixtures/extract_golden/`), and Tier B
 and holdout halves). Constants are tuned on Tier A and Tier B's dev half; the holdout half runs once, after they are
 fixed. Numbers only: no value, quote or document text.
 
-Model server: a dev copy of the models app, `docintel-models-dev` (`DOCINTEL_MODELS_APP`), never production. Same
-image, models, pins and flags as `docintel-models`, pinned to an A10 (`DOCINTEL_MODELS_GPUS=A10`) so every run sees
+Model server: a dev copy of the models app, `lexer-studio-models-dev` (`LEXER_STUDIO_MODELS_APP`), never production. Same
+image, models, pins and flags as `lexer-studio-models`, pinned to an A10 (`LEXER_STUDIO_MODELS_GPUS=A10`) so every run sees
 the same card, with `--enable-prompt-tokens-details` added so replies report their cached prompt tokens. Sydney
 ingress, Asia-Pacific compute, as production, until an A10 shortage in `ap` on 2026-12-05 (then any region; the
 `ask` table says which runs); the Mac reaches it over the internet, as the VPS does.
@@ -204,7 +204,7 @@ Two changes after the first run, both in `extract/context.py`:
 
 ### A lone long request loses its container
 
-Found while setting up the thinking test, on a second dev copy (`docintel-models-dev-think`, same app code). A
+Found while setting up the thinking test, on a second dev copy (`lexer-studio-models-dev-think`, same app code). A
 request that runs past about 90 s with no other request arriving meanwhile is cut off: the client gets 503 or 502,
 and the container shuts down and restores from its snapshot. Measured with one synthetic request (no document text,
 `ignore_eos`, so its length is fixed):

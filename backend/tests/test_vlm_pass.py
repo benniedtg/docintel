@@ -4,13 +4,13 @@ import httpx
 import pytest
 from sqlalchemy import select, update
 
-from docintel import conversion, deletion
-from docintel.config import settings
-from docintel.db import Job, ParseResult, SessionLocal
-from docintel.gpu import models
-from docintel.parse import vlm_pass
-from docintel.schema import BBox, Block, Chunk, FullResult, GranularConfidence, ParseResponse, Processing, Usage
-from docintel.storage import storage
+from lexer_studio import conversion, deletion
+from lexer_studio.config import settings
+from lexer_studio.db import Job, ParseResult, SessionLocal
+from lexer_studio.gpu import models
+from lexer_studio.parse import vlm_pass
+from lexer_studio.schema import BBox, Block, Chunk, FullResult, GranularConfidence, ParseResponse, Processing, Usage
+from lexer_studio.storage import storage
 from tests.conftest import auth, work_one
 from tests.fixtures.make_fixtures import OUT
 
@@ -246,7 +246,7 @@ def test_a_gpu_result_of_another_parse_version_is_published_without_enhancement(
         return {"ok": True, "summary": {"parse_s": 1, "archive_mb": 1, "parse_version": "older"},
                 "client": {}, "container": {"devices": {}}}, b""
 
-    monkeypatch.setattr(settings, "parse_service", "docintel-parse-test")
+    monkeypatch.setattr(settings, "parse_service", "lexer-studio-parse-test")
     monkeypatch.setattr(conversion.remote, "call", call)
     monkeypatch.setattr(conversion.remote, "unpack", lambda archive, workdir, data, content_type: parse(
         data, content_type, workdir, **ids))

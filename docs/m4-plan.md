@@ -90,13 +90,13 @@ Lists are the largest gap on clean documents; reading the image is the largest g
   day/month order came from its column, and a yes/no cell (M3's boolean check reads only tick boxes), verify but are
   never `high`.
 - **D7. Checks across fields, report only.** A schema can declare a sum on a number field:
-  `"x-docintel-sum": "line_items[].amount"` on `subtotal`. The run reports `sum` against the field's value as passed
+  `"x-lexer-studio-sum": "line_items[].amount"` on `subtotal`. The run reports `sum` against the field's value as passed
   or failed; it never changes a value. Undeclared, nothing is guessed from field names. *Alternative:* leave checks to
   M6's review triggers. *Amended 2026-12-15 (extractor version 6):* a declared sum now makes two corrections
   before the check. An item whose amount equals the sum of the other items (at least two) and a verified number field
   is a total row read as an item: it is removed and listed in the list's `removed`. A sum field left null is filled
   with the items' sum when a line naming a total prints it, cited and verified like any value and marked `derived`.
-  A value the model gave is never replaced. Separately, `x-docintel-infer` (a hint, on a field outside lists) lets
+  A value the model gave is never replaced. Separately, `x-lexer-studio-infer` (a hint, on a field outside lists) lets
   the model infer that one field when the document doesn't print it, e.g. a currency from its symbol and country.
 - **D8. Limits.** At most 1,000 items per array on the table route, 100 on the text route; past that the array is
   cut and says so. A list inside an item counts its items across all parent items toward the same limits. Leaf and
@@ -204,17 +204,17 @@ TeleOCR, all Apache-2.0 on their Hub cards; none gives table cell boxes, so the 
 words or OCR boxes. Downloads wait for the user.
 
 On 2026-12-10 the user approved downloading OvisOCR3 and PaddleOCR-VL-1.6 with PP-DocLayoutV3 (not TeleOCR), pinned by
-revision. B2's first step is built: a dev-only Modal app (`docintel/gpu/vlmparse_app.py`, `docintel-vlmparse-dev`,
+revision. B2's first step is built: a dev-only Modal app (`lexer_studio/gpu/vlmparse_app.py`, `lexer-studio-vlmparse-dev`,
 one A10 per model, vLLM 0.32.0, neither model needs its repo's code) and `tools/vlm_capture.py`, which recorded both
 models' raw replies on 16 generated pages (`tests/fixtures/vlm_recorded/`). On an A10 at 200 dpi: OvisOCR3 a median
 5.6 s a page warm (17.6 of 23 GB GPU memory at a 0.8 share), PaddleOCR-VL with its layout model 2.6 s (13.5 GB).
 Neither gives cell boxes; OvisOCR3 gives block boxes on a 0-999 scale with HTML tables, PaddleOCR-VL pixel boxes from
 the layout model, tables as OTSL and no reading order for tables, headers and footers. A10s in the `ap` region were
-short that day: the first start waited about 15 minutes. B2 is built (`docintel/vlmparse/`): readers for both models'
+short that day: the first start waited about 15 minutes. B2 is built (`lexer_studio/vlmparse/`): readers for both models'
 replies, blocks as today's parser writes them, R3 (where the VLM's text agrees with the PDF's at 0.98 or more, the
 block keeps the PDF's exact characters; otherwise it is `low` and `vlm.before` keeps the PDF's text), table cells
 placed on the PDF's words (or RapidOCR's word boxes on scans, about 1-2 s a page on the Mac's CPU), and the pipeline:
-`parse_document` hands over only when `DOCINTEL_PARSER=vlm` (since B5, the document's `vision` mode), a page whose model call fails, times out or returns an
+`parse_document` hands over only when `LEXER_STUDIO_PARSER=vlm` (since B5, the document's `vision` mode), a page whose model call fails, times out or returns an
 unreadable reply is parsed by today's parser (R6), and `processing.passes` names the pages each engine read (stage
 `vlm_parse` with the model and revision). The parse version includes the engine and the model, so results of one
 are never reused for another. Contract tests pass on the recorded fixtures for both models, fallback pages included
@@ -273,8 +273,8 @@ How it fits what exists:
 
 - **The setting:** a per-document `parsing` config (`{"mode": "fast" | "vision"}`), stored like `retrieval` and
   `enhance` (a JSONB column, default `fast`), sent on upload (a JSON form field), on re-parse (`ParseIn`) and on
-  batches, and returned with the document. It replaces the server-wide `DOCINTEL_PARSER` switch; the
-  `DOCINTEL_VLM_PARSER_*` settings stay. A `vision` request on a server without a VLM parser URL is refused (422),
+  batches, and returned with the document. It replaces the server-wide `LEXER_STUDIO_PARSER` switch; the
+  `LEXER_STUDIO_VLM_PARSER_*` settings stay. A `vision` request on a server without a VLM parser URL is refused (422),
   not silently parsed `fast`.
 - **The parse version** depends on the mode, so a `fast` result is never reused for a `vision` request or the
   other way round.
@@ -286,11 +286,11 @@ How it fits what exists:
 
 Status (2026-12-14): built, waiting on the rollout. Vision runs in the worker, never on the GPU parse service (the
 service's GPU would only wait on the VLM's, billing two GPUs a page); a page the model can't read falls back to the
-worker's CPU parser. `DOCINTEL_PARSER` is gone: the eval tools take `--parse-mode`. Studio's New parse and New extract
+worker's CPU parser. `LEXER_STUDIO_PARSER` is gone: the eval tools take `--parse-mode`. Studio's New parse and New extract
 form has a Fast / Vision choice, and the document view names the mode of the shown result (checked in the browser on
 the trial setup, with a vision request refused there as `vision_unavailable`). Full suite 2,247. The rollout needs a
 commit: the parse app again (the fast parse version changed in M4), the VLM app under its production name, and the
-VPS with `DOCINTEL_VLM_PARSER_URL` (docs/deploy.md, "Vision parsing").
+VPS with `LEXER_STUDIO_VLM_PARSER_URL` (docs/deploy.md, "Vision parsing").
 
 ## Not in M4
 

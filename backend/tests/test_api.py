@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from docintel.config import settings
+from lexer_studio.config import settings
 from tests.conftest import auth, upload, work_one
 from tests.fixtures.make_fixtures import OUT
 

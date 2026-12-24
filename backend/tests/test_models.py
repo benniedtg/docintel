@@ -3,9 +3,9 @@ import json
 import httpx
 import pytest
 
-from docintel.gpu import models
-from docintel.config import settings
-from docintel.gpu.models import ModelServerUnavailable
+from lexer_studio.gpu import models
+from lexer_studio.config import settings
+from lexer_studio.gpu.models import ModelServerUnavailable
 from tests.conftest import encode_vector
 
 
