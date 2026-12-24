@@ -4,12 +4,12 @@ from datetime import timedelta
 
 from sqlalchemy import func, update
 
-from docintel import jobs
-from docintel.config import settings
-from docintel.db import Document, Job, ParseResult, new_id
-from docintel.errors import ErrorCode
-from docintel.parse.budget import Deadline
-from docintel.worker import Heartbeat
+from lexer_studio import jobs
+from lexer_studio.config import settings
+from lexer_studio.db import Document, Job, ParseResult, new_id
+from lexer_studio.errors import ErrorCode
+from lexer_studio.parse.budget import Deadline
+from lexer_studio.worker import Heartbeat
 from tests.conftest import add_document, add_parse
 
 LEASE = 60
@@ -119,14 +119,14 @@ def test_a_heartbeat_ends_without_a_warning_when_its_own_attempt_finishes_the_jo
     _enqueue(session, org[0])
     claimed = jobs.claim(session, settings.lease_s, MAX)
 
-    with caplog.at_level(logging.WARNING, logger="docintel.worker"), Heartbeat(claimed) as heartbeat:
+    with caplog.at_level(logging.WARNING, logger="lexer_studio.worker"), Heartbeat(claimed) as heartbeat:
         assert jobs.finish(session, claimed, "succeeded")  # a renewal after this sees the job no longer running
         assert heartbeat.lost.wait(2)
     assert "lost its lease" not in caplog.text
 
     second = _enqueue(session, org[0])
     claimed = jobs.claim(session, settings.lease_s, MAX)
-    with caplog.at_level(logging.WARNING, logger="docintel.worker"), Heartbeat(claimed) as heartbeat:
+    with caplog.at_level(logging.WARNING, logger="lexer_studio.worker"), Heartbeat(claimed) as heartbeat:
         _expire_leases(session)
         assert jobs.claim(session, LEASE, MAX).id == second.id  # another attempt took it: that is a loss
         assert heartbeat.lost.wait(2)

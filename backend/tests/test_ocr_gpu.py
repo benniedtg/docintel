@@ -8,7 +8,7 @@ import numpy as np
 import torch
 from rapidocr.ch_ppocr_rec.utils import CTCLabelDecode
 
-from docintel.parse import engine, ocr_gpu
+from lexer_studio.parse import engine, ocr_gpu
 
 
 def test_without_a_gpu_ocr_runs_the_onnx_models():

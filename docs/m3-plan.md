@@ -139,7 +139,7 @@ Where they stop, which is where Lexer Studio can go further:
 - **Database changes** go through `db.py` (`create_all` plus `_ADDED_COLUMNS`); there is no Alembic yet.
 - **Eval tools** that trace each miss to a stage: `tools/eval_search.py`, `tools/eval_ask.py`. `eval_search.py` drops
   every table of its database and refuses anything but an `_eval` database; a harness must set that URL before it
-  imports anything from docintel.
+  imports anything from lexer_studio.
 
 ## What to build
 
@@ -450,7 +450,7 @@ raw-JSON required-all convenience rule. HTTP accepts JSON, not Python source or 
 JSON exports, callers must likewise make each object's required list explicit. Otherwise an omitted list means
 required-all to Extract, even if the exporting library originally meant optional-all.
 In-process callers (tools, tests) use `schema_from_model(InvoiceFields)` for a safe export when object/definition
-required lists would be omitted; HTTP clients, who don't install docintel, copy the same short adapter from the docs
+required lists would be omitted; HTTP clients, who don't install lexer_studio, copy the same short adapter from the docs
 or Studio.
 No separate general-purpose SDK is needed for M3. The shared compiler handles emitted `$defs`, local references,
 nullable `anyOf`, field titles, required lists and default metadata; Zod-generated JSON uses the same compiler.
@@ -562,7 +562,7 @@ Data schema presence/nullability rules; a required non-nullable diagnostic place
    - §7: D2 and D3;
    - §8: `extractions` and `jobs.kind` `extract`;
    - §9: a provisional extraction time target;
-   - §10: `docintel/extract/` and `tools/eval_extract.py`;
+   - §10: `lexer_studio/extract/` and `tools/eval_extract.py`;
    - §11: the resolved decisions.
 2. The user approves D1–D12 or changes them. No code before approval.
 
@@ -580,7 +580,7 @@ extractions once Phases 3–5 exist.
   `tests/fixtures/generated/extract/`): 89 documents (8 layouts × 10 seeds, a scanned twin of each layout's seed 1,
   and `extract_manual.pdf`, the 200-page haystack with 5 needles); 1,226 present fields, 245 absent, 926 decoys, 20
   ambiguous dates. Rebuilds are byte-identical. `test_extract_golden.py` checks the files.
-- **Scorer** (`tools/eval_extract.py`): the scoring core only, pure functions that import nothing from docintel. The
+- **Scorer** (`tools/eval_extract.py`): the scoring core only, pure functions that import nothing from lexer_studio. The
   run mode, `main()` and the printed tables come with the extractor. Two conventions later phases must keep: a table
   row id `p3-b2.r4` numbers rows as `cells` does (0-based), and the run mode takes `context_blocks` from the
   extraction library's own output (the API omits it unless `?expand=context`), or the context stage can't fail.
@@ -667,7 +667,7 @@ extractions once Phases 3–5 exist.
    `search_golden.json`; Tier B's in `~/datasets/field-eval/labels/`.
 4. **`tools/eval_extract.py`** `--doc --schema [--labels] [--result] [--split dev|holdout]`, in the style of
    `eval_ask.py`. It calls the extraction library directly (no job or API), against the `_eval` database, whose URL is
-   set before anything from docintel is imported (an earlier harness wiped the dev database).
+   set before anything from lexer_studio is imported (an earlier harness wiped the dev database).
    - With labels: field accuracy (type-aware normalized match), copy errors, wrong-field picks, coverage (present
      fields verified and right), absent fields given a value, evidence accuracy (the cited block or cell holds the
      labelled value), per tier and per field.
@@ -689,7 +689,7 @@ golden dataset to make the new contract appear to pass.
 
 ### 3a. Compile and validate
 
-`docintel/extract/schema.py`, with tests in `tests/test_extract_schema.py`:
+`lexer_studio/extract/schema.py`, with tests in `tests/test_extract_schema.py`:
 1. Define `CompiledSchema`, `SchemaSize`, `SchemaIssue` and `COMPILER_VERSION`: an integer, bumped whenever
    normalization, the schema's prompt rendering or the reply schemas change. It joins the schema hash and the reuse
    identity (D9), and is stored as `extractions.schema_compiler_version`.
@@ -700,7 +700,7 @@ golden dataset to make the new contract appear to pass.
    `compile_schema(schema: dict | type[BaseModel]) -> CompiledSchema`. A model class is converted with
    `model_json_schema(mode="validation")`; its adapter inserts explicit required lists (including empty lists) at
    every object/definition before raw-JSON required-all normalization. JSON/Pydantic/Zod inputs then use one compiler.
-   `schema_from_model` serves in-process callers (tools, tests); HTTP clients don't install docintel, so the docs and
+   `schema_from_model` serves in-process callers (tools, tests); HTTP clients don't install lexer_studio, so the docs and
    Studio (Phase 9) give them the same adapter as a short copyable snippet. Keep the submitted schema untouched and
    store a separate normalized schema.
 4. Validate by D4: root object, supported types/keywords, explicit required names, enum types, date format and
@@ -727,7 +727,7 @@ golden dataset to make the new contract appear to pass.
    compiled once by hand at the end of 3a.
 8. Run `cd backend && uv run pytest tests/test_extract_schema.py -q`.
 
-**Done 2026-12-04.** `docintel/extract/schema.py` (standard library and Pydantic only) and
+**Done 2026-12-04.** `lexer_studio/extract/schema.py` (standard library and Pydantic only) and
 `tests/test_extract_schema.py` (109 tests), as the steps say. What they left open was settled so:
 - The normalized schema is the extraction contract only: no `default`, `$schema` or `$comment`, which stay in the
   submitted schema. The hash covers it with `COMPILER_VERSION`, in property order: reordering fields changes the
@@ -744,7 +744,7 @@ golden dataset to make the new contract appear to pass.
 
 ### 3b. Groups, reply schemas and results
 
-`docintel/extract/groups.py` and `docintel/extract/result.py`, with tests in `tests/test_extract_groups.py` and
+`lexer_studio/extract/groups.py` and `lexer_studio/extract/result.py`, with tests in `tests/test_extract_groups.py` and
 `tests/test_extract_result.py`, on 3a's `CompiledSchema`:
 1. Groups. In schema order, each of the root's scalar leaves is a unit of 1, and each top-level object, with
    everything under it, is a unit of its leaf count. Units are packed into groups of at most G leaves (G from
@@ -767,7 +767,7 @@ golden dataset to make the new contract appear to pass.
 5. Run `cd backend && uv run pytest tests/test_extract_groups.py tests/test_extract_result.py -q`. Phase 6 separately
    confirms every generated reply schema works on the pinned vLLM server.
 
-**Done 2026-12-04.** `docintel/extract/groups.py`, `docintel/extract/result.py` and their tests (161), as the steps
+**Done 2026-12-04.** `lexer_studio/extract/groups.py`, `lexer_studio/extract/result.py` and their tests (161), as the steps
 say. What they left open was settled so:
 - The Tier A invoice packs into groups of 8, 8 and 2 leaves. Reply keys are the dotted output paths.
 - The reply schema keeps to keywords the server already handles (`anyOf` with null, `enum`, `maxItems`,
@@ -783,7 +783,7 @@ say. What they left open was settled so:
 
 ## Phase 4: document view and context
 
-`docintel/extract/context.py`:
+`lexer_studio/extract/context.py`:
 1. Render blocks as `[id] Type: text` (N5); tables one row per line, each with its row id (`[p3-b2.r4]`, N2), header
    row first; repeated page headers and footers once (same text on at least half the pages); VLM-written figure text
    marked.
@@ -799,7 +799,7 @@ say. What they left open was settled so:
 6. Record each group's blocks (`context_blocks`, N4).
 7. Tests on the generated fixtures: header collapse, row ids, budget respected, needle blocks reached by search.
 
-**Done 2026-12-04.** `docintel/extract/context.py` and `tests/test_extract_context.py` (29 tests), and
+**Done 2026-12-04.** `lexer_studio/extract/context.py` and `tests/test_extract_context.py` (29 tests), and
 `indexing.build_set`, the chunk-set build split out of the index job, which behaves as before. What the steps left
 open was settled so:
 - A table row reads `[p3-b2.r4] Table row: a | b | c`, header rows first as `Table header`. An empty cell keeps its
@@ -818,7 +818,7 @@ open was settled so:
 
 ## Phase 5: extraction and verification
 
-`docintel/extract/run.py` and `docintel/extract/verify.py`:
+`lexer_studio/extract/run.py` and `lexer_studio/extract/verify.py`:
 1. `models.chat` returns per-token logprobs and tokens as well as the mean (needed for D7). Existing callers are
    unchanged.
 2. One call per group with the instructions, the context, the fields and the reply schema. Groups run in parallel up
@@ -841,7 +841,7 @@ open was settled so:
    field (it verifies: the documented limit), ambiguous dates, long strings, row ids and cells, truncation, partial
    groups.
 
-**Done 2026-12-04.** `docintel/extract/verify.py` and `docintel/extract/run.py`, with `tests/test_extract_verify.py`
+**Done 2026-12-04.** `lexer_studio/extract/verify.py` and `lexer_studio/extract/run.py`, with `tests/test_extract_verify.py`
 (88 tests) and `tests/test_extract_run.py` (36 tests). `models.chat` also returns each reply token with its logprob
 (`Reply.tokens`, `Reply.token_logprobs`); its callers are unchanged. What the steps left open was settled so:
 - Placing a quote: M2c's `match` tries the cited line, then the first other line of the prompt that holds the quote
@@ -885,7 +885,7 @@ open was settled so:
 Measured with `tools/eval_extract.py` on Tier A and Tier B's dev half, before the job and API are built, since the
 results shape them. Tier B's holdout runs once, after the constants are fixed. Results in `docs/m3-eval.md`:
 1. Context: tokens per character in extraction prompts; B; whether 16,384 or 32,768 tokens fits half the A10
-   without hurting `ask` (D10), on a dev copy of the models app (deployed under another name, as `docintel-parse-dev`
+   without hurting `ask` (D10), on a dev copy of the models app (deployed under another name, as `lexer-studio-parse-dev`
    is for parse), never on production.
 2. Strategy: `document` against `search` on documents that fit both ways; the `windows` fallback for `not_found`.
 3. Group size G, reply `max_tokens`, and the concurrency cap C, against `ask`'s latency while an extraction runs.
@@ -935,7 +935,7 @@ Phase 7 counts extract jobs in `model_server.busy` (step 2 below); unmanaged mea
    Both are conditions in `jobs.claim`, never waits inside a running job. In managed mode, `model_server.busy`
    counts an extract job whose document has a final parse result as demand, so the supervisor starts the server for
    it, as it does for index jobs.
-3. A worker for model-bound jobs: `docintel worker --kinds index,extract` claims only those kinds and starts no
+3. A worker for model-bound jobs: `lexer-studio worker --kinds index,extract` claims only those kinds and starts no
    converter; compose gets a second, light worker service that runs it. The main worker keeps every kind. Extractions
    and indexing no longer wait behind a long parse.
 4. A job budget from Phase 6's times; each call keeps `vlm_timeout_s`.
@@ -953,8 +953,8 @@ Phase 7 counts extract jobs in `model_server.busy` (step 2 below); unmanaged mea
 9. Tests: API end to end with a stub model; a request during the first parse that waits and then runs; a failed
    parse; reuse while running; staleness after a re-parse; the light worker claiming nothing else; deletion.
 
-**Done 2026-12-06.** `docintel/extract/job.py` and `docintel/extract/identity.py`, the `extractions` table, extract
-claims, `worker --kinds` and compose's `worker-models`, the four routes in `docintel/api.py`, and the deletion
+**Done 2026-12-06.** `lexer_studio/extract/job.py` and `lexer_studio/extract/identity.py`, the `extractions` table, extract
+claims, `worker --kinds` and compose's `worker-models`, the four routes in `lexer_studio/api.py`, and the deletion
 purger. New tests: `tests/test_extract_job.py` (13), `tests/test_extract_api.py` (30), `tests/test_extract_e2e.py`
 (12), and claim, worker and model-server cases in their files; the backend suite passes (1,325). What the steps left
 open was settled so:
@@ -1113,7 +1113,7 @@ The panel has two tabs:
 - Constants are tuned on dev halves; holdout halves only check them.
 - A route or setting ships only when the eval shows it helps.
 - Measure model-server and GPU parse changes on a dev Modal app, never on production.
-- Eval harnesses set the `_eval` database URL before importing anything from docintel.
+- Eval harnesses set the `_eval` database URL before importing anything from lexer_studio.
 - The user's own documents stay outside the repo; only counts go into reports.
 
 ## Sources

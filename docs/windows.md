@@ -28,7 +28,7 @@ Use Ubuntu through Windows Subsystem for Linux 2 (WSL2) to run the API, worker, 
    ```
 
 2. In Ubuntu, install the prerequisites from step 3 of the [README's Windows setup](../README.md#windows-wsl2). Then clone the Lexer Studio repository inside your Ubuntu home directory at `~/docintel`. Keep the checkout and its local data on Ubuntu's filesystem so the worker can use Linux file locks.
-3. In Ubuntu, follow the README to [start Postgres](../README.md#2-database), [initialize the backend and start the API and worker](../README.md#3-backend), and [configure and start Studio](../README.md#4-studio-web). Copy the `dik_…` key from the backend setup into `web/.env.local` as `DOCINTEL_API_KEY`. The API URL for this setup is `http://127.0.0.1:8000`.
+3. In Ubuntu, follow the README to [start Postgres](../README.md#2-database), [initialize the backend and start the API and worker](../README.md#3-backend), and [configure and start Studio](../README.md#4-studio-web). Copy the `dik_…` key from the backend setup into `web/.env.local` as `LEXER_STUDIO_API_KEY`. The API URL for this setup is `http://127.0.0.1:8000`.
 4. Keep the API, worker, and Studio terminals running. Open [http://localhost:3000](http://localhost:3000) in your Windows browser. [Microsoft WSL networking guide](https://learn.microsoft.com/en-us/windows/wsl/networking#accessing-linux-networking-apps-from-windows-localhost)
 
 Basic parsing runs on your CPU. Search and answers require the separate model server. [Model server setup](model-server.md)

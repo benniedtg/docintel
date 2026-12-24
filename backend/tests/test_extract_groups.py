@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from docintel.extract.groups import (
+from lexer_studio.extract.groups import (
     DATE_PATTERN,
     GROUP_SIZE,
     MAX_EVIDENCE,
@@ -14,7 +14,7 @@ from docintel.extract.groups import (
     group_leaves,
     reply_schema,
 )
-from docintel.extract.schema import compile_schema
+from lexer_studio.extract.schema import compile_schema
 
 GOLDEN = Path(__file__).parent / "fixtures" / "extract_golden"
 

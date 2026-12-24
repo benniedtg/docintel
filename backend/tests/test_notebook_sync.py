@@ -6,9 +6,9 @@ import hashlib
 import pytest
 from sqlalchemy import event, func, select, update
 
-from docintel import deletion, notebooks
-from docintel.config import settings
-from docintel.db import ChunkSet, Deletion, Document, Job, Notebook, engine
+from lexer_studio import deletion, notebooks
+from lexer_studio.config import settings
+from lexer_studio.db import ChunkSet, Deletion, Document, Job, Notebook, engine
 from tests.conftest import auth, work_one
 from tests.fixtures.make_fixtures import OUT, ground_truth
 from tests.test_notebooks import _add, _counts, _file, _files, _janitor, _jobs, _notebook, _org_id
@@ -612,7 +612,7 @@ def test_a_swap_runs_when_the_chunk_set_already_exists(client, orgs, session, mo
     old = _ready(client, key, notebook_id)["document_id"]
     new = _unswapped(client, key, notebook_id, monkeypatch)
     assert _doc(session, new).replaces_id == old
-    from docintel import jobs
+    from lexer_studio import jobs
 
     jobs.enqueue(session, _org_id(session), new, kind="index")
     session.commit()

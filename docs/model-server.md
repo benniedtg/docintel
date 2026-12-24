@@ -12,12 +12,12 @@ document text.
 | Reranker | `Qwen/Qwen3-Reranker-0.6B` @ `e61197ed45024b0ed8a2d74b80b4d909f1255473`, with vLLM's `qwen3_reranker.jinja` score template |
 | VLM | `Qwen/Qwen3.5-4B` @ `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a` (Apache-2.0, reads images), thinking off, one image per prompt, 8,192-token context, 16 sequences at once |
 
-`backend/docintel/gpu/models_app.py` holds these pins; `DOCINTEL_EMBEDDING_REVISION` defaults to the same embedding
-commit and is recorded on every chunk set, and `DOCINTEL_VLM_REVISION` to the same VLM commit. Change them together.
+`backend/lexer_studio/gpu/models_app.py` holds these pins; `LEXER_STUDIO_EMBEDDING_REVISION` defaults to the same embedding
+commit and is recorded on every chunk set, and `LEXER_STUDIO_VLM_REVISION` to the same VLM commit. Change them together.
 
 ## How text travels
 
-- One Modal container (app `docintel-models`, `backend/docintel/gpu/models_app.py`) runs the three vLLM processes
+- One Modal container (app `lexer-studio-models`, `backend/lexer_studio/gpu/models_app.py`) runs the three vLLM processes
   on `127.0.0.1:18001` (embedding), `:18002` (reranker) and `:18003` (VLM), with the same flags and memory shares
   as on the pod: 0.2, 0.2 and 0.5 of an A10's 24 GB (an L40S when no A10 is free). nginx on port 8000 sends
   `/v1/embeddings`, `/v1/rerank`, `/v1/chat/completions` and the VLM's `/tokenize` (extraction counts its prompts'
@@ -26,7 +26,7 @@ commit and is recorded on every chunk set, and `DOCINTEL_VLM_REVISION` to the sa
 - Lexer Studio reaches it over HTTPS through Modal's proxy in Sydney (`ap-southeast-2`); the GPU runs in Asia-Pacific
   (`ap`), the nearest compute to a host in Australia. TLS ends at Modal's proxy.
 - Every request needs a Modal proxy token, sent as `Authorization: Bearer <Modal-Key>.<Modal-Secret>`
-  (`DOCINTEL_MODEL_API_KEY`); without one the proxy answers 401. Each machine has a token of its own, so either can
+  (`LEXER_STUDIO_MODEL_API_KEY`); without one the proxy answers 401. Each machine has a token of its own, so either can
   be revoked alone (Modal → Settings → Proxy Auth Tokens).
 - vLLM 0.32 logs no requests (`enable_log_requests` is off), nginx's access log is off, usage stats and Hugging Face
   telemetry are off, and the models load offline from the image. Modal doesn't store a server's request and response
@@ -35,14 +35,14 @@ commit and is recorded on every chunk set, and `DOCINTEL_VLM_REVISION` to the sa
 ## 1. Deploy (from this Mac)
 
 ```bash
-cd backend && .venv/bin/modal deploy -m docintel.gpu.models_app
+cd backend && .venv/bin/modal deploy -m lexer_studio.gpu.models_app
 ```
 
 The image holds vLLM and the three models at their pins. After a deploy, the first start saves a GPU memory snapshot
 (5–12 minutes); later starts restore it in 20–30 s (§4). The URL:
 
 ```bash
-.venv/bin/python -c 'import modal; print(modal.Server.from_name("docintel-models", "Models").get_url())'
+.venv/bin/python -c 'import modal; print(modal.Server.from_name("lexer-studio-models", "Models").get_url())'
 ```
 
 ## 2. Connect Lexer Studio
@@ -57,26 +57,26 @@ Then put the settings in `~/.config/docintel/models.env` (`chmod 600`): the thre
 the key is the file's `Authorization` value without `Bearer `:
 
 ```bash
-python3 -c 'import json, sys; print("DOCINTEL_MODEL_API_KEY=" + json.load(open(sys.argv[1]))["Authorization"].removeprefix("Bearer "))' ~/.config/docintel/modal-proxy-mac.json >> ~/.config/docintel/models.env
+python3 -c 'import json, sys; print("LEXER_STUDIO_MODEL_API_KEY=" + json.load(open(sys.argv[1]))["Authorization"].removeprefix("Bearer "))' ~/.config/docintel/modal-proxy-mac.json >> ~/.config/docintel/models.env
 ```
 
 ```bash
-DOCINTEL_EMBEDDING_URL=<url>
-DOCINTEL_RERANKER_URL=<url>
-DOCINTEL_VLM_URL=<url>
-DOCINTEL_MODELS_MANAGED=true
+LEXER_STUDIO_EMBEDDING_URL=<url>
+LEXER_STUDIO_RERANKER_URL=<url>
+LEXER_STUDIO_VLM_URL=<url>
+LEXER_STUDIO_MODELS_MANAGED=true
 ```
 
 Run the API and worker with them (`set -a; . ~/.config/docintel/models.env; set +a`), and check:
 
 ```bash
-uv run docintel models-check
+uv run lexer-studio models-check
 ```
 
 It prints three lines: the embedding model ranks the answer above another passage, the reranker scores it above
 another, and the VLM reads a word off an image. A request starts the container when none runs, and Modal answers 503
 until it is ready, so a first `models-check` may report the server unavailable: run it again a minute later. Search
-indexes nothing by itself: documents parsed before need `uv run docintel reindex`.
+indexes nothing by itself: documents parsed before need `uv run lexer-studio reindex`.
 
 To measure search quality and speed with the same settings (`scripts/dev_db.sh` creates its database):
 
@@ -90,11 +90,11 @@ the round trip to Modal.
 
 ## 3. Managed mode: the server on demand
 
-With `DOCINTEL_MODELS_MANAGED=true`, the supervisor keeps the server while retrieval needs it, and the API and worker
+With `LEXER_STUDIO_MODELS_MANAGED=true`, the supervisor keeps the server while retrieval needs it, and the API and worker
 wait for it. Run it beside them, with the same settings:
 
 ```bash
-uv run docintel models-supervisor
+uv run lexer-studio models-supervisor
 ```
 
 ### What happens
@@ -102,7 +102,7 @@ uv run docintel models-supervisor
 - **Start.** The supervisor starts the server when there is demand:
   - an index job queued or running;
   - a parse queued or running for a document with retrieval on;
-  - a search, an ask, or retrieval turned on in Studio, within the last 5 minutes (`DOCINTEL_POD_IDLE_S`, 300).
+  - a search, an ask, or retrieval turned on in Studio, within the last 5 minutes (`LEXER_STUDIO_POD_IDLE_S`, 300).
 
   It sends `GET /health` every 5 s (phase `starting_container`); the first request makes Modal start a container.
   When the container answers, it runs the `models-check` tests (phase `checking`), and the state is `ready`. A start
@@ -127,7 +127,7 @@ The supervisor logs states, phases and timings, never document text.
 ### Measured
 
 On 2026-11-25, on the Mac (Australia), supervisor, API and worker in managed mode on a scratch database, with
-`handbook.pdf` (6 pages, synthetic) uploaded with retrieval on and `DOCINTEL_POD_IDLE_S=120` to shorten the check:
+`handbook.pdf` (6 pages, synthetic) uploaded with retrieval on and `LEXER_STUDIO_POD_IDLE_S=120` to shorten the check:
 
 | | Measured |
 |---|---|
@@ -194,7 +194,7 @@ embed + rerank of 30 passages, then left with no requests:
 
 ### GPU snapshots (Phase 3), 2026-11-25
 
-`docintel-models` (Sydney ingress, `ap` compute, A10): the first start on a host loads the three models, answers one
+`lexer-studio-models` (Sydney ingress, `ap` compute, A10): the first start on a host loads the three models, answers one
 request of each kind (embedding, rerank, schema-constrained VLM reply, VLM reply to an image, the VLM's with
 logprobs as `models.py` asks), puts the three vLLM processes to sleep (`--enable-sleep-mode`, level 1: weights to CPU
 memory, caches dropped) and saves a GPU memory snapshot. Later starts restore it and wake the processes. Each round
@@ -307,9 +307,9 @@ The same day, the environment kept as `venv.tar` (two pods, RTX PRO 4000 Blackwe
 
 - `models-check` says the model server is unavailable: no container is ready yet (Modal answers 503 while it starts
   one; try again a minute later), or the URL is wrong.
-- A 401: the proxy token is wrong or revoked. `DOCINTEL_MODEL_API_KEY` is `<Modal-Key>.<Modal-Secret>`, without
+- A 401: the proxy token is wrong or revoked. `LEXER_STUDIO_MODEL_API_KEY` is `<Modal-Key>.<Modal-Secret>`, without
   `Bearer `. In managed mode the state is `failed` with "refused the model API key".
 - Managed mode: "did not start within 20 minutes": Modal found no A10 or L40S in `ap`, or the container failed to
-  load. `modal app logs docintel-models` shows which; the supervisor tries again every minute while there is demand.
+  load. `modal app logs lexer-studio-models` shows which; the supervisor tries again every minute while there is demand.
 - Search returns `409 retrieval_disabled`: retrieval is off for that document. Turn it on when starting the parse.
 - After a deploy the first start is slow (5–12 minutes): it saves a new GPU snapshot. Later starts restore it.

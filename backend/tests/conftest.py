@@ -5,19 +5,19 @@ import re
 import tempfile
 import zlib
 
-# Point the app at the test database and a throwaway storage root before any docintel import.
-os.environ.setdefault("DOCINTEL_DATABASE_URL", "postgresql+psycopg://postgres@localhost:5433/docintel_test")
-os.environ["DOCINTEL_STORAGE_DIR"] = tempfile.mkdtemp(prefix="docintel-test-storage-")
-os.environ["DOCINTEL_DELETION_LEDGER"] = os.path.join(tempfile.mkdtemp(prefix="docintel-test-ledger-"), "deletions.jsonl")
-os.environ["DOCINTEL_WRITER_LOCKS"] = tempfile.mkdtemp(prefix="docintel-test-writer-locks-")
+# Point the app at the test database and a throwaway storage root before any lexer_studio import.
+os.environ.setdefault("LEXER_STUDIO_DATABASE_URL", "postgresql+psycopg://postgres@localhost:5433/docintel_test")
+os.environ["LEXER_STUDIO_STORAGE_DIR"] = tempfile.mkdtemp(prefix="lexer-studio-test-storage-")
+os.environ["LEXER_STUDIO_DELETION_LEDGER"] = os.path.join(tempfile.mkdtemp(prefix="lexer-studio-test-ledger-"), "deletions.jsonl")
+os.environ["LEXER_STUDIO_WRITER_LOCKS"] = tempfile.mkdtemp(prefix="lexer-studio-test-writer-locks-")
 
 import httpx  # noqa: E402
 import pytest  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
-from docintel.auth import SCOPE_DELETE, create_org  # noqa: E402
-from docintel.config import settings  # noqa: E402
-from docintel.db import Base, Document, SessionLocal, engine, new_id  # noqa: E402
+from lexer_studio.auth import SCOPE_DELETE, create_org  # noqa: E402
+from lexer_studio.config import settings  # noqa: E402
+from lexer_studio.db import Base, Document, SessionLocal, engine, new_id  # noqa: E402
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -29,8 +29,8 @@ def _schema():
 @pytest.fixture(scope="session")
 def parsed(tmp_path_factory):
     """Parse a generated fixture once per test session: (ParseResponse, its work directory)."""
-    from docintel.parse.ingest import sniff
-    from docintel.parse.pipeline import parse_document
+    from lexer_studio.parse.ingest import sniff
+    from lexer_studio.parse.pipeline import parse_document
     from tests.fixtures.make_fixtures import OUT
 
     cache = {}
@@ -73,7 +73,7 @@ def encode_vector(vector: list[float]) -> str:
 
 def bag_vector(text: str) -> list[float]:
     """Deterministic stand-in embedding: hashed bag of words, unit length."""
-    from docintel.db import EMBEDDING_DIMENSIONS
+    from lexer_studio.db import EMBEDDING_DIMENSIONS
 
     v = [0.0] * EMBEDDING_DIMENSIONS
     v[0] = 0.01  # never the zero vector
@@ -120,7 +120,7 @@ class FakeModelServer:
             count = {"count": len(tokens), "max_model_len": self.max_model_len, "tokens": []}
             return httpx.Response(200, json=count | ({"token_strs": tokens} if body.get("return_token_strs") else {}))
         if request.url.path == "/v1/chat/completions":
-            from docintel.gpu.models import CHECK_WORD
+            from lexer_studio.gpu.models import CHECK_WORD
 
             text = self.reply(body) if self.reply else CHECK_WORD
             tokens = text.split()
@@ -138,7 +138,7 @@ class FakeModelServer:
 @pytest.fixture
 def model_server(monkeypatch):
     """Indexing, search and chat against FakeModelServer (every URL set, so publish enqueues index jobs)."""
-    from docintel.gpu import models
+    from lexer_studio.gpu import models
 
     server = FakeModelServer()
     monkeypatch.setattr(settings, "embedding_url", "http://embedding.test")
@@ -152,7 +152,7 @@ def model_server(monkeypatch):
 def client(session):
     from fastapi.testclient import TestClient
 
-    from docintel.api import app
+    from lexer_studio.api import app
 
     with TestClient(app) as c:
         yield c
@@ -183,7 +183,7 @@ def inline_converter():
     """Conversions in the test process, so monkeypatched parse internals apply (no models in a child)."""
     global _inline
     if _inline is None:
-        from docintel.conversion import InlineConverter
+        from lexer_studio.conversion import InlineConverter
 
         _inline = InlineConverter()
     return _inline
@@ -191,7 +191,7 @@ def inline_converter():
 
 def work_one():
     """Claim and process one job in-process, as a worker would."""
-    from docintel import jobs, worker
+    from lexer_studio import jobs, worker
 
     with SessionLocal() as s:
         job = jobs.claim(s, settings.lease_s, settings.max_attempts)
@@ -211,7 +211,7 @@ def add_document(session, org_id: str, filename: str = "doc.pdf") -> Document:
 
 def add_parse(session, org_id: str, doc_id: str, status: str, phase: str | None = None):
     """A parse job in the given status; with `phase`, it also published a result of that phase."""
-    from docintel.db import Job, ParseResult
+    from lexer_studio.db import Job, ParseResult
 
     job = Job(id=new_id("job"), org_id=org_id, document_id=doc_id, kind="parse", status=status, attempts=1)
     session.add(job)

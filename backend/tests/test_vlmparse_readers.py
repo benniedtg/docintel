@@ -2,9 +2,9 @@ import json
 
 import pytest
 
-from docintel.vlmparse import ovis, paddle, tables
-from docintel.vlmparse.page import parse_page, read_regions
-from docintel.vlmparse.regions import PageFailed, Region
+from lexer_studio.vlmparse import ovis, paddle, tables
+from lexer_studio.vlmparse.page import parse_page, read_regions
+from lexer_studio.vlmparse.regions import PageFailed, Region
 from tests.vlmparse_data import MODELS, ids, record, recorded
 
 CATEGORIES = {

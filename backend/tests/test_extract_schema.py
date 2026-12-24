@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 from pydantic import BaseModel, Field
 
-from docintel.extract import schema as schema_mod
-from docintel.extract.schema import (
+from lexer_studio.extract import schema as schema_mod
+from lexer_studio.extract.schema import (
     COMPILER_VERSION,
     ITEM,
     MAX_DESCRIPTION_CHARACTERS,
@@ -840,14 +840,14 @@ def test_deep_nesting_never_raises_recursion_error():
     assert compile_schema(nested(50)).leaves[0].examples is not None
 
 
-# --- x-docintel-sum (M4 plan, D7) -----------------------------------------------------------------------------------
+# --- x-lexer-studio-sum (M4 plan, D7) -----------------------------------------------------------------------------------
 
 
 def with_sum(value, leaf_schema=None, amount=None):
     return {
         "type": "object",
         "properties": {
-            "total": {**(leaf_schema or {"type": "number"}), "x-docintel-sum": value},
+            "total": {**(leaf_schema or {"type": "number"}), "x-lexer-studio-sum": value},
             "rows": {"type": "array", "items": {"type": "object", "properties": {
                 "amount": amount or {"type": "number"}, "name": s(),
             }}},
@@ -858,9 +858,9 @@ def with_sum(value, leaf_schema=None, amount=None):
 def test_a_sum_names_a_number_leaf_of_a_list_and_is_kept_in_the_normalized_schema():
     c = compile_schema(with_sum("rows[].amount"))
     assert leaf(c, "total").sum_of == "rows[].amount"
-    assert c.normalized["properties"]["total"] == {"type": "number", "x-docintel-sum": "rows[].amount"}
+    assert c.normalized["properties"]["total"] == {"type": "number", "x-lexer-studio-sum": "rows[].amount"}
     other = with_sum("rows[].amount")
-    del other["properties"]["total"]["x-docintel-sum"]
+    del other["properties"]["total"]["x-lexer-studio-sum"]
     assert compile_schema(other).schema_hash != c.schema_hash
     assert compile_schema(other).leaves[0].sum_of is None
     nullable = compile_schema(with_sum("rows[].amount", {"type": ["integer", "null"]}))
@@ -871,7 +871,7 @@ def test_a_sum_names_a_number_leaf_of_a_list_and_is_kept_in_the_normalized_schem
                                    "rows[]", "amount"])
 def test_a_sum_must_name_a_number_leaf_of_a_list(value):
     err = rejected(with_sum(value))
-    assert keys(err) == {("/properties/total", "x-docintel-sum")} and err.code == "invalid_schema"
+    assert keys(err) == {("/properties/total", "x-lexer-studio-sum")} and err.code == "invalid_schema"
 
 
 def test_a_sum_names_an_integer_leaf_but_not_a_string_one():
@@ -883,24 +883,36 @@ def test_a_sum_names_an_integer_leaf_but_not_a_string_one():
 @pytest.mark.parametrize("leaf_schema", [s(), {"type": "boolean"}, {"type": "object", "properties": {"a": s()}}])
 def test_a_sum_is_only_allowed_on_a_number_or_integer_leaf(leaf_schema):
     err = rejected(with_sum("rows[].amount", leaf_schema))
-    assert keys(err) == {("/properties/total", "x-docintel-sum")} and "number or integer" in err.issues[0].message
+    assert keys(err) == {("/properties/total", "x-lexer-studio-sum")} and "number or integer" in err.issues[0].message
 
 
 def test_a_sum_inside_a_list_item_is_refused():
     schema = {"type": "object", "properties": {"rows": {"type": "array", "items": {"type": "object", "properties": {
-        "amount": {"type": "number"}, "part": {"type": "number", "x-docintel-sum": "rows[].amount"},
+        "amount": {"type": "number"}, "part": {"type": "number", "x-lexer-studio-sum": "rows[].amount"},
     }}}}}
     err = rejected(schema)
-    assert keys(err) == {("/properties/rows/items/properties/part", "x-docintel-sum")}
+    assert keys(err) == {("/properties/rows/items/properties/part", "x-lexer-studio-sum")}
     assert "inside a list item" in err.issues[0].message
 
 
-# --- x-docintel-infer -------------------------------------------------------------------------------------------------
+def test_a_schema_saved_before_the_rename_reads_the_same():
+    new = {"type": "object", "properties": {
+        "total": {"type": "number", "x-lexer-studio-sum": "rows[].amount"},
+        "currency": {"type": "string", "x-lexer-studio-infer": "from the symbol"},
+        "rows": {"type": "array", "items": {"type": "object", "properties": {"amount": {"type": "number"}}}},
+    }}
+    old = json.loads(json.dumps(new).replace("x-lexer-studio-", "x-docintel-"))
+    assert old != new and compile_schema(old).normalized == compile_schema(new).normalized
+    assert compile_schema(old).schema_hash == compile_schema(new).schema_hash == (  # as computed before the rename
+        "sha256:8bb284e248ee110cbeb358a9e943c9038571584af3641accf6c1640e08f7e4a9")
+
+
+# --- x-lexer-studio-infer -------------------------------------------------------------------------------------------------
 
 
 def with_infer(hint, leaf_schema=None):
     return {"type": "object", "properties": {
-        "currency": {**(leaf_schema or {"type": ["string", "null"]}), "x-docintel-infer": hint},
+        "currency": {**(leaf_schema or {"type": ["string", "null"]}), "x-lexer-studio-infer": hint},
         "rows": {"type": "array", "items": {"type": "object", "properties": {"name": s()}}},
     }}
 
@@ -908,9 +920,9 @@ def with_infer(hint, leaf_schema=None):
 def test_an_inference_hint_is_kept_on_the_leaf_and_in_the_normalized_schema():
     c = compile_schema(with_infer("  from the currency symbol and the issuer's country "))
     assert leaf(c, "currency").infer == "from the currency symbol and the issuer's country"
-    assert c.normalized["properties"]["currency"]["x-docintel-infer"] == leaf(c, "currency").infer
+    assert c.normalized["properties"]["currency"]["x-lexer-studio-infer"] == leaf(c, "currency").infer
     plain = with_infer("x")
-    del plain["properties"]["currency"]["x-docintel-infer"]
+    del plain["properties"]["currency"]["x-lexer-studio-infer"]
     assert compile_schema(plain).schema_hash != c.schema_hash and leaf(compile_schema(plain), "currency").infer is None
     for scalar in ({"type": "number"}, {"type": "boolean"}, {"type": "string", "format": "date"}):
         assert leaf(compile_schema(with_infer("from the text", scalar)), "currency").infer == "from the text"
@@ -919,19 +931,19 @@ def test_an_inference_hint_is_kept_on_the_leaf_and_in_the_normalized_schema():
 @pytest.mark.parametrize("hint", [None, "", "   ", 5, ["a"], "x" * (schema_mod.MAX_INFER_CHARACTERS + 1)])
 def test_an_inference_hint_is_a_short_non_empty_string(hint):
     err = rejected(with_infer(hint))
-    assert keys(err) == {("/properties/currency", "x-docintel-infer")} and err.code == "invalid_schema"
+    assert keys(err) == {("/properties/currency", "x-lexer-studio-infer")} and err.code == "invalid_schema"
 
 
 @pytest.mark.parametrize("leaf_schema", [{"type": "object", "properties": {"a": s()}}, {"type": "array", "items": s()}])
 def test_an_inference_hint_is_only_allowed_on_a_scalar_field(leaf_schema):
     err = rejected(with_infer("from the text", leaf_schema))
-    assert keys(err) == {("/properties/currency", "x-docintel-infer")} and "only allowed on" in err.issues[0].message
+    assert keys(err) == {("/properties/currency", "x-lexer-studio-infer")} and "only allowed on" in err.issues[0].message
 
 
 def test_an_inference_hint_inside_a_list_item_is_refused():
     schema = {"type": "object", "properties": {"rows": {"type": "array", "items": {"type": "object", "properties": {
-        "unit": {"type": "string", "x-docintel-infer": "from the column header"},
+        "unit": {"type": "string", "x-lexer-studio-infer": "from the column header"},
     }}}}}
     err = rejected(schema)
-    assert keys(err) == {("/properties/rows/items/properties/unit", "x-docintel-infer")}
+    assert keys(err) == {("/properties/rows/items/properties/unit", "x-lexer-studio-infer")}
     assert "inside a list item" in err.issues[0].message

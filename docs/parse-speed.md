@@ -47,13 +47,13 @@ Phase 5 worked on accuracy, not speed: tables whose rows came back merged, and r
 
 Most of the later work was finding what still ran one step at a time and spreading it out.
 
-1. **Processes sharing one GPU** (`docintel/parse/pool.py`). Each container runs four parser processes. A
+1. **Processes sharing one GPU** (`lexer_studio/parse/pool.py`). Each container runs four parser processes. A
    document is cut into chunks of at most 16 pages (`engine.convert`), and each free process takes the next one.
    - Processes, not threads: Python runs one thread of Python code at a time, pdfium is not thread-safe, and each
      parser holds its own models.
    - While one process is on the CPU (reading the PDF, building its result), another keeps the GPU busy. Four
      processes parse the 10-K in 35 s, one in 68 s.
-2. **Containers sharing one document** (`docintel/parse/fanout.py`). With three helpers, up to 16 processes on
+2. **Containers sharing one document** (`lexer_studio/parse/fanout.py`). With three helpers, up to 16 processes on
    four GPUs work on one document.
    - A helper asks for a chunk when it has a process free. A slow or late helper takes fewer; nobody waits for it.
    - When no chunk is left waiting, a free process on the main container also converts the chunk a helper has had
@@ -84,5 +84,5 @@ and less work (a smaller download, reusing an identical file's result).
 Conversion on the GPUs: the layout, table and OCR models themselves. The faster table model (TableFormer FAST)
 saves about 0.2 s a page with tables but scores lower (TEDS 0.691 against 0.736 on RD-TableBench dev), so the
 accurate one stays (Phase 5). The CPU remains the
-fallback: the worker parses on its host when no GPU comes within `DOCINTEL_REMOTE_WAIT_S` or the call fails
+fallback: the worker parses on its host when no GPU comes within `LEXER_STUDIO_REMOTE_WAIT_S` or the call fails
 (`docs/worker.md`).

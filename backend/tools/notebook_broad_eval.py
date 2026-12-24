@@ -212,10 +212,10 @@ def run(root: Path, split: str, answers: Path, workers: int, only: set[str] | No
     import httpx
     import notebook_eval
 
-    from docintel.config import settings
-    from docintel.db import Base, SessionLocal, engine, init_db
-    from docintel.gpu.models import ModelServerUnavailable
-    from docintel.schema import ParseResponse
+    from lexer_studio.config import settings
+    from lexer_studio.db import Base, SessionLocal, engine, init_db
+    from lexer_studio.gpu.models import ModelServerUnavailable
+    from lexer_studio.schema import ParseResponse
 
     docs = {i: d for i, d in load_docs(root).items() if d["split"] == split}
     questions = [q for q in load_labels(root) if q["files"][0] in docs and (only is None or q["id"] in only)]
@@ -266,9 +266,9 @@ def run(root: Path, split: str, answers: Path, workers: int, only: set[str] | No
 
 def _ask(q: dict, built: dict, docs: dict, responses: dict) -> dict:
     """The question in a conversation of its own, as the message route posts it."""
-    from docintel import chat, notebooks
-    from docintel.db import SessionLocal
-    from docintel.retrieval.answer import AnswerFailed
+    from lexer_studio import chat, notebooks
+    from lexer_studio.db import SessionLocal
+    from lexer_studio.retrieval.answer import AnswerFailed
 
     path_of = {doc_id: path for path, doc_id in built["ids"].items()}
     ticked = [built["ids"][docs[f]["path"]] for f in q["files"]] if q.get("ticked") else None
@@ -327,11 +327,11 @@ def main() -> None:
             parser.error("--split is needed")
         if not args.database_url.rsplit("/", 1)[-1].endswith("_eval"):
             sys.exit("--database-url must name a database ending in _eval: its tables are dropped.")
-        os.environ["DOCINTEL_DATABASE_URL"] = args.database_url  # before docintel reads its settings
-        from docintel.db import engine
+        os.environ["LEXER_STUDIO_DATABASE_URL"] = args.database_url  # before lexer_studio reads its settings
+        from lexer_studio.db import engine
 
         if not engine.url.database.endswith("_eval"):
-            sys.exit("docintel was imported before main() ran: its engine is not on the _eval database.")
+            sys.exit("lexer_studio was imported before main() ran: its engine is not on the _eval database.")
         return run(args.root, args.split, args.answers, args.workers, set(args.ids.split(",")) if args.ids else None)
 
     labels = {q["id"]: q for q in load_labels(args.root)}

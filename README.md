@@ -335,7 +335,7 @@ sequenceDiagram
     end
 ```
 
-The retrieval step is a single statement. In SQL terms, what `backend/docintel/retrieval/search.py` builds is:
+The retrieval step is a single statement. In SQL terms, what `backend/lexer_studio/retrieval/search.py` builds is:
 
 ```sql
 WITH candidates AS (
@@ -431,7 +431,7 @@ scripts/dev_db.sh
 ```
 
 It creates a cluster in `.pgdata/` on port 5433 (first run only), starts it, and creates the `docintel`,
-`docintel_test` and `docintel_eval` databases. The backend's default `DOCINTEL_DATABASE_URL` already points at it
+`docintel_test` and `docintel_eval` databases. The backend's default `LEXER_STUDIO_DATABASE_URL` already points at it
 (`postgresql+psycopg://postgres@localhost:5433/docintel`). Stop it with `scripts/dev_db.sh stop`.
 
 ### 3. Backend
@@ -439,38 +439,38 @@ It creates a cluster in `.pgdata/` on port 5433 (first run only), starts it, and
 ```bash
 cd backend
 uv sync                                   # installs the backend and its dev tools into backend/.venv
-uv run docintel init-db                   # creates the tables (and the pgvector extension)
-uv run docintel create-org "Local"        # prints an org id and an API key, once: copy the key
+uv run lexer-studio init-db               # creates the tables (and the pgvector extension)
+uv run lexer-studio create-org "Local"    # prints an org id and an API key, once: copy the key
 ```
 
-The product is Lexer Studio; its Python package, command, settings (`DOCINTEL_*`) and images still use the earlier name,
+The databases, the Compose project (it names the data volumes) and the server's folders keep the product's earlier name,
 `docintel`.
 
 The key starts with `dik_`. To allow deleting documents from Studio, give it that permission:
 
 ```bash
-uv run docintel grant-scope <first 12 characters of the key> documents:delete
+uv run lexer-studio grant-scope <first 12 characters of the key> documents:delete
 ```
 
 Run each of these in its own terminal, from `backend/`:
 
 ```bash
-uv run docintel api          # HTTP API on http://127.0.0.1:8000 (docs at /docs)
+uv run lexer-studio api      # HTTP API on http://127.0.0.1:8000 (docs at /docs)
 ```
 
 ```bash
-uv run docintel worker       # parses uploads; loads the models once, about 10 s
+uv run lexer-studio worker   # parses uploads; loads the models once, about 10 s
 ```
 
 ```bash
-uv run docintel janitor      # optional: finishes document deletions
+uv run lexer-studio janitor  # optional: finishes document deletions
 ```
 
 The first parse downloads the layout and table models from Hugging Face.
-On Apple silicon the layout model runs on the GPU (MPS); set `DOCINTEL_DEVICE=cpu` to measure CPU-only speed.
+On Apple silicon the layout model runs on the GPU (MPS); set `LEXER_STUDIO_DEVICE=cpu` to measure CPU-only speed.
 
-The backend reads settings from `DOCINTEL_*` environment variables only (it does not load `.env`). The defaults
-suit a laptop; the full list is in `backend/docintel/config.py`. Files and results go to `storage/`.
+The backend reads settings from `LEXER_STUDIO_*` environment variables only (it does not load `.env`). The defaults
+suit a laptop; the full list is in `backend/lexer_studio/config.py`. Files and results go to `storage/`.
 
 ### 4. Studio (web)
 
@@ -478,8 +478,8 @@ suit a laptop; the full list is in `backend/docintel/config.py`. Files and resul
 cd web
 pnpm install
 cat > .env.local <<'EOF'
-DOCINTEL_API_URL=http://127.0.0.1:8000
-DOCINTEL_API_KEY=<the dik_... key from step 3>
+LEXER_STUDIO_API_URL=http://127.0.0.1:8000
+LEXER_STUDIO_API_KEY=<the dik_... key from step 3>
 EOF
 pnpm dev
 ```
@@ -496,15 +496,15 @@ Configure the endpoints and a proxy token, then load the model settings before s
 
 ```bash
 set -a; . ~/.config/docintel/models.env; set +a
-uv run docintel models-check      # the three models answer as search and answers need
-uv run python -m docintel.parse.figure_classifier   # once: installs the model that labels figures for the VLM
+uv run lexer-studio models-check  # the three models answer as search and answers need
+uv run python -m lexer_studio.parse.figure_classifier   # once: installs the model that labels figures for the VLM
 ```
 
-For a standalone document, turn retrieval on in Studio's Configuration panel. Use `uv run docintel reindex` to
+For a standalone document, turn retrieval on in Studio's Configuration panel. Use `uv run lexer-studio reindex` to
 queue indexing for previously parsed documents with retrieval enabled and a missing current index. To search and
 chat across files, create a notebook in Studio and add files or a folder. Queries can use each file as soon as its
 index is ready.
-With `DOCINTEL_MODELS_MANAGED=true`, run `uv run docintel models-supervisor` alongside the API and workers to keep
+With `LEXER_STUDIO_MODELS_MANAGED=true`, run `uv run lexer-studio models-supervisor` alongside the API and workers to keep
 the server available while jobs and queries need it.
 
 ### 6. Tests and tools
@@ -574,7 +574,7 @@ No AGPL, GPL or non-commercial dependency is in the product path (so no PyMuPDF,
 ## Repository layout
 
 ```text
-backend/docintel/
+backend/lexer_studio/
   api.py, auth.py, jobs.py, worker.py, deletion.py, db.py, storage.py
   parse/        the Docling pipeline: layout, OCR, tables, figures, orientation, chunked parsing
   vlmparse/     vision mode: the document VLM client and its adapter to the same result format

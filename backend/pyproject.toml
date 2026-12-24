@@ -1,5 +1,5 @@
 [project]
-name = "docintel"
+name = "lexer-studio"
 version = "0.1.0"
 description = "Document intelligence platform: parse, extract, split."
 requires-python = ">=3.12,<3.13"
@@ -37,7 +37,7 @@ url = "https://download.pytorch.org/whl/cpu"
 explicit = true
 
 [project.scripts]
-docintel = "docintel.cli:main"
+lexer-studio = "lexer_studio.cli:main"
 
 [dependency-groups]
 dev = [
@@ -51,7 +51,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["docintel"]
+packages = ["lexer_studio"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

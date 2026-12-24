@@ -15,21 +15,21 @@ Each phase is self-contained: a fresh session can run it from this file alone.
 
 Found by reading `compose.yaml`, the Dockerfiles and the supervisor:
 
-1. **No model settings.** The compose file sets no `DOCINTEL_EMBEDDING_URL`, `_RERANKER_URL`, `_VLM_URL` or
+1. **No model settings.** The compose file sets no `LEXER_STUDIO_EMBEDDING_URL`, `_RERANKER_URL`, `_VLM_URL` or
    `_MODEL_API_KEY`, so retrieval and ask answer `503` on the host.
-2. **No supervisor service.** Nothing runs `docintel models-supervisor`.
+2. **No supervisor service.** Nothing runs `lexer-studio models-supervisor`.
 3. **The tunnel binds to 127.0.0.1** (`model_supervisor.py:70`). In its own container the supervisor's tunnel is
    unreachable from the API and worker containers.
 4. **No SSH client in the backend image.** The supervisor runs `ssh` for the pod and the tunnel; `backend/Dockerfile`
    installs only `tesseract-ocr` and `procps`.
 5. **Managed mode is the RunPod key.** `model_server.managed()` is `bool(settings.runpod_api_key)`, so the API and
    worker would need the key, which can create pods and spend money, only to learn that the server is managed.
-6. **One pod name for every machine.** `runpod.POD_NAME` is `docintel-models`, and a supervisor deletes every pod of
+6. **One pod name for every machine.** `runpod.POD_NAME` is `lexer-studio-models`, and a supervisor deletes every pod of
    that name when it starts. A supervisor on the host and one on the Mac would delete each other's pods.
 7. **Studio's image won't build.** Next.js 16.4.3 has two moderate advisories (GHSA-mfr8-8qww-v76h,
    GHSA-vc7v-qv4w-wrv8, fixed in 16.4.5). `pnpm build` exits 1 on its first run with a security error, and every
    Docker build is a first run. Studio uses neither affected feature (`'use cache'`, `unstable_cache`).
-8. **No ask settings.** `DOCINTEL_VLM_URL` is missing from the Mac's `models.env` too: the host's `.env` is the
+8. **No ask settings.** `LEXER_STUDIO_VLM_URL` is missing from the Mac's `models.env` too: the host's `.env` is the
    first place it is set.
 
 What needs no change: the Postgres image already has pgvector; `init_db()` adds missing tables, columns and indexes
@@ -39,32 +39,32 @@ when any process starts (`db.py:72`); and a stopping worker finishes its job (`s
 
 | # | Question | Recommendation |
 |---|---|---|
-| V1 | Where the supervisor runs | Its own compose service, `models`, from the backend image. The tunnel's bind address becomes a setting, `DOCINTEL_TUNNEL_BIND` (default `127.0.0.1`; compose sets `0.0.0.0`), and the model URLs name the service: `http://models:8001` to `:8003`. The ports stay on the compose network, never published on the host, and every model call still needs the model API key |
-| V2 | How the API and worker know the server is managed | A setting, `DOCINTEL_MODELS_MANAGED`, read alongside the key: `managed()` is true when either is set. Only the `models` service holds the RunPod key |
-| V3 | Pods of the host and of the Mac | A setting, `DOCINTEL_RUNPOD_POD_NAME` (default `docintel-models`); the host uses `docintel-models-vps`. Each supervisor finds, deletes and counts only its own. Whether two pods can mount the network volume at once is checked in Phase 4 |
+| V1 | Where the supervisor runs | Its own compose service, `models`, from the backend image. The tunnel's bind address becomes a setting, `LEXER_STUDIO_TUNNEL_BIND` (default `127.0.0.1`; compose sets `0.0.0.0`), and the model URLs name the service: `http://models:8001` to `:8003`. The ports stay on the compose network, never published on the host, and every model call still needs the model API key |
+| V2 | How the API and worker know the server is managed | A setting, `LEXER_STUDIO_MODELS_MANAGED`, read alongside the key: `managed()` is true when either is set. Only the `models` service holds the RunPod key |
+| V3 | Pods of the host and of the Mac | A setting, `LEXER_STUDIO_RUNPOD_POD_NAME` (default `lexer-studio-models`); the host uses `docintel-models-vps`. Each supervisor finds, deletes and counts only its own. Whether two pods can mount the network volume at once is checked in Phase 4 |
 | V4 | The pod SSH key on the host | A new key made on the host, its public half added to the RunPod account, so the Mac's key never leaves the Mac. The pinned host key line (`pod_known_hosts`) is public and is copied as is |
 | V5 | The RunPod API key on the host | A key of its own, made for the host, so it can be revoked without touching the Mac's |
 | V6 | Who reaches Studio | Unchanged: an SSH tunnel only, as Studio has no login (SPEC §11.2) |
-| V7 | Documents already on the host | Index only those with retrieval on (`docintel reindex`). Phase 3 counts them first |
+| V7 | Documents already on the host | Index only those with retrieval on (`lexer-studio reindex`). Phase 3 counts them first |
 
 ## Phase 0: the code to deploy
 
 **What to do:**
 - Commit the M2c work on `m2c-ask-and-model-server`, open the PR and merge it. Deploy from `main`.
 - Apply V1–V3 in `config.py`, `model_supervisor.py`, `model_server.py` and `runpod.py`, each with a test:
-  - the tunnel binds to `DOCINTEL_TUNNEL_BIND`;
-  - `managed()` is true with `DOCINTEL_MODELS_MANAGED` alone;
-  - `find_pods()` and `create_pod()` use `DOCINTEL_RUNPOD_POD_NAME`. The pod's watchdog deletes by its own id, so
+  - the tunnel binds to `LEXER_STUDIO_TUNNEL_BIND`;
+  - `managed()` is true with `LEXER_STUDIO_MODELS_MANAGED` alone;
+  - `find_pods()` and `create_pod()` use `LEXER_STUDIO_RUNPOD_POD_NAME`. The pod's watchdog deletes by its own id, so
     it needs no change.
 - `backend/Dockerfile`: add `openssh-client` to the apt line.
 - Studio: `pnpm up next@16.4.5` (and `eslint-config-next` to match), then `pnpm lint` and `pnpm build`. `pnpm audit
   --prod` shows no advisory.
 - `compose.yaml`:
-  - in `x-backend`'s environment: the three model URLs (`http://models:800N`), `DOCINTEL_MODEL_API_KEY`,
-    `DOCINTEL_MODELS_MANAGED: "true"`, and `DOCINTEL_RUNPOD_POD_NAME`;
-  - a `models` service: `<<: *backend`, `command: ["docintel", "models-supervisor"]`, plus `DOCINTEL_RUNPOD_API_KEY`,
-    `_NETWORK_VOLUME_ID`, `_IMAGE`, `DOCINTEL_TUNNEL_BIND: 0.0.0.0`, `DOCINTEL_POD_SSH_KEY` and
-    `DOCINTEL_POD_KNOWN_HOSTS`. The key and the known-hosts line are bind-mounted read-only from `./secrets/`;
+  - in `x-backend`'s environment: the three model URLs (`http://models:800N`), `LEXER_STUDIO_MODEL_API_KEY`,
+    `LEXER_STUDIO_MODELS_MANAGED: "true"`, and `LEXER_STUDIO_RUNPOD_POD_NAME`;
+  - a `models` service: `<<: *backend`, `command: ["lexer-studio", "models-supervisor"]`, plus `LEXER_STUDIO_RUNPOD_API_KEY`,
+    `_NETWORK_VOLUME_ID`, `_IMAGE`, `LEXER_STUDIO_TUNNEL_BIND: 0.0.0.0`, `LEXER_STUDIO_POD_SSH_KEY` and
+    `LEXER_STUDIO_POD_KNOWN_HOSTS`. The key and the known-hosts line are bind-mounted read-only from `./secrets/`;
     `stop_grace_period: 2m`, so a stop has time to delete the pod;
 - `.env.example`: the new variables, each with what it is for. Secrets stay in `.env` (already ignored) and
   `./secrets/`: add `/secrets/` to `.gitignore`, which also keeps `scripts/push_host.sh` from copying it.
@@ -85,7 +85,7 @@ from `main`.
 local `.env` and `./secrets/`, and the pod name `docintel-models-docker` (no other supervisor may run meanwhile).
 1. `docker compose build`, then `docker compose up -d`. If Docker Desktop hangs, the fix is in `~/.claude/CLAUDE.md`
    (Docker VMM).
-2. Create an org (`docker compose run --rm api docintel create-org Studio`), put its key in `.env`, restart `web`.
+2. Create an org (`docker compose run --rm api lexer-studio create-org Studio`), put its key in `.env`, restart `web`.
 3. Through Studio (http://localhost:3000): upload `handbook.pdf` and `ledger.pdf` with retrieval on. The `models`
    service starts a pod; the index jobs wait for it, then run.
 4. Explore tab: one search and one question on each fixture (the Phase 8 questions of `docs/m2c-plan.md`).
@@ -120,15 +120,15 @@ local `.env` and `./secrets/`, and the pod name `docintel-models-docker` (no oth
 **What to do (the user runs the console steps; the rest over `ssh docintel-vps`):**
 1. **Snapshot** the VPS in Contabo's panel, and dump the database:
    `docker compose exec db pg_dump -U docintel docintel | gzip > ~/backup-$(date +%F).sql.gz`.
-   Tag the running images: `docker tag docintel-backend docintel-backend:m1` (and `docintel-web`).
+   Tag the running images: `docker tag lexer-studio-backend docintel-backend:m1` (and `lexer-studio-web`).
 2. **Pod SSH key (V4):** on the host, `ssh-keygen -t ed25519 -N '' -f ~/docintel/secrets/runpod_ed25519`, then
    `chown 10001:10001` and `chmod 600` it (the container user is uid 10001, and ssh refuses a key others can read).
    The user adds the `.pub` line to RunPod (Settings → SSH Public Keys).
 3. **Known host:** copy the line from the Mac's `~/.config/docintel/pod_known_hosts` to
    `~/docintel/secrets/pod_known_hosts` (readable by uid 10001).
 4. **RunPod key (V5):** the user makes a key for the host (Settings → API Keys) that can create and delete pods.
-5. **`.env`:** add `DOCINTEL_MODEL_API_KEY` (the same as the Mac's: the pod's server checks it), the RunPod key,
-   `DOCINTEL_RUNPOD_NETWORK_VOLUME_ID`, `DOCINTEL_RUNPOD_IMAGE`, and `DOCINTEL_RUNPOD_POD_NAME=docintel-models-vps`.
+5. **`.env`:** add `LEXER_STUDIO_MODEL_API_KEY` (the same as the Mac's: the pod's server checks it), the RunPod key,
+   `LEXER_STUDIO_RUNPOD_NETWORK_VOLUME_ID`, `LEXER_STUDIO_RUNPOD_IMAGE`, and `LEXER_STUDIO_RUNPOD_POD_NAME=docintel-models-vps`.
    `chmod 600 .env`.
 6. **Check the state:** `docker compose ps`, and counts only (no names): documents, those with retrieval on, and
    jobs queued or running. Deploy when no job is running, or accept that the worker finishes its job first.
@@ -139,7 +139,7 @@ local `.env` and `./secrets/`, and the pod name `docintel-models-docker` (no oth
 - `secrets/runpod_ed25519` made on the host (comment `docintel-vps-pods`, its `.pub` added to RunPod) and the
   known-hosts line copied, both uid 10001, mode 600.
 - `.env` was mode 644, now 600, backed up to `/root/env-before-phase2`; it gained the model API key, the volume, the
-  image, `DOCINTEL_RUNPOD_POD_NAME=docintel-models-vps`, and the host's own RunPod key (the user typed it on the
+  image, `LEXER_STUDIO_RUNPOD_POD_NAME=docintel-models-vps`, and the host's own RunPod key (the user typed it on the
   host; scope: REST API read/write). The key lists pods (HTTP 200).
 - State: five M1 services up; 23 GB of 193 GB disk used (171 GB free); 5 of 11 GB RAM used. 5 documents, none
   with retrieval on, no job queued or running. The database already has the chunk tables, so the reindex finds
@@ -156,7 +156,7 @@ local `.env` and `./secrets/`, and the pod name `docintel-models-docker` (no oth
    which adds the chunk tables and the M2c columns.
 3. `docker compose logs models`: the supervisor starts in `down` (no demand), with no error.
 4. `curl -s localhost:8000/v1/model-server` with the Studio key: `down`.
-5. **Reindex (V7):** `docker compose run --rm api docintel reindex`. Documents with retrieval on get index jobs; the
+5. **Reindex (V7):** `docker compose run --rm api lexer-studio reindex`. Documents with retrieval on get index jobs; the
    supervisor starts a pod; the jobs run; 5 minutes after the last one, the pod is deleted.
 
 **Verification:** `docker compose ps` shows six services up; the reindex ends with every queued job succeeded; the
@@ -173,7 +173,7 @@ wrong, and `docker compose up -d`. The new columns and tables are additions: the
 - Guards: the RunPod key is set in `models` only (`api`, `worker`, `janitor`, `web`: not set); published ports are
   only `127.0.0.1:8000` (api) and `127.0.0.1:3000` (web). `GET /v1/model-server`: `down`.
 - Memory just after the start: worker 0.9 GB, every other service under 0.1 GB.
-- `docintel reindex`: 0 index jobs (no document has retrieval on), so no pod was created. The host key's create
+- `lexer-studio reindex`: 0 index jobs (no document has retrieval on), so no pod was created. The host key's create
   and delete are first exercised in Phase 4.
 
 ## Phase 4: verify on the host

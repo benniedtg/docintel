@@ -1,10 +1,10 @@
 # Prompt: build Lexer Studio's RAG golden dataset
 
-Give everything below the line to the agent, from the docintel repository root.
+Give everything below the line to the agent, from the repository root.
 
 ---
 
-You are working in the docintel repository. Your task is to turn docintel's RAG test questions into a **golden
+You are working in the Lexer Studio repository. Your task is to turn Lexer Studio's RAG test questions into a **golden
 dataset**: a fixed, versioned set of test cases that search and grounded answers are run against before every
 meaningful change (prompt, model, chunking, retrieval or parse change), and that keeps representing what Lexer Studio
 must handle as the product changes.
@@ -158,7 +158,7 @@ latest rows of `docs/m2c-eval.md` within the noise rule (G7).
 
 ## Rules
 
-- Change no product behaviour: `backend/docintel/` stays as it is. Tools, tests, fixtures and docs only.
+- Change no product behaviour: `backend/lexer_studio/` stays as it is. Tools, tests, fixtures and docs only.
 - Never label from Lexer Studio's parse output.
 - No real-document text in the repo, in tool output or in run JSON: numbers and ids only. Fixture text is fictional
   and may appear.

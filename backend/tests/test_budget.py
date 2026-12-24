@@ -1,8 +1,8 @@
 import pytest
 
-from docintel.config import settings
-from docintel.errors import ProcessingError
-from docintel.parse.budget import Deadline, chunk_timeout
+from lexer_studio.config import settings
+from lexer_studio.errors import ProcessingError
+from lexer_studio.parse.budget import Deadline, chunk_timeout
 
 
 @pytest.fixture(autouse=True)
@@ -14,13 +14,13 @@ def _defaults(monkeypatch):
 
 @pytest.mark.parametrize(("pages", "guard"), [(1, 180), (6, 180), (7, 210), (16, 480)])
 def test_a_chunks_guard_grows_with_its_pages_from_a_minimum(monkeypatch, pages, guard):
-    monkeypatch.setattr("docintel.parse.budget.time.monotonic", lambda: 0.0)
+    monkeypatch.setattr("lexer_studio.parse.budget.time.monotonic", lambda: 0.0)
     assert chunk_timeout(pages, Deadline(245, started=0.0)) == guard
 
 
 def test_a_guard_is_capped_by_what_is_left_of_the_jobs_cap(monkeypatch):
     clock = iter([14300.0, 14500.0])  # monotonic() at each chunk_timeout call
-    monkeypatch.setattr("docintel.parse.budget.time.monotonic", lambda: next(clock))
+    monkeypatch.setattr("lexer_studio.parse.budget.time.monotonic", lambda: next(clock))
     deadline = Deadline(245, started=0.0)
 
     assert chunk_timeout(16, deadline) == 100
@@ -32,7 +32,7 @@ def test_the_jobs_cap_does_not_depend_on_its_pages():
 
 
 def test_check_names_the_stage_that_ran_out(monkeypatch):
-    monkeypatch.setattr("docintel.parse.budget.time.monotonic", lambda: 200.0)
+    monkeypatch.setattr("lexer_studio.parse.budget.time.monotonic", lambda: 200.0)
     deadline = Deadline(10, started=0.0, budget_s=170)
 
     with pytest.raises(ProcessingError, match="170 s limit for this job ran out while rendering"):

@@ -9,12 +9,12 @@ import httpx
 import pytest
 from sqlalchemy import func, select, text, update
 
-from docintel import jobs
-from docintel.gpu import models
-from docintel.config import settings
-from docintel.db import ChunkRow, ChunkSet, Document, Job, ParseResult, SessionLocal, engine, init_db, new_id
-from docintel.retrieval import chunking, indexing
-from docintel.schema import ParseResponse
+from lexer_studio import jobs
+from lexer_studio.gpu import models
+from lexer_studio.config import settings
+from lexer_studio.db import ChunkRow, ChunkSet, Document, Job, ParseResult, SessionLocal, engine, init_db, new_id
+from lexer_studio.retrieval import chunking, indexing
+from lexer_studio.schema import ParseResponse
 from tests.conftest import add_document, auth, upload, work_one
 from tests.fixtures.make_fixtures import OUT
 

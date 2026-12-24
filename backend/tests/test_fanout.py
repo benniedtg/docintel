@@ -6,11 +6,11 @@ import time
 from concurrent.futures import Future
 from pathlib import Path
 
-from docintel.config import settings
-from docintel.parse import fanout
-from docintel.parse.fanout import FanOut, helpers_for, serve_chunk
-from docintel.parse.pipeline import parse_document
-from docintel.parse.pool import ChunkPool
+from lexer_studio.config import settings
+from lexer_studio.parse import fanout
+from lexer_studio.parse.fanout import FanOut, helpers_for, serve_chunk
+from lexer_studio.parse.pipeline import parse_document
+from lexer_studio.parse.pool import ChunkPool
 from tests.fixtures.make_fixtures import OUT
 from tests.test_chunks import _read
 

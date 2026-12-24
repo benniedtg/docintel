@@ -6,10 +6,10 @@ from datetime import timedelta
 
 from sqlalchemy import func, select, update
 
-from docintel import conversion, jobs, worker
-from docintel.config import settings
-from docintel.db import Document, Job, ParseResult
-from docintel.schema import Chunk, FullResult, ParseResponse, Processing, Usage
+from lexer_studio import conversion, jobs, worker
+from lexer_studio.config import settings
+from lexer_studio.db import Document, Job, ParseResult
+from lexer_studio.schema import Chunk, FullResult, ParseResponse, Processing, Usage
 from tests.conftest import add_document, auth, inline_converter, upload, work_one
 
 PARSE_S = 1.5

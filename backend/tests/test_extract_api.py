@@ -9,11 +9,11 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from sqlalchemy import func, select
 
-from docintel import jobs
-from docintel.auth import create_org
-from docintel.config import settings
-from docintel.db import Extraction, Job
-from docintel.extract import identity, job as extract_job
+from lexer_studio import jobs
+from lexer_studio.auth import create_org
+from lexer_studio.config import settings
+from lexer_studio.db import Extraction, Job
+from lexer_studio.extract import identity, job as extract_job
 from tests.conftest import add_document, auth
 from tests.test_extract_job import add_extraction, store_result
 from tests.test_extract_run import DOC, GOOD, reply_for

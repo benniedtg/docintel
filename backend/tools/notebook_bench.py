@@ -53,8 +53,8 @@ def handbook_rows() -> list[dict]:
 
 
 def stored_rows(path: Path, size: int = 1000) -> list[dict]:
-    from docintel.retrieval.chunking import entries
-    from docintel.schema import ParseResponse
+    from lexer_studio.retrieval.chunking import entries
+    from lexer_studio.schema import ParseResponse
 
     out = entries(ParseResponse.model_validate_json(path.read_text()), size)
     return [
@@ -68,8 +68,8 @@ def make_files(session, n: int, rows: int, source: list[dict], rng: random.Rando
     """An organization with `n` files of `rows` entries each: the chunk sets, in the order made."""
     from sqlalchemy import insert
 
-    from docintel.db import ChunkRow, ChunkSet, Document, Job, Organization, ParseResult, new_id
-    from docintel.retrieval import indexing
+    from lexer_studio.db import ChunkRow, ChunkSet, Document, Job, Organization, ParseResult, new_id
+    from lexer_studio.retrieval import indexing
 
     org = Organization(id=new_id("org"), name="bench")
     session.add(org)
@@ -98,7 +98,7 @@ def make_files(session, n: int, rows: int, source: list[dict], rng: random.Rando
 
 def time_queries(session, sets: list, queries: list[str], repeats: int, rng: random.Random) -> dict:
     """Seconds of each candidate query over all of `sets`, and the rows each returned."""
-    from docintel.retrieval import search
+    from lexer_studio.retrieval import search
 
     in_sets = search._in_sets(sets)  # the filter search.run puts on both lists
     search.plan_with_values(session)  # as search.run
@@ -153,13 +153,13 @@ def main() -> None:
         sys.exit("--files takes whole numbers, comma-separated.")
     if min(counts) < 1 or args.rows < 1 or args.queries < 1 or args.repeats < 1:
         sys.exit("--files, --rows, --queries and --repeats must be 1 or more.")
-    os.environ["DOCINTEL_DATABASE_URL"] = args.database_url  # before docintel reads its settings
+    os.environ["LEXER_STUDIO_DATABASE_URL"] = args.database_url  # before lexer_studio reads its settings
 
-    from docintel.db import Base, SessionLocal, engine, init_db
+    from lexer_studio.db import Base, SessionLocal, engine, init_db
 
-    if not engine.url.database.endswith("_eval"):  # docintel was imported (by a caller) before the line above
+    if not engine.url.database.endswith("_eval"):  # lexer_studio was imported (by a caller) before the line above
         sys.exit(f"The database engine names {engine.url.database!r}, not an _eval database: import nothing from "
-                 f"docintel before main() runs.")
+                 f"lexer_studio before main() runs.")
     source = stored_rows(args.result) if args.result else handbook_rows()
     golden = json.loads((FIXTURES / "search_golden.json").read_text())["queries"]
     queries = [q["query"] for q in golden if q.get("answerable", True)][: args.queries]

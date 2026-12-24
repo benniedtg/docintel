@@ -13,12 +13,12 @@ import pytest
 from docling.models.stages.ocr.rapid_ocr_model import RapidOcrModel
 from sqlalchemy import func, select, update
 
-from docintel import conversion, deletion, jobs
-from docintel.auth import create_org
-from docintel.config import settings
-from docintel.db import ChunkRow, ChunkSet, Deletion, Document, Job, ParseResult, SessionLocal
-from docintel.procs import process_started_at, writer_alive
-from docintel.storage import attempt_key, doc_key, storage, trash_key
+from lexer_studio import conversion, deletion, jobs
+from lexer_studio.auth import create_org
+from lexer_studio.config import settings
+from lexer_studio.db import ChunkRow, ChunkSet, Deletion, Document, Job, ParseResult, SessionLocal
+from lexer_studio.procs import process_started_at, writer_alive
+from lexer_studio.storage import attempt_key, doc_key, storage, trash_key
 from tests.conftest import auth, upload, work_one
 from tests.fixtures.make_fixtures import OUT, merge
 
@@ -155,8 +155,8 @@ def test_queued_job_is_canceled_and_never_runs(client, orgs, session):
 
 def _start_worker(log_path):
     return subprocess.Popen(
-        [sys.executable, "-m", "docintel.cli", "worker"],
-        env={**os.environ, "DOCINTEL_POLL_INTERVAL_S": "0.2"},
+        [sys.executable, "-m", "lexer_studio.cli", "worker"],
+        env={**os.environ, "LEXER_STUDIO_POLL_INTERVAL_S": "0.2"},
         stdout=log_path.open("w"), stderr=subprocess.STDOUT, start_new_session=True,
     )
 
@@ -215,7 +215,7 @@ def test_a_writer_in_a_killed_container_does_not_block_deletion(client, orgs, se
     key, _ = orgs
     doc_id = upload(client, key, "digital.pdf").json()["document"]["id"]
     job = jobs.claim(session, settings.lease_s, settings.max_attempts)
-    hold = "from docintel.procs import hold_writer_lock; print(hold_writer_lock(), flush=True); import time; time.sleep(600)"
+    hold = "from lexer_studio.procs import hold_writer_lock; print(hold_writer_lock(), flush=True); import time; time.sleep(600)"
     converter = subprocess.Popen([sys.executable, "-c", hold], stdout=subprocess.PIPE, text=True)  # as _serve does
     try:
         lock = converter.stdout.readline().strip()
@@ -369,7 +369,7 @@ def test_restoring_a_backup_cannot_bring_a_deleted_document_back(client, orgs, s
 
     from fastapi.testclient import TestClient
 
-    from docintel.api import app
+    from lexer_studio.api import app
 
     with TestClient(app) as restarted:  # startup applies the ledger before serving anything
         assert restarted.get(f"/v1/documents/{doc_id}", headers=auth(key)).status_code == 404

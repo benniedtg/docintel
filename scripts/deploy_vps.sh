@@ -61,8 +61,8 @@ if [[ $command == apply ]]; then
   IFS= read -r -n 8193 -t 15 token || die 'Incomplete registry token.'
   [[ ${#token} -le 8192 && $token =~ ^[A-Za-z0-9_.-]{20,}$ ]] || die 'Invalid registry token.'
   [[ $expected =~ $sha_pattern && $sha =~ $sha_pattern && $parse =~ $parse_pattern && $gpu =~ $sha_pattern &&
-     $backend =~ ^ghcr\.io/benniedtg/docintel-backend@sha256:[0-9a-f]{64}$ &&
-     $web =~ ^ghcr\.io/benniedtg/docintel-web@sha256:[0-9a-f]{64}$ &&
+     $backend =~ ^ghcr\.io/benniedtg/lexer-studio-backend@sha256:[0-9a-f]{64}$ &&
+     $web =~ ^ghcr\.io/benniedtg/lexer-studio-web@sha256:[0-9a-f]{64}$ &&
      $modal_ready =~ ^(true|false)$ && $registry_user =~ ^[A-Za-z0-9][A-Za-z0-9-]{0,38}$ ]] || die 'Invalid apply header.'
   temporary=$(mktemp -d "$releases/.incoming.XXXXXXXX")
   timeout 20s head -c 65537 > "$temporary/compose.yaml" || die 'Incomplete Compose payload.'
@@ -93,12 +93,17 @@ write_state() {
 }
 
 # Release pins take precedence over the two entries in the active .env during staging and rollback.
+# A release from before the rename to Lexer Studio has the earlier name in its settings and its Python package.
 select_release() {
   release_dir=$releases/$1
   read -r sha parse gpu backend web < "$release_dir/manifest"
+  settings=LEXER_STUDIO package=lexer_studio
+  if ! grep -q LEXER_STUDIO_BACKEND_IMAGE "$release_dir/compose.yaml"; then
+    settings=DOCINTEL package=docintel
+  fi
 }
 dc() {
-  timeout "$1" "${docker_env[@]}" "DOCINTEL_BACKEND_IMAGE=$backend" "DOCINTEL_WEB_IMAGE=$web" \
+  timeout "$1" "${docker_env[@]}" "${settings}_BACKEND_IMAGE=$backend" "${settings}_WEB_IMAGE=$web" \
     docker compose --project-name "$COMPOSE_PROJECT_NAME" --project-directory "$INSTALL_DIR" \
     --env-file "$INSTALL_DIR/.env" --file "$release_dir/compose.yaml" "${@:2}"
 }
@@ -125,9 +130,9 @@ print(json.dumps({
 
 activate() {
   active_tmp=$(mktemp "$INSTALL_DIR/.env.XXXXXXXX")
-  awk '!/^[[:space:]]*(export[[:space:]]+)?DOCINTEL_(BACKEND|WEB)_IMAGE[[:space:]]*(=|$)/' \
+  awk '!/^[[:space:]]*(export[[:space:]]+)?(DOCINTEL|LEXER_STUDIO)_(BACKEND|WEB)_IMAGE[[:space:]]*(=|$)/' \
     "$INSTALL_DIR/.env" > "$active_tmp"
-  printf 'DOCINTEL_BACKEND_IMAGE=%s\nDOCINTEL_WEB_IMAGE=%s\n' "$backend" "$web" >> "$active_tmp"
+  printf '%s_BACKEND_IMAGE=%s\n%s_WEB_IMAGE=%s\n' "$settings" "$backend" "$settings" "$web" >> "$active_tmp"
   mv -f -- "$active_tmp" "$INSTALL_DIR/.env"
   active_tmp=$(mktemp "$INSTALL_DIR/.compose.XXXXXXXX")
   cat "$release_dir/compose.yaml" > "$active_tmp"
@@ -146,7 +151,7 @@ smoke() {
   smoke_error='Postgres container differs from the recorded database container'
   [[ $(dc 5s ps -q db) == "$database" ]] || return 1
   smoke_error='Studio API key is missing or invalid in the web container'
-  key=$(dc 5s exec -T web printenv DOCINTEL_API_KEY) || return 1
+  key=$(dc 5s exec -T web printenv "${settings}_API_KEY") || return 1
   [[ $key =~ ^dik_[A-Za-z0-9_-]+$ ]] || return 1
   smoke_error='Studio GET / did not return HTTP 200'
   http_ok http://127.0.0.1:3000/ || return 1
@@ -174,7 +179,7 @@ smoke() {
   done
   smoke_error='Running worker did not report the release parse version'
   result=$(dc 5s exec -T worker python -c \
-    'from docintel.parse.version import parse_version; print(parse_version())') || return 1
+    "from $package.parse.version import parse_version; print(parse_version())") || return 1
   [[ $result == "$parse" ]]
 }
 wait_for_smoke() {
@@ -228,7 +233,7 @@ candidate_config=$(configuration_signature 2>/dev/null) || die 'Unable to valida
 unset live_config candidate_config
 
 if [[ $command == apply ]]; then
-  auth_dir=$(mktemp -d /run/docintel-ghcr.XXXXXXXX)
+  auth_dir=$(mktemp -d /run/lexer-studio-ghcr.XXXXXXXX)
   printf '%s:%s' "$registry_user" "$token" | python3 -c '
 import base64
 import json
@@ -260,8 +265,8 @@ print(json.dumps({"auths": {"ghcr.io": {"auth": base64.b64encode(sys.stdin.buffe
   # Retain the release directory if writing state fails after the rename.
   temporary=
   write_state "$current" "$previous" "$candidate"
-  dc 4m run --rm -T --no-deps --pull never api docintel init-db >/dev/null 2>&1 ||
-    die 'The candidate API image failed to run docintel init-db. The release remains pending. Review compatibility before rollback.'
+  dc 4m run --rm -T --no-deps --pull never api lexer-studio init-db >/dev/null 2>&1 ||
+    die 'The candidate API image failed to run lexer-studio init-db. The release remains pending. Review compatibility before rollback.'
 else
   if [[ $parse != "$live_parse" || $gpu != "$live_gpu" ]]; then
     [[ $modal_ready == true ]] || die 'Restore compatible Modal apps, then run rollback --modal-ready locally on the VPS.'

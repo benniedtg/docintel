@@ -68,7 +68,7 @@ Sources:
     on top of D11;
   - connectors in the first version (D1);
   - generated outputs and notes.
-- **Kept from docintel:** every answer's quotes are checked against the passage and highlighted on the page (block
+- **Kept from Lexer Studio:** every answer's quotes are checked against the passage and highlighted on the page (block
   boxes, table cells). Neither product documents box-level citations; LlamaCloud gives a page range.
 
 ## 1. What we have (code at `7fd699f`)
@@ -122,7 +122,7 @@ Recommended, open:
 - **D6 — A file is identified by its path in the notebook.** Same path, same SHA256: unchanged, no job. Same path, new
   SHA256: a replacement. The new document is parsed and indexed, then the old one is deleted. A path absent from a
   re-uploaded folder is removed only when the user confirms it.
-- **D7 — Limits:** 200 files per notebook (`DOCINTEL_NOTEBOOK_MAX_FILES`), with the existing 50 MB and 500 pages per
+- **D7 — Limits:** 200 files per notebook (`LEXER_STUDIO_NOTEBOOK_MAX_FILES`), with the existing 50 MB and 500 pages per
   file. Rough size: 200 files of 50 pages at about 300 index rows each is 60,000 rows.
 - **D8 — Search over the notebook is today's search over many chunk sets.** It uses exact distance first. HNSW (with
   pgvector's iterative scan for the filter) comes only if p95 at 200 files misses the target. Candidate counts and a
@@ -308,7 +308,7 @@ Each phase is self-contained, ends with tests and a short result note here, and 
     - replacing a file never leaves its path unsearchable;
     - a config change re-processes every file once;
     - an unchanged re-upload enqueues nothing.
-- **Result N1–N2 (2026-12-16):** built in `backend/docintel/notebooks.py`, the notebook routes in `api.py`, and hooks
+- **Result N1–N2 (2026-12-16):** built in `backend/lexer_studio/notebooks.py`, the notebook routes in `api.py`, and hooks
   in `indexing.py` (title, swap, config version) and `deletion.py` (janitor sweep). Tests:
   `tests/test_notebooks.py` and `tests/test_notebook_sync.py`, 118 tests. The full suite passes: 2,414 passed, 1
   skipped, 1 expected failure. Each phase was reviewed and its findings fixed. Main ones:
@@ -350,7 +350,7 @@ Each phase is self-contained, ends with tests and a short result note here, and 
       - status counts only sets search can serve;
       - `file_context` is refused on loose documents.
     - On the Mac, the database part of search at 50 files × 300 rows: p95 101 ms.
-    - **Eval (2026-12-18, Modal `docintel-models`, run twice, 44 questions):**
+    - **Eval (2026-12-18, Modal `lexer-studio-models`, run twice, 44 questions):**
 
       | | recall@10 | MRR, run 1 / run 2 |
       |---|---|---|
@@ -372,7 +372,7 @@ Each phase is self-contained, ends with tests and a short result note here, and 
   - Done when: `eval_ask.py --notebook` gets answer accuracy ≥ 0.85 and the M2c abstain bars on the N3 set, follow-up
     questions are right after the rewrite (a scripted multi-turn set), and no message text reaches the logs.
   - **Result (2026-12-17):**
-    - Built: `backend/docintel/chat.py`, the conversation and message routes, and `Conversation`/`Message` tables.
+    - Built: `backend/lexer_studio/chat.py`, the conversation and message routes, and `Conversation`/`Message` tables.
     - `answer.py` split so the generation, check and location steps take hits from many files. The per-document
       prompt is unchanged, and a test pins it.
     - Deletion: notebook and conversation ledger kinds, and conversations purged before the notebook row.
@@ -386,7 +386,7 @@ Each phase is self-contained, ends with tests and a short result note here, and 
       - the context budget no longer drops a passage because another file has a block with the same id;
       - failed messages log ids and an error code;
       - two-file answers take alternatives per part.
-    - **Eval (2026-12-18, Modal `docintel-models`; questions run twice, conversations three times, same scores):**
+    - **Eval (2026-12-18, Modal `lexer-studio-models`; questions run twice, conversations three times, same scores):**
 
       | | Target | Questions (44 + 10 unanswerable) | Conversations (15) |
       |---|---|---|---|
@@ -578,7 +578,7 @@ Each phase is self-contained, ends with tests and a short result note here, and 
     conversations 1.000. One fact wobbles with or without this change: "What dropout rate does the base Transformer
     use?" is `not_found` in 6 of 8 tries of the N7 code, with the right passage in front of the model.
   - **Not solved:** late points can still come from a file the question is not about.
-  - **After the deploy:** `docintel reindex` queues the files already in notebooks (an index job each, no parse). Until
+  - **After the deploy:** `lexer-studio reindex` queues the files already in notebooks (an index job each, no parse). Until
     theirs has run they answer from their old index. Going back to an older release then needs a step first
     (docs/deploy.md, Roll back past page summaries).
 - **N9 — Shorter answers.** After N8 the median answer had 894 words, and the comparison answer the user liked 191 in 21

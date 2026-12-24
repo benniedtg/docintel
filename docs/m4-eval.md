@@ -6,7 +6,7 @@ items, 2,904 cells), and Tier B, real (`~/datasets/field-eval/labels-lists/`, de
 on Tier A and Tier B's dev half; the holdout half ran once, after they were fixed. Numbers only: no value, quote or
 document text.
 
-Model server: the dev copy of the models app, `docintel-models-dev` on an A10, never production; a `/health` ping
+Model server: the dev copy of the models app, `lexer-studio-models-dev` on an A10, never production; a `/health` ping
 every 15 s keeps a lone long call's container alive (`docs/m3-eval.md`). Parse results are M3's cache (parsed once on
 the Mac, by PDF hash and parse version), so every run reads the same blocks.
 
@@ -229,9 +229,9 @@ its details (quote, value check, table cell row and column). The JSON view nests
 
 ## Part B, phase B3: document VLMs against today's parser (2026-12-10/11)
 
-Both shortlisted models ran on the dev app `docintel-vlmparse-dev`, one A10 each, vLLM 0.32.0: OvisOCR3 (revision
+Both shortlisted models ran on the dev app `lexer-studio-vlmparse-dev`, one A10 each, vLLM 0.32.0: OvisOCR3 (revision
 `5836ee0`) and PaddleOCR-VL-1.6 with its layout model PP-DocLayoutV3 (`7eb299a`, `241f8bd`). Extraction used the dev
-model server, `DOCINTEL_PARSER=vlm`. Not run: the Tier B holdout, the 13 invoice photos (kept paused), and handwriting
+model server, `LEXER_STUDIO_PARSER=vlm`. Not run: the Tier B holdout, the 13 invoice photos (kept paused), and handwriting
 (R7: no handwriting set on disk). Today's parser's numbers come from `docs/table-benchmark.md` and
 `docs/label-benchmark.md` for tables and labels, from this milestone's runs for lists (same extraction code), and
 from M3's final runs for fields (`a-final`, `b-dev-final`). Those ran with M3's extraction code, so part of a field

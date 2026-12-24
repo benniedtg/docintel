@@ -121,13 +121,13 @@ Phase 2's haystack (a 200-page document around the handbook) and its new questio
 
 ### 0.5 Allowed APIs: our own code (the patterns to copy)
 
-**Search** (`docintel/retrieval/search.py`):
+**Search** (`lexer_studio/retrieval/search.py`):
 - `CANDIDATES = 50`, `RRF_K = 60` and `RERANK = 30` (`:21-23`).
 - `run(session, chunk_set, query, mode="full", limit=10)` (`:26-61`), with modes `keyword`, `vector`, `fused` and
   `full`. `run` doesn't cap `limit`, so `mode="vector", limit=50` returns the vector candidate list.
 - The keyword branch is at `:33-36`. The rerank at `:50-54` scores each entry's `embed` text.
 
-**Model client** (`docintel/models.py`):
+**Model client** (`lexer_studio/models.py`):
 - `_post(base_url, path, body, timeout)` at `:109-134`. Outages raise `ModelServerUnavailable`; a 400 raises
   `HTTPStatusError`.
 - `embed` at `:39-61`, `rerank` at `:64-80`, `check()` at `:83-102` (`tests/test_models.py:133` asserts its 2 lines).
@@ -140,7 +140,7 @@ Phase 2's haystack (a 200-page document around the handbook) and its new questio
 - In `tests/test_search.py`: the `indexed` fixture (`:15`), the error tests (`:113-201`) and
   `test_keyword_mode_needs_no_model_server` (`:247`).
 
-**API** (`docintel/api.py`):
+**API** (`lexer_studio/api.py`):
 - The search route is `:290-333`:
   - retrieval off gives `409 retrieval_disabled` (`:297-301`);
   - missing model URLs give `503` (`:302-304`);
@@ -148,23 +148,23 @@ Phase 2's haystack (a 200-page document around the handbook) and its new questio
   - a missing chunk set gives `409 not_indexed` with `job_id` (`:322-328`).
 - `_read_result` (`:211-215`) reads and re-validates a stored result.
 
-**Schema** (`docintel/schema.py`):
+**Schema** (`lexer_studio/schema.py`):
 - `Block` at `:42-56` (`confidence` is `"high"` or `"low"`; `id` looks like `"p1-b3"`), `Cite` at `:73-81`,
   `ChunkOut` at `:84-93`.
 - `ChunkingConfig` `:106-108`, `RetrievalConfig` `:111-115`, `ParseIn` `:118-119`, `SearchIn` `:122-124`,
   `SearchHit` `:136-142`, `SearchOut` `:145-148`.
 
-**Data model and migrations** (`docintel/db.py`):
+**Data model and migrations** (`lexer_studio/db.py`):
 - `_DEFAULT_RETRIEVAL` (`:31`). `_ADDED_COLUMNS` (`:35-53`), `_DROPPED_CONSTRAINTS` (`:56-59`) and `_ADDED_INDEXES`
   (`:61-63`) are applied by `init_db` (`:66-89`).
 - `ChunkSet` (`:214-231`) is unique on `(parse_result_id, mode, chunk_size, embedding_model)` as
   `uq_chunk_sets_setting` (`:219-221`). In `ChunkRow` (`:234-252`), `embedding` is nullable.
 
-**Indexing** (`docintel/retrieval/indexing.py`):
+**Indexing** (`lexer_studio/retrieval/indexing.py`):
 - `embedding_model()` (`:24-27`), `target()` (`:30-36`) and `find_set()` (`:39-47`).
 - `_index` (`:62-110`) retries outages after `RETRY_DELAYS_S = (30, 120)` (`:21`). `reindex()` is at `:113-132`.
 
-**Chunking** (`docintel/retrieval/chunking.py`):
+**Chunking** (`lexer_studio/retrieval/chunking.py`):
 - `entries(response, size)` (`:54-76`).
 - `_Table` (`:291-408`): `of` reads header rows from `is_column_header` (`:300-327`); then `record` (`:336-344`) and
   `text` (`:346-351`).
@@ -276,7 +276,7 @@ Each decision has a recommendation. The user approves, amends or rejects each. N
 | D2 | Keyword search ANDs every word, so most natural questions get no keyword candidates (§0.1) | The keyword candidates for a plain query are the entries that match any of its words: those matching all of them first, then by `ts_rank_cd` on the any-word query. A query written with websearch syntax (quotes, `-`, `or`) keeps today's meaning |
 | D3 | The eval parses the document on every run and reports only final ranks, so a miss can't be traced to a stage | Eval v2. Labels don't depend on the parse: the page, a short text the evidence holds, the acceptable answers, or `answerable: false`. Runs can start from a stored parse result. Each miss is put down to one stage: parse, chunking, candidates, rerank, context, generation or grounding. Checks are deterministic: no LLM judge in M2c. The handbook's questions also run inside a 200-page document (the haystack), and the golden set adds vocabulary, multi-part and scoped questions, so retrieval misses in a large document can show |
 | D4 | A table continued on the next page without its header row gets records with no column names, and its caption reaches only the first part | Link continuations in the index only. A continuation (the rule in research §2) takes the first part's column names and caption in its `embed` text and its row entries. Blocks stay one per page, and `content` and `cites` don't change. Stitching stays in M4 |
-| D5 | A chunker change leaves existing chunk sets with stale `embed` text, and nothing marks them stale | `chunk_sets.chunker`, an integer (`chunking.VERSION`, 1 for sets made before M2c), joins the set's identity, as the embedding model does. A bump makes every set stale: `docintel reindex` rebuilds them, and search answers `409 not_indexed` with the job id in the meantime |
+| D5 | A chunker change leaves existing chunk sets with stale `embed` text, and nothing marks them stale | `chunk_sets.chunker`, an integer (`chunking.VERSION`, 1 for sets made before M2c), joins the set's identity, as the embedding model does. A bump makes every set stale: `lexer-studio reindex` rebuilds them, and search answers `409 not_indexed` with the job id in the meantime |
 | D6 | No route answers a question | `POST /v1/documents/{id}/ask` with `{question}` (1–1,000 characters) returns `{parse_result_id, chunk_set_id, status, answer, confidence, citations, passages, context, model}`. `status` is `verified`, `unverified` or `not_found`, the names M3 uses for field statuses. It's synchronous, doesn't stream and stores nothing. It gives the same `409` and `503` errors as search, plus `502 answer_failed` when the model's reply is cut off or invalid |
 | D7 | Table summaries depend on `reading.vlm`, which isn't built | A new setting, `retrieval.table_summaries` (default false), set like the rest of `retrieval`. With it on and a VLM configured, the index job writes summaries as M2b step 6 describes. `chunk_sets.summary_model` joins the identity, in one unique index with D5's `chunker`, using NULLS NOT DISTINCT. The default turns on only if Phase 9 measures a gain |
 | D8 | How an answer is grounded | **Context:** the whole document when its chunks total 16,000 characters or less; otherwise the reranked hits, up to 8,000 characters (always at least the top hit). Passages are chunk `content`, never `embed`. **Reply:** JSON in the order `found`, then the citations (a passage number and an exact quote), then the answer, so the model quotes before it answers. **Check:** after normalization, a quote is verified when it appears in its passage (`exact`), or when it scores `partial_ratio` ≥ 90 against it (`fuzzy`). Phase 9 fixes these three numbers |
@@ -493,7 +493,7 @@ Three additions, for answers:
 
 **Verification**, as in M2b Phase 3:
 - the model, supervisor and server tests pass;
-- `docintel models-check` prints three lines against the pod;
+- `lexer-studio models-check` prints three lines against the pod;
 - the smoke test's JSON (numbers only) is saved locally, the script deletes the pod, and `runpod.find_pods()` comes
   back empty.
 
@@ -514,7 +514,7 @@ Never block on a question while a pod runs.
    - `AskOut(parse_result_id, chunk_set_id, status: Literal["verified", "unverified", "not_found"],
      answer: str | None, confidence: Literal["high", "low"], citations: list[AskCitation],
      passages: list[SearchHit], context: Literal["document", "search"], model: str)`.
-3. **Context**, in a new `docintel/retrieval/answer.py`. Its constants sit at the top, as in `search.py`:
+3. **Context**, in a new `lexer_studio/retrieval/answer.py`. Its constants sit at the top, as in `search.py`:
    `WHOLE_DOC_CHARS = 16_000`, `CONTEXT_CHARS = 8_000`, `MIN_SCORE = 0.0` and `QUOTE_MIN = 90`.
    - `document`: every `chunk` entry of the set, in `ordinal` order, when their `content` totals `WHOLE_DOC_CHARS` or
      less. Their score is 0.
@@ -543,7 +543,7 @@ Never block on a question while a pod runs.
    - Move `rapidfuzz` from the dev to the main dependencies (MIT).
 7. **Locate** (D9), for verified citations only (an unverified one has no `blocks`):
    - a `table_row` passage: its cite, with the row's cells;
-   - a chunk passage: the passage's non-furniture blocks whose normalized `block_markdown` (`docintel/markdown.py`)
+   - a chunk passage: the passage's non-furniture blocks whose normalized `block_markdown` (`lexer_studio/markdown.py`)
      holds the quote. For a `fuzzy` match, the block with the best `partial_ratio`. If none matches, all the
      passage's cites;
    - block text and `confidence` come from the result's `result.json`, read once per question.

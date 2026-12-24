@@ -34,9 +34,9 @@ from docling.datamodel.settings import settings as docling_settings
 from docling.document_converter import DocumentConverter, PdfFormatOption
 from docling_core.types.doc.base import BoundingBox
 
-from docintel.config import settings
-from docintel.parse import engine, grid
-from docintel.schema import ParseResponse
+from lexer_studio.config import settings
+from lexer_studio.parse import engine, grid
+from lexer_studio.schema import ParseResponse
 
 GAP = 2  # also convert up to this many table-free pages between table pages (fewer, longer passes)
 

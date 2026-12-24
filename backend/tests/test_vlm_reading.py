@@ -8,13 +8,13 @@ import pytest
 from PIL import Image
 from reportlab.pdfgen.canvas import Canvas
 
-from docintel import schema
-from docintel.gpu import models
+from lexer_studio import schema
+from lexer_studio.gpu import models
 
 
 @pytest.fixture
 def vlm():
-    from docintel.parse import vlm
+    from lexer_studio.parse import vlm
 
     return vlm
 

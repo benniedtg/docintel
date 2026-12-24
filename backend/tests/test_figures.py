@@ -5,7 +5,7 @@ from docling_core.types.doc import BoundingBox, CoordOrigin, DocItemLabel
 from docling_core.types.doc.page import BoundingRectangle, TextCell
 from PIL import Image, ImageDraw
 
-from docintel.parse.figures import (
+from lexer_studio.parse.figures import (
     RULED_SCALE,
     looks_like_grid,
     relabel_tables,

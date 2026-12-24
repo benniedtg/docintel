@@ -1,4 +1,4 @@
-# Studio as a Next.js standalone server. DOCINTEL_API_URL and DOCINTEL_API_KEY are read by the /api proxy at
+# Studio as a Next.js standalone server. LEXER_STUDIO_API_URL and LEXER_STUDIO_API_KEY are read by the /api proxy at
 # request time, so they come from the container's environment, never the image.
 FROM node:22-slim AS build
 ENV NEXT_TELEMETRY_DISABLED=1

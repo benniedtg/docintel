@@ -11,11 +11,11 @@ from pathlib import Path
 import httpx
 import pytest
 
-from docintel.db import Job, ParseResult, new_id
-from docintel.extract import groups as groups_module
-from docintel.extract import run, verify
-from docintel.extract.context import document_view
-from docintel.extract.run import (
+from lexer_studio.db import Job, ParseResult, new_id
+from lexer_studio.extract import groups as groups_module
+from lexer_studio.extract import run, verify
+from lexer_studio.extract.context import document_view
+from lexer_studio.extract.run import (
     CONCURRENCY,
     IN_FLIGHT_TOKENS,
     INSTRUCTION,
@@ -24,12 +24,12 @@ from docintel.extract.run import (
     extract,
     needs_search,
 )
-from docintel.extract.schema import compile_schema
-from docintel.gpu import models
-from docintel.retrieval import indexing
-from docintel.retrieval.answer import normalize
-from docintel.schema import RetrievalConfig
-from docintel.storage import attempt_key, storage
+from lexer_studio.extract.schema import compile_schema
+from lexer_studio.gpu import models
+from lexer_studio.retrieval import indexing
+from lexer_studio.retrieval.answer import normalize
+from lexer_studio.schema import RetrievalConfig
+from lexer_studio.storage import attempt_key, storage
 from tests.conftest import add_document
 from tests import test_extract_lists as lists_test
 from tests import test_extract_nested as nested_test
@@ -839,7 +839,7 @@ LISTED = compile_schema({
                 },
             },
         },
-        "total": {"type": "number", "x-docintel-sum": "line_items[].amount"},
+        "total": {"type": "number", "x-lexer-studio-sum": "line_items[].amount"},
     },
 })
 COLUMNS = {"description": 1, "qty": 2, "amount": 4}
@@ -948,7 +948,7 @@ BILLED = compile_schema({
         "line_items": {"type": "array", "items": {"type": "object", "properties": {
             "description": {"type": "string"}, "amount": {"type": "number"},
         }}},
-        "subtotal": {"type": ["number", "null"], "x-docintel-sum": "line_items[].amount"},
+        "subtotal": {"type": ["number", "null"], "x-lexer-studio-sum": "line_items[].amount"},
         "total": {"type": "number"},
     },
 })
@@ -1046,7 +1046,7 @@ def test_only_a_group_with_an_inference_hint_lets_the_model_infer():
     c = compile_schema({"type": "object", "properties": {
         "number": {"type": "string"},
         "currency": {"type": ["string", "null"], "description": "ISO 4217 code of the amounts",
-                     "x-docintel-infer": "from the currency symbol and the issuer's country"},
+                     "x-lexer-studio-infer": "from the currency symbol and the issuer's country"},
     }})
     parents = run._parents(c)
     number, currency = c.leaves

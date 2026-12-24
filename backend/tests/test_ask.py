@@ -7,13 +7,13 @@ import httpx
 import pytest
 from sqlalchemy import func, select, text, update
 
-from docintel.gpu import models
-from docintel.config import settings
-from docintel.db import Base, ChunkRow, ChunkSet, Job, ModelServer, ParseResult
-from docintel.retrieval import answer
-from docintel.retrieval.chunking import PATH_SEP
-from docintel.schema import BBox, Cite, SearchHit
-from docintel.storage import storage
+from lexer_studio.gpu import models
+from lexer_studio.config import settings
+from lexer_studio.db import Base, ChunkRow, ChunkSet, Job, ModelServer, ParseResult
+from lexer_studio.retrieval import answer
+from lexer_studio.retrieval.chunking import PATH_SEP
+from lexer_studio.schema import BBox, Cite, SearchHit
+from lexer_studio.storage import storage
 from tests import test_search
 from tests.conftest import auth, upload, work_one
 from tests.test_search import _blocks
@@ -327,7 +327,7 @@ def test_nothing_is_stored_and_the_log_holds_no_text(client, orgs, session, inde
 
     assert snapshot() == before
     assert question not in caplog.text and "unique answer" not in caplog.text and VANS not in caplog.text
-    assert any(r.name == "docintel.api" and doc_id in r.getMessage() for r in caplog.records)
+    assert any(r.name == "lexer_studio.api" and doc_id in r.getMessage() for r in caplog.records)
 
 
 @pytest.mark.parametrize("bad", ["cut_off", "not_json", "refused"])

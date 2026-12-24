@@ -5,7 +5,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PGDATA="$ROOT/.pgdata"
-PORT="${DOCINTEL_PG_PORT:-5433}"
+PORT="${LEXER_STUDIO_PG_PORT:-5433}"
 # Postgres on macOS refuses to start without a valid locale in the environment.
 export LC_ALL="${LC_ALL:-en_US.UTF-8}"
 

@@ -4,9 +4,9 @@ import json
 
 import pytest
 
-from docintel import result
-from docintel.db import Document, Job, ParseResult, new_id
-from docintel.schema import (
+from lexer_studio import result
+from lexer_studio.db import Document, Job, ParseResult, new_id
+from lexer_studio.schema import (
     BBox,
     Block,
     ChartData,
@@ -20,7 +20,7 @@ from docintel.schema import (
     TableCell,
     Usage,
 )
-from docintel.storage import storage
+from lexer_studio.storage import storage
 from tests.conftest import add_document, add_parse, auth, upload, work_one
 from tests.fixtures.make_fixtures import OUT
 

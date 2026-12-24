@@ -5,9 +5,9 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import func, select
 
-from docintel import deletion, jobs
-from docintel.config import settings
-from docintel.db import Deletion, Document, Job, Organization
+from lexer_studio import deletion, jobs
+from lexer_studio.config import settings
+from lexer_studio.db import Deletion, Document, Job, Organization
 from tests.conftest import add_document, auth, upload
 
 

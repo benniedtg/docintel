@@ -137,7 +137,7 @@
       "subtotal": {
         "type": "number",
         "description": "Sum of the line items before any discount and tax.",
-        "x-docintel-sum": "line_items[].amount"
+        "x-lexer-studio-sum": "line_items[].amount"
       },
       "discount": {
         "type": [

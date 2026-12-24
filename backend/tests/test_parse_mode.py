@@ -9,13 +9,13 @@ import httpx
 import pytest
 from sqlalchemy import func, select, text
 
-from docintel import conversion, eta, jobs, worker
-from docintel.config import settings
-from docintel.db import Document, Job, Organization, ParseResult, SessionLocal
-from docintel.gpu import remote
-from docintel.parse import version
-from docintel.schema import ParseConfig, Processing
-from docintel.vlmparse import warm
+from lexer_studio import conversion, eta, jobs, worker
+from lexer_studio.config import settings
+from lexer_studio.db import Document, Job, Organization, ParseResult, SessionLocal
+from lexer_studio.gpu import remote
+from lexer_studio.parse import version
+from lexer_studio.schema import ParseConfig, Processing
+from lexer_studio.vlmparse import warm
 from tests.conftest import auth, work_one
 from tests.fixtures.make_fixtures import OUT
 from tests.test_processes import start
@@ -124,7 +124,7 @@ def test_a_batch_parses_each_document_in_the_mode_it_was_given(
     assert session.get(Document, a).parsing == {"mode": "vision"}  # the first document starts at once
     assert vision == [True]
     work_one()
-    from docintel import processes
+    from lexer_studio import processes
 
     processes.reconcile()
     session.expire_all()
@@ -229,7 +229,7 @@ def test_fast_goes_to_the_service_and_vision_is_parsed_here(
     only wait on it. Fast tries the service first (here unavailable) and parses here in fast mode."""
     key, _ = orgs
     seen, local = [], _modes_parsed(monkeypatch)
-    monkeypatch.setattr(settings, "parse_service", "docintel-parse")
+    monkeypatch.setattr(settings, "parse_service", "lexer-studio-parse")
     monkeypatch.setattr(remote, "call", _unavailable(seen))
     doc_id = _upload(client, key, {"mode": mode}).json()["document"]["id"]
     job = work_one()
@@ -244,7 +244,7 @@ def test_fast_goes_to_the_service_and_vision_is_parsed_here(
 
 def test_the_parse_app_needs_no_document_vlm_settings():
     """The GPU parse service only parses fast, so its app carries no VLM address or key."""
-    from docintel.gpu import parse_app
+    from lexer_studio.gpu import parse_app
 
     assert not hasattr(parse_app, "SECRETS")
 
@@ -380,7 +380,7 @@ def test_jobs_other_than_parsing_have_no_mode(session, orgs):
 
 
 def test_init_db_fills_the_mode_of_parse_jobs_made_before_the_column(session, orgs):
-    from docintel.db import engine, init_db
+    from lexer_studio.db import engine, init_db
     from tests.conftest import add_document
 
     doc = add_document(session, session.scalar(select(Organization.id)))

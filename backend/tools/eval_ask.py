@@ -205,20 +205,20 @@ def main() -> None:
         sys.exit("--save-result must be outside the repo for your own document.")
     if not args.database_url.rsplit("/", 1)[-1].endswith("_eval"):
         sys.exit("--database-url must name a database ending in _eval: its tables are dropped.")
-    os.environ["DOCINTEL_DATABASE_URL"] = args.database_url  # before docintel reads its settings
+    os.environ["LEXER_STUDIO_DATABASE_URL"] = args.database_url  # before lexer_studio reads its settings
 
-    from docintel.gpu import models
-    from docintel.config import settings
-    from docintel.db import Base, SessionLocal, engine, init_db
-    from docintel.retrieval import answer
-    from docintel.retrieval.chunking import entries
-    from docintel.schema import ParseResponse
+    from lexer_studio.gpu import models
+    from lexer_studio.config import settings
+    from lexer_studio.db import Base, SessionLocal, engine, init_db
+    from lexer_studio.retrieval import answer
+    from lexer_studio.retrieval.chunking import entries
+    from lexer_studio.schema import ParseResponse
 
-    if not engine.url.database.endswith("_eval"):  # docintel was imported (by a caller) before the line above
+    if not engine.url.database.endswith("_eval"):  # lexer_studio was imported (by a caller) before the line above
         sys.exit(f"The database engine names {engine.url.database!r}, not an _eval database: import nothing from "
-                 f"docintel before main() runs.")
+                 f"lexer_studio before main() runs.")
     if not (settings.embedding_url and settings.reranker_url and settings.vlm_url):
-        sys.exit("Set DOCINTEL_EMBEDDING_URL, DOCINTEL_RERANKER_URL and DOCINTEL_VLM_URL first (docs/model-server.md).")
+        sys.exit("Set LEXER_STUDIO_EMBEDDING_URL, LEXER_STUDIO_RERANKER_URL and LEXER_STUDIO_VLM_URL first (docs/model-server.md).")
     if args.context_chars:
         answer.CONTEXT_CHARS = args.context_chars
     if args.notebook:

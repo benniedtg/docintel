@@ -23,9 +23,9 @@ from pathlib import Path
 from statistics import mean
 
 import pypdfium2 as pdfium
-from docintel.config import settings
-from docintel.gpu import models
-from docintel.schema import Block, EnhanceConfig, ParseResponse
+from lexer_studio.config import settings
+from lexer_studio.gpu import models
+from lexer_studio.schema import Block, EnhanceConfig, ParseResponse
 from rapidfuzz.distance import Levenshtein
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen.canvas import Canvas
@@ -96,7 +96,7 @@ def rasterize(source: Path, out: Path) -> None:
 
 def wait_for_vlm() -> float | None:
     """Measured readiness seconds if the first probe failed. A probe uses no document content."""
-    from docintel.parse.vlm_pass import probe
+    from lexer_studio.parse.vlm_pass import probe
 
     started = time.monotonic()
     failed = False
@@ -119,8 +119,8 @@ class Timings:
     startup_s: list[float] = field(default_factory=list)
 
     def read(self, source: Path, blocks: list[Block], config: EnhanceConfig) -> list[Block]:
-        from docintel.parse import vlm
-        from docintel.parse.vlm_pass import MAX_IN_FLIGHT
+        from lexer_studio.parse import vlm
+        from lexer_studio.parse.vlm_pass import MAX_IN_FLIGHT
 
         if not blocks:
             return []
@@ -176,7 +176,7 @@ class Timings:
 
 
 def parse(source: Path, work: Path, *, classify_figures: bool = False) -> ParseResponse:
-    from docintel.parse.pipeline import parse_document
+    from lexer_studio.parse.pipeline import parse_document
 
     return parse_document(source.read_bytes(), "application/pdf", work, document_id="doc_bench", job_id="job_bench",
                           classify_figures=classify_figures)
@@ -187,7 +187,7 @@ def blocks_of(result: ParseResponse, kind: str) -> list[Block]:
 
 
 def measure_tables(directory: Path, limit: int | None, root: Path) -> dict:
-    from docintel.parse import vlm
+    from lexer_studio.parse import vlm
     config = EnhanceConfig(summarize_figures=False, correct=["table"])
     paths = [path for path in sorted((directory / "pdfs").glob("*.pdf")) if split_of(path.stem) == "dev"]
     if not paths:
@@ -234,7 +234,7 @@ def aligned_reference(native: ParseResponse, scanned: ParseResponse, block: Bloc
 
 
 def measure_papers(directory: Path, limit: int | None, root: Path, figure_reference: dict) -> dict:
-    from docintel.parse import vlm
+    from lexer_studio.parse import vlm
     text_config = EnhanceConfig(summarize_figures=False, correct=["text"])
     figure_config = EnhanceConfig(summarize_figures=True, correct=["figure"])
     paths = sorted((directory / "pdfs").glob("*.pdf"))
@@ -293,7 +293,7 @@ def benchmark(args: argparse.Namespace) -> dict:
     if not settings.vlm_url:
         raise ValueError("VLM must be configured")
     summary = {}
-    with tempfile.TemporaryDirectory(prefix="docintel-vlm-bench-") as temp:
+    with tempfile.TemporaryDirectory(prefix="lexer-studio-vlm-bench-") as temp:
         root = Path(temp)
         if args.tables:
             summary["tables"] = measure_tables(args.tables, args.limit, root)

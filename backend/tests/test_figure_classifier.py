@@ -6,11 +6,11 @@ from reportlab.graphics.charts.barcharts import VerticalBarChart
 from reportlab.graphics.shapes import Drawing
 from reportlab.pdfgen import canvas
 
-from docintel.parse.pipeline import parse_document
+from lexer_studio.parse.pipeline import parse_document
 
 
 def test_numbered_figures_join_panels_and_recover_figure_captioned_tables():
-    from docintel.parse import figure_classifier
+    from lexer_studio.parse import figure_classifier
 
     doc = DoclingDocument(name="captioned visuals")
     doc.add_page(page_no=1, size=Size(width=600, height=800))
@@ -62,12 +62,12 @@ def _chart_pdf() -> bytes:
 
 
 def test_the_pipeline_reads_a_preinstalled_bar_chart_classifier(tmp_path):
-    from docintel.parse.figure_classifier import artifacts
+    from lexer_studio.parse.figure_classifier import artifacts
 
     if artifacts() is None:
         import pytest
 
-        pytest.skip("install the pinned figure model with python -m docintel.parse.figure_classifier")
+        pytest.skip("install the pinned figure model with python -m lexer_studio.parse.figure_classifier")
 
     pdf = _chart_pdf()
     parsed = parse_document(
@@ -81,7 +81,7 @@ def test_the_pipeline_reads_a_preinstalled_bar_chart_classifier(tmp_path):
 def test_a_table_with_a_recognized_grid_stays_a_table_whatever_its_caption():
     from docling_core.types.doc import TableCell
 
-    from docintel.parse import figure_classifier
+    from lexer_studio.parse import figure_classifier
 
     doc = DoclingDocument(name="captioned table")
     doc.add_page(page_no=1, size=Size(width=600, height=800))

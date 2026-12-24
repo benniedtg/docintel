@@ -63,7 +63,7 @@ otherwise, labelled with the field path; a table value's cell box is drawn too. 
 with a one-line message and exit code 2, keeping what is written.
 
 Analyses (summary.json and printed, computed only from a run directory's files, so --rescore, which needs the golden
-files and the parse cache and imports nothing from docintel, reproduces them; two or more run directories also get a
+files and the parse cache and imports nothing from lexer_studio, reproduces them; two or more run directories also get a
 headline row each and, for the first two, per-field flips by kind):
   scores       summarize() below: all, by tier, kind, field and tag; absent fields given a value and copy errors with
                their Wilson intervals; evidence accuracy; contract errors; misses by stage; verified-but-wrong;
@@ -87,9 +87,9 @@ cold prompt; (2) the same again, a cache hit if prefix caching works; (3) the sa
 prompt 1's instruction and document as a prefix; (4) a fresh nonce and prompt 2, cold again. The nonce is the first
 text of the prompt. It prints medians of t2/t1, t3/t4 and step 3's cached tokens as a share of its prompt tokens.
 
-The scoring core imports nothing from docintel: the matching rules below are its own, so the scorer stays
-independent of the verification it measures. The run mode imports docintel inside its functions, after main() has
-pointed DOCINTEL_DATABASE_URL at the _eval database.
+The scoring core imports nothing from lexer_studio: the matching rules below are its own, so the scorer stays
+independent of the verification it measures. The run mode imports lexer_studio inside its functions, after main() has
+pointed LEXER_STUDIO_DATABASE_URL at the _eval database.
 
 Inputs:
   golden   a tests/fixtures/extract_golden/*.json file (version 1): schema, fields (value, printed, page, bbox, tags),
@@ -1457,8 +1457,8 @@ def cached_parse(item: dict, root: Path, parse=None, mode: str | None = "fast"):
     """(ParseResponse, "cached" | "parsed", seconds): the cached parse when its PDF hash and the mode's parse version
     match, else a fresh one (eval_search.parse, in `mode`) written to the cache."""
     mode = mode or "fast"
-    from docintel.parse.version import parse_version
-    from docintel.schema import ParseResponse
+    from lexer_studio.parse.version import parse_version
+    from lexer_studio.schema import ParseResponse
 
     folder = root / parsed_folder(mode)
     folder.mkdir(parents=True, exist_ok=True)
@@ -1482,8 +1482,8 @@ def cached_parse(item: dict, root: Path, parse=None, mode: str | None = "fast"):
 
 def index_document(session, response, root: Path, stem: str):
     """(chunk set, embedding seconds or None): the document's entries embedded (or their cached vectors) and stored."""
-    from docintel.gpu import models
-    from docintel.retrieval import chunking, indexing
+    from lexer_studio.gpu import models
+    from lexer_studio.retrieval import chunking, indexing
 
     out = chunking.entries(response, SIZE, {})
     meta = {"chunker": chunking.VERSION, "size": SIZE, "embedding_model": indexing.embedding_model(),
@@ -1522,7 +1522,7 @@ REPAIR_NOTE = "Your previous answer for"
 def apply_knobs(knobs: dict, setattr=setattr) -> None:
     """Set the library's constants for this run, where the library reads them. `setattr` is replaceable so tests can
     pass monkeypatch.setattr."""
-    from docintel.extract import context, groups, run
+    from lexer_studio.extract import context, groups, run
 
     if knobs.get("group_size"):
         size = knobs["group_size"]
@@ -1542,8 +1542,8 @@ def apply_knobs(knobs: dict, setattr=setattr) -> None:
 
 
 def constants_in_effect(knobs: dict) -> dict:
-    from docintel.extract import context, groups, run
-    from docintel.gpu import models
+    from lexer_studio.extract import context, groups, run
+    from lexer_studio.gpu import models
 
     return {
         "REPLY_TOKENS": run.REPLY_TOKENS, "MAX_MODEL_LEN": models.prompt_size("")[1], "TIMEOUT_S": run.TIMEOUT_S,
@@ -1558,7 +1558,7 @@ def constants_in_effect(knobs: dict) -> dict:
 
 def auto_strategy(response, compiled) -> str:
     """The strategy the library would choose unforced: the knob may replace run.choose_strategy."""
-    from docintel.extract import context, run
+    from lexer_studio.extract import context, run
 
     view, _, _, budgets, _ = run._plan(response, compiled, None)
     return context.choose_strategy(view, min((b for b in budgets if b > 0), default=run.CONTEXT_TOKENS))
@@ -1607,7 +1607,7 @@ class CallRecorder:
                     f.write(json.dumps(rec) + "\n")
 
     def wrap(self, post):
-        from docintel.extract import lists
+        from lexer_studio.extract import lists
 
         def wrapped(base_url, path, body, timeout):
             if path != "/v1/chat/completions":
@@ -1666,8 +1666,8 @@ def run_document(
 ):
     """Extract one document and write its result file: (result, scored or None when skipped). A forced `document`
     strategy skips a document whose automatic strategy is search. Raises models.ModelServerUnavailable."""
-    from docintel.extract import context, run
-    from docintel.extract.schema import compile_schema
+    from lexer_studio.extract import context, run
+    from lexer_studio.extract.schema import compile_schema
 
     golden = item["golden"]
     compiled = compile_schema(golden["schema"])
@@ -1705,8 +1705,8 @@ def run_document(
 
 def probe_prompts(item: dict, response):
     """The first two groups' prompts as extract builds them, or (None, why) when the document can't be probed."""
-    from docintel.extract import run
-    from docintel.extract.schema import compile_schema
+    from lexer_studio.extract import run
+    from lexer_studio.extract.schema import compile_schema
 
     compiled = compile_schema(item["golden"]["schema"])
     view, groups, parents, budgets, strategy = run._plan(response, compiled, None)
@@ -1721,9 +1721,9 @@ def probe_prompts(item: dict, response):
 
 def probe_document(item: dict, response, recorder: CallRecorder, rounds: int = 3) -> dict:
     """Per round the four probes' seconds, and step 3's prompt and cached tokens; {"skipped": why} if not probed."""
-    from docintel.config import settings
-    from docintel.extract import run
-    from docintel.gpu import models
+    from lexer_studio.config import settings
+    from lexer_studio.extract import run
+    from lexer_studio.gpu import models
 
     prompts, why = probe_prompts(item, response)
     if prompts is None:
@@ -1961,8 +1961,8 @@ def make_try_parse(root: Path, sha: str, mode: str | None = "fast"):
     (parsed-vision for the vision mode)."""
 
     def parse(path: Path):
-        from docintel.parse import ingest
-        from docintel.parse.pipeline import parse_document
+        from lexer_studio.parse import ingest
+        from lexer_studio.parse.pipeline import parse_document
 
         data = path.read_bytes()
         content_type = ingest.sniff(data[:2048])
@@ -1977,7 +1977,7 @@ def make_try_parse(root: Path, sha: str, mode: str | None = "fast"):
 
 def try_response(extraction, compiled) -> dict:
     """The extraction as GET /v1/extractions/{id} gives it; ids that don't exist outside the API are null."""
-    from docintel.extract import identity
+    from lexer_studio.extract import identity
 
     return {
         "extraction_id": None, "job_id": None, "document_id": None, "parse_result_id": None,
@@ -2104,7 +2104,7 @@ def try_documents(
 ) -> int:
     """Parse (cached), extract and write/print each document; returns 0, or 1 when a document could not be parsed
     or extracted. Raises models.ModelServerUnavailable. `session_factory` is called only for a search document."""
-    from docintel.extract import run
+    from lexer_studio.extract import run
 
     results = out / "results"
     results.mkdir(parents=True, exist_ok=True)
@@ -2122,7 +2122,7 @@ def try_documents(
             if run.needs_search(response, compiled, instructions):
                 session = session_factory()
                 chunk_set, _ = index_document(session, response, out, item["sha"])
-            from docintel.parse import ingest
+            from lexer_studio.parse import ingest
 
             image = ingest.sniff(item["pdf"].read_bytes()[:2048]) not in (None, ingest.PDF)
             started = time.perf_counter()
@@ -2162,7 +2162,7 @@ def try_documents(
 
 
 def try_main(args, parser) -> int:
-    """--try: checks that need nothing from docintel's database come first, so a mistake costs nothing."""
+    """--try: checks that need nothing from Lexer Studio's database come first, so a mistake costs nothing."""
     if args.out is None or args.schema is None:
         parser.error("--try needs --schema and --out.")
     if any(getattr(args, k) for k in ("tier", "resume", "rescore", "parse_only", "prefix_probe")):
@@ -2174,7 +2174,7 @@ def try_main(args, parser) -> int:
     missing = [str(p) for p in [args.schema, *args.try_files] if not p.is_file()]
     if missing:
         sys.exit("not a file: " + ", ".join(missing))
-    from docintel.extract.schema import SchemaError, compile_schema, load_schema_json
+    from lexer_studio.extract.schema import SchemaError, compile_schema, load_schema_json
 
     try:
         compiled = compile_schema(load_schema_json(args.schema.read_bytes()))
@@ -2188,17 +2188,17 @@ def try_main(args, parser) -> int:
     database_url = args.database_url or _eval_search().EVAL_DB
     if not database_url.rsplit("/", 1)[-1].endswith("_eval"):
         sys.exit("--database-url must name a database ending in _eval.")
-    os.environ["DOCINTEL_DATABASE_URL"] = database_url  # before docintel reads its settings
+    os.environ["LEXER_STUDIO_DATABASE_URL"] = database_url  # before lexer_studio reads its settings
 
-    from docintel.config import settings
-    from docintel.db import Base, SessionLocal, engine
-    from docintel.gpu import models
+    from lexer_studio.config import settings
+    from lexer_studio.db import Base, SessionLocal, engine
+    from lexer_studio.gpu import models
 
     if not engine.url.database.endswith("_eval"):
         sys.exit(f"The database engine names {engine.url.database!r}, not an _eval database: import nothing from "
-                 f"docintel before main() runs.")
+                 f"lexer_studio before main() runs.")
     if not settings.vlm_url:
-        sys.exit("Set DOCINTEL_VLM_URL (and the embedding and reranker URLs) first (docs/model-server.md).")
+        sys.exit("Set LEXER_STUDIO_VLM_URL (and the embedding and reranker URLs) first (docs/model-server.md).")
     made = []
 
     def session_factory():
@@ -2265,7 +2265,7 @@ def make_parser() -> argparse.ArgumentParser:
                    help="score lists: the version-2 golden files (extract_golden_lists, labels-lists)")
     p.add_argument("--parse-mode", choices=("fast", "vision"), default="fast",
                    help="how documents are parsed: fast (Docling) or vision (the document VLM; needs "
-                        "DOCINTEL_VLM_PARSER_URL); each mode has its own parse cache")
+                        "LEXER_STUDIO_VLM_PARSER_URL); each mode has its own parse cache")
     p.add_argument("--parse-only", action="store_true", help="fill the parse cache and stop")
     p.add_argument("--rescore", type=Path, nargs="+", metavar="RUN_DIR", help="print the analyses of run directories")
     p.add_argument("--prefix-probe", action="store_true", help="measure prefix caching")
@@ -2337,7 +2337,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.schema or args.instructions or args.overlay:
         parser.error("--schema, --instructions and --overlay are for --try.")
     if args.rescore:
-        return rescore(args.rescore, args.json)  # reads files only: nothing from docintel
+        return rescore(args.rescore, args.json)  # reads files only: nothing from lexer_studio
     modes = [bool(args.parse_only), bool(args.prefix_probe)]
     if sum(modes) > 1:
         parser.error("--parse-only and --prefix-probe don't go together.")
@@ -2351,17 +2351,17 @@ def main(argv: list[str] | None = None) -> int:
     database_url = args.database_url or _eval_search().EVAL_DB
     if not database_url.rsplit("/", 1)[-1].endswith("_eval"):
         sys.exit("--database-url must name a database ending in _eval.")
-    os.environ["DOCINTEL_DATABASE_URL"] = database_url  # before docintel reads its settings
+    os.environ["LEXER_STUDIO_DATABASE_URL"] = database_url  # before lexer_studio reads its settings
 
-    from docintel.config import settings
-    from docintel.db import Base, SessionLocal, engine
-    from docintel.gpu import models
+    from lexer_studio.config import settings
+    from lexer_studio.db import Base, SessionLocal, engine
+    from lexer_studio.gpu import models
 
-    if not engine.url.database.endswith("_eval"):  # docintel was imported (by a caller) before the line above
+    if not engine.url.database.endswith("_eval"):  # lexer_studio was imported (by a caller) before the line above
         sys.exit(f"The database engine names {engine.url.database!r}, not an _eval database: import nothing from "
-                 f"docintel before main() runs.")
+                 f"lexer_studio before main() runs.")
     if not args.parse_only and not settings.vlm_url:
-        sys.exit("Set DOCINTEL_VLM_URL (and the embedding and reranker URLs) first (docs/model-server.md).")
+        sys.exit("Set LEXER_STUDIO_VLM_URL (and the embedding and reranker URLs) first (docs/model-server.md).")
     try:
         items = select_documents(args.tier, args.split, args.docs, args.kinds, lists=bool(args.lists))
     except ValueError as e:

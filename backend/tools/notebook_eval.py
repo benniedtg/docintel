@@ -13,7 +13,7 @@ found in the top 10) and MRR (1/rank of the hit that completes the evidence, 0 p
 searched over its own file alone (the per-document baseline, always without file context). A filtered question must have exactly its expected
 files in scope and every hit from them.
 
-Everything above `run` is pure: no docintel, no model server.
+Everything above `run` is pure: no lexer_studio, no model server.
 """
 
 import hashlib
@@ -135,14 +135,14 @@ def scope_problems(query: dict, scope_paths: list[str], hit_paths: list[str]) ->
 
 
 def run(args, parse) -> None:
-    """Called by eval_search.main once the _eval database is set and docintel imported. `parse` is eval_search.parse."""
+    """Called by eval_search.main once the _eval database is set and lexer_studio imported. `parse` is eval_search.parse."""
     import sys
 
-    from docintel.config import settings
-    from docintel.db import Base, SessionLocal, engine, init_db
+    from lexer_studio.config import settings
+    from lexer_studio.db import Base, SessionLocal, engine, init_db
 
     if not (settings.embedding_url and settings.reranker_url):
-        sys.exit("Set DOCINTEL_EMBEDDING_URL and DOCINTEL_RERANKER_URL first (docs/model-server.md).")
+        sys.exit("Set LEXER_STUDIO_EMBEDDING_URL and LEXER_STUDIO_RERANKER_URL first (docs/model-server.md).")
     golden = load_golden()
     files, queries = golden["files"], answerable(golden["queries"])
     if args.types:
@@ -169,7 +169,7 @@ def read_responses(files: list[dict], args, parse) -> dict:
     (and written to `args.save_result` when given)."""
     import sys
 
-    from docintel.schema import ParseResponse
+    from lexer_studio.schema import ParseResponse
 
     responses = {}
     for f in files:
@@ -212,10 +212,10 @@ def _add_file(session, org_id, notebook_id, f, response, rows, prefix, size):
     """One notebook file with its chunk set, as the parse and index jobs leave them."""
     from datetime import datetime
 
-    from docintel.db import ChunkSet, Document, Job, ParseResult, new_id
-    from docintel.retrieval import indexing
-    from docintel.retrieval.chunking import VERSION
-    from docintel.schema import RetrievalConfig
+    from lexer_studio.db import ChunkSet, Document, Job, ParseResult, new_id
+    from lexer_studio.retrieval import indexing
+    from lexer_studio.retrieval.chunking import VERSION
+    from lexer_studio.schema import RetrievalConfig
 
     filename = f["path"].rsplit("/", 1)[-1]
     doc = Document(
@@ -248,10 +248,10 @@ def _index(session, files, responses, on: bool, size: int) -> dict:
     entries, seconds}."""
     import time
 
-    from docintel import notebooks
-    from docintel.db import Organization, new_id
-    from docintel.retrieval import indexing
-    from docintel.schema import RetrievalConfig
+    from lexer_studio import notebooks
+    from lexer_studio.db import Organization, new_id
+    from lexer_studio.retrieval import indexing
+    from lexer_studio.schema import RetrievalConfig
 
     org = Organization(id=new_id("org"), name="eval")
     session.add(org)
@@ -275,7 +275,7 @@ def _index(session, files, responses, on: bool, size: int) -> dict:
 
 def _baseline(session, queries: list[dict], plain: dict) -> list[int | None]:
     """Each single question searched over its own file's set alone (no file context): its rank, or None."""
-    from docintel.retrieval import search
+    from lexer_studio.retrieval import search
 
     out = []
     for q in queries:
@@ -290,7 +290,7 @@ def _baseline(session, queries: list[dict], plain: dict) -> list[int | None]:
 
 
 def _measure(session, queries, index: dict, setting: str, baseline: list) -> dict:
-    from docintel import notebooks
+    from lexer_studio import notebooks
 
     print(f"file context {setting}: {len(queries)} questions")
     ids, org, notebook = index["ids"], index["org"], index["notebook"]

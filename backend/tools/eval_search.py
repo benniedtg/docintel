@@ -24,7 +24,7 @@ Keyword alone needs no model server: its rows are stored without vectors. A hit 
 one of the query's expected strings, whitespace collapsed; a needs_all query is found when each of its strings is in a
 top-10 hit, at the rank of the hit that completes the set. Reports recall@10 (found in the top 10) and MRR (1/rank,
 0 past 10), overall and by query type; --types keeps some types. Unanswerable queries are left out.
---table-summaries summarizes each table with the VLM (DOCINTEL_VLM_URL) and puts the summaries in the embed text, as
+--table-summaries summarizes each table with the VLM (LEXER_STUDIO_VLM_URL) and puts the summaries in the embed text, as
 the index job does with retrieval.table_summaries on (docs/m2c-plan.md, Phase 7). Compare two --json files' ranks.
 
 Attribution (when full mode runs): each full-mode miss counts against the first stage that loses it, and a needs_all
@@ -86,8 +86,8 @@ def _rank(texts: list[str], parts: list[list[str]]) -> int | None:
 
 
 def parse(path: Path, mode: str = "fast"):
-    from docintel.parse import ingest
-    from docintel.parse.pipeline import parse_document
+    from lexer_studio.parse import ingest
+    from lexer_studio.parse.pipeline import parse_document
 
     data = path.read_bytes()
     with tempfile.TemporaryDirectory() as work:
@@ -98,9 +98,9 @@ def parse(path: Path, mode: str = "fast"):
 def index(session, out, vectors, size: int, pages: int, copies: int, summary_model: str | None = None):
     """A chunk set of the entries, repeated `copies` times with their pages shifted, under a fresh org and
     document (the rows a chunk set references)."""
-    from docintel.db import ChunkRow, ChunkSet, Document, Job, Organization, ParseResult, new_id
-    from docintel.retrieval.chunking import VERSION
-    from docintel.retrieval.indexing import embedding_model
+    from lexer_studio.db import ChunkRow, ChunkSet, Document, Job, Organization, ParseResult, new_id
+    from lexer_studio.retrieval.chunking import VERSION
+    from lexer_studio.retrieval.indexing import embedding_model
 
     org = Organization(id=new_id("org"), name="eval")
     doc = Document(id=new_id("doc"), org_id=org.id, filename="eval", content_type="application/pdf", size_bytes=0,
@@ -130,7 +130,7 @@ def index(session, out, vectors, size: int, pages: int, copies: int, summary_mod
 
 def quality(session, chunk_set, queries, modes) -> dict:
     """Each mode's top-10 hit contents per query, normalized."""
-    from docintel.retrieval import search
+    from lexer_studio.retrieval import search
 
     return {mode: [[_norm(h.content) for h in search.run(session, chunk_set, q["query"], mode=mode, limit=TOP)]
                    for q in queries] for mode in modes}
@@ -153,7 +153,7 @@ def scores(queries, hits) -> dict:
 def attribution(session, chunk_set, response, out, queries, full) -> tuple[list[str | None], dict]:
     """Each query's stage (None when full mode found it), and the counts by stage, by type, and of candidates from one
     list only."""
-    from docintel.retrieval import search
+    from lexer_studio.retrieval import search
 
     blocks = [_norm(b.content) for c in response.result.chunks for b in c.blocks]
     contents = [_norm(e.content) for e in out]
@@ -198,8 +198,8 @@ def attribution(session, chunk_set, response, out, queries, full) -> tuple[list[
 
 def latency(session, chunk_set, queries) -> dict:
     """Seconds per full-mode search: total, in model calls, and the rest."""
-    from docintel.gpu import models
-    from docintel.retrieval import search
+    from lexer_studio.gpu import models
+    from lexer_studio.retrieval import search
 
     spent = [0.0]
 
@@ -268,18 +268,18 @@ def main() -> None:
         sys.exit("--save-result must be outside the repo for your own document.")
     if not args.database_url.rsplit("/", 1)[-1].endswith("_eval"):
         sys.exit("--database-url must name a database ending in _eval: its tables are dropped.")
-    os.environ["DOCINTEL_DATABASE_URL"] = args.database_url  # before docintel reads its settings
+    os.environ["LEXER_STUDIO_DATABASE_URL"] = args.database_url  # before lexer_studio reads its settings
 
-    from docintel.gpu import models
-    from docintel.config import settings
-    from docintel.db import Base, SessionLocal, engine, init_db
-    from docintel.retrieval import indexing
-    from docintel.retrieval.chunking import entries
-    from docintel.schema import ParseResponse, RetrievalConfig
+    from lexer_studio.gpu import models
+    from lexer_studio.config import settings
+    from lexer_studio.db import Base, SessionLocal, engine, init_db
+    from lexer_studio.retrieval import indexing
+    from lexer_studio.retrieval.chunking import entries
+    from lexer_studio.schema import ParseResponse, RetrievalConfig
 
-    if not engine.url.database.endswith("_eval"):  # docintel was imported (by a caller) before the line above
+    if not engine.url.database.endswith("_eval"):  # lexer_studio was imported (by a caller) before the line above
         sys.exit(f"The database engine names {engine.url.database!r}, not an _eval database: import nothing from "
-                 f"docintel before main() runs.")
+                 f"lexer_studio before main() runs.")
     if args.notebook:
         sys.path.insert(0, str(Path(__file__).resolve().parent))  # for notebook_eval, however this file was started
         import notebook_eval
@@ -287,10 +287,10 @@ def main() -> None:
         return notebook_eval.run(args, parse)
     served = modes != ["keyword"]
     if served and not (settings.embedding_url and settings.reranker_url):
-        sys.exit("Set DOCINTEL_EMBEDDING_URL and DOCINTEL_RERANKER_URL first (docs/model-server.md), or use "
+        sys.exit("Set LEXER_STUDIO_EMBEDDING_URL and LEXER_STUDIO_RERANKER_URL first (docs/model-server.md), or use "
                  "--modes keyword.")
     if args.table_summaries and not settings.vlm_url:
-        sys.exit("--table-summaries needs DOCINTEL_VLM_URL.")
+        sys.exit("--table-summaries needs LEXER_STUDIO_VLM_URL.")
     summarizer = indexing.summary_model(RetrievalConfig(enabled=True, table_summaries=args.table_summaries))
     golden = json.loads(golden_path.read_text())
     queries = golden["queries"]

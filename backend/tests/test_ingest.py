@@ -7,9 +7,9 @@ import pypdfium2 as pdfium
 import pytest
 from reportlab.pdfgen.canvas import Canvas
 
-from docintel.errors import ErrorCode, ProcessingError
-from docintel.parse import ingest, orientation
-from docintel.parse.pool import ChunkPool
+from lexer_studio.errors import ErrorCode, ProcessingError
+from lexer_studio.parse import ingest, orientation
+from lexer_studio.parse.pool import ChunkPool
 from tests.fixtures.make_fixtures import OUT, ground_truth
 from tests.inherited_box import page_tree_sized_pdf
 

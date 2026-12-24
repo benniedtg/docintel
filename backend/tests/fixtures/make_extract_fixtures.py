@@ -24,7 +24,7 @@ and each item holds its inner lists' items under the inner list's key, in the sa
 a temp folder and copies only the long invoices' and the nested documents' PDFs into generated/extract/; the other
 PDFs are the ones the default mode makes, so M3's files never change.
 
-Boxes are normalized (0-1), top-left origin, as in make_fixtures.py. Never imports docintel.
+Boxes are normalized (0-1), top-left origin, as in make_fixtures.py. Never imports lexer_studio.
 """
 
 import argparse
@@ -312,7 +312,7 @@ def with_line_items(base: dict, before: str, *item_props: tuple[str, dict]) -> d
 
 
 INVOICE_LISTS = with_line_items(INVOICE, "subtotal")
-INVOICE_LISTS["properties"]["subtotal"]["x-docintel-sum"] = "line_items[].amount"
+INVOICE_LISTS["properties"]["subtotal"]["x-lexer-studio-sum"] = "line_items[].amount"
 PURCHASE_ORDER_LISTS = with_line_items(
     PURCHASE_ORDER, "gst_amount", ("item_code", S("The supplier's code for the item.")))
 

@@ -10,7 +10,7 @@ from pathlib import Path
 import pypdfium2 as pdfium
 import pytest
 
-from tests.conftest import bag_vector  # noqa: F401  (conftest sets the test database before docintel is imported)
+from tests.conftest import bag_vector  # noqa: F401  (conftest sets the test database before lexer_studio is imported)
 from tools import eval_search, notebook_bench, notebook_eval
 from tools.notebook_eval import (
     check_golden, holds, load_golden, norm, part_ranks, question_rank, score, scope_problems, summarize,
@@ -105,7 +105,7 @@ def test_each_filtered_questions_scope_is_what_its_filters_and_ticked_files_leav
 
 
 def test_filters_in_the_golden_set_pass_the_servers_validation(golden):
-    from docintel import notebooks
+    from lexer_studio import notebooks
 
     for q in golden["queries"]:
         if q["type"] == "filtered":
@@ -216,7 +216,7 @@ def test_the_bench_percentiles_are_nearest_rank():
 
 
 def test_the_bench_times_both_candidate_queries_over_a_few_files(session):
-    from docintel.db import ChunkRow, ChunkSet
+    from lexer_studio.db import ChunkRow, ChunkSet
     from sqlalchemy import func, select
 
     out = notebook_bench.bench(session, 2, 6, notebook_bench.handbook_rows(), ["fuel card", "INC-04", "lost parcel"], 1)
@@ -236,7 +236,7 @@ def test_the_bench_times_both_candidate_queries_over_a_few_files(session):
 def test_evaluate_indexes_with_and_without_file_context_and_scores_each_type(session, model_server, capsys):
     from sqlalchemy import select
 
-    from docintel.db import ChunkRow, ChunkSet
+    from lexer_studio.db import ChunkRow, ChunkSet
     from tests.test_chunking import response, stack
 
     def doc(title, sentence):

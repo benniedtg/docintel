@@ -7,7 +7,7 @@ from docling.datamodel.base_models import Cluster
 from docling_core.types.doc import BoundingBox, CoordOrigin, DocItemLabel
 from docling_core.types.doc.page import BoundingRectangle, TextCell
 
-from docintel.parse import engine
+from lexer_studio.parse import engine
 
 HEIGHT = 792.0
 

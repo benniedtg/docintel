@@ -2,7 +2,7 @@
 
 Draft, 2026-11-11. Phase 0 (VPS baseline) is measured. Phase 1 (estimated time left) and the first parts of phases
 2–3 are built, measured on the VPS (see "A/B on the VPS") and deployed there on 2026-11-11, with the per-page
-budget raised to 12 s (`DOCINTEL_PER_PAGE_BUDGET_S` in the VPS's `.env`).
+budget raised to 12 s (`LEXER_STUDIO_PER_PAGE_BUDGET_S` in the VPS's `.env`).
 
 ## Targets (agreed 2026-11-11)
 
@@ -44,7 +44,7 @@ budget raised to 12 s (`DOCINTEL_PER_PAGE_BUDGET_S` in the VPS's `.env`).
 
 ## Baseline on the VPS (phase 0, measured 2026-11-11)
 
-One document at a time on an idle worker, `DOCINTEL_WORKER_THREADS=6`, CPU steal 0% throughout. Raw data:
+One document at a time on an idle worker, `LEXER_STUDIO_WORKER_THREADS=6`, CPU steal 0% throughout. Raw data:
 `reports/speed0-run-20261111T045237Z/` and `reports/host-20261111T060058Z/`. Every benchmark document was
 deleted afterwards (all 404).
 
@@ -119,12 +119,12 @@ on five fixtures (`test_text_first`).
    apple10k-30's tables pass went from 44.9 s to 35.4 s; OCR is gone from it, and layout runs only on the
    table-free pages a pass bridges.
 2. **Scanned pages are prepared in parallel** (phase 2.3, differently). Tesseract's orientation check and the
-   deskew angle run on `DOCINTEL_WORKER_THREADS` threads (one Tesseract thread each), with pages rendered one at
+   deskew angle run on `LEXER_STUDIO_WORKER_THREADS` threads (one Tesseract thread each), with pages rendered one at
    a time on the calling thread. Same renders, same results. On the VPS this step was 3.2 s/page, one page at a
    time. On the dev Mac, gen-scanned-30's orientation check went from 26.8 s (1 thread) to 11.1 s (6); deskew
    barely changed (5.3 s to 4.4 s), as rendering at 300 DPI, one page at a time, is most of it.
 3. **Table structure on several pages at once** (phase 3, in-process). Docling's table stage gets a batch of
-   pages; they now run on `DOCINTEL_TABLE_THREADS` (2) threads sharing one TableFormer. No second converter
+   pages; they now run on `LEXER_STUDIO_TABLE_THREADS` (2) threads sharing one TableFormer. No second converter
    process, so no extra model memory, and the writer record stays one per job.
 
 Not done: ONNX layout (needs its weights in the image and a fixture check) and OCR scale 2 (changes OCR output:
@@ -133,8 +133,8 @@ needs agreement). Two converter processes are not needed while threads use the i
 ## A/B on the VPS (phases 2–3, measured 2026-11-11)
 
 The worker container was stopped for the run and started again after it. Each document was parsed in a fresh
-`docintel-backend` container with no network, no database and no time budget, one at a time, with models warm
-(one small parse first) and `DOCINTEL_WORKER_THREADS=6`. A is the code in the image (phase 0). B is the new code
+`lexer-studio-backend` container with no network, no database and no time budget, one at a time, with models warm
+(one small parse first) and `LEXER_STUDIO_WORKER_THREADS=6`. A is the code in the image (phase 0). B is the new code
 mounted over it. Both produced the same number of blocks on every document. Raw data:
 `reports/speed1-ab-run-20261111T092829Z/`.
 

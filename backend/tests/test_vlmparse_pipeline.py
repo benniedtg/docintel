@@ -12,15 +12,15 @@ import pypdfium2 as pdfium
 import pytest
 from PIL import Image
 
-from docintel.config import settings
-from docintel.errors import ErrorCode, ProcessingError
-from docintel.gpu.models import ModelServerTimeout
-from docintel.markdown import markdown
-from docintel.parse.budget import Deadline
-from docintel.vlmparse import client as vlm_client
-from docintel.vlmparse import pipeline as vlm_pipeline
-from docintel.vlmparse.blocks import RANK
-from docintel.vlmparse.client import REVISIONS, ServerDown, VlmClient
+from lexer_studio.config import settings
+from lexer_studio.errors import ErrorCode, ProcessingError
+from lexer_studio.gpu.models import ModelServerTimeout
+from lexer_studio.markdown import markdown
+from lexer_studio.parse.budget import Deadline
+from lexer_studio.vlmparse import client as vlm_client
+from lexer_studio.vlmparse import pipeline as vlm_pipeline
+from lexer_studio.vlmparse.blocks import RANK
+from lexer_studio.vlmparse.client import REVISIONS, ServerDown, VlmClient
 from tests.test_parse_fixtures import INK_COVERAGE, MARGIN, _box, _rules
 from tests.vlmparse_data import MODELS, SCANNED, ids, recorded
 from tests.vlmparse_recorded import RecordedClient, parse_vlm, pdf_path

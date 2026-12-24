@@ -1,12 +1,12 @@
 import pytest
 from sqlalchemy import func, select, text, update
 
-from docintel import jobs
-from docintel.gpu import model_server as managed
-from docintel.config import settings
-from docintel.db import ChunkRow, ChunkSet, Document, Job, ModelServer, ParseResult, new_id
-from docintel.retrieval import search
-from docintel.storage import attempt_key, storage
+from lexer_studio import jobs
+from lexer_studio.gpu import model_server as managed
+from lexer_studio.config import settings
+from lexer_studio.db import ChunkRow, ChunkSet, Document, Job, ModelServer, ParseResult, new_id
+from lexer_studio.retrieval import search
+from lexer_studio.storage import attempt_key, storage
 from tests.conftest import add_document, auth, bag_vector, upload, work_one
 
 PERTH = "Who manages the Perth Central depot?"
@@ -210,7 +210,7 @@ def test_orgs_never_see_each_others_documents_or_chunks(client, orgs, session, i
     assert client.get(f"/v1/parse_results/{result_a}/chunks", headers=auth(key_b)).status_code == 404
     set_b = session.scalar(select(ChunkSet.id).where(ChunkSet.document_id == doc_b))
     hits = _search(client, key_b, doc_b, limit=50).json()["hits"]
-    from docintel.db import ChunkRow
+    from lexer_studio.db import ChunkRow
 
     ids = {h["chunk_id"] for h in hits}
     assert ids and session.scalars(select(ChunkRow.chunk_set_id).where(ChunkRow.id.in_(ids))).all() == [set_b] * len(ids)

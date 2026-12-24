@@ -6,11 +6,11 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import func, select, update
 
-from docintel import conversion, jobs, worker
-from docintel.config import settings
-from docintel.db import Job, ParseResult
-from docintel.parse.pipeline import parse_document
-from docintel.storage import storage
+from lexer_studio import conversion, jobs, worker
+from lexer_studio.config import settings
+from lexer_studio.db import Job, ParseResult
+from lexer_studio.parse.pipeline import parse_document
+from lexer_studio.storage import storage
 from tests.conftest import auth, inline_converter, upload, work_one
 
 

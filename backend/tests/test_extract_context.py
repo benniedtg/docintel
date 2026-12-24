@@ -8,9 +8,9 @@ import threading
 import pytest
 from sqlalchemy import func, inspect, select
 
-from docintel.db import ChunkSet, Job, ParseResult, new_id
-from docintel.extract import context
-from docintel.extract.context import (
+from lexer_studio.db import ChunkSet, Job, ParseResult, new_id
+from lexer_studio.extract import context
+from lexer_studio.extract.context import (
     CONTEXT_TOKENS,
     DocumentView,
     Line,
@@ -21,9 +21,9 @@ from docintel.extract.context import (
     find_chunk_set,
     search_context,
 )
-from docintel.extract.schema import LeafNode
-from docintel.retrieval import indexing
-from docintel.schema import (
+from lexer_studio.extract.schema import LeafNode
+from lexer_studio.retrieval import indexing
+from lexer_studio.schema import (
     BBox,
     ChartData,
     Cite,
@@ -32,7 +32,7 @@ from docintel.schema import (
     TableCell,
     Usage,
 )
-from docintel.storage import attempt_key, storage
+from lexer_studio.storage import attempt_key, storage
 from tests.conftest import add_document
 from tests.test_chunking import block, response
 

@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from docintel.extract.run import extract
-from docintel.extract.schema import compile_schema
-from docintel.retrieval.answer import normalize
+from lexer_studio.extract.run import extract
+from lexer_studio.extract.schema import compile_schema
+from lexer_studio.retrieval.answer import normalize
 from tests.test_extract_run import document_lines, stub_chat
 from tests.vlmparse_data import MODELS
 from tests.vlmparse_recorded import RecordedClient, parse_vlm

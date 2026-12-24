@@ -56,7 +56,7 @@ OSI licence; **verified (YAML only)** = YAML says OSI licence but no LICENSE fil
 All three are small enough for one A10 (24 GB) with room to spare: weights are 1.7 to 2.8 GB in BF16. No source
 published a memory figure for an A10. The only published throughput numbers are PaddleOCR-VL-1.8 (4.34 pages/s on an
 A100 80 GB, concurrency 160) and MinerU2.5 (about 2.12 fps on an A100); an A10 will be slower. B3 must measure. Our
-models app pins vLLM 0.32.0 (`docintel/gpu/models_app.py`) and already serves Qwen3.5-4B, the architecture OvisOCR3
+models app pins vLLM 0.32.0 (`lexer_studio/gpu/models_app.py`) and already serves Qwen3.5-4B, the architecture OvisOCR3
 is built on; OvisOCR3's card asks for 0.22.1 and PaddleOCR's image for 0.19.0, so B3 checks each on 0.32.0
 first.
 

@@ -8,13 +8,13 @@ import re
 import pytest
 from sqlalchemy import func, select, update
 
-from docintel import api, chat, deletion, notebooks
-from docintel.auth import SCOPE_DELETE, create_org
-from docintel.config import settings
-from docintel.db import ChunkRow, ChunkSet, Conversation, Document, Message, ModelServer, Notebook, SessionLocal, new_id
-from docintel.gpu import model_server as managed, models
-from docintel.retrieval import answer, search
-from docintel.schema import BBox, Block, Chunk, FullResult, GranularConfidence, ParseResponse
+from lexer_studio import api, chat, deletion, notebooks
+from lexer_studio.auth import SCOPE_DELETE, create_org
+from lexer_studio.config import settings
+from lexer_studio.db import ChunkRow, ChunkSet, Conversation, Document, Message, ModelServer, Notebook, SessionLocal, new_id
+from lexer_studio.gpu import model_server as managed, models
+from lexer_studio.retrieval import answer, search
+from lexer_studio.schema import BBox, Block, Chunk, FullResult, GranularConfidence, ParseResponse
 from tests.conftest import auth
 from tests.test_notebook_search import _file, f, world  # noqa: F401 (world is a fixture)
 
@@ -642,13 +642,13 @@ def test_the_log_line_has_ids_and_counts_and_never_a_message_an_answer_a_quote_a
     assert second["question"].endswith("REWRITTEN")
     for text in (first, "giraffe", "REWRITTEN", "distinctive answer", BRAKE, "x/", "brake.pdf", "Fleet ledger", "prefix"):
         assert text not in caplog.text, text
-    lines = [r.getMessage() for r in caplog.records if r.name == "docintel.api" and cid in r.getMessage()]
+    lines = [r.getMessage() for r in caplog.records if r.name == "lexer_studio.api" and cid in r.getMessage()]
     assert len(lines) == 2 and notebook_id in lines[0] and second["id"] in lines[1]
     assert "rewrite no" in lines[0] and "rewrite yes" in lines[1] and "1 passages" in lines[0] and "tokens" in lines[0]
 
 
 def test_the_per_document_prompt_is_unchanged_and_a_notebook_prompt_names_each_file():
-    from docintel.schema import SearchHit
+    from lexer_studio.schema import SearchHit
 
     hits = [
         SearchHit(chunk_id="c1", kind="chunk", score=0.9, content="First text.", pages=[2], blocks=[]),
@@ -778,13 +778,13 @@ def test_a_failed_message_logs_its_ids_the_error_and_seconds_only(client, filed,
         missing = _post(client, key, notebook_id, "conv_none", QUESTION)
 
     assert (r.status_code, missing.status_code) == (502, 404)
-    lines = [x.getMessage() for x in caplog.records if x.name == "docintel.api" and "failed" in x.getMessage()]
+    lines = [x.getMessage() for x in caplog.records if x.name == "lexer_studio.api" and "failed" in x.getMessage()]
     assert any(cid in x and "answer_failed" in x and " s" in x for x in lines) and any("not_found" in x for x in lines)
     assert "private question" not in caplog.text and "secret reply" not in caplog.text
 
 
 def test_block_ids_repeat_from_file_to_file_so_budget_only_dedupes_within_a_chunk_set():
-    from docintel.schema import Cite, SearchHit
+    from lexer_studio.schema import Cite, SearchHit
 
     box = BBox(left=0, top=0, width=1, height=1, page=1, original_page=1)
 
@@ -801,7 +801,7 @@ def test_block_ids_repeat_from_file_to_file_so_budget_only_dedupes_within_a_chun
 
 
 def test_a_passage_with_no_pages_below_the_threshold_abstains_without_building_the_prompt():
-    from docintel.schema import SearchHit
+    from lexer_studio.schema import SearchHit
 
     weak = SearchHit(chunk_id="c", kind="chunk", score=0.0, content="x", pages=[], blocks=[])
     out = answer.respond([weak], lambda: 1 / 0, lambda hit: None, "search", 0.0)  # the prompt would raise
@@ -946,7 +946,7 @@ def test_a_detailed_reply_without_points_is_not_found(client, filed, model_serve
 
 @pytest.mark.parametrize("logprobs, calls", [((-0.01, -0.01), 2), ((-0.01, -0.5), 6)])  # 0.99 sure of both; 0.6 of one
 def test_only_a_sure_no_of_every_part_stops_a_detailed_answer_before_it_is_written(monkeypatch, logprobs, calls):
-    from docintel.gpu import models
+    from lexer_studio.gpu import models
 
     sent = []
 
@@ -969,7 +969,7 @@ def test_only_a_sure_no_of_every_part_stops_a_detailed_answer_before_it_is_writt
 
 
 def _hits(*texts):
-    from docintel.schema import SearchHit
+    from lexer_studio.schema import SearchHit
 
     return [SearchHit(chunk_id=f"c{i}", kind="chunk", score=0.9, content=t, pages=[1], blocks=[]) for i, t in enumerate(texts)]
 
@@ -977,7 +977,7 @@ def _hits(*texts):
 def test_a_prompt_the_model_has_no_room_for_is_sent_again_with_fewer_passages(monkeypatch):
     import httpx
 
-    from docintel.gpu import models
+    from lexer_studio.gpu import models
 
     sent = []
 
@@ -993,7 +993,7 @@ def test_a_prompt_the_model_has_no_room_for_is_sent_again_with_fewer_passages(mo
 
 
 def test_each_call_reads_its_part_and_points_cite_passages_by_their_number_among_all(monkeypatch):
-    from docintel.gpu import models
+    from lexer_studio.gpu import models
 
     texts = [f"{name} " + "x" * (answer.DETAIL_PART_CHARS // 2) for name in ("first", "second", "third")]
 
@@ -1164,7 +1164,7 @@ def test_a_formula_in_a_heading_takes_that_form_too():
 
 
 def test_a_reference_list_is_left_out_of_what_a_detailed_answer_reads(session, world):
-    from docintel.schema import SearchHit
+    from lexer_studio.schema import SearchHit
 
     _, org_id, notebook_id = world
     _file(session, org_id, notebook_id, "paper.pdf", [

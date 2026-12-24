@@ -13,11 +13,11 @@ from docling_core.types.doc import BoundingBox, CoordOrigin
 from reportlab.lib.pagesizes import letter
 from reportlab.pdfgen.canvas import Canvas
 
-from docintel.config import settings
-from docintel.parse import ingest, sideways
-from docintel.parse.pipeline import parse_document
-from docintel.parse.pool import ChunkPool
-from docintel.parse.sideways import _page_chars, _rotate, _text
+from lexer_studio.config import settings
+from lexer_studio.parse import ingest, sideways
+from lexer_studio.parse.pipeline import parse_document
+from lexer_studio.parse.pool import ChunkPool
+from lexer_studio.parse.sideways import _page_chars, _rotate, _text
 from tests.fixtures.make_fixtures import OUT, rotated_tables
 
 UPRIGHT, RUNS_LAST_FIRST = 1, 2

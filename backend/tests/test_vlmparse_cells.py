@@ -4,10 +4,10 @@ import math
 
 import pytest
 
-from docintel.parse.sideways import _key
-from docintel.vlmparse import page, words
-from docintel.vlmparse.cells import match_cells
-from docintel.vlmparse.words import Word
+from lexer_studio.parse.sideways import _key
+from lexer_studio.vlmparse import page, words
+from lexer_studio.vlmparse.cells import match_cells
+from lexer_studio.vlmparse.words import Word
 from tests.test_vlmparse_blocks import doctored, reparse
 from tests.vlmparse_data import MODELS, SCANNED, ids, native, parsed, record, recorded
 

@@ -21,8 +21,8 @@ from docling_core.types.doc import (
     Size,
 )
 
-from docintel.parse.adapter import build_response
-from docintel.parse.engine import Run
+from lexer_studio.parse.adapter import build_response
+from lexer_studio.parse.engine import Run
 
 WIDTH, HEIGHT = 612.0, 792.0
 

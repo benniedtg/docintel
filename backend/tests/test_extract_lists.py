@@ -9,17 +9,17 @@ import re
 import httpx
 import pytest
 
-from docintel.extract import lists
-from docintel.extract.context import document_context, document_view
-from docintel.extract.lists import (
+from lexer_studio.extract import lists
+from lexer_studio.extract.context import document_context, document_view
+from lexer_studio.extract.lists import (
     CELL_CHARS, FIELD_TOKENS, INSTRUCTION, MAPPING_REPLY_TOKENS, MAPPING_THRESHOLD, MAX_TABLES, MAX_TEXT_ITEMS,
     TEXT_EVIDENCE, TEXT_INSTRUCTION, TEXT_QUOTE, TEXT_REPLY_TOKENS, ListReading, mapping_prompt, mapping_schema, menu,
     parse_mapping, read_table_list, read_text_list, text_prompt, text_schema,
 )
-from docintel.extract.schema import compile_schema
-from docintel.extract.tables import logical_tables
-from docintel.gpu import models
-from docintel.schema import BBox, Block, Chunk, FullResult, GranularConfidence, ParseResponse, TableCell, Usage
+from lexer_studio.extract.schema import compile_schema
+from lexer_studio.extract.tables import logical_tables
+from lexer_studio.gpu import models
+from lexer_studio.schema import BBox, Block, Chunk, FullResult, GranularConfidence, ParseResponse, TableCell, Usage
 
 pytestmark = pytest.mark.usefixtures("model_server")  # it counts the tokens
 

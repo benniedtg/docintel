@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from docintel.extract.schema import MAX_LEAF_FIELDS, SchemaError, compile_schema
+from lexer_studio.extract.schema import MAX_LEAF_FIELDS, SchemaError, compile_schema
 
 TEMPLATES = json.loads((Path(__file__).resolve().parents[2] / "web" / "lib" / "extract-templates.json").read_text())
 CATEGORIES = {"Finance & Accounting", "Legal", "Insurance", "Healthcare"}

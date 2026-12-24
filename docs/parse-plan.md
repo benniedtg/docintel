@@ -15,7 +15,7 @@ Draft, 2026-11-20; order agreed 2026-11-21. It builds on the measurements in doc
 - **GPU types** (2026-11-22): an A10, or an L40S when no A10 is free, in Modal's order of preference. No L4: a call
   got no L4 within 10 minutes, and a later test waited longer still. Both have 24 GB or more for four processes.
 - **OCR:** on the GPU in the GPU container: the same PP-OCRv6 small models on RapidOCR's PyTorch engine, the best
-  character picked on the GPU (5.6, `docintel/parse/ocr_gpu.py`). ONNX Runtime on the CPU stays for the VPS and
+  character picked on the GPU (5.6, `lexer_studio/parse/ocr_gpu.py`). ONNX Runtime on the CPU stays for the VPS and
   any machine without a GPU. Changed 2026-11-21, after scans took 336 s with OCR on the CPU.
 - **Cleanup first:** both paths convert in one pass with tables. Text first, layout reuse and table ranges go, and
   with them the preliminary result: on the GPU the final result comes in about a minute. Chunk guards replace the
@@ -82,17 +82,17 @@ the GPU service needs to run four converter processes per GPU and to spread one 
 Steps 1–3 and 5–7 are built (2026-11-21); 4 (resume) and 8 (the VPS) are not.
 
 1. **Chunk results across processes** (built). A chunk's Docling result is pickled as it is, with its PDF handles
-   cleared (docintel/parse/pool.py): the adapter and sideways.py use it unchanged, and nothing reads the handles after
+   cleared (lexer_studio/parse/pool.py): the adapter and sideways.py use it unchanged, and nothing reads the handles after
    conversion (a 3-page result is 173 KB). A JSON form, for checkpoints, comes with resume (step 4).
    - Test: tables.pdf converted in a pool of two processes gives the same response as in one (test_chunks.py).
 2. **Chunked conversion in `engine.convert`** (built). One pass with tables, in chunks of at most
-   `DOCINTEL_CHUNK_PAGES` (16) of near-equal size (245 pages: 5 of 16 and 11 of 15); image-only pages get full-page
+   `LEXER_STUDIO_CHUNK_PAGES` (16) of near-equal size (245 pages: 5 of 16 and 11 of 15); image-only pages get full-page
    OCR in chunks of their own, and pages with unusable text are read again with full-page OCR, chunked the same way.
    Text first, layout reuse, table ranges and the preliminary result are gone.
    - Risk: heading levels and reading order may differ at chunk edges. On the 10-K, 8-page chunks found the same
      78 tables with 2,694–2,696 cells, against 2,697–2,698 unchunked. The timing run compares one chunk with many.
-3. **Guards** (built). `budget.chunk_timeout`: 30 s per page (`DOCINTEL_GUARD_S_PER_PAGE`), at least 180 s
-   (`DOCINTEL_GUARD_MIN_S`), capped by what is left of the job's cap. Docling stops a chunk past it; its unfinished
+3. **Guards** (built). `budget.chunk_timeout`: 30 s per page (`LEXER_STUDIO_GUARD_S_PER_PAGE`), at least 180 s
+   (`LEXER_STUDIO_GUARD_MIN_S`), capped by what is left of the job's cap. Docling stops a chunk past it; its unfinished
    pages are converted again in halves, down to single pages, and a single page past its guard gets `timeout`.
    - Tests: a fake converter stalled on one page of 16 (test_chunks.py), and real Docling with OCR stalled on page
      5 of 12 (test_failures.py): only that page fails, every other page is complete.
@@ -125,24 +125,24 @@ resumes instead of restarting.
    time. Models are baked in; nothing is downloaded at run time.
 2. **GPU settings,** as measured:
    - one pass with tables, no text first: 18 s faster on an L4 (5.3);
-   - OCR on RapidOCR's PyTorch engine, with the best character picked on the GPU (`docintel/parse/ocr_gpu.py`,
+   - OCR on RapidOCR's PyTorch engine, with the best character picked on the GPU (`lexer_studio/parse/ocr_gpu.py`,
      a small wrapper): OCR 0.4 s/page against 2.4 s on the CPU, same word F1 (5.6);
    - four converter processes per L4, taking chunks from a queue (Phase 1's ChunkResult): the 10-K parsed in
      23 s with 16-page chunks, against 59 s in one process (5.3).
-3. **Service entry** (`docintel/parse/service.py`):
+3. **Service entry** (`lexer_studio/parse/service.py`):
    - takes the original file, its content type, the job's ids and the deadline;
    - runs `parse_document`, and returns one archive with the final result JSON, `normalized.pdf` and the page
      images;
    - streams progress events, so the time left stays live;
    - logs ids only, keeps nothing after the call (work directory deleted, no volume), and runs one job per
      container.
-4. **The remote path** (built 2026-11-22, `docintel/parse/remote.py`): inside the converter process rather than
+4. **The remote path** (built 2026-11-22, `lexer_studio/parse/remote.py`): inside the converter process rather than
    a converter of its own, so that process stays the attempt's only writer and stopping it still stops the
    attempt. Planned as a `RemoteConverter`:
    - writes the archive's files under the attempt prefix, so publishing, leases, writer records and deletion
      stay as they are;
    - cancels the remote call when the lease is lost or the document is being deleted;
-   - when the remote call fails, or no GPU comes within `DOCINTEL_REMOTE_WAIT_S`, it parses on the local
+   - when the remote call fails, or no GPU comes within `LEXER_STUDIO_REMOTE_WAIT_S`, it parses on the local
      converter in the same attempt;
    - records in the job's stats the path taken, the wait for a GPU, start-up, transfer and parsing seconds.
 5. **Parity before routing real documents:**
@@ -156,11 +156,11 @@ resumes instead of restarting.
 cancel, deletion and fallback are tested.
 
 **Built (2026-11-21):** steps 1–3: `backend/modal_app.py` (the image and the Modal class) and
-`docintel/parse/service.py` (the server it starts). OCR moved to the GPU after the first timings (below):
-`docintel/parse/ocr_gpu.py`, with the recognizer's characters taken from the ONNX model, so the dictionary
+`lexer_studio/parse/service.py` (the server it starts). OCR moved to the GPU after the first timings (below):
+`lexer_studio/parse/ocr_gpu.py`, with the recognizer's characters taken from the ONNX model, so the dictionary
 needs no download of its own. On the generated scans (`scanned`, `rotated_scans`, `skewed`, `mixed`) it read
 the same text as ONNX Runtime. Preparation (page orientation, deskew) runs on all 8 CPUs there
-(`DOCINTEL_PREP_THREADS`), not 2. The
+(`LEXER_STUDIO_PREP_THREADS`), not 2. The
 image stays deployed: Modal reuses its layers, so a redeploy rebuilds only what changed (the first build took
 17 min, a redeploy with a new model step 42 s), and the code is added when a container starts, so changing it
 rebuilds nothing. Step 4 is built (2026-11-22) and measured end to end below; 5 (parity) is not, and nothing
@@ -206,7 +206,7 @@ is the queue, a GPU and the container until its process starts; parsing is in th
   also 1.4× slower, which points at a slower host rather than the change. Not checked on one container.
 
 **End to end through the worker (2026-11-22):** a scratch database, the real worker and converter process on a
-Mac, `DOCINTEL_PARSE_SERVICE=docintel-parse`; seconds from claim to the job's end.
+Mac, `LEXER_STUDIO_PARSE_SERVICE=lexer-studio-parse`; seconds from claim to the job's end.
 
 | Document | Path | Worker | Parsing | Upload / download | Tables / cells |
 |---|---|---|---|---|---|
@@ -216,7 +216,7 @@ Mac, `DOCINTEL_PARSE_SERVICE=docintel-parse`; seconds from claim to the job's en
 | image-only 10-K, deleted 40 s in | canceled | 42 | – | – | – |
 | `tables.pdf` after that | service, cold (new container) | 62 | 2.2 | 1.7 / 2.0 | 5 / 211 |
 
-- The fallback works, and the first call needed it: no L4 within 600 s (`DOCINTEL_REMOTE_WAIT_S`). Earlier cold
+- The fallback works, and the first call needed it: no L4 within 600 s (`LEXER_STUDIO_REMOTE_WAIT_S`). Earlier cold
   waits were 39–196 s; the research saw up to 742 s. More GPU types to fall back to (Modal's `gpu=[...]`), or
   capacity kept warm, is Phase 3.
 - Through the Volume, the 49 MB archive came back in 3.3 s (9–10 s as the call's result before). The digital
@@ -273,7 +273,7 @@ time the other two took, and the run was stopped.
 ## Phase 3: start-up and GPU waits
 
 **No routing** (2026-11-22). Every document goes to the GPU, whatever its size (agreed 2026-11-21); the CPU's
-predicted time is not weighed against it. The CPU parses only when no GPU comes within `DOCINTEL_REMOTE_WAIT_S`
+predicted time is not weighed against it. The CPU parses only when no GPU comes within `LEXER_STUDIO_REMOTE_WAIT_S`
 or the service fails.
 
 1. **Waiting for a GPU: fixed** (2026-11-22). With the GPU list (an A10, then an L40S) a GPU came in 2.6–5.2 s on
@@ -328,7 +328,7 @@ while a large one has them all).
   one. Nobody waits for a helper; one that starts late, or never, just takes fewer. Once no chunk is waiting, a
   free process on the coordinator also converts the chunk a helper has had longest, and the first result counts,
   so the last chunks don't wait on a slow helper. A chunk a helper fails, or doesn't return within its guard and
-  60 s, goes back to the front of the line (`docintel/parse/fanout.py`).
+  60 s, goes back to the front of the line (`lexer_studio/parse/fanout.py`).
 - **When:** helpers are asked for only when the coordinator alone would take over 45 s: pages with native text
   take about 0.11 s each to prepare and convert there, image-only ones 0.42 s (A10, four processes). Then one
   helper per round of chunks beyond the first (64 pages a round), up to three. So the 245-page 10-K gets none (a
@@ -380,7 +380,7 @@ while a large one has them all).
   on its prep threads.
 - **An orientation model before Tesseract.** PP-LCNet_x1_0_doc_ori (PaddlePaddle, Apache-2.0, 7 MB ONNX) takes
   about 30 ms a page on one CPU thread; Tesseract's check takes 450 ms. It is pinned to one commit, checked
-  against its SHA256, and baked into both images (`docintel/parse/orientation.py`).
+  against its SHA256, and baked into both images (`lexer_studio/parse/orientation.py`).
   - **Validation:** 113 pages (the public 10-K, its image-only copy, the generated fixtures), each turned four
     ways.
     - Three 224-pixel squares along the page, averaged: right on all 452.
@@ -519,7 +519,7 @@ while a large one has them all).
 
 - **What is reused:** a published result of a file with the same SHA256, when it succeeded on every page and was
   made by the current parse version (`parse/version.py`).
-  - The version is a hash of the code in `docintel/parse`, the response schema, the versions of Docling and
+  - The version is a hash of the code in `lexer_studio/parse`, the response schema, the versions of Docling and
     RapidOCR and pypdfium2, and the page image scale. Device builds of torch and ONNX Runtime are left out:
     the GPU service and a CPU worker run the same code with different ones.
   - Each result records the version that made it (`parse_results.parse_version`). The GPU service reports its
