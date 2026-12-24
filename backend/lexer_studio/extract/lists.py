@@ -836,7 +836,8 @@ def _read_lines(
         keys = [_key(node, leaf) for leaf in node.leaves]
         return {
             leaf.path: verify.verify_field(
-                leaf, item[key], context, blocks, signals=_signal(scanned, key, spans), image=image
+                leaf, item[key], context, blocks, signals=_signal(scanned, key, spans), image=image,
+                quote_limit=TEXT_QUOTE,
             )
             for leaf, key in zip(node.leaves, keys, strict=True)
         }

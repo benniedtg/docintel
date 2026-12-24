@@ -561,3 +561,24 @@ Measured on a dev copy of the model server (A10):
 
 Tried for lists and dropped: reading each half of the document's lines on its own. Away from the rest of the document,
 the model filled a list of company guidance with rows of loss tables, each with a true quote, so marked verified.
+
+## Quotes cut at their limit (2026-12-24)
+
+The same report's `guidance` list had 5 items, all in one sentence, and 7 of its values came back `unverified`, so null
+in the result. A quote holds at most 120 characters in a list read from text (200 for a field). The model quotes the
+sentence from its start, so every quote ended before the second item's figures, and the check read only the quote.
+
+A quote with no room left for its line's next word was cut by the limit, and is now read on to the end of that line
+(`extract/verify.py`). A quote that ended by itself is still all the evidence there is. The length alone doesn't tell:
+a reply often stops a few characters early, when no token fits the room left.
+
+Every stored reply of the earlier Tier A and Tier B runs, checked again with the old and the new code (18,695 values):
+
+| | Before | After |
+|---|---|---|
+| Right values `unverified` | 142 | 103 |
+| Wrong values `unverified`, and values of absent fields | 86 and 77 | 86 and 77 |
+| Wrong values `verified`, and values of absent fields | 643 and 414 | 643 and 414 |
+
+The 39 that changed are all right: names, addresses and numbers of parties printed in one long line. On the report, the
+7 values are `verified`. Its `valuation_rationale` is still `unverified`: the model summed it up in its own words.
