@@ -1,4 +1,4 @@
-name: Deploy DocIntel
+name: Deploy Lexer Studio
 
 on:
   workflow_dispatch:

@@ -140,15 +140,15 @@ export function NotebookView({ id }: { id: string }) {
             <span key={s} className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[s]}`}>{notebook.file_counts[s]} {STATUS_LABEL[s].toLowerCase()}</span>
           ))}
         </span>
-        {error && <span role="alert" className="text-xs text-amber-200">Could not refresh: {error.message}</span>}
-        <button type="button" onClick={() => setSettings(true)} className="ml-auto h-8 rounded-xl px-3 text-sm font-medium neu-btn">Settings</button>
+        {error && <span role="alert" className="text-xs text-warn">Could not refresh: {error.message}</span>}
+        <button type="button" onClick={() => setSettings(true)} className="ml-auto h-8 rounded-xl px-3 text-sm font-medium btn">Settings</button>
         {/* A full load after deleting, as in NotebookSettings: the page of a deleted notebook must not stay in memory. */}
         <NotebookActions notebook={notebook} canDelete={canDelete} onAdd={() => setAdding("add")} onRenamed={refresh}
           onDeleted={() => window.location.replace("/notebooks")} />
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <div className="flex max-h-80 min-h-0 shrink-0 flex-col border-b border-edge lg:max-h-none lg:w-80 lg:border-b-0 lg:border-r">
+        <div className="flex max-h-80 min-h-0 shrink-0 flex-col border-b border-edge bg-panel lg:max-h-none lg:w-80 lg:border-b-0 lg:border-r">
           <NotebookSources
             notebookId={id}
             files={all}
@@ -186,7 +186,7 @@ export function NotebookView({ id }: { id: string }) {
           <section aria-label="Document viewer" className="flex min-h-96 min-w-0 flex-1 flex-col border-t border-edge lg:min-h-0 lg:border-l lg:border-t-0 xl:flex-[1.2]">
             <div className="flex shrink-0 items-center justify-between gap-2 border-b border-edge px-3 py-1.5">
               <span className="text-xs text-ink-muted">Cited page</span>
-              <button type="button" onClick={() => setOpened(null)} className="rounded-lg px-2.5 py-1 text-xs font-medium neu-btn">Close viewer</button>
+              <button type="button" onClick={() => setOpened(null)} className="rounded-lg px-2.5 py-1 text-xs font-medium btn">Close viewer</button>
             </div>
             <div className="min-h-0 flex-1">
               <Viewer

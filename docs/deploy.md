@@ -242,7 +242,7 @@ these options on the same line:
 restrict,command="/usr/local/sbin/docintel-deploy" ssh-ed25519 <public-key-data>
 ```
 
-The key can deploy images from the two DocIntel packages with the administrator-approved Compose file.
+The key can deploy images from the two Lexer Studio packages with the administrator-approved Compose file.
 Restrict its private half to the `production` environment on GitHub and treat it as a production credential. In that environment allow deployments
 from `main`, set `VPS_HOST` (IPv4 address or DNS name on SSH port 22) and `VPS_USER` as variables, then set
 `VPS_SSH_PRIVATE_KEY` and `VPS_KNOWN_HOSTS` as secrets. Obtain the pinned OpenSSH known-hosts line from the
@@ -262,7 +262,7 @@ own temporary Docker config. The backend build cache stays in the private backen
 1. Merge M4 into `main` in a way that keeps commit `ffb3540` in its ancestry. A squash or rebase that
    rewrites M4's commit IDs fails the deployment check. The selected commit also has to descend from the
    VPS's last healthy release.
-2. Open **Actions → Deploy DocIntel → Run workflow**, select **main**, and run it with the default settings.
+2. Open **Actions → Deploy Lexer Studio → Run workflow**, select **main**, and run it with the default settings.
    GitHub runs both PR checks, publishes the two images, and passes their immutable digests to the VPS.
 3. If the guard detects a different parse version or GPU tree, deploy the matching Modal apps from the exact
    **release SHA**. From `backend/` in that checkout, use `uv run --locked modal deploy -m docintel.gpu.parse_app`.

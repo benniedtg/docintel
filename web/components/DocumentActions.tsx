@@ -43,7 +43,7 @@ export function DocumentActions({ label, actions = [], onDelete }: {
         aria-haspopup="menu"
         aria-expanded={open !== null}
         aria-label={`Actions for ${label}`}
-        className="grid size-7 place-items-center rounded-lg text-ink-muted hover:text-ink hover:neu-raised-sm aria-expanded:neu-pressed"
+        className="grid size-7 place-items-center rounded-lg text-ink-muted hover:text-ink hover:bg-shade aria-expanded:bg-shade"
       >
         <svg viewBox="0 0 16 16" className="size-4" fill="currentColor" aria-hidden>
           <circle cx="3" cy="8" r="1.4" />
@@ -55,7 +55,7 @@ export function DocumentActions({ label, actions = [], onDelete }: {
         <div
           role="menu"
           style={{ position: "fixed", top: open.top, left: open.left, width: MENU_WIDTH }}
-          className="z-30 rounded-xl bg-panel p-1.5 neu-raised"
+          className="z-30 rounded-xl bg-panel p-1.5 floating"
         >
           {[...actions, ...(onDelete ? [{ label: "Delete permanently", onSelect: onDelete, danger: true }] : [])].map((action) => (
             <button
@@ -67,7 +67,7 @@ export function DocumentActions({ label, actions = [], onDelete }: {
                 setOpen(null);
                 action.onSelect();
               }}
-              className={`w-full rounded-lg px-3 py-1.5 text-left text-sm hover:neu-inset ${"danger" in action ? "text-red-300" : "text-ink"}`}
+              className={`w-full rounded-lg px-3 py-1.5 text-left text-sm hover:bg-shade ${"danger" in action ? "text-red-300" : "text-ink"}`}
             >
               {action.label}
             </button>

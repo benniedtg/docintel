@@ -1,10 +1,10 @@
-# Using DocIntel on Windows
+# Using Lexer Studio on Windows
 
 ## Open a hosted Studio
 
 ### Connect through SSH
 
-The current VPS setup uses an SSH tunnel. Ask your administrator for the SSH hostname, your username, and any key setup instructions. Anyone with access to this Studio instance works in the same DocIntel organization. [VPS deployment guide](deploy.md#7-studio)
+The current VPS setup uses an SSH tunnel. Ask your administrator for the SSH hostname, your username, and any key setup instructions. Anyone with access to this Studio instance works in the same Lexer Studio organization. [VPS deployment guide](deploy.md#7-studio)
 
 1. Open PowerShell. If `Get-Command ssh` fails, enable **OpenSSH Client** in Windows Optional Features. [Microsoft OpenSSH guide](https://learn.microsoft.com/en-us/windows/terminal/tutorials/ssh)
 2. Replace `your-user@your-vps-host` with your SSH username and hostname, then run the command below. Keep PowerShell open while you use Studio.
@@ -27,7 +27,7 @@ Use Ubuntu through Windows Subsystem for Linux 2 (WSL2) to run the API, worker, 
    wsl --install -d Ubuntu-24.04
    ```
 
-2. In Ubuntu, install the prerequisites from step 3 of the [README's Windows setup](../README.md#windows-wsl2). Then clone the DocIntel repository inside your Ubuntu home directory at `~/docintel`. Keep the checkout and its local data on Ubuntu's filesystem so the worker can use Linux file locks.
+2. In Ubuntu, install the prerequisites from step 3 of the [README's Windows setup](../README.md#windows-wsl2). Then clone the Lexer Studio repository inside your Ubuntu home directory at `~/docintel`. Keep the checkout and its local data on Ubuntu's filesystem so the worker can use Linux file locks.
 3. In Ubuntu, follow the README to [start Postgres](../README.md#2-database), [initialize the backend and start the API and worker](../README.md#3-backend), and [configure and start Studio](../README.md#4-studio-web). Copy the `dik_…` key from the backend setup into `web/.env.local` as `DOCINTEL_API_KEY`. The API URL for this setup is `http://127.0.0.1:8000`.
 4. Keep the API, worker, and Studio terminals running. Open [http://localhost:3000](http://localhost:3000) in your Windows browser. [Microsoft WSL networking guide](https://learn.microsoft.com/en-us/windows/wsl/networking#accessing-linux-networking-apps-from-windows-localhost)
 

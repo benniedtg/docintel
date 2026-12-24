@@ -57,7 +57,7 @@ export function NewNotebook() {
           }}
         >
           <fieldset disabled={creating} className="space-y-6">
-            <section aria-labelledby="nb-step-name" className="space-y-2 rounded-2xl bg-panel p-5 neu-raised">
+            <section aria-labelledby="nb-step-name" className="space-y-2 rounded-2xl bg-panel p-5 edged">
               <h2 id="nb-step-name" className="font-semibold">1. Name</h2>
               <input
                 value={name}
@@ -65,16 +65,16 @@ export function NewNotebook() {
                 maxLength={200}
                 aria-label="Notebook name"
                 placeholder="Annual reports"
-                className="h-9 w-full rounded-xl px-3 text-sm neu-inset"
+                className="h-9 w-full rounded-xl px-3 text-sm field"
               />
             </section>
 
-            <section aria-labelledby="nb-step-config" className="space-y-3 rounded-2xl bg-panel p-5 neu-raised">
+            <section aria-labelledby="nb-step-config" className="space-y-3 rounded-2xl bg-panel p-5 edged">
               <h2 id="nb-step-config" className="font-semibold">2. Configuration</h2>
               <NotebookConfigFields config={config} onChange={setConfig} visionUnavailable={visionUnavailable} idPrefix="new-nb" />
             </section>
 
-            <section aria-labelledby="nb-step-files" className="rounded-2xl bg-panel p-5 neu-raised">
+            <section aria-labelledby="nb-step-files" className="rounded-2xl bg-panel p-5 edged">
               <h2 id="nb-step-files" className="font-semibold">3. Files</h2>
               <p className="mt-1 text-sm text-ink-muted">
                 Creating the notebook opens its page, where you add files or a whole folder, with optional tags, and
@@ -84,7 +84,7 @@ export function NewNotebook() {
           </fieldset>
 
           {error && <p role="alert" className="rounded-lg bg-red-400/15 px-3 py-2 text-sm text-red-300">{error}</p>}
-          <button type="submit" disabled={!valid || creating} className="h-9 rounded-xl px-5 text-sm font-medium neu-btn-primary">
+          <button type="submit" disabled={!valid || creating} className="h-9 rounded-xl px-5 text-sm font-medium btn-primary">
             {creating ? "Creating…" : "Create notebook"}
           </button>
         </form>

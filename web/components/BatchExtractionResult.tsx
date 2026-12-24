@@ -29,15 +29,15 @@ export function BatchExtractionResult({ id, parseResultId, onEvidence }: {
 
   return (
     <>
-      <div className="flex shrink-0 gap-2 border-b border-edge p-2">
+      <div className="flex shrink-0 gap-2 border-b border-edge px-2 pt-1">
         {(["results", "json"] as const).map((mode) => (
           <button key={mode} type="button" aria-pressed={mode === view} onClick={() => setView(mode)}
-            className={"rounded-xl px-3 py-1 text-sm font-medium " + (mode === view ? "neu-pressed text-accent" : "text-ink-muted hover:text-ink hover:neu-raised-sm")}>
+            className={"border-b-2 px-3 py-1.5 text-sm font-medium " + (mode === view ? "border-accent text-accent" : "border-transparent text-ink-muted hover:text-ink")}>
             {mode === "results" ? "Extract result" : "JSON"}
           </button>
         ))}
       </div>
-      {out.status === "partial" && <p className="shrink-0 bg-amber-400/15 p-2 text-sm text-amber-200">Some fields could not be extracted.</p>}
+      {out.status === "partial" && <p className="shrink-0 bg-warn/15 p-2 text-sm text-warn">Some fields could not be extracted.</p>}
       {view === "results"
         ? <ResultsView out={out} showConfidence viewerParseId={parseResultId} onEvidence={onEvidence} />
         : <JsonView out={out} showConfidence />}

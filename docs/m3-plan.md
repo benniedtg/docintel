@@ -31,8 +31,8 @@ Each phase below is self-contained: a fresh session can run it from this file al
   quotes it came from, and a status of `verified`, `unverified` or `not_found`. The model is Qwen3.5-4B on the model
   server, with constrained JSON output.
 - This plan fills in what SPEC leaves open: the contract, long documents in an 8,192-token context, how a value is
-  checked, what confidence means, and how extractions follow re-parses. It also proposes what docintel can do that
-  extraction vendors don't, because it owns the parse (§"Where docintel goes further").
+  checked, what confidence means, and how extractions follow re-parses. It also proposes what Lexer Studio can do that
+  extraction vendors don't, because it owns the parse (§"Where Lexer Studio goes further").
 
 ## Phase 0: research (done 2026-12-03)
 
@@ -74,7 +74,7 @@ Shared:
    the supplied configuration guide documents their separate meanings.
 5. **Arrays need their own strategy** (segments with overlap, then a verify loop).
 
-Where they stop, which is where docintel can go further:
+Where they stop, which is where Lexer Studio can go further:
 - **Citations are found after the fact**, by a second model or by matching text. Empty citations mean "inferred or
   not localized". LangExtract aligns each extraction to exact positions in its source, but its extractions are
   verbatim spans. None checks a typed value (a number, a date) against the text it cites.
@@ -103,7 +103,7 @@ Where they stop, which is where docintel can go further:
   yet.
 - Licence rule (SPEC §6, field-eval F1): CC BY, CC BY-SA or CC0; no non-commercial sets.
 
-### 0.4 What docintel already has
+### 0.4 What Lexer Studio already has
 
 - **ParseResult** (SPEC §4): block ids (`p1-b3`), types including `Key Value` and `Checkbox`, boxes,
   `parse_confidence`, `weakest_source`, `text_source`; table `cells` with their boxes; and a reserved
@@ -155,7 +155,7 @@ Where they stop, which is where docintel can go further:
 4. **Long documents within the 8K context.**
 5. **Studio:** write a schema, run it, click a field to see its evidence on the page.
 
-### Where docintel goes further
+### Where Lexer Studio goes further
 
 Each item uses something only the owner of the parse has.
 
@@ -251,7 +251,7 @@ request of 2026-12-04; completed Phase 2 work is retained.
     writes on every optional field, is silent. Missing numbers and booleans never become 0 or false.
   - Limits: 100 expanded scalar leaves, 300 expanded properties, 3 object levels (root = 1), 24,000 characters of
     combined expanded string content, 1,000 characters per description, 32,768 UTF-8 bytes of the schema as compact
-    JSON, 2,000 characters of instructions. These are initial DocIntel limits to measure in Phase 6, not the other
+    JSON, 2,000 characters of instructions. These are initial Lexer Studio limits to measure in Phase 6, not the other
     vendor's larger limits or a promise that 100 fields fit in one model call.
   - Unknown keywords and malformed schemas return `400 invalid_schema` with JSON Pointer paths and keyword/reason;
     arrays return `400 unsupported_schema` until M4. The full rules and examples are in Data schema below.
@@ -350,7 +350,7 @@ request of 2026-12-04; completed Phase 2 work is retained.
 The `schema` in an extraction request is the output contract: field names become JSON keys, types constrain their
 values, and descriptions tell the model which fact to select. Parse still supplies the content and geometry;
 schema validation never reparses a document. Keep the existing request name `schema`; `data_schema` in the supplied
-guide describes the same concept, not a second DocIntel request parameter.
+guide describes the same concept, not a second Lexer Studio request parameter.
 
 ### Field design and supported subset
 
@@ -445,7 +445,7 @@ outside the cited result. Missing booleans/integers should generally be nullable
 
 The Python schema entry point accepts a JSON Schema dict or a Pydantic v2 `BaseModel` class, converted with
 `model_json_schema(mode="validation")`. The model adapter materializes every object's required list, including
-`required: []` where Pydantic omits it because all properties are optional; it does this before applying DocIntel's
+`required: []` where Pydantic omits it because all properties are optional; it does this before applying Lexer Studio's
 raw-JSON required-all convenience rule. HTTP accepts JSON, not Python source or a class. For direct Pydantic/Zod
 JSON exports, callers must likewise make each object's required list explicit. Otherwise an omitted list means
 required-all to Extract, even if the exporting library originally meant optional-all.
@@ -487,7 +487,7 @@ schema, after local reference expansion and before grouping:
   serialized as compact JSON whether it came as a Python dict or over HTTP, so indentation doesn't count. These are
   distinct units.
 
-| Limit | Supplied guide | Initial DocIntel M3 |
+| Limit | Supplied guide | Initial Lexer Studio M3 |
 |---|---|---|
 | Scalar leaf fields | Up to 3,200 in the named tiers/versions | 100 |
 | Total properties | 5,000 | 300 expanded occurrences |
@@ -496,7 +496,7 @@ schema, after local reference expansion and before grouping:
 | Raw schema | 150,000 characters | 32,768 UTF-8 bytes |
 | Each description | No separate limit stated in the supplied text | 1,000 characters |
 
-The guide's limits are a reference, not DocIntel performance claims. Grouping partitions accepted schemas for the
+The guide's limits are a reference, not Lexer Studio performance claims. Grouping partitions accepted schemas for the
 8K model but does not waive document-level limits. Include names/descriptions and the reply schema in budgeting.
 Phase 6 measures group size and these initial limits before they are advertised as capacity guarantees.
 

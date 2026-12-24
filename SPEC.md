@@ -1,4 +1,4 @@
-# docintel v1 — Product & Technical Spec
+# Lexer Studio v1 — Product & Technical Spec
 
 Status: rev 4.2 · 2026-12-16 · Notebooks approved, not yet built (`docs/notebook-plan.md`).
 Rev 4.1 · 2026-12-04 · M3 approved; data schema refined at the user's request. The golden set and scorer
@@ -108,7 +108,7 @@ the same day: groups pack whole top-level objects; one `COMPILER_VERSION` replac
 raw-schema limit counts compact JSON; `default: null` no longer warns; titles that only repeat their key are dropped.
 
 Rev 4.2 (approved 2026-12-16): notebooks, a folder of documents you chat with.
-- **Notebook:** a folder of files in docintel with one configuration (parse mode, enhancement, chunking, table
+- **Notebook:** a folder of files in Lexer Studio with one configuration (parse mode, enhancement, chunking, table
   summaries), chosen before its first file is parsed. Each file runs the existing parse and index jobs.
 - **In step:** a file is known by its path. An unchanged re-upload does nothing; new bytes replace the file once
   their index is ready; a removed file is deleted. A configuration change re-processes every file while the old
@@ -1006,7 +1006,7 @@ Plan: `docs/m3-plan.md`. Constants marked *(measured)* start at the value given 
   3 object levels (root = 1), 24,000 Unicode characters across expanded keys/string values, 1,000 characters per
   description, 32,768 UTF-8 bytes of the submitted schema as compact JSON (indentation doesn't count). References
   count at each use and stop expanding at a limit
-  or cycle. Objects do not count as leaves; nullable wrappers do not increase depth. These are DocIntel limits,
+  or cycle. Objects do not count as leaves; nullable wrappers do not increase depth. These are Lexer Studio limits,
   not the larger limits of the guide that informed them. Grouping does not reset the schema's limits.
 - **Preflight:** `POST /v1/extract/validate-schema` runs the shared compiler without inference and returns the
   normalized schema, hash, expanded counts and warnings. Run uses the same validation before enqueue. Both routes
@@ -1191,7 +1191,7 @@ Run waits for valid schema input; result schema issues remain visible in both re
 
 ### Notebooks (rev 4.2)
 
-A notebook is a folder of files in docintel that is searched and chatted with as one. Its decisions (D1–D11) and
+A notebook is a folder of files in Lexer Studio that is searched and chatted with as one. Its decisions (D1–D11) and
 phases (N0–N6) are in `docs/notebook-plan.md`; this section is the contract.
 
 **Configuration.** `notebooks.config` = `{parsing, enhance, retrieval: {chunking, table_summaries}}`, validated by the
@@ -1583,7 +1583,7 @@ Resolved in rev 3.8 (2026-11-25): the model server moves to Modal (§3), so one 
 - **RunPod:** removed on 2026-11-25, when RunPod could no longer create the VPS's pod (network volume not found).
 
 Resolved in rev 4.2 (2026-12-16): notebooks approved (§5), as D1–D11 of `docs/notebook-plan.md`.
-- **Folder:** in docintel (uploads of files or a folder); cloud connectors later.
+- **Folder:** in Lexer Studio (uploads of files or a folder); cloud connectors later.
 - **Retention:** notebook files don't expire.
 - **Configuration:** one per notebook; a change re-processes every file, the old index answering meanwhile.
 - **Conversations:** stored, purged with the notebook.

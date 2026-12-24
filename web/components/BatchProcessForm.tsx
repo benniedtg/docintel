@@ -188,7 +188,7 @@ export function BatchProcessForm({ kind }: { kind: BatchKind }) {
             disabled={starting}
             onClick={() => input.current?.click()}
             className={"flex min-h-32 shrink-0 flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed px-4 py-5 text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50 " +
-              (dragging ? "border-accent bg-accent/15" : "border-edge neu-inset hover:border-accent")}
+              (dragging ? "border-accent bg-accent/15" : "border-edge-strong bg-well hover:border-accent")}
           >
             <span className="text-sm font-medium">Drag files here to upload</span>
             <span className="text-xs text-ink-muted">or click to browse</span>
@@ -200,7 +200,7 @@ export function BatchProcessForm({ kind }: { kind: BatchKind }) {
             }} />
           <ol className="space-y-2" aria-label="Files in submission order">
             {files.map((entry) => (
-              <li key={entry.id} className="rounded-xl p-3 neu-raised-sm">
+              <li key={entry.id} className="rounded-xl p-3 edged">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="min-w-0 break-all text-sm font-medium">{entry.file.name}</span>
                   <span className={"text-xs " + (entry.status === "failed" ? "text-red-300" : "text-ink-muted")}>{UPLOAD_LABEL[entry.status]}</span>
@@ -228,15 +228,15 @@ export function BatchProcessForm({ kind }: { kind: BatchKind }) {
             {extract ? (
               <>
                 <div className="flex flex-wrap gap-2">
-                  {schema === null && <button type="button" onClick={() => setSchema(MANUAL_SCHEMA_TEXT)} className="rounded-xl px-3 py-1.5 neu-btn">Create manually</button>}
-                  <button type="button" onClick={() => setPicking(true)} className="rounded-xl px-3 py-1.5 neu-btn">Browse templates</button>
+                  {schema === null && <button type="button" onClick={() => setSchema(MANUAL_SCHEMA_TEXT)} className="rounded-xl px-3 py-1.5 btn">Create manually</button>}
+                  <button type="button" onClick={() => setPicking(true)} className="rounded-xl px-3 py-1.5 btn">Browse templates</button>
                 </div>
                 {schema !== null && (
                   <div className="space-y-2">
                     <label htmlFor="batch-schema" className="block font-medium">JSON Schema</label>
                     <textarea id="batch-schema" rows={12} value={schema} spellCheck={false}
                       onChange={(event) => setSchema(event.target.value)}
-                      className="block w-full resize-y rounded-xl p-3 font-mono text-xs neu-inset" />
+                      className="block w-full resize-y rounded-xl p-3 font-mono text-xs field" />
                     <div aria-live="polite" className="text-xs text-ink-muted">
                       {currentCheck?.valid ? "Valid schema" : currentCheck === null && schema.trim() ? "Checking schema…" : null}
                     </div>
@@ -254,7 +254,7 @@ export function BatchProcessForm({ kind }: { kind: BatchKind }) {
                 <label className="block space-y-1">
                   <span className="font-medium">Instructions <span className="font-normal text-ink-muted">(optional)</span></span>
                   <textarea rows={3} value={instructions} onChange={(event) => setInstructions(event.target.value)}
-                    className="block w-full resize-y rounded-xl p-3 neu-inset" />
+                    className="block w-full resize-y rounded-xl p-3 field" />
                 </label>
               </>
             ) : (
@@ -266,7 +266,7 @@ export function BatchProcessForm({ kind }: { kind: BatchKind }) {
           <div className="border-t border-edge p-4">
             {startError && <p role="alert" className="mb-2 text-xs text-red-300">{startError}</p>}
             <button type="button" onClick={start} disabled={!canStart || starting}
-              className="h-9 w-full rounded-xl text-sm font-medium neu-btn-primary">
+              className="h-9 w-full rounded-xl text-sm font-medium btn-primary">
               {starting ? "Starting…" : extract ? "Start extract" : "Start parse"}
             </button>
           </div>

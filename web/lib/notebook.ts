@@ -18,10 +18,10 @@ export const STATUS_LABEL: Record<FileStatus, string> = {
 
 export const STATUS_STYLE: Record<FileStatus, string> = {
   queued: "bg-shade text-ink-muted",
-  parsing: "bg-sky-400/15 text-sky-300",
-  indexing: "bg-sky-400/15 text-sky-300",
-  ready: "bg-emerald-400/15 text-emerald-300",
-  updating: "bg-sky-400/15 text-sky-300",
+  parsing: "bg-shade text-ink",
+  indexing: "bg-shade text-ink",
+  ready: "bg-shade text-ink",
+  updating: "bg-shade text-ink",
   failed: "bg-red-400/15 text-red-300",
 };
 

@@ -5,7 +5,7 @@ D5–D10 approved as recommended on 2026-12-16. N0 done: SPEC.md rev 4.2 holds t
 §11), including details settled there (a pending replacement is `documents.replaces_id`; `409 notebook_full`). Work
 is on branch `notebook`, built phase by phase by subagents.
 
-A notebook is a folder of documents inside docintel. Its parse configuration is chosen once, before any file is
+A notebook is a folder of documents inside Lexer Studio. Its parse configuration is chosen once, before any file is
 parsed. Every file added is then parsed, chunked and embedded on its own, and the index stays in step as files are
 added, replaced or removed. A chat answers from the notebook's files, with each quote checked and highlighted on its
 page, as M2c does for one document.
@@ -95,7 +95,7 @@ Sources:
 
 Chosen by the user, 2026-12-15:
 
-- **D1 — The folder is in docintel.** A notebook owns its files. Studio uploads files or a whole local folder
+- **D1 — The folder is in Lexer Studio.** A notebook owns its files. Studio uploads files or a whole local folder
   (`webkitdirectory`), keeping each file's relative path. Cloud connectors come later, on top (§4, not scheduled).
 - **D2 — Notebook files don't expire.** They are uploaded with `retention_hours` null and kept until removed or the
   notebook is deleted. Loose uploads keep the 48 h rule.
@@ -106,7 +106,7 @@ Chosen by the user, 2026-12-15:
 Chosen by the user, 2026-12-16:
 
 - **D11 — File info and tags, with filters.** Two kinds of metadata, designed in §3 "Metadata and filters":
-  - **file info** comes from what docintel already knows (path, type, pages, upload time, parse mode) plus a title.
+  - **file info** comes from what Lexer Studio already knows (path, type, pages, upload time, parse mode) plus a title.
     The file's title and path go into each chunk's `embed` text, so questions naming a file find it;
   - **tags** are key/value pairs the user sets per file, at upload or later. They are never embedded, so editing them
     re-parses and re-indexes nothing.
@@ -191,7 +191,7 @@ are still processing.
 
 ### Metadata and filters (D11)
 
-**File info** is what docintel already knows about each file, plus a title:
+**File info** is what Lexer Studio already knows about each file, plus a title:
 
 | Field | From |
 |---|---|
