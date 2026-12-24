@@ -13,7 +13,7 @@ const joined = (counts: Record<string, number>) =>
     .map(([k, n]) => `${n} ${label(k)}`)
     .join(" · ");
 
-/** Path-specific problems of a schema (400 invalid_schema and unsupported_schema, or a stored run's). */
+/** Path-specific problems of a schema (400 invalid_schema and unsupported_schema). */
 export function IssueList({ code, issues }: { code: string; issues: SchemaIssue[] }) {
   return (
     <div className="rounded-lg border border-red-400/30 bg-red-400/15 p-3 text-red-300">
@@ -31,6 +31,50 @@ export function IssueList({ code, issues }: { code: string; issues: SchemaIssue[
               </span>
             )}
             <p>{i.message}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** A JSON Pointer into the result, as `fields` names it: /items/1/name is items[1].name. */
+const fieldPath = (pointer: string) =>
+  pointer
+    .split("/")
+    .slice(1)
+    .map((s) => s.replace(/~1/g, "/").replace(/~0/g, "~"))
+    .reduce((path, s) => (/^\d+$/.test(s) ? `${path}[${s}]` : path ? `${path}.${s}` : s), "");
+
+const WHY_EMPTY: Record<string, string> = {
+  unverified: "found, but not confirmed against the document",
+  not_found: "not found in the document",
+  error: "could not be extracted",
+};
+
+/** Where a stored result breaks its schema: nearly always a required value that is null, shown with why it is. */
+function ResultIssues({ out, issues }: { out: ExtractionOut; issues: SchemaIssue[] }) {
+  const rows = issues.map((i) => {
+    const path = fieldPath(i.path);
+    return { path, status: out.fields?.[path]?.status, message: i.message };
+  });
+  const empty = issues.every((i) => i.code === "missing_required_value");
+  return (
+    <div className="rounded-lg border border-warn/30 bg-warn/15 p-3 text-warn">
+      <p className="font-medium">
+        {empty ? "Some required values are empty in the result" : "The result does not match the schema"}
+      </p>
+      {rows.some((r) => r.status === "unverified") && (
+        <p className="mt-0.5 text-xs text-ink">
+          The schema is fine. The result only holds values confirmed against the document; the unconfirmed ones are under
+          Fields.
+        </p>
+      )}
+      <ul className="mt-1.5 space-y-1 text-xs">
+        {rows.map((r, n) => (
+          <li key={n} className="leading-snug">
+            <code className="rounded bg-well/60 px-1 py-0.5 font-mono">{r.path || "(root)"}</code>{" "}
+            {WHY_EMPTY[r.status ?? ""] ?? r.message}
           </li>
         ))}
       </ul>
@@ -180,7 +224,7 @@ export function ResultSummary({
           <p className="mt-0.5">{out.error.message}</p>
         </div>
       )}
-      {issues.length > 0 && <IssueList code={issues.every((i) => i.code === "unsupported_schema") ? "unsupported_schema" : "invalid_schema"} issues={issues} />}
+      {issues.length > 0 && <ResultIssues out={out} issues={issues} />}
       <div>
         <div role="radiogroup" aria-label="Result view" className="inline-flex gap-0.5 rounded-xl p-1 text-xs edged">
           {(["results", "json"] as const).map((v) => (

@@ -817,6 +817,14 @@ def test_a_reply_that_cannot_be_read_is_an_error_with_no_items(kind, code):
     assert "Acme" not in out.error["message"]
 
 
+def test_items_past_the_end_of_a_quote_cut_at_its_limit_are_verified():
+    names = [f"Party Number {n} of the Agreement Pty Ltd" for n in range(6)]  # all in one line, longer than a quote
+    text = f"This agreement is made between {', '.join(names)}, each a supplier."
+    items = [party("p1-b1", text[:TEXT_QUOTE], name, "supplier") for name in (*names, "Nobody Pty Ltd")]
+    out, _ = read_text(PARTIES, {"items": items}, parse([block("p1-b1", "Text", text)]))
+    assert [i[p("name")]["status"] for i in out.items] == ["verified"] * 6 + ["unverified"]
+
+
 def cut_reply(items: list[dict], whole: int) -> models.Reply:
     """A reply that stops inside the item after the first `whole` ones."""
     r = reply({"items": items})

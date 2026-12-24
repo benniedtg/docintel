@@ -451,6 +451,20 @@ def fields_of(body: dict) -> tuple[str, ...]:
     return tuple(body["structured_outputs"]["json"]["properties"])
 
 
+def test_a_value_past_the_end_of_a_quote_cut_at_its_limit_is_verified(model_server):
+    text = f"{'The parties to this order are named here. ' * 5}The buyer is Acme Pty Ltd and the total is 1,234.50."
+    doc = response([block("p1-b1", "Text", text)])
+    quote = text[:run.MAX_QUOTE]
+    assert "Acme" not in quote
+    answers = {"buyer_name": ("p1-b1", quote, "Acme Pty Ltd"), "total": ("p1-b1", quote, 1234.5),
+               "invoice_number": ("p1-b1", quote, "INV-001")}  # the last is nowhere in the document
+    model_server.reply = lambda body: reply_for(body, answers)
+    out = extract(doc, SIMPLE)
+    assert {path: f["status"] for path, f in out.fields.items()} == {
+        "buyer_name": "verified", "total": "verified", "invoice_number": "unverified",
+    }
+
+
 def test_a_reply_cut_off_is_asked_again_for_half_the_fields_at_a_time(monkeypatch):
     asked = []
 

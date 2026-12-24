@@ -206,6 +206,9 @@ def _unprefixed(quote: str, context: GroupContext) -> str:
     return out if out.strip() else quote
 
 
+_NEXT_WORD = re.compile(r"\s*\S*")
+
+
 def _find(quote: str, cited: str, context: GroupContext) -> tuple[Line | None, Literal["exact", "fuzzy"] | None]:
     """The line a quote comes from: the cited one when the quote matches it, else the first other line it matches
     exactly, then the first it matches fuzzily (as M2c's `_find`)."""
@@ -226,11 +229,13 @@ def _spanning(block: Block | None, row: int) -> list[TableCell]:
     return sorted((c for c in cells if c.row <= row < c.row + c.row_span), key=lambda c: c.col)
 
 
-def _item(leaf: LeafNode, value: Any, raw: dict, context: GroupContext, blocks: dict[str, Block]) -> dict:
+def _item(
+    leaf: LeafNode, value: Any, raw: dict, context: GroupContext, blocks: dict[str, Block], quote_limit: int | None,
+) -> dict:
     """The evidence item for one cited quote, placed and value-checked; its `quote` is the one placed, a copied line
-    prefix removed."""
-    cited = str(raw.get("block", ""))
-    quote = _unprefixed(str(raw.get("quote", "")), context)
+    prefix removed. A quote that `quote_limit` cut short is read on to the end of its line."""
+    cited, given = str(raw.get("block", "")), str(raw.get("quote", ""))
+    quote = _unprefixed(given, context)
     line, kind = _find(quote, cited, context)
     if line is not None:
         block_id, row = line.block_id, line.row
@@ -242,10 +247,12 @@ def _item(leaf: LeafNode, value: Any, raw: dict, context: GroupContext, blocks: 
         block_id, row = cited, None
     block = blocks.get(block_id)
 
-    read = quote
-    if kind == "fuzzy" and line is not None:  # the quote is only near the line: read the value from the line
-        content = normalize(_content(line))
-        al = fuzz.partial_ratio_alignment(normalize(quote), content)
+    read, sought = quote, normalize(quote)
+    content = normalize(_content(line)) if line is not None else ""
+    start = content.find(sought)
+    end = start + len(sought)
+    if kind == "fuzzy":  # the quote is only near the line: read the value from the line
+        al = fuzz.partial_ratio_alignment(sought, content)
         start, end = al.dest_start, al.dest_end
         while start > 0 and content[start - 1] != " ":  # the alignment may cut a word: take it whole
             start -= 1
@@ -253,6 +260,10 @@ def _item(leaf: LeafNode, value: Any, raw: dict, context: GroupContext, blocks: 
             end += 1
         read = content[start:end]
     check, ambiguous = check_value(leaf, value, read)
+    if check == "mismatch" and quote_limit is not None and line is not None and start >= 0:
+        following = _NEXT_WORD.match(content, end)[0]
+        if following and len(given) + len(following) > quote_limit:  # no room for the line's next word: cut short
+            check, ambiguous = check_value(leaf, value, content[start:])
     plain = leaf.type == "string" and leaf.format != "date" and leaf.enum is None
     if plain and check != "match" and line is not None and len(str(value)) > len(quote):
         if row is None:
@@ -309,8 +320,10 @@ _NO_GRANULAR = {"parse_confidence": None, "extract_confidence": None, "weakest":
 def verify_field(
     leaf: LeafNode, reply: dict, context: GroupContext, blocks: dict[str, Block], *,
     signals: dict[str, float | None] | None = None, repaired: bool = False, image: bool = False,
+    quote_limit: int | None = None,
 ) -> dict:
     """The field's record from the model's reply: status (D6), confidence (D7) and the evidence, checked by code.
+    `quote_limit`: the most characters the reply allowed a quote.
     `high` needs verified evidence that matches unambiguously, no low-confidence block, no repair, the type's
     extract_confidence threshold, and a document that was not uploaded as an image."""
     value = reply.get("value")
@@ -318,7 +331,7 @@ def verify_field(
         return _record(None, "not_found", "low", dict(_NO_GRANULAR), [], context, repaired, None, signals)
 
     raws = [r for r in (reply.get("evidence") or [])[:MAX_EVIDENCE] if isinstance(r, dict)]
-    items = [_item(leaf, value, raw, context, blocks) for raw in raws]
+    items = [_item(leaf, value, raw, context, blocks, quote_limit) for raw in raws]
     verified = [i for i in items if i["match"] is not None and i["value_check"] in ("match", "n/a")]
     status = "verified" if verified else "unverified"
 

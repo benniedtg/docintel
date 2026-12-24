@@ -893,11 +893,11 @@ export function JsonView({ out, showConfidence }: { out: ExtractionOut; showConf
         <p className="text-xs text-ink-muted">
           Only verified values
           {unverified > 0 ? `; ${unverified} unverified candidate${unverified === 1 ? " is" : "s are"} in Extract Result` : ""}.
-          {out.schema_valid === false && " Required fields that were not found are null here."}
+          {out.schema_valid === false && " Required values that were not found or not confirmed are null here."}
         </p>
       )}
       {showConfidence && out.schema_valid === false && (
-        <p className="text-xs text-ink-muted">Required fields that were not found are null in the result.</p>
+        <p className="text-xs text-ink-muted">Required values that were not found or not confirmed are null in the result.</p>
       )}
       <pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap rounded-xl p-3 font-mono text-[11px] leading-relaxed wrap-anywhere well">
         {text}

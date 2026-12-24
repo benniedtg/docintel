@@ -283,7 +283,7 @@ def extract(
         for leaf in group:
             entries[leaf.path] = parsed[leaf.path]
             records[leaf.path] = verify_field(
-                leaf, parsed[leaf.path], ctx, blocks, signals=signals[leaf.path], image=image
+                leaf, parsed[leaf.path], ctx, blocks, signals=signals[leaf.path], image=image, quote_limit=MAX_QUOTE
             )
 
     asked = []
@@ -332,7 +332,8 @@ def extract(
                 continue
             signals = _signals(reply, [leaf.path])[leaf.path]
             again = verify_field(
-                leaf, entry, context_of[leaf.path], blocks, signals=signals, repaired=True, image=image
+                leaf, entry, context_of[leaf.path], blocks, signals=signals, repaired=True, image=image,
+                quote_limit=MAX_QUOTE,
             )
             if again["status"] == "verified":
                 records[leaf.path] = again

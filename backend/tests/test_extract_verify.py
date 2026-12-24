@@ -365,6 +365,59 @@ def test_fuzzy_quote_cannot_supply_the_value():
     assert r["evidence"][0]["match"] == "fuzzy" and r["evidence"][0]["value_check"] == "match"
 
 
+GUIDANCE = (  # one sentence that holds several items, as a report prints its guidance
+    "The Company kept its FY 14 guidance across the board, with revenue of $1.10 billion - $1.16 billion, Widget sales "
+    "of $755 - $765 million, Gadget sales at $185 - $200 million until June 30, 2014, and Net Income of $496 million."
+)
+
+
+def cut_at(limit: int, text: str = GUIDANCE) -> str:
+    """The most of the text a quote of `limit` characters holds, ending with a whole word."""
+    return text[: limit + 1].rsplit(" ", 1)[0]
+
+
+@pytest.mark.parametrize("target,value", [
+    (STRING, "Gadget sales"), (STRING, "$185 - $200 million"), (NUMBER, 496), (DATE, "2014-06-30"),
+])
+@pytest.mark.parametrize("quote", [cut_at(120), GUIDANCE[:120], cut_at(120).replace("Company", "Compamy")])
+def test_a_quote_cut_at_its_limit_is_read_on_to_the_end_of_its_line(target, value, quote):
+    c, blocks = setup((block("p1-b1"), GUIDANCE))
+    r = verify_field(target, reply(value, ("p1-b1", quote)), c, blocks, quote_limit=120)
+    item = r["evidence"][0]
+    assert r["status"] == "verified"
+    assert item["value_check"] == "match" and item["quote"] == quote
+    # a quote no limit cut is all the evidence there is
+    for limit in (None, 200):
+        r = verify_field(target, reply(value, ("p1-b1", quote)), c, blocks, quote_limit=limit)
+        assert r["status"] == "unverified"
+
+
+def test_a_cut_quote_does_not_verify_a_value_its_line_lacks_or_prints_before_it():
+    c, blocks = setup((block("p1-b1"), GUIDANCE), (block("p1-b2"), "Gizmo sales of $42 million"))
+    for value in ("Gizmo sales", "$186 - $200 million"):
+        r = verify_field(STRING, reply(value, ("p1-b1", cut_at(120))), c, blocks, quote_limit=120)
+        assert r["status"] == "unverified"
+    later = GUIDANCE[GUIDANCE.index("revenue") :]
+    r = verify_field(STRING, reply("The Company", ("p1-b1", cut_at(120, later))), c, blocks, quote_limit=120)
+    assert r["status"] == "unverified"
+
+
+def test_a_quote_as_long_as_its_limit_that_ends_its_line_is_not_cut():
+    text = GUIDANCE[-120:]
+    c, blocks = setup((block("p1-b1"), text))
+    r = verify_field(STRING, reply("The Company", ("p1-b1", text)), c, blocks, quote_limit=120)
+    assert r["status"] == "unverified" and r["evidence"][0]["value_check"] == "mismatch"
+
+
+def test_a_cut_quote_of_a_table_row_is_read_on_in_its_row():
+    b = block("p1-b1", "Table", cells=[cell(1, 0, GUIDANCE[:130]), cell(1, 1, "Gadget"), cell(2, 0, "Gizmo")])
+    c, blocks = setup((b, f"{GUIDANCE[:130]} | Gadget", 1), (b, "Gizmo", 2))
+    r = verify_field(STRING, reply("Gadget", ("p1-b1.r1", cut_at(120))), c, blocks, quote_limit=120)
+    assert r["status"] == "verified" and r["evidence"][0]["cell"]["col"] == 1
+    r = verify_field(STRING, reply("Gizmo", ("p1-b1.r1", cut_at(120))), c, blocks, quote_limit=120)
+    assert r["status"] == "unverified"
+
+
 def test_right_quote_wrong_value_is_unverified():
     c, blocks = invoice()
     r = verify_field(NUMBER, reply(1250.0, ("p1-b2", "Total: 1,234.50")), c, blocks)
