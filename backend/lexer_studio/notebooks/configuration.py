@@ -36,6 +36,7 @@ class NotebookConfig:
                 raise NotebookError.invalid(f"config.{name}: {e.errors()[0]['msg']}") from None
         for field in ("enabled", "file_context"):
             del out["retrieval"][field]
+        del out["parsing"]["spreadsheet"]  # a notebook takes no spreadsheets
         out["enhance"]["correct"] = sorted(set(out["enhance"]["correct"]))  # the order of a set is no change
         return cls(out)
 

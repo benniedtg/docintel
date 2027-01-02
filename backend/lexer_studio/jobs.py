@@ -14,6 +14,7 @@ from lexer_studio.gpu import model_server
 from lexer_studio.history.page_counts import PageCounts
 from lexer_studio.procs import writer_alive
 from lexer_studio.schema import EnhanceConfig, ParseConfig, RetrievalConfig
+from lexer_studio.sheets.source import SheetFile
 from lexer_studio.vlmparse import warm
 
 
@@ -57,7 +58,7 @@ def enqueue_parse(
     if parsing is not None:
         doc.parsing = parsing.model_dump()
     mode = ParseConfig.model_validate(doc.parsing).mode
-    if mode == "agentic":
+    if mode == "agentic" and doc.content_type not in SheetFile.TYPES:
         warm.start()  # a cold model server takes minutes: start it while the job waits
     # The job keeps the mode it was queued with (the document's setting can change later), for monitoring. The
     # worker reads the document's, which cannot change while the job is queued or running (409 already_running).

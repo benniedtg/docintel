@@ -4,17 +4,19 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { type EvidenceBox, JsonView, ResultsView } from "@/components/ExtractResults";
+import { SpreadsheetSettings } from "@/components/ConfigPanel";
 import { ParsedWith } from "@/components/ParseModeField";
 import { type RunTab, RunTabs } from "@/components/RunTabs";
 import { getExtraction } from "@/lib/api";
-import type { ExtractionOut, ParseMode } from "@/lib/types";
+import type { ExtractionOut, ParseMode, SpreadsheetConfig } from "@/lib/types";
 
 /** One file of a batch: what its extraction was asked for, and its result. */
-export function BatchExtractionResult({ id, parseResultId, mode, onEvidence }: {
+export function BatchExtractionResult({ id, parseResultId, mode, spreadsheet, onEvidence }: {
   id: string;
   parseResultId: string;
   /** How the file was parsed for it. */
   mode: ParseMode;
+  spreadsheet?: SpreadsheetConfig | null;
   onEvidence: (boxes: EvidenceBox[] | null) => void;
 }) {
   const [out, setOut] = useState<ExtractionOut | null>(null);
@@ -45,14 +47,17 @@ export function BatchExtractionResult({ id, parseResultId, mode, onEvidence }: {
         ))}
       </div>
       {out.status === "partial" && <p className="shrink-0 bg-warn/15 p-2 text-sm text-warn">Some fields could not be extracted.</p>}
-      {view === "results"
-        ? <ResultsView out={out} showConfidence viewerParseId={parseResultId} onEvidence={onEvidence} />
-        : <JsonView out={out} showConfidence />}
+      <div className="min-h-0 flex-1 overflow-auto">
+        {view === "results"
+          ? <ResultsView out={out} showConfidence viewerParseId={parseResultId} onEvidence={onEvidence} />
+          : <JsonView out={out} showConfidence />}
+      </div>
     </>
   );
   const configuration = (
     <div className="min-h-0 flex-1 space-y-4 overflow-auto p-4 text-sm">
       <ParsedWith mode={mode} />
+      {spreadsheet && <SpreadsheetSettings value={spreadsheet} />}
       <section className="space-y-2">
         <h3 className="font-medium">JSON Schema</h3>
         <pre className="overflow-x-auto rounded-xl p-3 font-mono text-xs well">{JSON.stringify(out.schema, null, 2)}</pre>

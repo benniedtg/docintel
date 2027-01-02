@@ -765,7 +765,7 @@ function FieldRow({
 function Citation({ field, sameParse }: { field: ExtractField; sameParse: boolean }) {
   const seen = new Set<string>();
   const quotes = field.evidence.filter((e) => {
-    const key = `${e.quote}|${e.bbox?.page ?? ""}`;
+    const key = `${e.quote}|${e.address ?? e.bbox?.page ?? ""}`;
     if (e.match === null || e.value_check === "mismatch" || seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -786,7 +786,7 @@ function Citation({ field, sameParse }: { field: ExtractField; sameParse: boolea
         quotes.map((e, i) => (
           <p key={i} className="rounded-lg px-2 py-1 text-ink well">
             <span className="whitespace-pre-wrap">“{e.quote}”</span>
-            {e.bbox && <span className="ml-2 text-ink-muted">p. {e.bbox.page}</span>}
+            {e.bbox && <span className="ml-2 text-ink-muted">{e.address ?? `p. ${e.bbox.page}`}</span>}
           </p>
         ))
       )}
@@ -811,14 +811,14 @@ function Citation({ field, sameParse }: { field: ExtractField; sameParse: boolea
 /** Citations worth showing: the quote holds the value (or can't be checked) and was matched; one per block, quote and cell. */
 function citationsOf(evidence: ExtractEvidence[]) {
   const seen = new Set<string>();
-  const out: { page: number; matching_text: string; bounding_boxes: { x: number; y: number; w: number; h: number }[] }[] = [];
+  const out: { page: number; cell?: string; matching_text: string; bounding_boxes: { x: number; y: number; w: number; h: number }[] }[] = [];
   for (const e of evidence) {
     if (e.value_check === "mismatch" || e.match === null || !e.bbox) continue;
     const key = JSON.stringify([e.block_id, e.quote, e.cell]);
     if (seen.has(key)) continue;
     seen.add(key);
     const { left, top, width, height, page } = e.bbox;
-    out.push({ page, matching_text: e.quote, bounding_boxes: [{ x: left, y: top, w: width, h: height }] });
+    out.push({ page, cell: e.address ?? undefined, matching_text: e.quote, bounding_boxes: [{ x: left, y: top, w: width, h: height }] });
   }
   return out;
 }

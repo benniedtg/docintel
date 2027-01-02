@@ -19,7 +19,9 @@ from importlib import metadata
 from pathlib import Path
 
 from lexer_studio.config import settings
-from lexer_studio.schema import PARSE_MODES
+from lexer_studio.schema import PARSE_MODES, ParseConfig
+from lexer_studio.sheets.reader import WorkbookReader
+from lexer_studio.sheets.source import SheetFile
 
 GPU_FILES = ("parse_service.py", "remote.py", "contract.py")
 LIBRARIES = ("docling", "docling-core", "docling-ibm-models", "docling-parse", "rapidocr", "pypdfium2")
@@ -56,6 +58,13 @@ def parse_version(mode: str = "standard") -> str:
         if model == PADDLE:
             digest.update(f"layout={LAYOUT_MODEL['name']}@{LAYOUT_MODEL['revision']}\0".encode())
     return digest.hexdigest()[:32]
+
+
+def document_version(content_type: str, parsing: ParseConfig) -> str:
+    """The version of a parse of this kind of file with these settings. Spreadsheets have their own reader."""
+    if content_type in SheetFile.TYPES:
+        return WorkbookReader.version(parsing.spreadsheet)
+    return parse_version(parsing.mode)
 
 
 def _installed(name: str) -> str:

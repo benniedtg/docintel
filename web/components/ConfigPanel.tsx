@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 
 import { ParsedWith } from "@/components/ParseModeField";
 import { CHUNK_SIZE } from "@/lib/api";
-import type { ParseMode, RetrievalConfig } from "@/lib/types";
+import type { ParseMode, RetrievalConfig, SpreadsheetConfig } from "@/lib/types";
 
 const MODES: { value: string; label: string; available: boolean }[] = [
   { value: "variable", label: "Variable", available: true },
@@ -19,10 +19,18 @@ export function retrievalValid(config: RetrievalConfig) {
 }
 
 /** The settings a document was parsed with, for reading only. `retrieval`: null for an older parse, which kept none. */
-export function ParseSettings({ mode, retrieval }: { mode: ParseMode; retrieval: RetrievalConfig | null }) {
+export function ParseSettings({ mode, spreadsheet, retrieval }: {
+  mode: ParseMode;
+  /** The switches a spreadsheet was read with; nothing for any other file. */
+  spreadsheet?: SpreadsheetConfig | null;
+  retrieval: RetrievalConfig | null;
+}) {
   return (
     <div className="min-h-0 flex-1 overflow-auto text-sm">
-      <div className="p-4"><ParsedWith mode={mode} /></div>
+      <div className="space-y-4 p-4">
+        <ParsedWith mode={mode} />
+        {spreadsheet && <SpreadsheetSettings value={spreadsheet} />}
+      </div>
       <div className="border-t border-edge">
         {retrieval
           ? <ConfigPanel value={retrieval} />
@@ -136,6 +144,39 @@ export function SwitchRow({ id, title, description, on, onToggle }: {
       </div>
       <Switch on={on} labelledBy={id} label={title} onToggle={onToggle} />
     </div>
+  );
+}
+
+/** How a spreadsheet is read. Without `onChange`, for reading only; `loaded`: whether there is a file to use it on. */
+export function SpreadsheetSettings({ value, loaded = true, onChange }: {
+  value: SpreadsheetConfig;
+  loaded?: boolean;
+  onChange?: (value: SpreadsheetConfig) => void;
+}) {
+  const toggle = (name: keyof SpreadsheetConfig) => () => onChange?.({ ...value, [name]: !value[name] });
+  return (
+    <fieldset disabled={!loaded || !onChange} className="min-w-0 space-y-4">
+      <legend className="mb-2 font-medium">Spreadsheets</legend>
+      {!loaded && <p className="text-xs text-ink-muted">Only for Excel and CSV files. Add one to use these.</p>}
+      <SwitchRow
+        id="subtables-label"
+        title="Detect subtables"
+        description={value.detect_subtables
+          ? "A sheet with several tables on it gives one table for each."
+          : "Off: each sheet is read as one table."}
+        on={value.detect_subtables}
+        onToggle={toggle("detect_subtables")}
+      />
+      <SwitchRow
+        id="hidden-label"
+        title="Include hidden sheets"
+        description={value.include_hidden
+          ? "Hidden sheets, rows and columns are read too."
+          : "Off: hidden sheets, rows and columns are left out."}
+        on={value.include_hidden}
+        onToggle={toggle("include_hidden")}
+      />
+    </fieldset>
   );
 }
 

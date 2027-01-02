@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from lexer_studio import jobs, processes
 from lexer_studio.db import Document, Job, ParseResult, Split, new_id
+from lexer_studio.sheets.source import SheetFile
 from lexer_studio.split.errors import SplitError
 from lexer_studio.split.move import Move
 from lexer_studio.split.request import SplitRequest
@@ -21,6 +22,8 @@ class Splits:
         """The split that answers the request, and whether it existed already: an identical one, or a new one with its
         queued job. `doc` is locked, so that two identical requests don't both make one; `result` is its newest final
         parse result, None before the first, which the job then waits for. Commits."""
+        if doc.content_type in SheetFile.TYPES:
+            raise SplitError.invalid("Split reads PDFs only.")
         columns = request.columns()
         row = self._same(doc, result, columns)
         if row is not None:

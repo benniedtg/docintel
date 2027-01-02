@@ -31,7 +31,8 @@ class Spreadsheet(BaseModel):
 
 
 class SheetBook:
-    """The sheets of a parse result, in reading order, named after their page and the table's caption, else the heading above.
+    """The sheets of a parse result, in reading order, named after their page and the table's caption, else the heading above;
+    those of a workbook keep its sheets' names.
 
     A table goes on over the page only when nothing stands between its parts and the next page repeats its header rows. That
     is stricter than extraction's joining (extract/tables.py), which finds list items and may look further: here a wrong join
@@ -52,6 +53,7 @@ class SheetBook:
                 if block.type not in ("Header", "Footer"):
                     pages.setdefault(block.bbox.page, []).append(block)
         names, self._plain = SheetNames(), PlainText()
+        workbook = {page.page for page in response.pages if page.sheet}
         self.sheets: list[Sheet] = []
         for page, blocks in sorted(pages.items()):
             heading, captions = "Table", self._captions(blocks)
@@ -63,7 +65,8 @@ class SheetBook:
                     continue
                 repeated = self._repeated(before, block) if n == 0 else 0
                 if not repeated:
-                    self.sheets.append(Sheet(name=names.add(f"p{page} {self._plain.read(captions.get(block.id, heading))}"), parts=[], cells=[]))
+                    name = heading if page in workbook else f"p{page} {self._plain.read(captions.get(block.id, heading))}"
+                    self.sheets.append(Sheet(name=names.add(name), parts=[], cells=[]))
                 self._add(self.sheets[-1], block, repeated)
         for sheet in self.sheets:
             Looks.spans(sheet.cells)

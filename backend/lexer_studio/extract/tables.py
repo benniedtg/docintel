@@ -83,7 +83,9 @@ def _heading_ok(prev: Block | None, page: int, earlier: list[Block]) -> bool:
 
 
 def logical_tables(response: ParseResponse) -> list[LogicalTable]:
-    """The document's tables with cells, joined across pages (D5), in order of their first part."""
+    """The document's tables with cells, joined across pages (D5), in order of their first part. A spreadsheet's sheets are
+    no pages of one another: each of its tables stays as it is."""
+    sheets = {page.page for page in response.pages if page.sheet}
     blocks = [b for c in response.result.chunks for b in c.blocks]
     by_page: dict[int, list[Block]] = {}
     for b in blocks:
@@ -100,6 +102,9 @@ def logical_tables(response: ParseResponse) -> list[LogicalTable]:
             continue
         _header_mostly_flagged(table)
         page = b.bbox.page
+        if page in sheets:
+            chains.append(_Chain([table], []))
+            continue
         sig = _signature(b)
         seen = first_seen.get(sig)
         if seen is not None and seen[1] < page:

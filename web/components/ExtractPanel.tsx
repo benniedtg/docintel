@@ -5,12 +5,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type EvidenceBox, JsonView, ResultsView } from "@/components/ExtractResults";
 import { IssueList, isDone, ResultSummary, RunList, WaitNotice } from "@/components/ExtractRuns";
 import { ApiError, getExtraction, getJob, listExtractions, startExtract, validateSchema } from "@/lib/api";
-import { Switch } from "@/components/ConfigPanel";
+import { SpreadsheetSettings, Switch } from "@/components/ConfigPanel";
 import { ParsedWith } from "@/components/ParseModeField";
 import { type RunTab, RunTabs } from "@/components/RunTabs";
 import { TemplatePicker } from "@/components/TemplatePicker";
 import { type ExtractTemplate, MANUAL_SCHEMA_TEXT } from "@/lib/extractTemplates";
 import { pydanticExample } from "@/lib/pydanticExample";
+import { isSpreadsheet } from "@/lib/sheets";
 import type {
   DocumentInfo,
   ExtractionOut,
@@ -432,6 +433,7 @@ export function ExtractPanel({
         <>
           <div className="relative min-h-0 flex-1 space-y-5 overflow-auto p-3 text-sm">
             {doc.job && <ParsedWith mode={doc.parsing.mode} />}
+            {doc.parsing.spreadsheet && isSpreadsheet(doc.content_type) && <SpreadsheetSettings value={doc.parsing.spreadsheet} />}
             <section className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
                 <p id="confidence-label" className="text-sm font-medium text-ink">

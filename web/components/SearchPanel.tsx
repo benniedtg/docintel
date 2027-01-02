@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { MathText } from "@/components/Formula";
 import { ApiError, askDocument, etaLabel, searchDocument } from "@/lib/api";
+import { isSpreadsheet } from "@/lib/sheets";
 import type { AskOut, DocumentInfo, SearchHit } from "@/lib/types";
 
 type Failed = { kind: "error"; code: string; message: string; jobId: string | null; etaS: number | null; query: string };
@@ -25,9 +26,9 @@ function failed(e: unknown, query: string): Failed {
 }
 
 /** [3] -> "p. 3", [3, 4] -> "pp. 3–4" */
-function pagesLabel(pages: number[]) {
-  if (pages.length === 1) return `p. ${pages[0]}`;
-  return `pp. ${pages[0]}–${pages[pages.length - 1]}`;
+function pagesLabel(pages: number[], sheets: boolean) {
+  if (pages.length === 1) return `${sheets ? "sheet" : "p."} ${pages[0]}`;
+  return `${sheets ? "sheets" : "pp."} ${pages[0]}–${pages[pages.length - 1]}`;
 }
 
 const SNIPPET_LINES = 3;
@@ -160,6 +161,7 @@ const MODES: { mode: Mode; label: string }[] = [
  * a hit or a verified citation highlights the blocks (and table cells) it cites.
  */
 export function SearchPanel({ doc, selected, onSelect }: Props) {
+  const sheets = isSpreadsheet(doc.content_type);
   const { query, setQuery, state, run } = useSearch(doc, onSelect);
   const asking = useAsk(doc, onSelect);
   const [mode, setMode] = useState<Mode>("search");
@@ -223,9 +225,9 @@ export function SearchPanel({ doc, selected, onSelect }: Props) {
 
       <div data-scroll-anchor className="relative min-h-0 flex-1 overflow-auto p-3">
         {mode === "search" ? (
-          <SearchResults state={state} selected={selected} onSelect={onSelect} onRetry={run} />
+          <SearchResults sheets={sheets} state={state} selected={selected} onSelect={onSelect} onRetry={run} />
         ) : (
-          <Answer state={asking.state} selected={selected} onSelect={onSelect} onRetry={() => submit()} />
+          <Answer sheets={sheets} state={asking.state} selected={selected} onSelect={onSelect} onRetry={() => submit()} />
         )}
       </div>
     </div>
@@ -242,11 +244,13 @@ const MATCH = { exact: "Exact quote", fuzzy: "Close match" } as const;
 
 /** An answer, its status and its numbered citations; for "not found", the passages that were read. */
 function Answer({
+  sheets,
   state,
   selected,
   onSelect,
   onRetry,
 }: {
+  sheets: boolean;
   state: AskState;
   selected: SearchHit | null;
   onSelect: (hit: SearchHit) => void;
@@ -291,7 +295,7 @@ function Answer({
               <>
                 <div className="mb-1 flex items-center gap-2 text-xs text-ink-muted">
                   <span className="font-medium tabular-nums text-ink">[{i + 1}]</span>
-                  {where.length > 0 && <span>{pagesLabel(where)}</span>}
+                  {where.length > 0 && <span>{pagesLabel(where, sheets)}</span>}
                   <span className={`ml-auto ${c.match ? "text-ink-muted" : "text-warn"}`}>
                     {c.match ? MATCH[c.match] : "Not found in the passage"}
                   </span>
@@ -330,6 +334,7 @@ function Answer({
         <div className="space-y-1.5">
           <p className="text-xs text-ink-muted">The passages that were read:</p>
           <SearchResults
+            sheets={sheets}
             state={{ kind: "done", hits: out.passages, query: state.query }}
             selected={selected}
             onSelect={onSelect}
@@ -376,11 +381,14 @@ function Marker({
 
 /** A search's error, "No matches", or its hits. Nothing while idle or searching. */
 function SearchResults({
+  sheets,
   state,
   selected,
   onSelect,
   onRetry,
 }: {
+  /** The document is a spreadsheet: its pages are sheets. */
+  sheets: boolean;
   state: State;
   selected: SearchHit | null;
   onSelect: (hit: SearchHit) => void;
@@ -408,7 +416,7 @@ function SearchResults({
                     <span className="rounded bg-shade px-1.5 py-0.5 text-ink-muted">
                       {hit.kind === "table_row" ? "Table row" : hit.kind === "figure" ? "Figure" : "Chunk"}
                     </span>
-                    <span>{pagesLabel(hit.pages)}</span>
+                    <span>{pagesLabel(hit.pages, sheets)}</span>
                     <span className="ml-auto tabular-nums" title="Reranker relevance, 0–1">
                       {hit.score.toFixed(2)}
                     </span>

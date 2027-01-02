@@ -23,9 +23,9 @@ from lexer_studio.extract import identity, run
 from lexer_studio.extract.groups import group_leaves
 from lexer_studio.extract.schema import CompiledSchema, compile_schema
 from lexer_studio.gpu import models
-from lexer_studio.parse import ingest
 from lexer_studio.retrieval import indexing
 from lexer_studio.schema import ParseResponse, RetrievalConfig
+from lexer_studio.sheets.address import SheetAddress
 from lexer_studio.storage import doc_key, storage
 
 log = logging.getLogger(__name__)
@@ -201,7 +201,7 @@ def _run(session: Session, job: jobs.ClaimedJob, lost: threading.Event, started:
             result.id, document_id, schema_hash, row.schema_compiler_version, instructions, row.model,
             row.extractor_version,
         )
-    image = session.scalar(select(Document.content_type).where(Document.id == document_id)) != ingest.PDF
+    image = session.scalar(select(Document.content_type).where(Document.id == document_id)).startswith("image/")
     row.status = "running"
     session.commit()
 
@@ -217,7 +217,10 @@ def _run(session: Session, job: jobs.ClaimedJob, lost: threading.Event, started:
     # ones. Of several pages with a text layer it reads no more that way, in twice the time.
     mode = response.processing.mode if response.processing else None
     scanned = len(response.pages) <= PICTURED_PAGES and all(page.text_source != "native" for page in response.pages)
-    looks = not search and mode not in (None, "fast", "standard") and (len(response.pages) == 1 or scanned)
+    looks = (
+        not search and mode not in (None, "fast", "standard") and (len(response.pages) == 1 or scanned)
+        and not any(page.sheet for page in response.pages)  # a spreadsheet has no pictures
+    )
     pages = len(response.pages) if looks else 0
     groups = len(group_leaves(compiled)) + 2 * len(compiled.arrays)  # a list takes up to two calls
     jobs.set_budget(session, job, budget_s(groups + pages, search))
@@ -238,6 +241,7 @@ def _run(session: Session, job: jobs.ClaimedJob, lost: threading.Event, started:
     if lost.is_set():
         log.info("job %s attempt %d: canceled; nothing recorded", job.id, job.attempt)
         return
+    SheetAddress(response).add_to(extraction.fields)
 
     prefix = doc_key(job.org_id, document_id, f"extractions/{extraction_id}")
     storage.write_bytes(f"{prefix}/result.json", json.dumps(asdict(extraction), ensure_ascii=False).encode())

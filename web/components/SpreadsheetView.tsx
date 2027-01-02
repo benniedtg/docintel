@@ -1,8 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
+import type { Box } from "@/components/PageView";
+import { SheetTabs } from "@/components/SheetTabs";
+import { markedRows, useRowPages } from "@/components/useRowPages";
 import { getSheets } from "@/lib/api";
+import { letters } from "@/lib/sheets";
 import type { Block, Sheet, SheetCell } from "@/lib/types";
 
 /** A table that has a place in the spreadsheet: as the API decides (sheets/book.py), for the tab to show without asking it. */
@@ -12,8 +16,10 @@ export const isSheetTable = (b: Block) => b.type === "Table" && !!b.cells && b.c
 export type SheetRow = { blockId: string; page: number; cells: SheetCell[] };
 
 /** A result's tables as a spreadsheet: one sheet at a time, all of them in the strip under it. */
-export function SpreadsheetView({ resultId, selectedId, onRow }: {
+export function SpreadsheetView({ resultId, marks, selectedId, onRow }: {
   resultId: string;
+  /** Boxes on the pages: a change of them opens the rows of the first. */
+  marks: Map<number, Box[]>;
   /** The selected block: when it is a table, its sheet opens. */
   selectedId: string | null;
   onRow: (row: SheetRow) => void;
@@ -22,8 +28,9 @@ export function SpreadsheetView({ resultId, selectedId, onRow }: {
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(0);
   const [row, setRow] = useState<number | null>(null);
+  const [rows, setRows] = useState<number[]>(NO_ROWS); // the ones to turn to
+  const [followedMarks, setFollowedMarks] = useState<Map<number, Box[]> | null>(null);
   const [followed, setFollowed] = useState<string | null>(null); // the selected block that `open` was last set for
-  const tab = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     let live = true;
@@ -42,10 +49,19 @@ export function SpreadsheetView({ resultId, selectedId, onRow }: {
       setRow(null);
     }
   }
+  if (sheets && marks !== followedMarks) {
+    setFollowedMarks(marks);
+    for (const [page, boxes] of marks) {
+      const found = sheets.map((s) => markedRows(s.cells.filter((c) => c.bbox?.page === page), boxes));
+      const at = found[open]?.length ? open : found.findIndex((rows) => rows.length);
+      if (at === -1) continue;
+      setOpen(at);
+      setRows(found[at]);
+      if (at !== open || row === null || !found[at].includes(row)) setRow(found[at].length === 1 ? found[at][0] : null);
+      break;
+    }
+  }
   const sheet = sheets?.[open];
-  useEffect(() => {
-    tab.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [sheet]);
 
   if (error) return <p role="alert" className="p-4 text-sm text-red-300">The spreadsheet could not be loaded: {error}</p>;
   if (!sheets || !sheet) return <p className="p-4 text-sm text-ink-muted">{sheets ? "No tables found." : "Loading…"}</p>;
@@ -53,51 +69,40 @@ export function SpreadsheetView({ resultId, selectedId, onRow }: {
   const choose = (at: number) => {
     const part = sheet.parts.findLast((p) => p.row <= at)!;
     setRow(at);
+    setRows([at]);
     setFollowed(part.block_id);
     onRow({ blockId: part.block_id, page: part.page, cells: sheet.cells.filter((c) => c.row <= at && at < c.row + c.row_span) });
   };
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div key={open} data-scroll-anchor className="relative min-h-0 flex-1 overflow-auto bg-well">
-        <SheetGrid sheet={sheet} row={row} onRow={choose} />
-      </div>
-      <div role="tablist" aria-label="Sheets" className="flex shrink-0 gap-1 overflow-x-auto border-t border-edge px-2 py-1.5">
-        {sheets.map((s, i) => (
-          <button
-            key={s.name}
-            ref={i === open ? tab : undefined}
-            type="button"
-            role="tab"
-            aria-selected={i === open}
-            title={s.parts.length > 1 ? `${s.name}: pages ${s.parts[0].page}–${s.parts.at(-1)!.page}` : s.name}
-            onClick={() => {
-              setOpen(i);
-              setRow(null);
-            }}
-            className={`shrink-0 whitespace-nowrap rounded-md px-2 py-1 text-xs ${
-              i === open ? "bg-accent/15 font-medium text-accent" : "text-ink-muted hover:bg-shade hover:text-ink"
-            }`}
-          >
-            {s.name}
-          </button>
-        ))}
-      </div>
+      <SheetGrid key={open} sheet={sheet} row={row} wanted={rows} onRow={choose} />
+      <SheetTabs
+        names={sheets.map((s) => s.name)}
+        titles={sheets.map((s) => (s.parts.length > 1 ? `${s.name}: pages ${s.parts[0].page}–${s.parts.at(-1)!.page}` : s.name))}
+        open={open}
+        onOpen={(i) => {
+          setOpen(i);
+          setRow(null);
+          setRows(NO_ROWS);
+        }}
+      />
     </div>
   );
 }
 
+const NO_ROWS: number[] = [];
 const ALIGN = { left: "", right: "text-right tabular-nums", center: "text-center" };
 
-/** A column's name in a spreadsheet: A to Z, then AA. */
-const letters = (col: number): string => (col < 26 ? "" : letters(Math.floor(col / 26) - 1)) + String.fromCharCode(65 + (col % 26));
-
-function SheetGrid({ sheet, row, onRow }: { sheet: Sheet; row: number | null; onRow: (row: number) => void }) {
-  const { rows, cols } = useMemo(() => layout(sheet.cells), [sheet]);
+function SheetGrid({ sheet, row, wanted, onRow }: { sheet: Sheet; row: number | null; wanted: number[]; onRow: (row: number) => void }) {
+  const { shown, rowOf, pager } = useRowPages(sheet.cells, wanted);
+  const { rows, cols } = useMemo(() => layout(shown), [shown]);
   const partAt = new Map(sheet.parts.map((p) => [p.row, p.block_id]));
   const margin = "sticky bg-shade px-2 py-1 text-center text-[11px]";
   const plain = "font-normal text-ink-muted";
   return (
-    // Separate borders: the sticky cells would leave collapsed ones behind.
+    <>
+    <div data-scroll-anchor className="relative min-h-0 flex-1 overflow-auto bg-well">
+    {/* Separate borders: the sticky cells would leave collapsed ones behind. */}
     <table className="w-max border-separate border-spacing-0 text-xs [&_td]:border-b [&_td]:border-r [&_td]:border-edge [&_th]:border-b [&_th]:border-r [&_th]:border-edge">
       <thead>
         <tr>
@@ -108,8 +113,10 @@ function SheetGrid({ sheet, row, onRow }: { sheet: Sheet; row: number | null; on
         </tr>
       </thead>
       <tbody>
-        {rows.map((cells, r) => (
-          <tr key={r} id={partAt.has(r) ? `card-${partAt.get(r)}` : undefined} onClick={() => onRow(r)} className="group cursor-pointer">
+        {rows.map((cells, at) => {
+          const r = rowOf(at);
+          return (
+          <tr key={r} data-mark={r === row || undefined} id={partAt.has(r) ? `card-${partAt.get(r)}` : undefined} onClick={() => onRow(r)} className="group cursor-pointer">
             <th scope="row" className={`${margin} left-0 z-10 ${r === row ? "font-medium text-accent" : plain}`}>
               <button type="button" aria-label={`Row ${r + 1}: show it on the page`}>{r + 1}</button>
             </th>
@@ -129,9 +136,13 @@ function SheetGrid({ sheet, row, onRow }: { sheet: Sheet; row: number | null; on
               ),
             )}
           </tr>
-        ))}
+          );
+        })}
       </tbody>
     </table>
+    </div>
+    {pager && <div className="shrink-0 border-t border-edge px-3">{pager}</div>}
+    </>
   );
 }
 

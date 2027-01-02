@@ -54,7 +54,7 @@ def test_a_document_is_parsed_by_docling_unless_it_says_otherwise(client, orgs, 
     fast = _upload(client, key, {"mode": "fast"}).json()["document"]
     chosen = _upload(client, key, {"mode": "agentic"}).json()["document"]
 
-    assert [d["parsing"] for d in (default, fast, chosen)] == [{"mode": "standard"}, {"mode": "fast"}, {"mode": "agentic"}]
+    assert [d["parsing"]["mode"] for d in (default, fast, chosen)] == ["standard", "fast", "agentic"]
     assert _mode(client, key, chosen["id"]) == "agentic"
     listed = client.get("/v1/documents", headers=auth(key)).json()["documents"]
     assert {d["id"]: d["parsing"]["mode"] for d in listed} == {
@@ -120,16 +120,16 @@ def test_a_batch_parses_each_document_in_the_mode_it_was_given(
     created = client.post("/v1/processes", headers={**auth(key), "Idempotency-Key": "v"}, json=body)
 
     assert created.status_code == 202
-    assert created.json()["settings"]["parsing"] == {"mode": "agentic"}
+    assert created.json()["settings"]["parsing"]["mode"] == "agentic"
     session.expire_all()
-    assert session.get(Document, a).parsing == {"mode": "agentic"}  # the first document starts at once
+    assert session.get(Document, a).parsing["mode"] == "agentic"  # the first document starts at once
     assert agentic == [True]
     work_one()
     from lexer_studio import processes
 
     processes.reconcile()
     session.expire_all()
-    assert session.get(Document, b).parsing == {"mode": "agentic"}  # the next, once the first is done
+    assert session.get(Document, b).parsing["mode"] == "agentic"  # the next, once the first is done
     bad = client.post("/v1/processes", headers=auth(key), json={**body, "parsing": {"mode": "x"}})
     assert (bad.status_code, bad.json()["error"]["code"]) == (422, "invalid_request")
 
@@ -139,7 +139,7 @@ def test_a_batch_without_a_mode_keeps_the_documents_saved_mode(client, orgs, ses
     doc_id = _upload(client, key, {"mode": "agentic"}, query="?parse=false").json()["document"]["id"]
     assert start(client, key, [doc_id]).status_code == 202
     session.expire_all()
-    assert session.get(Document, doc_id).parsing == {"mode": "agentic"}
+    assert session.get(Document, doc_id).parsing["mode"] == "agentic"
 
 
 # --- the parse version ---------------------------------------------------------------------------------------------
@@ -277,7 +277,7 @@ def test_the_old_name_of_the_agentic_mode_is_still_read(client, orgs, agentic):
 
     key, _ = orgs
     sent = _upload(client, key, {"mode": "vision"}).json()
-    assert (sent["document"]["parsing"], sent["job"]["mode"]) == ({"mode": "agentic"}, "agentic")
+    assert (sent["document"]["parsing"]["mode"], sent["job"]["mode"]) == ("agentic", "agentic")
 
 
 # --- the estimate ---------------------------------------------------------------------------------------------------
@@ -420,9 +420,9 @@ def test_enqueue_parse_saves_the_mode_on_the_document(session, orgs, agentic):
 
     doc = add_document(session, session.scalar(select(Organization.id)))
     jobs.enqueue_parse(session, doc, parsing=ParseConfig(mode="agentic"))
-    assert doc.parsing == {"mode": "agentic"} and agentic == [True]
+    assert doc.parsing["mode"] == "agentic" and agentic == [True]
     jobs.enqueue_parse(session, doc)
-    assert doc.parsing == {"mode": "agentic"}  # kept
+    assert doc.parsing["mode"] == "agentic"  # kept
 
 
 @pytest.mark.parametrize("mode", ["standard", "agentic"])

@@ -4,13 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-import { ConfigPanel, retrievalValid } from "@/components/ConfigPanel";
+import { ConfigPanel, retrievalValid, SpreadsheetSettings } from "@/components/ConfigPanel";
 import { IssueList } from "@/components/ExtractRuns";
 import { ParseModeField } from "@/components/ParseModeField";
 import { TemplatePicker } from "@/components/TemplatePicker";
 import { ApiError, DEFAULT_RETRIEVAL, startBatch, uploadFile, validateSchema, warmModelServer } from "@/lib/api";
 import { MANUAL_SCHEMA_TEXT } from "@/lib/extractTemplates";
-import type { BatchKind, ParseMode, RetrievalConfig, SchemaIssue } from "@/lib/types";
+import { isSpreadsheetName, NO_SPREADSHEET_SWITCHES, SPREADSHEET_ENDINGS } from "@/lib/sheets";
+import type { BatchKind, ParseMode, RetrievalConfig, SchemaIssue, SpreadsheetConfig } from "@/lib/types";
 
 type StagedFile = {
   id: string;
@@ -29,7 +30,8 @@ type SchemaCheck = { text: string; valid: true } | {
   issues: SchemaIssue[];
 };
 
-const ACCEPTED_FILES = ".pdf,.png,.jpg,.jpeg,.tif,.tiff";
+const ACCEPTED_FILES = [".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ...SPREADSHEET_ENDINGS].join(",");
+const NOT_FAST = "Fast mode can't read spreadsheets. Choose Standard or Agentic.";
 const UPLOAD_LABEL: Record<StagedFile["status"], string> = {
   queued: "Waiting to upload",
   uploading: "Uploading",
@@ -53,7 +55,8 @@ export function BatchProcessForm({ kind }: { kind: BatchKind }) {
   const submission = useRef<{ body: string; key: string } | null>(null);
   const [files, setFiles] = useState<StagedFile[]>([]);
   const [dragging, setDragging] = useState(false);
-  const [mode, setMode] = useState<ParseMode>("standard");
+  const [chosenMode, setMode] = useState<ParseMode>("standard");
+  const [switches, setSwitches] = useState<SpreadsheetConfig>(NO_SPREADSHEET_SWITCHES);
   const [retrieval, setRetrieval] = useState<RetrievalConfig>(DEFAULT_RETRIEVAL);
   const [schema, setSchema] = useState<string | null>(null);
   const [instructions, setInstructions] = useState("");
@@ -63,6 +66,8 @@ export function BatchProcessForm({ kind }: { kind: BatchKind }) {
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
 
+  const spreadsheet = files.some((file) => isSpreadsheetName(file.file.name));
+  const mode = spreadsheet && chosenMode === "fast" ? "standard" : chosenMode;
   const currentCheck = check?.text === schema ? check : null;
   const ready = files.length > 0 && files.every((file) => file.status === "uploaded");
   const canStart = ready && (extract ? currentCheck?.valid === true : retrievalValid(retrieval));
@@ -146,7 +151,7 @@ export function BatchProcessForm({ kind }: { kind: BatchKind }) {
     setStarting(true);
     setStartError(null);
     const documentIds = files.map((file) => file.documentId);
-    const settings = JSON.stringify({ kind, document_ids: documentIds, parsing: { mode }, ...(extract ? { instructions } : { retrieval }) });
+    const settings = JSON.stringify({ kind, document_ids: documentIds, parsing: { mode, ...(spreadsheet && { spreadsheet: switches }) }, ...(extract ? { instructions } : { retrieval }) });
     const body = extract ? settings.slice(0, -1) + ',"schema":' + schema + "}" : settings;
     if (submission.current?.body !== body) submission.current = { body, key: newKey() };
     try {
@@ -191,7 +196,7 @@ export function BatchProcessForm({ kind }: { kind: BatchKind }) {
               (dragging ? "border-accent bg-accent/15" : "border-edge-strong bg-well hover:border-accent")}
           >
             <span className="text-sm font-medium">Drag files here to upload</span>
-            <span className="text-xs text-ink-muted">or click to browse</span>
+            <span className="text-xs text-ink-muted">or click to browse: PDF, image, Excel or CSV</span>
           </button>
           <input ref={input} type="file" accept={ACCEPTED_FILES} multiple hidden aria-label="Choose files"
             onChange={(event) => {
@@ -224,7 +229,10 @@ export function BatchProcessForm({ kind }: { kind: BatchKind }) {
         <section aria-label="Configuration" className="flex min-h-0 flex-col border-t border-edge bg-panel md:border-l md:border-t-0">
           <h2 className="border-b border-edge px-4 py-3 font-semibold">Configuration</h2>
           <fieldset disabled={starting} className="min-h-0 flex-1 space-y-4 overflow-auto p-4 text-sm">
-            <ParseModeField id="batch-mode" name="parse-mode" mode={mode} onChange={setMode} />
+            <ParseModeField id="batch-mode" name="parse-mode" mode={mode} onChange={setMode} unavailable={spreadsheet ? { fast: NOT_FAST } : {}} />
+            {mode !== "fast" && (
+              <SpreadsheetSettings value={spreadsheet ? switches : NO_SPREADSHEET_SWITCHES} loaded={spreadsheet} onChange={setSwitches} />
+            )}
             {extract ? (
               <>
                 <div className="flex flex-wrap gap-2">

@@ -17,7 +17,8 @@ smaller or larger than it):
 6. Page breaks are not boundaries in themselves.
 
 Header and Footer blocks stay in a chunk's block list but are left out of its content and embed text. Every table
-with recognized structure also gets one entry per data row, for exact lookups.
+with recognized structure also gets one entry per data row, for exact lookups, up to ROW_ENTRIES rows: a longer one (a
+spreadsheet) is found by its chunks alone.
 
 A table continued on the next page (`_continuations`) takes the first part's column names and caption in its embed
 text and its row entries. Its blocks, `content` and `cites` don't change: each part stays its page's own block.
@@ -45,6 +46,7 @@ _TABLE_CAPTION = re.compile(r"^(table|tab\.)\s*[0-9A-Z]", re.IGNORECASE)
 # it). 1: M2a. 2: continued tables. Figure entries require new parse fields, so existing indexes remain valid.
 VERSION = 2
 COLUMN_TOLERANCE = 0.02  # of the page width: how far a continued table's column left edges may move
+ROW_ENTRIES = 1000  # data rows; embedding 25,000 would take the GPU about 4 minutes (docs/spreadsheet-plan.md, S18)
 SUMMARY_ROWS = 20  # data rows a table summary is made from
 # Characters of a table's text a summary is made from, at most: with the prompt and reply, inside the VLM's 8,192
 # tokens even at a token per character (Qwen reads each digit as one).
@@ -79,6 +81,10 @@ def entries(
     lo, hi = 0.75 * size, 1.25 * size
     paths = _paths(body)
     captions, tables = _tables(body)
+    sheets = {page.page for page in response.pages if page.sheet}
+    for table in tables.values():
+        if table is not None:
+            table.sheet = table.block.bbox.page in sheets
 
     groups: list[list[Unit]] = []
     for unit in _units(blocks, body, captions, tables):
@@ -369,6 +375,7 @@ class _Table:
     grid: list[list[int]]  # cell index at each (row, col), -1 where none
     header_rows: int
     names: list[str]  # column names: the header rows' texts, top to bottom
+    sheet: bool = False  # of a spreadsheet, whose empty cells are not among the block's cells
 
     @classmethod
     def of(cls, b: Block, first: "_Table | None" = None) -> "_Table | None":
@@ -449,6 +456,8 @@ class _Table:
         out = []
         for k, i in enumerate(self.grid[r]):
             c = self.block.cells[i] if i >= 0 else None
+            if c is None and self.sheet:  # left out, it would move the ones after it a column to the left
+                out.append("<td></td>")
             if c is None or c.row != r or c.col != k:
                 continue
             tag = "th" if c.is_column_header or c.is_row_header else "td"
@@ -547,29 +556,28 @@ def _table_rows(
     out = []
     for b in body:
         table = tables.get(b.id)
-        if table is None:
+        if table is None or table.n_rows - table.header_rows > ROW_ENTRIES:
             continue
         path = PATH_SEP.join(paths[b.id])
         caption = captions[b.id][1] if b.id in captions else ""
         title = caption or path
         # Without a caption the path is already in the content, so the embed text takes none of it again.
         head = _head(prefix, path if caption else "")
+        by_row: dict[int, list[CellRef]] = {}
+        for c in sorted(b.cells, key=lambda c: (c.row, c.col)):
+            for r in range(c.row, c.row + c.row_span):
+                by_row.setdefault(r, []).append(CellRef(row=c.row, col=c.col, bbox=c.bbox))
         for r in range(table.header_rows, table.n_rows):
             record = table.record(r)
             if not record:
                 continue
             content = f"{title} — {record}" if title else record
-            cells = [
-                CellRef(row=c.row, col=c.col, bbox=c.bbox)
-                for c in sorted(b.cells, key=lambda c: (c.row, c.col))
-                if c.row <= r < c.row + c.row_span
-            ]
             out.append({
                 "content": content,
                 "embed": f"{head}\n{content}" if head else content,
                 "block_ids": [b.id],
                 "pages": [b.bbox.page],
-                "cites": [Cite(id=b.id, type=b.type, page=b.bbox.page, bbox=b.bbox, rows=[r, r], cells=cells)],
+                "cites": [Cite(id=b.id, type=b.type, page=b.bbox.page, bbox=b.bbox, rows=[r, r], cells=by_row[r])],
             })
     return out
 

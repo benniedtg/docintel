@@ -26,6 +26,7 @@ from lexer_studio.parse import version
 from lexer_studio.procs import HOST
 from lexer_studio.retrieval import indexing
 from lexer_studio.schema import EnhanceConfig, ParseConfig
+from lexer_studio.sheets.source import SheetFile
 from lexer_studio.split.job import SplitJob
 from lexer_studio.storage import attempt_key
 
@@ -78,15 +79,15 @@ def reusable(session: Session, doc: Document) -> dict | None:
     as {"id", "prefix", "version"}; None if there is none or the document has a result already."""
     if doc.latest_parse_result_id is not None:
         return None
-    mode = ParseConfig.model_validate(doc.parsing).mode
-    identity = enhance_identity(EnhanceConfig.model_validate(doc.enhance), mode)
+    parsing = ParseConfig.model_validate(doc.parsing)
+    identity = enhance_identity(EnhanceConfig.model_validate(doc.enhance), parsing.mode, doc.content_type)
     row = session.execute(
         select(ParseResult.id, ParseResult.storage_prefix, ParseResult.parse_version)
         .join(Document, Document.id == ParseResult.document_id)
         .where(
             Document.org_id == doc.org_id, Document.sha256 == doc.sha256, Document.id != doc.id,
             Document.lifecycle == "active", ParseResult.status == "succeeded", ParseResult.phase == "final",
-            ParseResult.parse_version == version.parse_version(mode),
+            ParseResult.parse_version == version.document_version(doc.content_type, parsing),
             ParseResult.enhance_identity == identity,
         )
         .order_by(ParseResult.created_at.desc())
@@ -95,10 +96,10 @@ def reusable(session: Session, doc: Document) -> dict | None:
     return {"id": row.id, "prefix": row.storage_prefix, "version": row.parse_version} if row else None
 
 
-def enhance_identity(config: EnhanceConfig, mode: str = "standard") -> dict:
-    """Compare the settings that made the immutable result, including whether a VLM actually ran. In fast mode none
-    does, whatever the settings say."""
-    active = bool(settings.vlm_url) and config.enabled and mode != "fast"
+def enhance_identity(config: EnhanceConfig, mode: str = "standard", content_type: str = "") -> dict:
+    """Compare the settings that made the immutable result, including whether a VLM actually ran. In fast mode and on a
+    spreadsheet none does, whatever the settings say."""
+    active = bool(settings.vlm_url) and config.enabled and mode != "fast" and content_type not in SheetFile.TYPES
     return {
         "summarize_figures": config.summarize_figures,
         "correct": sorted(set(config.correct)),
@@ -131,8 +132,8 @@ def process(job: jobs.ClaimedJob, converter: Converter | InlineConverter | None)
             return
         content_type = doc.content_type
         reuse = reusable(session, doc)
-        mode = ParseConfig.model_validate(doc.parsing).mode
-        enhancement = enhance_identity(EnhanceConfig.model_validate(doc.enhance), mode)
+        parsing = ParseConfig.model_validate(doc.parsing)
+        enhancement = enhance_identity(EnhanceConfig.model_validate(doc.enhance), parsing.mode, content_type)
         pages = doc.page_count or 0
         # End the read transaction before the long conversion: Postgres now() is the transaction's start time,
         # and the lease checks and timestamps in jobs must see the time of the write.
@@ -151,7 +152,7 @@ def process(job: jobs.ClaimedJob, converter: Converter | InlineConverter | None)
                 work = [*work, ("vlm", pages)]
             jobs.progress(session, job, progress["stage"], rates.seconds(work))
 
-        req = conversion_request(job, claimed, content_type, prefix, reuse, enhance=enhancement, mode=mode)
+        req = conversion_request(job, claimed, content_type, prefix, reuse, enhance=enhancement, parsing=parsing)
         reply = converter.run(req, heartbeat.lost, on_progress)
         jobs.writer_stopped(session, job)  # the converter finished this attempt, or was killed and reaped
         if reply is None:
@@ -186,6 +187,8 @@ def ran_on(stats: dict) -> str:
     if "reused_from" in stats:
         return f"copied from {stats['reused_from']}"
     processing = stats.get("processing") or {}
+    if processing.get("spreadsheet") is not None:
+        return "CPU (spreadsheet: no model)"
     if processing.get("mode") == "fast":
         return "CPU (fast: rules, no model)"
     if processing.get("mode") == "agentic":

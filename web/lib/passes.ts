@@ -3,6 +3,7 @@ export const STEP_NAMES: Record<string, string> = {
   primary: "Reading pages",
   vlm_parse: "Reading pages",
   text: "Reading pages",
+  sheet: "Reading sheets",
   tables: "Reading tables",
   ocr_fallback: "Reading scanned pages again (OCR)",
   vlm: "Reading figures",

@@ -175,7 +175,7 @@ def test_a_file_gets_the_notebooks_config_and_never_expires(client, orgs, sessio
     doc = session.get(Document, file["document_id"])
     assert (doc.notebook_id, doc.notebook_path, doc.notebook_config_version) == (notebook_id, "reports/2024/annual.pdf", 1)
     assert doc.retrieval == {"enabled": True, "chunking": {"mode": "variable", "size": 500}, "table_summaries": True, "file_context": True}
-    assert doc.enhance["summarize_figures"] is False and doc.parsing == {"mode": "standard"}
+    assert doc.enhance["summarize_figures"] is False and doc.parsing["mode"] == "standard"
     assert (doc.retention_hours, doc.expires_at) == (None, None)
     assert file["file"]["mode"] == "standard" and file["file"]["type"] == "application/pdf"
 

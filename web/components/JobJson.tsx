@@ -7,6 +7,9 @@ import type { JobResult } from "@/lib/types";
 
 // Beyond this many pages they start folded: a line is an element, and a long document has several hundred thousand.
 const OPEN_PAGES = 50;
+// So does a page with a longer table, a spreadsheet's sheet as a rule. Opened, it shows this many lines at most.
+const OPEN_ROWS = 100;
+const MAX_LINES = 20_000;
 
 /**
  * The JSON tab: a job's result as formatted JSON, every line wrapped to the panel's width and each page foldable.
@@ -61,7 +64,7 @@ function Pages({ name, pages, comma = false }: { name: string; pages?: { page_nu
           value={page}
           hint={`"page_number": ${page.page_number}, `}
           comma={i < pages.length - 1}
-          open={pages.length <= OPEN_PAGES}
+          open={pages.length <= OPEN_PAGES && !isLong(page)}
         />
       ))}
       <Line indent={4}>]</Line>
@@ -69,6 +72,12 @@ function Pages({ name, pages, comma = false }: { name: string; pages?: { page_nu
     </>
   );
 }
+
+/** Whether a page holds a table of more rows than are shown at a time elsewhere. */
+const isLong = (page: object) => {
+  const { items } = page as { items?: { rows?: unknown[] }[] };
+  return !!items?.some((item) => (item.rows?.length ?? 0) > OPEN_ROWS + 1); // one more: the header's
+};
 
 /** One object, folded to a line or open. `hint`: what a folded one still says. */
 function Fold({ indent, name = "", value, hint = "", comma = false, open: initially }: {
@@ -81,6 +90,7 @@ function Fold({ indent, name = "", value, hint = "", comma = false, open: initia
 }) {
   const [open, setOpen] = useState(initially);
   const end = comma ? "}," : "}";
+  const lines = open ? JSON.stringify(value, null, 2).split("\n").slice(1, -1) : [];
   return (
     <div className="[content-visibility:auto] [contain-intrinsic-size:auto_600px]">
       <button
@@ -95,17 +105,19 @@ function Fold({ indent, name = "", value, hint = "", comma = false, open: initia
       </button>
       {open && (
         <>
-          {JSON.stringify(value, null, 2)
-            .split("\n")
-            .slice(1, -1)
-            .map((line, i) => {
-              const text = line.trimStart();
-              return (
-                <Line key={i} indent={indent + line.length - text.length}>
-                  {breakLines(text)}
-                </Line>
-              );
-            })}
+          {lines.slice(0, MAX_LINES).map((line, i) => {
+            const text = line.trimStart();
+            return (
+              <Line key={i} indent={indent + line.length - text.length}>
+                {breakLines(text)}
+              </Line>
+            );
+          })}
+          {lines.length > MAX_LINES && (
+            <p className="select-none py-1 font-sans text-xs text-ink-muted">
+              {(lines.length - MAX_LINES).toLocaleString()} more lines are not shown here. The download has them all.
+            </p>
+          )}
           <Line indent={indent}>{end}</Line>
         </>
       )}

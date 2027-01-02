@@ -32,8 +32,9 @@ from lexer_studio.parse import ingest, version, vlm_pass
 from lexer_studio.parse.budget import Deadline
 from lexer_studio.parse.pipeline import parse_document
 from lexer_studio.procs import hold_writer_lock, process_started_at
-from lexer_studio.schema import EnhanceConfig, ParseResponse
+from lexer_studio.schema import EnhanceConfig, ParseConfig, ParseResponse
 from lexer_studio.sheets.book import SheetBook
+from lexer_studio.sheets.source import SheetFile
 from lexer_studio.storage import doc_key, storage
 
 log = logging.getLogger(__name__)
@@ -65,13 +66,13 @@ def _deadline_for(job: jobs.ClaimedJob, claimed: float):
 
 def request(
     job: jobs.ClaimedJob, claimed: float, content_type: str, prefix: str, reuse: dict | None = None, *,
-    enhance: dict | None = None, mode: str = "standard",
+    enhance: dict | None = None, parsing: ParseConfig | None = None,
 ) -> dict:
     """What the converter needs for one attempt. `claimed` is time.monotonic() at the claim (the clock is
     system-wide, so it means the same in the converter process). reuse: {"id", "prefix", "version"} of a published
-    result of an identical file, to copy instead of parsing. mode: the document's parse mode."""
+    result of an identical file, to copy instead of parsing. parsing: the document's parse settings."""
     return {"job": asdict(job), "claimed": claimed, "content_type": content_type, "prefix": prefix, "reuse": reuse,
-            "enhance": enhance, "mode": mode}
+            "enhance": enhance, "parsing": (parsing or ParseConfig()).model_dump()}
 
 
 def _write(prefix: str, result: ParseResponse) -> None:
@@ -79,7 +80,7 @@ def _write(prefix: str, result: ParseResponse) -> None:
     storage.write_new(f"{prefix}/{RESULT_FILES[result.phase]}", result.model_dump_json().encode())
 
 
-def _copied(source: str, prefix: str, workdir, job: jobs.ClaimedJob) -> ParseResponse | None:
+def _copied(source: str, prefix: str, workdir, job: jobs.ClaimedJob, mode: str) -> ParseResponse | None:
     """A published result of an identical file (its files under `source`), copied under this attempt's prefix: its
     page images and normalized PDF, and the result with this job's and document's ids (_write gives it its own id).
     None, with the workdir emptied, when the source is gone (its document is being deleted)."""
@@ -95,6 +96,8 @@ def _copied(source: str, prefix: str, workdir, job: jobs.ClaimedJob) -> ParseRes
         workdir.mkdir()
         return None
     result.job_id, result.document_id = job.id, job.document_id
+    if result.processing is not None:
+        result.processing.mode = mode  # a spreadsheet's result is the same in two modes
     return result
 
 
@@ -142,7 +145,8 @@ def convert(req: dict, notify: Callable[[dict], None] | None = None) -> dict:
     prefix = req["prefix"]
     service = None
     warm = None
-    mode = req.get("mode", "standard")
+    parsing = ParseConfig.model_validate(req["parsing"])
+    mode, sheet = parsing.mode, req["content_type"] in SheetFile.TYPES
     identity = req.get("enhance") or {}
     config = EnhanceConfig.model_validate(identity)
     enhance = bool(identity.get("model"))
@@ -155,15 +159,15 @@ def convert(req: dict, notify: Callable[[dict], None] | None = None) -> dict:
         result = reused = None
         if req.get("reuse"):
             copying = time.monotonic()
-            result = _copied(req["reuse"]["prefix"], prefix, workdir, job)
+            result = _copied(req["reuse"]["prefix"], prefix, workdir, job, mode)
             if result is not None:
                 reused = {"from": req["reuse"]["id"], "seconds": round(time.monotonic() - copying, 3)}
         if result is None and enhance:
             warm = ThreadPoolExecutor(max_workers=1)
             warmed = warm.submit(vlm_pass.probe, min(5.0, settings.vlm_wait_s))
         # Agentic is parsed here, never on the GPU parse service: its pages are read by the document VLM's own GPU, and
-        # the service's GPU would only wait on it (docs/m4-plan.md, B5). Fast needs no GPU.
-        if result is None and settings.parse_service and mode == "standard":
+        # the service's GPU would only wait on it (docs/m4-plan.md, B5). Fast and spreadsheets need no GPU.
+        if result is None and settings.parse_service and mode == "standard" and not sheet:
             result, service = _on_service(data, req["content_type"], workdir, job, deadline_for, notify,
                                           classify_figures=classifier)
         if result is None:
@@ -173,12 +177,13 @@ def convert(req: dict, notify: Callable[[dict], None] | None = None) -> dict:
                 on_progress=progress,
                 **({"classify_figures": True} if classifier else {}),
                 **({"mode": mode} if mode != "standard" else {}),
+                **({"spreadsheet": parsing.spreadsheet} if sheet else {}),
             )
         on_service = service is not None and service["path"] == "service"
         made_by = (
             req["reuse"]["version"] if reused
             else service["parse_version"] if on_service
-            else version.parse_version(mode)
+            else version.document_version(req["content_type"], parsing)
         )
         if enhance and on_service and made_by != version.parse_version(mode):
             log.warning("job %s attempt %d: not enhanced: the GPU service runs another parse version",

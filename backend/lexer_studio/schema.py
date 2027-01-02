@@ -12,7 +12,7 @@ BlockType = Literal[
 TextSource = Literal["native", "ocr", "mixed", "none"]
 TableFormat = Literal["markdown", "html"]
 EnhanceScope = Literal["text", "table", "figure"]
-PassStage = Literal["primary", "tables", "ocr_fallback", "vlm", "vlm_parse", "text"]
+PassStage = Literal["primary", "tables", "ocr_fallback", "vlm", "vlm_parse", "text", "sheet"]
 # How a document's pages are read. fast: rules over the PDF's own characters, no model (fastmode/). standard: Docling.
 # agentic: a document VLM. It was called "vision" until 2027-01-01: stored results and API clients may still say so.
 _Mode = Literal["fast", "standard", "agentic"]
@@ -166,12 +166,20 @@ class EnhanceConfig(BaseModel):
         return self.summarize_figures or "figure" in self.correct
 
 
+class SpreadsheetConfig(BaseModel):
+    """How an Excel or CSV file is read. No other file is affected."""
+
+    detect_subtables: bool = False  # several tables on a sheet, cut at its empty rows and columns. Off: one table a sheet.
+    include_hidden: bool = False  # hidden sheets, rows and columns too
+
+
 class ParseConfig(BaseModel):
     """How a document's pages are read. fast: by rules from the PDF's own characters; a scan is refused (no_text).
     standard: the Docling pipeline. agentic: a document VLM reads every page (a page it cannot read falls back to
-    Docling)."""
+    Docling). An Excel or CSV file's cells are read as they are, the same in standard and agentic, and refused in fast."""
 
     mode: ParseMode = "standard"
+    spreadsheet: SpreadsheetConfig = SpreadsheetConfig()
 
 
 class ParseIn(BaseModel):
@@ -257,6 +265,15 @@ class PageScores(BaseModel):
     ocr: float | None
 
 
+class SheetInfo(BaseModel):
+    """A page that is a sheet of an Excel or CSV file. Rows and columns are counted from 1, as in Excel."""
+
+    name: str | None  # None: a CSV file's only sheet
+    hidden_rows: list[tuple[int, int]] = []  # left out: the first and last of each run
+    hidden_columns: list[tuple[int, int]] = []
+    unsaved_formulas: int = 0  # cells left empty: the file holds their formulas and no results
+
+
 class PageInfo(BaseModel):
     """Lexer Studio extension: per-page facts the block list does not carry."""
 
@@ -264,13 +281,14 @@ class PageInfo(BaseModel):
     # The source document's page (1-indexed): a spread cut in two gives two pages with the same one. None in
     # results made before spreads were cut (SPEC rev 3.5).
     original_page: int | None = None
-    width: float  # points, display frame
+    width: float  # points, display frame; a sheet's columns and rows, so that a box says which cells it covers
     height: float
     rotation: int  # final /Rotate, including auto-orientation
     text_source: TextSource
     error: PageError | None = None
     scores: PageScores
     text: str | None = None  # fast mode: the whole page as fixed-width text, laid out as printed
+    sheet: SheetInfo | None = None  # an Excel or CSV file's sheet
 
 
 class RunError(BaseModel):
@@ -307,6 +325,8 @@ class Processing(BaseModel):
     tables_turned: int = 0  # tables printed sideways on their page, recognized again with the page turned
     table_text_rebuilt: int = 0  # tables whose text was stored out of reading order, cell text read again by position
     spreads_split: int = 0  # two-page spreads cut into their pages (ingest.split_spreads)
+    spreadsheet: SpreadsheetConfig | None = None  # an Excel or CSV file: the switches it was read with
+    hidden_sheets: int = 0  # the workbook's hidden sheets that were left out
     passes: list[PassInfo]
     timeout_stage: str | None  # the first pass that ran out of time, e.g. "primary pages 1-206"
 

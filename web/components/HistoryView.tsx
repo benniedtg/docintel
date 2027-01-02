@@ -10,6 +10,7 @@ import { FEATURES } from "@/components/features";
 import { StatusBadge } from "@/components/StatusBadge";
 import { isActive, listRuns, stageLabel } from "@/lib/api";
 import { downloadsOf } from "@/lib/runs";
+import { isSpreadsheetName } from "@/lib/sheets";
 import type { Feature, Run } from "@/lib/types";
 import { useCanDelete } from "@/lib/useCanDelete";
 
@@ -112,7 +113,7 @@ export function HistoryView({ feature }: { feature: Feature }) {
                           ) : (
                             <span className="font-medium wrap-anywhere">{run.filename}</span>
                           )}
-                          {run.pages !== null && <div className="text-xs text-ink-muted">{run.pages} page{run.pages === 1 ? "" : "s"}</div>}
+                          {run.pages !== null && <div className="text-xs text-ink-muted">{run.pages} {isSpreadsheetName(run.filename) ? "sheet" : "page"}{run.pages === 1 ? "" : "s"}</div>}
                         </td>
                         <td className="whitespace-nowrap px-4 py-2.5 text-ink-muted">
                           {new Date(run.created_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}

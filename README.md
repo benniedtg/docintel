@@ -45,6 +45,9 @@ Get structured page content for search, analysis, or review.
   name printed under or beside it. It says that a page is signed and by whom, not that the signature is genuine.
 - **PDFs and scanned images.** Apply OCR, straighten rotated pages, and split two-page spreads. Accepts PDF, PNG,
   JPEG, and TIFF, up to 50 MB and 500 pages per file by default.
+- **Excel and CSV files.** In Standard and Agentic mode, `.xlsx`, `.xlsm` and `.csv` files are read without a model: each
+  sheet is a page, and every cell keeps its address. Studio shows the sheet as a grid beside the result, with a search for a
+  column or a position such as `E:19`. Up to 500 sheets and 50,000 filled cells per file.
 - **Three parse modes.** Standard is the default. Fast reads text-only PDFs by rules, with no AI model
   ([`docs/fast-mode.md`](docs/fast-mode.md)); it cannot read scans. Agentic reads each page with a vision model, with
   Standard as a per-page fallback. Identical uploads in the same organization reuse a compatible parse.
@@ -529,7 +532,7 @@ EOF
 pnpm dev
 ```
 
-Open http://localhost:3000, upload a PDF, PNG, JPEG or TIFF, and watch it parse. Studio calls the API through its
+Open http://localhost:3000, upload a PDF, an image, an Excel or a CSV file, and watch it parse. Studio calls the API through its
 own server (`web/app/api/[...path]/route.ts`), so the key never reaches the browser.
 
 ### 5. Search and answers

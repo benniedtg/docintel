@@ -6,6 +6,7 @@ import { MODE_LABELS } from "@/components/ParseModeField";
 import { StatusBadge } from "@/components/StatusBadge";
 import { api, getExtraction, getJob, getParseResult, getSplit, isActive, jobProgress, stageLabel } from "@/lib/api";
 import { pageRanges, STEP_NAMES } from "@/lib/passes";
+import { isSpreadsheet } from "@/lib/sheets";
 import { pagesOf } from "@/lib/split";
 import type { DocumentInfo, Feature, FieldStatus, Job, ParseResponse, Run } from "@/lib/types";
 
@@ -20,7 +21,7 @@ function seconds(s: number): string {
 }
 
 const between = (from: string, to: string) => (new Date(to).getTime() - new Date(from).getTime()) / 1000;
-const pages = ([first, last]: [number, number]) => (first === last ? `Page ${first}` : `Pages ${first}–${last}`);
+const pages = ([first, last]: [number, number], name = "Page") => (first === last ? `${name} ${first}` : `${name}s ${first}–${last}`);
 
 const lowerFirst = (text: string) => text[0].toLowerCase() + text.slice(1);
 
@@ -48,7 +49,7 @@ function log(job: Job, parse: ParseResponse | null): Entry[] {
     entries.push({ level: "ok", text: "Same file as an earlier upload: that result was copied, not parsed again." });
   } else {
     for (const p of parse?.processing?.passes ?? []) {
-      const step = `${pages(p.pages)}: ${lowerFirst(STEP_NAMES[p.stage] ?? p.stage)}`;
+      const step = `${pages(p.pages, p.stage === "sheet" ? "Sheet" : "Page")}: ${lowerFirst(STEP_NAMES[p.stage] ?? p.stage)}`;
       if (p.timed_out) {
         entries.push({ level: "warning", text: `${step} ran out of time after ${p.completed_pages} of ${p.pages[1] - p.pages[0] + 1} pages.` });
       } else if (p.elapsed_s >= 0.05) entries.push({ level: "ok", text: `${step} took ${seconds(p.elapsed_s)}.` });
@@ -223,6 +224,7 @@ function Details({ doc, job, parse, isLatest }: { doc: DocumentInfo; job: Job; p
   const mode = parse?.processing?.mode ?? job.mode;
   const reader = parse?.processing?.passes?.find((p) => p.model)?.model?.split("@")[0];
   const reused = !!job.stats?.reused_from;
+  const isSheets = isSpreadsheet(doc.content_type);
   const { retrieval } = doc;
   return (
     <>
@@ -234,7 +236,7 @@ function Details({ doc, job, parse, isLatest }: { doc: DocumentInfo; job: Job; p
         <JobId id={job.id} />
         {job.stats && (
           <>
-            <Row name="Pages">{job.stats.pages}</Row>
+            <Row name={isSheets ? "Sheets" : "Pages"}>{job.stats.pages}</Row>
             <Row name="Blocks">
               {job.stats.blocks}
               {job.stats.low_confidence_blocks > 0 && ` (${job.stats.low_confidence_blocks} low confidence)`}

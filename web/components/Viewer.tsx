@@ -23,6 +23,7 @@ import { type RunTab, RunTabs } from "@/components/RunTabs";
 import { SearchPanel } from "@/components/SearchPanel";
 import { SplitPane } from "@/components/SplitPane";
 import { SplitRun } from "@/components/SplitRun";
+import { type Spot, SheetPages } from "@/components/SheetPages";
 import { isSheetTable, type SheetRow, SpreadsheetView } from "@/components/SpreadsheetView";
 import { StatusBadge } from "@/components/StatusBadge";
 import { TableGrid } from "@/components/TableGrid";
@@ -30,7 +31,7 @@ import { ApiError, api, etaLabel, getJobResult, isActive, jobProgress, parseWith
 import { badgeStyle } from "@/lib/blockStyles";
 import { pageRanges } from "@/lib/passes";
 import { saveFile } from "@/lib/saveFile";
-import type { Block, BlockType, Cite, DocumentInfo, ParseResponse, SearchHit } from "@/lib/types";
+import type { Block, BlockType, Cite, DocumentInfo, ParseResponse, SearchHit, TableCell } from "@/lib/types";
 import { useCanDelete } from "@/lib/useCanDelete";
 import { useCanSplit } from "@/lib/useCanSplit";
 import { useModelServer } from "@/lib/useModelServer";
@@ -130,7 +131,7 @@ export function Viewer({ id, process = false, extract = false, split: splitting 
   const [lowOnly, setLowOnly] = useState(false);
   const [pane, setPane] = useState<RunTab>("results");
   const [chosenTab, setTab] = useState<Tab>("blocks");
-  const [sheetRow, setSheetRow] = useState<SheetRow | null>(null); // chosen in the spreadsheet
+  const [chosenSpot, setSpot] = useState<Spot | null>(null); // cells chosen in the spreadsheet
   const [chosenHit, setHit] = useState<SearchHit | null>(null);
   const hit = highlight ?? chosenHit;
   const [evidence, setEvidence] = useState<EvidenceBox[] | null>(null); // the Extract panel's selected field
@@ -220,6 +221,8 @@ export function Viewer({ id, process = false, extract = false, split: splitting 
   // A result without a table has no Spreadsheet tab, which may be open when a new parse replaces the one that had.
   const sheetTables = useMemo(() => new Set(blocks.filter(isSheetTable).map((b) => b.id)), [blocks]);
   const tab = chosenTab === "spreadsheet" && !sheetTables.size ? "blocks" : chosenTab;
+  const isSheets = !!parse?.pages.some((p) => p.sheet); // a spreadsheet: the left side shows its cells, not pictures
+  const spot = isSheets || tab === "spreadsheet" ? chosenSpot : null;
   const pageOf = useMemo(() => new Map(blocks.map((b) => [b.id, b.bbox.page])), [blocks]);
 
   // Boxes to highlight for the selected search hit, per page: a table row's cells, a table part's rows, or the
@@ -230,10 +233,7 @@ export function Viewer({ id, process = false, extract = false, split: splitting 
       for (const e of evidence ?? []) byPage.set(e.page, [...(byPage.get(e.page) ?? []), e.bbox]);
       return byPage;
     }
-    if (tab === "spreadsheet" && sheetRow) {
-      const box = union(sheetRow.cells.flatMap((c) => (c.bbox ? [c.bbox] : [])));
-      return box ? byPage.set(sheetRow.page, [box]) : byPage;
-    }
+    if (spot) return spot.box ? byPage.set(spot.page, [spot.box]) : byPage;
     if (!hit) return byPage;
     const byId = new Map(blocks.map((b) => [b.id, b]));
     for (const cite of hit.blocks) {
@@ -248,7 +248,7 @@ export function Viewer({ id, process = false, extract = false, split: splitting 
       byPage.set(cite.page, [...(byPage.get(cite.page) ?? []), box ?? cite.bbox]);
     }
     return byPage;
-  }, [hit, blocks, extract, evidence, tab, sheetRow]);
+  }, [hit, blocks, extract, evidence, spot]);
 
   // Bring the hit's first highlight into view once it is drawn.
   const loaded = parse !== null;
@@ -269,36 +269,50 @@ export function Viewer({ id, process = false, extract = false, split: splitting 
   }, [evidence]);
   const selectRow = useCallback((row: SheetRow) => {
     setSelectedId(row.blockId);
-    setSheetRow(row);
+    setSpot({ blockId: row.blockId, page: row.page, box: union(row.cells.flatMap((c) => (c.bbox ? [c.bbox] : []))) });
+  }, []);
+  const selectCell = useCallback((block: Block, cell: TableCell) => {
+    setSelectedId(block.id);
+    setSpot({ blockId: block.id, page: block.bbox.page, box: cell.bbox });
   }, []);
   useEffect(() => {
-    if (!sheetRow) return;
+    if (!spot) return;
     const frame = requestAnimationFrame(() =>
-      (document.querySelector("[data-highlight]") ?? document.querySelector(`[data-block="${sheetRow.blockId}"]`))
+      (document.querySelector("[data-highlight]") ?? document.querySelector(`[data-block="${spot.blockId}"]`))
         ?.scrollIntoView({ block: "center", behavior: "smooth" }),
     );
     return () => cancelAnimationFrame(frame);
-  }, [sheetRow]);
+  }, [spot]);
+  const chooseHit = useCallback((next: SearchHit | null) => {
+    setHit(next);
+    setSpot(null);
+  }, []);
   const selectedPage = selectedId ? pageOf.get(selectedId) : undefined;
   const hoveredPage = hoveredId ? pageOf.get(hoveredId) : undefined;
 
   // A click on one side brings the block into view on the other, once React has drawn the selection: the selected
   // card shows its full text, and the Blocks tab may only just have opened. The Markdown tab has the same ids.
-  const [scrollTarget, setScrollTarget] = useState<{ id: string; side: "page" | "list" } | null>(null);
-  const select = useCallback((blockId: string, from: "page" | "list") => {
+  const [scrollTarget, setScrollTarget] = useState<{ id: string; side: "page" | "list"; cell: boolean } | null>(null);
+  const select = useCallback((blockId: string, from: "page" | "list", cell = false) => {
     setSelectedId(blockId);
     setPane("results");
-    setSheetRow(null);
+    setSpot(null);
     setTab((open) => (open === "json" || (open === "spreadsheet" && !sheetTables.has(blockId)) ? "blocks" : open));
-    setScrollTarget({ id: blockId, side: from === "page" ? "list" : "page" });
+    setScrollTarget({ id: blockId, side: from === "page" ? "list" : "page", cell });
   }, [sheetTables]);
   useLayoutEffect(() => {
     if (!scrollTarget) return;
-    const { id: blockId, side } = scrollTarget;
+    const { id: blockId, side, cell } = scrollTarget;
     const el =
-      side === "list" ? document.getElementById(`card-${blockId}`) : document.querySelector(`[data-block="${blockId}"]`);
+      side === "list" ? (cell && document.querySelector(`#card-${blockId} [data-mark], tr[data-mark]`)) || document.getElementById(`card-${blockId}`) : document.querySelector(`[data-block="${blockId}"]`);
     return el ? scrollToBlock(el) : undefined;
   }, [scrollTarget]);
+  /** A cell on the left: its block opens on the right, at the cell. */
+  const selectSpot = useCallback((chosen: Spot) => {
+    if (chosen.blockId) select(chosen.blockId, "page", true);
+    else setSelectedId(null);
+    setSpot(chosen);
+  }, [select]);
   const selectFromPage = useCallback((blockId: string) => select(blockId, "page"), [select]);
   const selectFromList = useCallback((blockId: string) => select(blockId, "list"), [select]);
   const showPage = useCallback((page: number) => {
@@ -354,7 +368,7 @@ export function Viewer({ id, process = false, extract = false, split: splitting 
         ...(parse ? [{ label: "Download", onSelect: () => void download(parse) }] : []),
         // Extract and Split read the document's latest result, so an older one has no such actions.
         ...(current ? [{ label: "Run extract", onSelect: () => router.push(`/extract?document=${encodeURIComponent(doc.id)}`) }] : []),
-        ...(current && canSplit ? [{ label: "Run split", onSelect: () => router.push(`/split?document=${encodeURIComponent(doc.id)}`) }] : []),
+        ...(current && canSplit && !isSheets ? [{ label: "Run split", onSelect: () => router.push(`/split?document=${encodeURIComponent(doc.id)}`) }] : []),
         ...(jobId ? [{ label: "Analysis", onSelect: () => setAnalyzing(true) }] : []),
       ];
   const onDelete = canDelete && (standalone || process) ? () => setDeleting(true) : undefined;
@@ -471,10 +485,12 @@ export function Viewer({ id, process = false, extract = false, split: splitting 
             <BlockCard
               key={`${parse?.parse_result_id}-${b.id}`}
               block={b}
+              marks={highlightsByPage.get(b.bbox.page) ?? NO_BOXES}
               selected={b.id === selectedId}
               hovered={b.id === hoveredId}
               onHover={setHoveredId}
               onSelect={selectFromList}
+              onCell={isSheets ? selectCell : undefined}
             />
           ))}
           {visible.length === 0 && <li className="text-sm text-ink-muted">No blocks match the filters.</li>}
@@ -482,10 +498,11 @@ export function Viewer({ id, process = false, extract = false, split: splitting 
       </>
     )}
     {tab === "markdown" && (
-      <MarkdownPreview key={parse.parse_result_id} blocks={blocks} selectedId={selectedId} hoveredId={hoveredId} onHover={setHoveredId} onSelect={selectFromList} />
+      <MarkdownPreview key={parse.parse_result_id} blocks={blocks} marks={highlightsByPage} selectedId={selectedId} hoveredId={hoveredId}
+        onHover={setHoveredId} onSelect={selectFromList} onCell={isSheets ? selectCell : undefined} />
     )}
     {tab === "spreadsheet" && (
-      <SpreadsheetView key={parse.parse_result_id} resultId={parse.parse_result_id} selectedId={selectedId} onRow={selectRow} />
+      <SpreadsheetView key={parse.parse_result_id} resultId={parse.parse_result_id} marks={highlightsByPage} selectedId={selectedId} onRow={selectRow} />
     )}
     {tab === "json" && <JobJson jobId={parse.job_id} parseResultId={parse.parse_result_id} />}
     </>
@@ -503,7 +520,7 @@ export function Viewer({ id, process = false, extract = false, split: splitting 
         )}
         {stats && !plain && (
           <span className="text-xs text-ink-muted">
-            {stats.pages} pages · {stats.reused_from ? "same file as an earlier upload, result reused" : `${stats.duration_s.toFixed(1)} s`} · {stats.blocks} blocks
+            {isSheets ? `${stats.pages} sheet${stats.pages === 1 ? "" : "s"}` : `${stats.pages} pages`} · {stats.reused_from ? "same file as an earlier upload, result reused" : `${stats.duration_s.toFixed(1)} s`} · {stats.blocks} blocks
             {stats.low_confidence_blocks > 0 && ` · ${stats.low_confidence_blocks} low confidence`}
           </span>
         )}
@@ -535,6 +552,17 @@ export function Viewer({ id, process = false, extract = false, split: splitting 
                   <p className="mt-1">Its pages appear here once parsed.</p>
                 </div>
               </div>
+            ) : isSheets ? (
+              <SheetPages
+                key={parse.parse_result_id}
+                pages={parse.pages}
+                blocks={blocks}
+                selected={blocks.find((b) => b.id === selectedId) ?? null}
+                hiddenSheets={parse.processing?.hidden_sheets ?? 0}
+                highlights={highlightsByPage}
+                onOpen={showResultsOf}
+                onPick={plain ? undefined : selectSpot}
+              />
             ) : (
             <DocumentPages
               resultId={imageResultId ?? parse.parse_result_id}
@@ -565,7 +593,7 @@ export function Viewer({ id, process = false, extract = false, split: splitting 
             {/* A parse that is running is part of the split's own wait. */}
             {splitting && !isActive(status) && <ParseStatus doc={doc} onStart={start} />}
             {extract && pinned?.extractionId ? (
-              <BatchExtractionResult id={pinned.extractionId} parseResultId={pinned.parseResultId} mode={mode} onEvidence={setEvidence} />
+              <BatchExtractionResult id={pinned.extractionId} parseResultId={pinned.parseResultId} mode={mode} spreadsheet={parse?.processing?.spreadsheet} onEvidence={setEvidence} />
             ) : extract ? (
               <ExtractPanel key={doc.id} doc={doc} runId={run} parseResultId={parse?.parse_result_id ?? null} onEvidence={setEvidence} />
             ) : splitting ? (
@@ -576,9 +604,9 @@ export function Viewer({ id, process = false, extract = false, split: splitting 
               <RunTabs
                 tab={pane}
                 onTab={setPane}
-                configuration={<ParseSettings mode={mode} retrieval={latest ? doc.retrieval : null} />}
+                configuration={<ParseSettings mode={mode} spreadsheet={parse?.processing?.spreadsheet} retrieval={latest ? doc.retrieval : null} />}
                 results={<>{process && current && notice}{result}</>}
-                explore={parse && current && doc.retrieval.enabled && <SearchPanel doc={doc} selected={chosenHit} onSelect={setHit} />}
+                explore={parse && current && doc.retrieval.enabled && <SearchPanel doc={doc} selected={chosenHit} onSelect={chooseHit} />}
               />
             )}
             </div>
@@ -635,16 +663,22 @@ const pageFrames = (p: ParseResponse) =>
 
 const BlockCard = memo(function BlockCard({
   block,
+  marks,
   selected,
   hovered,
   onHover,
   onSelect,
+  onCell,
 }: {
   block: Block;
+  /** Boxes on its page whose cells are marked. */
+  marks: Box[];
   selected: boolean;
   hovered: boolean;
   onHover: (id: string | null) => void;
   onSelect: (id: string) => void;
+  /** For a spreadsheet: its cells can be chosen. */
+  onCell?: (block: Block, cell: TableCell) => void;
 }) {
   const score = block.granular_confidence.parse_confidence;
   const heading = block.type === "Title" || block.type === "Section Header";
@@ -673,8 +707,8 @@ const BlockCard = memo(function BlockCard({
             className="rounded bg-shade px-1.5 py-0.5 text-ink-muted"
             title={
               block.table_format === "markdown"
-                ? "Content is a Markdown table: 30 cells or fewer and 4 merged cells or fewer"
-                : "Content is an HTML table: more than 30 cells or more than 4 merged cells (spans kept)"
+                ? onCell ? "Content is a Markdown table: 4 merged cells or fewer" : "Content is a Markdown table: 30 cells or fewer and 4 merged cells or fewer"
+                : onCell ? "Content is an HTML table: more than 4 merged cells (spans kept)" : "Content is an HTML table: more than 30 cells or more than 4 merged cells (spans kept)"
             }
           >
             {block.table_format === "markdown" ? "Markdown" : "HTML"}
@@ -702,7 +736,7 @@ const BlockCard = memo(function BlockCard({
         <p className="mb-1 text-xs text-ink-muted">Table structure still processing; its text so far:</p>
       )}
       {block.cells ? (
-        <TableGrid cells={block.cells} />
+        <TableGrid cells={block.cells} marks={marks} onCell={onCell && ((cell) => onCell(block, cell))} />
       ) : latex ? (
         <Formula latex={latex} />
       ) : isAligned(block.content) ? (

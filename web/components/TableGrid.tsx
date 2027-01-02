@@ -1,12 +1,15 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { MathText } from "@/components/Formula";
+import type { Box } from "@/components/PageView";
+import { isMarked, markedRows, useRowPages } from "@/components/useRowPages";
+import { CITED_COLOR } from "@/lib/blockStyles";
 import type { TableCell } from "@/lib/types";
 
 // A value as financial tables print them: 1,234  (5.6)  -12%  $40  –
-const NUMBER = /^[(\-–−]?[$€£¥]?\s?\d[\d,.\s]*%?\)?$|^[-–—]$/;
+export const NUMBER = /^[(\-–−]?[$€£¥]?\s?\d[\d,.\s]*%?\)?$|^[-–—]$/;
 
 /**
  * Each column's share of the table's width as laid out in the source, from the cells' boxes: from where its text
@@ -51,15 +54,21 @@ function blanks(cells: TableCell[], rows: number, cols: number): { row: number; 
  * The table keeps the source's layout and never scrolls sideways. Columns share the width in the source's
  * proportions, long text wraps inside its cell, and numbers are right-aligned on one line: a number column is
  * never narrower than its widest number, the others give way. Only when even that cannot fit (a narrow pane, many
- * columns) does the table go compact, letting numbers wrap too, until there is room again.
+ * columns) does the table go compact, letting numbers wrap too, until there is room again. A sheet has no page's
+ * width to keep to, so a wide one scrolls sideways instead (`onCell`: its cells can be chosen).
+ *
+ * `marks`: boxes of the page whose cells are marked; a long table turns to their rows.
  */
-export function TableGrid({ cells }: { cells: TableCell[] }) {
+export function TableGrid({ cells, marks, onCell }: { cells: TableCell[]; marks: Box[]; onCell?: (cell: TableCell) => void }) {
   const grid = useRef<HTMLDivElement>(null);
   // The width the table needs to keep numbers on one line, once it turned out wider than its container.
   const [compactBelow, setCompactBelow] = useState<number | null>(null);
   const compact = compactBelow !== null;
+  const sheet = onCell !== undefined;
+  const { shown, pager } = useRowPages(cells, useMemo(() => markedRows(cells, marks), [cells, marks]));
 
   useLayoutEffect(() => {
+    if (sheet) return;
     const el = grid.current!;
     const fit = () => {
       if (compactBelow === null && el.scrollWidth > el.clientWidth + 1) setCompactBelow(el.scrollWidth);
@@ -69,39 +78,50 @@ export function TableGrid({ cells }: { cells: TableCell[] }) {
     const observer = new ResizeObserver(fit);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [compactBelow]);
+  }, [compactBelow, sheet]);
 
-  const cols = Math.max(...cells.map((c) => c.col + c.col_span));
-  const rows = Math.max(...cells.map((c) => c.row + c.row_span));
-  const columns = columnShares(cells, cols)
-    .map((share) => `minmax(${compact ? "0" : "min-content"}, ${share.toFixed(4)}fr)`)
-    .join(" ");
+  const cols = cells.reduce((n, c) => Math.max(n, c.col + c.col_span), 0);
+  const rows = Math.max(...shown.map((c) => c.row + c.row_span));
+  const columns = sheet
+    ? `repeat(${cols}, fit-content(18rem))`
+    : columnShares(cells, cols).map((share) => `minmax(${compact ? "0" : "min-content"}, ${share.toFixed(4)}fr)`).join(" ");
   return (
+    <>
+    <div className={sheet ? "overflow-x-auto p-px" : "contents"}>
     <div
       ref={grid}
-      className="grid w-full gap-px bg-edge ring-1 ring-edge"
+      className={`grid ${sheet ? "w-max" : "w-full"} gap-px bg-edge ring-1 ring-edge`}
       style={{ gridTemplateColumns: columns }}
     >
-      {cells.map((c, i) => {
+      {shown.map((c, i) => {
         const number = NUMBER.test(c.text.trim());
         return (
           <div
             key={i}
+            data-mark={isMarked(c, marks) || undefined}
+            onClick={onCell && ((e) => {
+              e.stopPropagation(); // the cell is chosen, not the whole block
+              onCell(c);
+            })}
             className={`break-words py-1 ${compact ? "px-1" : "px-1.5"} ${c.is_column_header || c.is_row_header ? "bg-shade" : "bg-panel"} ${
               number ? `text-right tabular-nums ${compact ? "" : "whitespace-nowrap"}` : ""
             }`}
             style={{
               gridColumn: `${c.col + 1} / span ${c.col_span}`,
               gridRow: `${c.row + 1} / span ${c.row_span}`,
+              ...(isMarked(c, marks) && { boxShadow: `inset 0 0 0 999px ${CITED_COLOR}40` }),
             }}
           >
             <MathText text={c.text} />
           </div>
         );
       })}
-      {blanks(cells, rows, cols).map(({ row, col }) => (
+      {blanks(shown, rows, cols).map(({ row, col }) => (
         <div key={`blank-${row}-${col}`} className="bg-panel" style={{ gridColumn: col + 1, gridRow: row + 1 }} />
       ))}
     </div>
+    </div>
+    {pager}
+    </>
   );
 }

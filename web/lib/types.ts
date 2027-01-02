@@ -74,6 +74,19 @@ export interface PageInfo {
   scores: { native_text: number | null; layout: number | null; ocr: number | null };
   /** Fast mode: the whole page as fixed-width text, laid out as printed. */
   text?: string | null;
+  /** A spreadsheet's sheet: the page's width and height are then its columns and rows. */
+  sheet?: SheetInfo | null;
+}
+
+/** What is known of a sheet beyond its cells. */
+export interface SheetInfo {
+  /** Null for a CSV file, which names none. */
+  name: string | null;
+  /** Left out: the first and last of each run, counted from 1. */
+  hidden_rows: [number, number][];
+  hidden_columns: [number, number][];
+  /** Formulas the file holds no result of: their cells are empty. */
+  unsaved_formulas: number;
 }
 
 export interface ParseResponse {
@@ -92,6 +105,10 @@ export interface ParseResponse {
   /** Which parse mode made this result; absent on older results (standard). */
   processing?: {
     mode?: ParseMode;
+    /** A spreadsheet's switches; null or absent for any other file. */
+    spreadsheet?: SpreadsheetConfig | null;
+    /** Sheets left out because they are hidden. */
+    hidden_sheets?: number;
     preparation_s?: number;
     passes?: { stage: string; pages: [number, number]; elapsed_s: number; completed_pages: number; timed_out: boolean; model?: string | null }[];
   } | null;
@@ -167,8 +184,16 @@ export interface EnhanceConfig {
 }
 
 export type ParseMode = "fast" | "standard" | "agentic";
+/** How a spreadsheet is read. Other files ignore it. */
+export interface SpreadsheetConfig {
+  detect_subtables: boolean;
+  include_hidden: boolean;
+}
+
 export interface ParseConfig {
   mode: ParseMode;
+  /** Absent for a document from before spreadsheets were read. */
+  spreadsheet?: SpreadsheetConfig;
 }
 
 export type BatchKind = "parse" | "extract";
@@ -428,6 +453,8 @@ export interface ExtractEvidence {
   value_check: "match" | "mismatch" | "n/a"; // whether the value is in the quote; n/a: a plain string, not checkable
   bbox: BBox | null;
   cell: { row: number; col: number; bbox: BBox | null } | null;
+  /** In a spreadsheet: where it is, as Excel writes it (Sales!C5). */
+  address?: string | null;
 }
 
 /** One leaf of the schema, by dotted path, in ExtractionOut.fields. */

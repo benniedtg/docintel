@@ -19,14 +19,16 @@ from sqlalchemy.orm import Session
 from lexer_studio.config import settings
 from lexer_studio.db import Document, Job
 from lexer_studio.schema import EnhanceConfig, ParseConfig
+from lexer_studio.sheets.source import SheetFile
 
 # Seconds per page of each kind of work, until this deployment has history: "prep" orientation and deskew; "page" a
 # page with native text, read with its tables; "scan" an image-only page (full-page OCR and tables); "ocr" a page
 # re-read with full-page OCR because its text was unusable; "vlm" the enhancement pass; "agentic" a page read by the
 # document VLM in agentic mode (measured 0.57 pages a second with four in flight); "text" a page read by rules in fast
-# mode, with its picture; "finish" assembling and publishing the result.
+# mode, with its picture; "sheet" a sheet of an Excel or CSV file; "finish" assembling and publishing the result.
 DEFAULT_S_PER_PAGE = {
-    "prep": 0.5, "page": 4.0, "scan": 8.0, "ocr": 8.0, "vlm": 5.0, "agentic": 1.75, "text": 0.1, "finish": 0.1,
+    "prep": 0.5, "page": 4.0, "scan": 8.0, "ocr": 8.0, "vlm": 5.0, "agentic": 1.75, "text": 0.1, "sheet": 0.5,
+    "finish": 0.1,
 }
 RECENT_JOBS = 50
 MIN_PAGES = 5  # pages of history a rate needs before it replaces the default
@@ -48,11 +50,13 @@ def kind(stage: str, full_page_ocr: bool) -> str:
 
 
 def initial_work(
-    pages: int, image_only: bool, vlm: bool = False, agentic: bool = False, fast: bool = False
+    pages: int, image_only: bool, vlm: bool = False, agentic: bool = False, fast: bool = False, sheet: bool = False
 ) -> list[tuple[str, int]]:
     """The work of a whole parse, before preparation has found which pages are scans; vlm: with enhancement; agentic:
     the document VLM reads every page (agentic mode), in place of Docling's pass; fast: rules read every page, and
-    nothing else is done."""
+    nothing else is done; sheet: the pages are sheets of a spreadsheet, whatever the mode."""
+    if sheet:
+        return [("sheet", pages)]
     if fast:
         return [("text", pages)]
     if agentic:
@@ -85,9 +89,9 @@ def rates(session: Session) -> Rates:
         n, passes = proc.get("page_count"), proc.get("passes") or []
         if not n or proc.get("preparation_s") is None:
             continue
-        if any(p["stage"] == "text" for p in passes):  # fast mode: one pass does it all
-            seconds["text"] += passes[0]["elapsed_s"]
-            pages["text"] += n
+        if any(p["stage"] in ("text", "sheet") for p in passes):  # fast mode, a spreadsheet: one pass does it all
+            seconds[passes[0]["stage"]] += passes[0]["elapsed_s"]
+            pages[passes[0]["stage"]] += n
             continue
         seconds["prep"] += proc["preparation_s"]
         pages["prep"] += n
@@ -141,7 +145,8 @@ def estimates(session: Session, jobs: Iterable[Job]) -> dict[str, tuple[str, int
         vlm = bool(settings.vlm_url) and EnhanceConfig.model_validate(row.enhance).enabled
         mode = ParseConfig.model_validate(row.parsing).mode
         return r.seconds(initial_work(
-            row.page_count, row.content_type.startswith("image/"), vlm, agentic=mode == "agentic", fast=mode == "fast"
+            row.page_count, row.content_type.startswith("image/"), vlm, agentic=mode == "agentic", fast=mode == "fast",
+            sheet=row.content_type in SheetFile.TYPES,
         ))
 
     running = [row for row in active if row.status == "running"]

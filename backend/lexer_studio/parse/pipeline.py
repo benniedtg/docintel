@@ -12,7 +12,9 @@ from lexer_studio.errors import ErrorCode, ProcessingError
 from lexer_studio.parse import adapter, engine, ingest
 from lexer_studio.parse.budget import Deadline
 from lexer_studio.parse.render import PageImages
-from lexer_studio.schema import ParseResponse, PassInfo, Processing
+from lexer_studio.schema import ParseResponse, PassInfo, Processing, SpreadsheetConfig
+from lexer_studio.sheets.reader import WorkbookReader
+from lexer_studio.sheets.source import SheetFile
 
 if TYPE_CHECKING:
     from lexer_studio.parse.fanout import FanOut
@@ -32,6 +34,7 @@ def parse_document(
     recipe: bool = False,
     classify_figures: bool = False,
     mode: str = "standard",
+    spreadsheet: SpreadsheetConfig | None = None,
 ) -> ParseResponse:
     """Ingest -> split spreads -> orient -> deskew -> Docling (+ quality gate) -> ParseResponse, rendering page images
     alongside.
@@ -45,8 +48,15 @@ def parse_document(
     chunks (engine.convert) and check their tables (sideways.py), and read every page's orientation and a scan's
     skew first (ingest.prepare); otherwise this process does.
     mode: "standard" (this pipeline), "fast" (rules over the PDF's own characters: fastmode/parser.py) or "agentic" (a
-    document VLM reads the pages: vlmparse/pipeline.py).
+    document VLM reads the pages: vlmparse/pipeline.py). A spreadsheet is read the same way in the last two, by
+    sheets/reader.py with the `spreadsheet` switches, and writes no files.
     """
+    if content_type in SheetFile.TYPES:
+        if mode == "fast":
+            raise ProcessingError(ErrorCode.UNSUPPORTED_TYPE, SheetFile.NOT_FAST)
+        return WorkbookReader(
+            spreadsheet or SpreadsheetConfig(), mode=mode, document_id=document_id, job_id=job_id
+        ).parse(data, content_type, deadline_for=deadline_for, on_progress=on_progress)
     if mode == "fast":
         from lexer_studio.fastmode.parser import FastParser
 
