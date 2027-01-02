@@ -37,9 +37,9 @@ class ExtractionBook:
 
     def file(self) -> ExcelFile | None:
         """None when there is nothing to write."""
-        sheets = {path: self._table(rows) for path, rows in self.lists.items() if any(rows)}
+        sheets = {path: self.table(rows) for path, rows in self.lists.items() if any(rows)}
         if self.fields:
-            sheets = {"Fields": self._table([{"Field": k, "Value": v} for k, v in self.fields.items()]), **sheets}
+            sheets = {"Fields": self.table([{"Field": k, "Value": v} for k, v in self.fields.items()]), **sheets}
         if not sheets:
             return None
         names, file = SheetNames(), ExcelFile()
@@ -48,7 +48,8 @@ class ExtractionBook:
         return file
 
     @staticmethod
-    def _table(rows: list[dict[str, Value]]) -> list[ExcelCell]:
+    def table(rows: list[dict[str, Value]]) -> list[ExcelCell]:
+        """The rows under a header of all their names, in the order they first appear."""
         columns = list(dict.fromkeys(name for row in rows for name in row))
         cells = [ExcelCell(0, k, name, header=True) for k, name in enumerate(columns)]
         for r, row in enumerate(rows, 1):

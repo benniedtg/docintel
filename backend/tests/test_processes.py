@@ -3,9 +3,11 @@
 import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from io import BytesIO
 from threading import Barrier
 
 import pytest
+from openpyxl import load_workbook
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import OperationalError
 
@@ -464,6 +466,43 @@ def test_export_marks_an_unreadable_item_instead_of_truncating(client, session, 
     assert broken["document_id"] == a and broken["result"] is None
     assert broken["error"] == {"code": ErrorCode.INTERNAL, "message": "The result could not be read."}
     assert healthy["document_id"] == b and healthy["result"]["document_id"] == b
+
+
+def test_an_extract_batch_is_one_excel_file_and_a_failed_document_keeps_its_row(client, session, orgs, model_server):
+    key, other = orgs
+    model_server.reply = lambda body: reply_for(body, GOOD)
+    ids = documents(client, key, "digital.pdf", "tables.pdf", "scanned.png")
+    process = start(client, key, ids, kind="extract").json()
+    for n in range(3):
+        parsed = claim(["parse"])
+        if n == 1:
+            jobs.finish(session, parsed, "failed", error_code=ErrorCode.CORRUPT, error_message="Unreadable PDF.")
+        else:
+            publish(parsed)
+        processes.reconcile()
+        if n != 1:
+            worker.process(claim(["extract"]), None)
+            processes.reconcile()
+
+    url = f"/v1/processes/{process['id']}/spreadsheet.xlsx"
+    response = client.get(url, headers=auth(key))
+    assert response.status_code == 200 and f"{process['id']}.xlsx" in response.headers["content-disposition"]
+    sheet = load_workbook(BytesIO(response.content))["Files"]
+    header, *rows = [[c.value for c in row] for row in sheet.iter_rows()]
+    assert header[:2] == ["File", "Problem"]
+    shown = [(row[0], row[1], row[header.index("invoice_number")], row[header.index("total")]) for row in rows]
+    assert shown == [
+        ("digital.pdf", None, "INV-001", 1234.5), ("tables.pdf", "Unreadable PDF.", None, None),
+        ("scanned.png", None, "INV-001", 1234.5),
+    ]
+    assert client.get(url, headers=auth(other)).status_code == 404
+
+
+def test_a_parse_batch_has_no_excel_file(client, orgs):
+    key, _ = orgs
+    process = start(client, key, documents(client, key, "digital.pdf")).json()
+    refused = client.get(f"/v1/processes/{process['id']}/spreadsheet.xlsx", headers=auth(key))
+    assert (refused.status_code, refused.json()["error"]["code"]) == (422, "invalid_request")
 
 
 def test_the_document_list_says_which_process_ran_last(client, session, orgs, model_server):

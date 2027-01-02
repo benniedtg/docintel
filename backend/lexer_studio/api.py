@@ -3,7 +3,7 @@ import json
 import logging
 import re
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from pathlib import Path
@@ -63,6 +63,7 @@ from lexer_studio.schema import (
     ExtractionSummary, ExtractOut, JobOut, ModelServerOut, ParseConfig, ParseIn, ParseResponse, RetrievalConfig, SchemaFieldOut,
     SchemaIssueOut, SchemaSizeOut, SearchIn, SearchOut, UploadOut, ValidateSchemaOut,
 )
+from lexer_studio.sheets.batch import BatchBook, TooManyCells
 from lexer_studio.sheets.book import SheetBook, Spreadsheet
 from lexer_studio.sheets.excel import ExcelFile
 from lexer_studio.sheets.extraction import ExtractionBook
@@ -1273,31 +1274,53 @@ def export_process(process_id: str, org_id: str = Depends(require_org), session:
     def stream():
         head = json.dumps({"id": process.id, "kind": process.kind})
         yield head[:-1] + ',"items":['
-        position = 0
-        while True:
-            with SessionLocal() as page_session:
-                page = page_session.execute(
-                    processes.items_query(process).where(ProcessItem.position >= position).limit(50)
-                ).all()
-            if not page:
-                break
-            for row in page:
-                summary = processes.item_summary(*row)
-                try:
-                    with SessionLocal() as read_session:
-                        summary["result"] = _export_process_item(read_session, org_id, process.kind, summary)
-                except Exception as e:  # noqa: BLE001 (raising now would truncate the JSON; the message can hold text)
-                    log.error("export %s item %s unreadable: %s", process.id, summary["id"], type(e).__name__)
-                    summary["result"] = None
-                    summary["error"] = {"code": ErrorCode.INTERNAL, "message": "The result could not be read."}
-                yield ("," if position else "") + json.dumps(summary, ensure_ascii=False)
-                position = row[0].position + 1
+        for n, item in enumerate(_exported_items(org_id, process)):
+            yield ("," if n else "") + json.dumps(item, ensure_ascii=False)
         yield "]}"
 
     return StreamingResponse(
         stream(), media_type="application/json",
         headers={"Content-Disposition": f'attachment; filename="{process.id}.json"'},
     )
+
+
+@app.get("/v1/processes/{process_id}/spreadsheet.xlsx")
+def get_process_excel(process_id: str, org_id: str = Depends(require_org), session: Session = Depends(get_session)):
+    """An Extract batch as one Excel file: a row per document with its fields, and a sheet per list with the items of all
+    documents."""
+    process = processes.get_process(session, org_id, process_id)
+    if process.kind != "extract":
+        raise ApiError(422, "invalid_request", "Only an Extract batch can be downloaded as an Excel file.")
+    book = BatchBook()
+    try:
+        for item in _exported_items(org_id, process):
+            book.add(item)
+    except TooManyCells as e:
+        raise ApiError(422, "too_many_cells", str(e)) from None
+    return _excel(book.file(), process.id)
+
+
+def _exported_items(org_id: str, process: Process) -> Iterator[dict]:
+    """The batch's documents in order, each with its `result`."""
+    position = 0
+    while True:
+        with SessionLocal() as page_session:
+            page = page_session.execute(
+                processes.items_query(process).where(ProcessItem.position >= position).limit(50)
+            ).all()
+        if not page:
+            return
+        for row in page:
+            summary = processes.item_summary(*row)
+            try:
+                with SessionLocal() as read_session:
+                    summary["result"] = _export_process_item(read_session, org_id, process.kind, summary)
+            except Exception as e:  # noqa: BLE001 (raising now would truncate the JSON; the message can hold text)
+                log.error("export %s item %s unreadable: %s", process.id, summary["id"], type(e).__name__)
+                summary["result"] = None
+                summary["error"] = {"code": ErrorCode.INTERNAL, "message": "The result could not be read."}
+            yield summary
+            position = row[0].position + 1
 
 
 def _export_process_item(session: Session, org_id: str, kind: str, item: dict) -> dict | None:

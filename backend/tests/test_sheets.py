@@ -13,6 +13,7 @@ from lexer_studio.db import Extraction, Job, ParseResult, new_id
 from lexer_studio.schema import ParseResponse
 from lexer_studio.sheets.book import SheetBook
 from lexer_studio.sheets.excel import ExcelFile
+from lexer_studio.sheets.batch import BatchBook, TooManyCells
 from lexer_studio.sheets.extraction import ExtractionBook
 from lexer_studio.sheets.names import SheetNames
 from lexer_studio.sheets.plain import PlainText
@@ -449,3 +450,57 @@ def test_an_extraction_has_a_file_once_it_has_values(client, session, orgs):
     assert file.headers["content-disposition"] == "attachment; filename*=UTF-8''May%20report-extract.xlsx"
     assert opened(file.content)["Fields"]["B2"].value == 5
     assert client.get(url, headers=auth(other)).status_code == 404
+
+
+# --- a batch --------------------------------------------------------------------------------------------------------
+
+
+def item(filename, result=None, *, error=None, status="succeeded", extraction="succeeded", lists=None):
+    return {
+        "filename": filename, "status": status, "error": error and {"code": "internal", "message": error},
+        "result": None if result is None else {"status": extraction, "result": result, "lists": lists or {}},
+    }
+
+
+def rows_of(data: bytes) -> dict[str, list[list]]:
+    return {s.title: [[c.value for c in row] for row in s.iter_rows()] for s in opened(data)}
+
+
+def test_a_batch_is_a_sheet_of_documents_and_one_per_list():
+    book = BatchBook()
+    book.add(item("a.pdf", error="Unreadable PDF.", status="failed"))
+    book.add(item("b.pdf", {"number": "007", "total": 12.5, "lines": [{"name": "Rent", "amount": 10}, {"name": "Food", "amount": 2.5}]}))
+    book.add(item("b.pdf", {"number": "008", "total": 1, "lines": [{"name": "Tea", "amount": 1}], "tags": []}))
+    book.add(item("c.pdf", {"number": None, "total": None, "lines": []}, extraction="partial", lists={"lines": {"truncated": True}}))
+    book.add(item("d.pdf", status="processing", error="No model; trying again."))
+    book.add(item(None, status="unavailable"))
+    assert rows_of(book.file().data()) == {
+        "Files": [
+            ["File", "Problem", "number", "total"],
+            ["a.pdf", "Unreadable PDF.", None, None],
+            ["b.pdf", None, "007", 12.5],
+            ["b.pdf (2)", None, "008", 1],
+            ["c.pdf", "Some fields could not be read. Not every item of lines was read.", None, None],
+            ["d.pdf", "Not finished yet.", None, None],
+            ["(deleted)", "The document was deleted.", None, None],
+        ],
+        "lines": [["File", "name", "amount"], ["b.pdf", "Rent", 10], ["b.pdf", "Food", 2.5], ["b.pdf (2)", "Tea", 1]],
+    }
+
+
+def test_a_batch_keeps_apart_a_field_called_file_and_a_list_called_files():
+    book = BatchBook()
+    book.add(item("a.pdf", {"File": "F-1", "files": [{"File": "x", "parts": [{"n": 1}]}]}))
+    assert rows_of(book.file().data()) == {
+        "Files": [["File ", "File"], ["a.pdf", "F-1"]],
+        "files (2)": [["File ", "File"], ["a.pdf", "x"]],
+        "files.parts": [["File", "files #", "n"], ["a.pdf", 1, 1]],
+    }
+
+
+def test_a_batch_over_the_limit_says_to_use_the_json(monkeypatch):
+    monkeypatch.setattr(BatchBook, "MAX_CELLS", 8)
+    book = BatchBook()
+    book.add(item("a.pdf", {"number": "1", "lines": [{"a": 1, "b": 2}, {"a": 1, "b": 2}]}))
+    with pytest.raises(TooManyCells, match="Download the JSON instead"):
+        book.add(item("b.pdf", {}))

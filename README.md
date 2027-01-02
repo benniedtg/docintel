@@ -97,7 +97,7 @@ you rely on them: see the last point.
 - **Studio and REST API.** Upload files, follow job progress, and review extracted values beside the page in
   Studio. Integrate the same document workflows through the API.
 - **Batch jobs.** Parse or extract a set of documents, track progress per file, retry individual items, and
-  export the results as JSON.
+  export the results as JSON. An Extract batch also becomes one Excel file, a row per document.
 - **Deployment controls.** Run open-weight models on GPU infrastructure you configure. Use organization-scoped
   API keys and set how long documents are kept after their first parse finishes.
 

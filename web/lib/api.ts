@@ -81,8 +81,8 @@ export const getParseResult = (id: string) => api<ParseResponse>(`/parse_results
 /** A result's tables as sheets; empty when it has none. */
 export const getSheets = async (resultId: string) => (await api<{ sheets: Sheet[] }>(`/parse_results/${resultId}/spreadsheet`)).sheets;
 
-/** Saves the Excel file of a parse result or an extraction, under the name the API gives it. */
-export async function saveExcel(of: "parse_results" | "extractions", id: string): Promise<void> {
+/** Saves the Excel file of a parse result, an extraction or an Extract batch, under the name the API gives it. */
+export async function saveExcel(of: "parse_results" | "extractions" | "processes", id: string): Promise<void> {
   const res = await fetch(`/api/v1/${of}/${id}/spreadsheet.xlsx`, { cache: "no-store" });
   if (!res.ok) throw refusal(res, await res.json().catch(() => null));
   const [, name] = /filename\*=UTF-8''([^;]+)/.exec(res.headers.get("content-disposition") ?? "") ?? [];

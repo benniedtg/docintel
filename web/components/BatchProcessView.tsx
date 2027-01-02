@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { Viewer } from "@/components/Viewer";
-import { ApiError, batchExportUrl, getBatch, retryBatchItem } from "@/lib/api";
+import { ApiError, batchExportUrl, getBatch, retryBatchItem, saveExcel } from "@/lib/api";
 import type { BatchItem, BatchItemStatus, BatchProcess } from "@/lib/types";
 
 const PAGE_SIZE = 50;
@@ -43,6 +43,7 @@ export function BatchProcessView({ id }: { id: string }) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [retryError, setRetryError] = useState<string | null>(null);
   const [retrying, setRetrying] = useState<string | null>(null);
+  const [excel, setExcel] = useState<{ saving: boolean; error: string | null }>({ saving: false, error: null });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -90,6 +91,16 @@ export function BatchProcessView({ id }: { id: string }) {
     }
   }
 
+  async function downloadExcel() {
+    setExcel({ saving: true, error: null });
+    try {
+      await saveExcel("processes", id);
+      setExcel({ saving: false, error: null });
+    } catch (error) {
+      setExcel({ saving: false, error: errorMessage(error) });
+    }
+  }
+
   const batch = loaded?.batch;
   const items = loaded?.offset === offset ? loaded.batch.items : [];
   const selected = items.find((item) => item.id === picked) ?? items[0];
@@ -112,9 +123,17 @@ export function BatchProcessView({ id }: { id: string }) {
                 .map(([status, label]) => String(batch.counts[status]) + " " + label.toLowerCase())
                 .join(" · ")}
             </p>
-            <a href={batchExportUrl(id)} download className="ml-auto rounded-xl px-3 py-1.5 text-sm font-medium btn">
-              Download batch JSON
-            </a>
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              {excel.error && <p role="alert" className="text-xs text-red-300">{excel.error}</p>}
+              {extract && (
+                <button type="button" onClick={downloadExcel} disabled={excel.saving} className="rounded-xl px-3 py-1.5 text-sm font-medium btn">
+                  {excel.saving ? "Preparing Excel…" : "Download Excel"}
+                </button>
+              )}
+              <a href={batchExportUrl(id)} download className="rounded-xl px-3 py-1.5 text-sm font-medium btn">
+                Download batch JSON
+              </a>
+            </div>
           </>
         )}
       </header>
